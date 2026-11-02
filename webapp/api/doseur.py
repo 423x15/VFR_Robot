@@ -1,0 +1,93 @@
+"""Routes FastAPI pour le doseur."""
+from __future__ import annotations
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+
+router = APIRouter()
+
+_doseur = None
+
+
+def get_doseur():
+    global _doseur
+    if _doseur is None:
+        raise HTTPException(503, "Doseur non initialisé — appeler POST /doseur/connecter")
+    return _doseur
+
+
+class ConnexionParams(BaseModel):
+    port: str | None = None
+    sim: bool = False
+
+
+class DebitParams(BaseModel):
+    tension_v: float = Field(..., ge=0.0, le=10.0)
+
+
+class DosageParams(BaseModel):
+    duree_s: float = Field(..., gt=0.0)
+    debit_v: float | None = Field(None, ge=0.0, le=10.0)
+
+
+class CycleParams(BaseModel):
+    duree_dosage_s: float = Field(..., gt=0.0)
+    duree_retrait_s: float = Field(..., gt=0.0)
+    debit_v: float | None = Field(None, ge=0.0, le=10.0)
+
+
+@router.post("/connecter")
+def connecter(params: ConnexionParams):
+    global _doseur
+    from services.doseur import ServiceDoseur
+    try:
+        _doseur = ServiceDoseur(port=params.port, sim=params.sim)
+    except Exception as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True}
+
+
+@router.get("/etat")
+def etat():
+    return get_doseur().etat()
+
+
+@router.post("/debit")
+def regler_debit(params: DebitParams):
+    get_doseur().regler_debit(params.tension_v)
+    return {"ok": True}
+
+
+@router.post("/doser")
+def doser(params: DosageParams):
+    d = get_doseur()
+    if params.debit_v is not None:
+        d.regler_debit(params.debit_v)
+    d.doser(params.duree_s)
+    return {"ok": True}
+
+
+@router.post("/retraire")
+def retraire(params: DosageParams):
+    get_doseur().retraire(params.duree_s)
+    return {"ok": True}
+
+
+@router.post("/cycle")
+def cycle(params: CycleParams):
+    import time
+    d = get_doseur()
+    if params.duree_retrait_s >= params.duree_dosage_s:
+        raise HTTPException(400, "retrait doit être plus court que le dosage")
+    if params.debit_v is not None:
+        d.regler_debit(params.debit_v)
+    d.doser(params.duree_dosage_s)
+    time.sleep(params.duree_dosage_s + 0.07)
+    d.retraire(params.duree_retrait_s)
+    return {"ok": True}
+
+
+@router.post("/arret")
+def arret_urgence():
+    get_doseur().arret_urgence()
+    return {"ok": True}

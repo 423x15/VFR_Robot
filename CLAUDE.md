@@ -1,0 +1,168 @@
+# Banc de dosage plug'n'dose — contexte pour Claude Code
+
+## Projet
+Logiciel Python qui pilote depuis un PC Windows :
+- un doseur **preeflow eco-PEN** via son contrôleur **plug'n'dose (ancien modèle)** : dosage, retrait, débit 0-10 V ;
+- un **robot de table Janome JR3303N-BC** (trajectoires), plus tard.
+
+Usage : démos clients ViscoTec France et essais de dosage (points, cordons, suivi de forme).
+Langue du projet : **français** (interface, messages, commentaires, noms métier). Identifiants Python en français quand c'est du vocabulaire métier (`allumer`, `entrees`, `debit`), en anglais pour le reste si plus clair.
+
+## État d'avancement
+- ✅ **Validé sur le matériel réel** : Relay (D) (adresse 1), AO 8CH (B) (adresse 2), plug'n'dose + eco-PEN : dosage, retrait, modulation du débit 0-10 V.
+- 🔶 **Étape en cours : robot Janome JR3303N-BC via COM1** (USB-RS232 → D-sub 9 du robot, 3 fils utilisés). Premier objectif : parler au robot **en lecture seule**, puis seulement ensuite le faire bouger.
+
+## Étape en cours : robot Janome par COM1
+
+### Source et niveau de confiance
+Protocole tiré du manuel **« JR2000N External Control II (COM) »** (famille JR, même principe que la JR3000N). **Pas encore confirmé pour le JR3303N-BC.** Si une commande répond `e2` (commande inconnue), c'est probablement une différence de modèle : demander à Alexis le manuel JR3000N « External Control II (COM) » et ne rien deviner. L'annexe A (format de position 24 octets), les annexes B et C, les réponses N0/N1/N2, F1/F2, M6/M7 ne sont **pas connus** : les déplacements `M*` ne sont donc **pas implémentés**.
+
+### Liaison série
+- Réglages d'usine du COM1 : **9600 bauds, 8 bits, 1 stop, sans parité**. Réglables dans le robot : Mode Administration > [COM Setting] > [COM 1 Communication Setting] (9600/19200/38400/57600/115200).
+- Le manuel parle de câble droit avec RTS/CTS (broches 7/8) ; notre COM1 n'a que 3 fils (2, 3, 5). **Si « Pas de réponse »** : essayer d'abord d'inverser TxD/RxD (câble droit vs null-modem), puis `--rtscts`, puis une autre vitesse. Ne rien modifier sur le robot sans l'accord d'Alexis.
+- Terminateur **CR (0x0D)**. Plus de **2 s** entre deux caractères = erreur de réception côté robot.
+
+### Trame
+`$` + commande + sous-commande + données (hexa ASCII **majuscules**, largeur fixe) + `SUM` (2 car.) + `CR`
+- `SUM` = octet de poids faible de la somme des codes ASCII, de la commande jusqu'à la fin des données.
+- Hôte → robot : lettres **majuscules**. Robot → hôte : **minuscules**.
+- Les commandes d'action (R0, R2, R3, R8, R9, M*) reçoivent d'abord une **réponse temporaire** (même lettre majuscule, sans données), puis la réponse finale `r…`/`m…` quand l'action est terminée.
+- Réponse `r` : 4 car. de résultat, `0000` = OK, `FFFF` = erreur (−1).
+- Réponse `e` : sous-code 0 erreur de liaison (parité, débordement…), 1 délai dépassé, 2 commande inconnue, 4 erreur de SUM.
+- Trames de référence (testées) : `$B072`+CR (infos robot), `$B173`+CR (statut), `$R1000C56`+CR (programme 12), `$R1004C5A`+CR (programme 76), `$R385`+CR (départ).
+
+### Commandes connues (manuel JR2000N)
+| Cmd | Rôle | Données | Statut dans le code |
+|---|---|---|---|
+| B0 | Infos robot (matériel, version logiciel) | — | ✅ `info()` |
+| B1 | Statut : mode (2 car.: 0 Teaching, 2 Run, 4 Test Run, 5 Point Run, 6 Admin), sous-mode (2), **canal de départ** (2: 0 I/O-SYS, **1 COM1**, 2 utilisateur), extension (2), programme (4), code d'état (8), temps sous tension (8), temps de marche (8) | — | ✅ `statut()` |
+| code d'état B1 | 0004 apprentissage, 000A Run prêt, 0088 attente de départ, 0069 en marche, 00C8 arrêt temporaire, 05C8 arrêt sur erreur d'opération, 0908 arrêt sur erreur système, **110A arrêt d'urgence** | | |
+| K0 / K1 | Lire les E/S par type (0 sysIn, 1 genIn, 2 handIn, 3 sysOut, 4 genOut, 5 handOut, 6 mv, 7 mkv, 8 sysFlag…) ; K1 : 4 car. type + 8 car. numéro ; état 0 = ON, 1 = OFF | | ✅ lecture (largeurs exactes à confirmer) |
+| K2…K9 | Mettre à 1/0 une sortie, avec délai/impulsion | | ❌ non implémenté |
+| R0 | Servos ON | — | ✅ (armé) |
+| R1 | Changer de programme | numéro 4 car. | ✅ (armé) |
+| R2 | Retour origine travail | — | ❌ |
+| R3 | **Démarrer** le programme | — | ✅ (armé) |
+| R4 | Arrêt temporaire | — | ✅ toujours permis |
+| R8 / R9 | Démarrer un programme désigné / point unique | | ❌ |
+| M1 / M2 / M3 | PTP / ligne CP (vitesse en 0,1 mm/s) / arc CP vers XYZR (24 car.) | | ❌ format de position inconnu |
+| M4 / M5 / M6 | JOG : M5 toutes les 100 ms, le robot annule le JOG sans M5 sous 150 ms | | ❌ |
+| N0-N2, I, Q, F, S, T | Positions, infos, niveaux de rapport, erreurs, données | | ❌ à documenter |
+Conditions pour **R2/R3/R8/R9 et M\*** : robot en mode **Run (externe)**, canal de départ = **COM1**, départ non inhibé, et sorties externes [Ready for Start] / [Robot Stopping] pilotées. Si le résultat est `FFFF`, vérifier d'abord ça avec `statut`.
+
+### Code déjà écrit (étape robot)
+- `banc/janome.py` : `construire_trame`, `analyser_trame` (vérifie la SUM), classe `Janome` (`info`, `statut`, `lire_entree`, `lire_es`, `brut` en liste blanche lecture seule, `servos_on`, `changer_programme`, `demarrer`, `arret_temporaire`). **Les actions exigent `mouvements_autorises = True`** (commande « armer » dans la console) ; `arret_temporaire` est toujours permis.
+- `banc/simulation.py` : `FauxJanome` (B0, B1, K1, R0/R1/R3/R4, erreurs `e`), même principe que `FauxRelayD`.
+- `robot_console.py` : console (`info`, `statut`, `entree`, `es`, `brut`, `armer`, `servos`, `programme`, `demarrer`, `stop`), options `--port --vitesse --rtscts --sim --debug --lister`.
+- `tests/test_janome.py` : trames du manuel, SUM, simulateur, refus sans armement.
+
+### Plan prudent pour le robot réel
+1. `python robot_console.py --lister` puis `--port COMx --debug`. Taper `info` (`$B072`). **Rien d'autre tant que ça ne répond pas.**
+2. Si pas de réponse : câble (TxD/RxD), `--rtscts`, vitesse, réglages COM1 du robot, robot allumé en mode Run.
+3. `statut` : relever mode, canal de départ, état. Noter les valeurs réelles dans ce fichier (les largeurs des champs sont celles du JR2000N).
+4. `entree` / `es` en lecture sur les E/S génériques pour valider le décodage.
+5. Seulement ensuite, avec Alexis présent, robot dégagé et main sur l'arrêt d'urgence : `armer`, `programme N`, `demarrer` sur un **petit programme de test** enregistré au pendant (sans dosage, sans pointe).
+6. Mouvements pilotés par le PC (M1/M2/M3) : seulement après avoir obtenu le format de position (annexe A du manuel JR3000N). Stratégie par défaut : **le robot garde les trajectoires** (programmes sur son pendant), le PC choisit et lance les programmes ; la synchronisation fine des cordons passe par l'E/S DB37 (sortie robot → DI3 du Relay, CH4 → entrée robot).
+
+### Règles de sécurité supplémentaires (robot)
+- Aucune commande d'action sans « armer » explicite ; jamais d'action au démarrage ; jamais de boucle qui renvoie R3 automatiquement.
+- Dosage et déplacement : le doseur n'est **jamais** lancé pendant un mouvement non maîtrisé ; en cas d'erreur de liaison, de réponse `FFFF` ou de code d'état d'arrêt (05C8, 0908, 110A) : relais ouverts + `arret_temporaire`.
+- Arrêt d'urgence du robot : on ne le contourne jamais depuis le logiciel.
+- Ne **jamais inventer** une commande ou un format absents du manuel ; `e2` = on s'arrête et on demande.
+- 0 V de l'alimentation 24 V relié à la masse E/S du robot (jamais le +24 V) pour le DB37.
+
+## Étape 1 (terminée) : Relay (D) seul + une lampe
+Câblage de référence : alim 24 V → Relay `V+/V−` ; +24 V via arrêt d'urgence → `COM1` ; `NO1` → récepteur ; bouton `DI1`↔`DGND` ; USB-RS485 `A/B/GND` → Relay `A/B/GND`.
+
+### Lancer
+```bash
+pip install -r requirements.txt
+python relay_console.py --lister            # trouver le port COM de l'adaptateur RS485
+python relay_console.py --port COM5         # module réel
+python relay_console.py --sim               # sans matériel
+python robot_console.py --port COM3 --debug # robot réel (lecture seule tant qu'on n'arme pas)
+python robot_console.py --sim               # robot simulé
+python -m pytest -q                         # tests (sans matériel)
+```
+
+## Architecture du code
+```
+banc/
+  modbus_rtu.py   client Modbus RTU maison sur pyserial (CRC, FC01/02/03/05/06, erreurs en français)
+  relay_d.py      pilote du Waveshare Relay (D) : relais, entrées, flash, modes
+  janome.py       client COM1 du robot Janome (trames $…SUM CR), lecture seule + actions armées
+  simulation.py   FauxRelayD et FauxJanome : faux ports série qui décodent les vraies trames
+relay_console.py  console interactive du Relay (état, surveiller, on/off, flash, lampe, modes)
+robot_console.py  console du robot Janome (info, statut, E/S, puis actions après « armer »)
+tests/            pytest contre le simulateur
+```
+Principes :
+- **Un seul objet `ModbusRTU` par port**, partagé par tous les modules du bus (verrou interne).
+- **Tout pilote matériel a un simulateur** au niveau du port série, pour développer et tester sans matériel. Tout nouveau code doit tourner en `--sim`.
+- Pas de `minimalmodbus` : le Relay (D) utilise des valeurs FC05 non standard (0x5500, durées flash).
+- Dépendances minimales : `pyserial`, `pytest`. Demander avant d'en ajouter.
+- Python 3.10+, annotations de type, fonctions courtes, messages d'erreur qui disent quoi vérifier (câblage, adresse, vitesse).
+
+## Matériel du système complet
+| Élément | Liaison | Adresse / port |
+|---|---|---|
+| Waveshare **Modbus RTU Relay (D)** (8 relais 10 A + 8 entrées 5-36 V NPN/PNP) | RS485 | Modbus **1** |
+| Waveshare **Modbus RTU Analog Output 8CH (B)** (8 × 0-10 V, 12 bits) | RS485, même bus | Modbus **2** (à régler, sort d'usine à 1) |
+| Adaptateur USB → RS485 (FTDI) | Port COM « Modbus » | 9600 8N1 par défaut |
+| Adaptateur Waveshare USB to RS232/485 (FT232RNL), en RS232 | Port COM « robot » → COM1 du Janome | Liaison établie ; type de câble (droit / null-modem) et flux (RTS/CTS) **à confirmer en essai** |
+| Robot Janome JR3303N-BC | RS232 COM1 + E/S DB37 (I/O-SYS) | Alimentation secteur propre |
+| plug'n'dose ancien modèle + eco-PEN | Fils vers Relay et AO | Alimentation 24 V 3 A |
+| Potentiomètre + résistance série + inverseur PC/Manuel | Fil vert (consigne) | Mode démo manuel |
+
+### Affectation cible des E/S
+| E/S | Branché sur | Fonction |
+|---|---|---|
+| CH1 (NO1) | plug'n'dose **blanc** | Démarrage dosage |
+| CH2 (NO2) | plug'n'dose **marron** | Retrait anti-goutte |
+| CH4 (NO4) | Entrée robot (DB37) | « Dosage terminé » |
+| CH5-8 | libres | Lampe, colonne lumineuse… |
+| DI2 | plug'n'dose **rose** | Défaut (**clignote à 0,5 s**) |
+| DI3 | Sortie robot (DB37) | « En position, dose » |
+| AO1 (module AO) | plug'n'dose **vert** | Débit 0-10 V |
+| AGND | plug'n'dose **gris** | Référence consigne |
+Pendant l'étape 1, la lampe est sur CH1 (`LAMPE = 1` dans `relay_console.py`).
+
+## Registres Modbus — Relay (D) (wiki Waveshare, protocole V2, vérifié)
+| Adresse | Contenu | Valeurs | FC |
+|---|---|---|---|
+| 0x0000-0x0007 | Relais CH1-CH8 | 0xFF00 ON, 0x0000 OFF, 0x5500 bascule | 01, 05, 0F |
+| 0x00FF | Tous les relais | idem | 05 |
+| 0x0200-0x0207 | Flash ON CH1-CH8 | durée = valeur × 100 ms (max 0x7FFF) | 05 |
+| 0x0400-0x0407 | Flash OFF CH1-CH8 | idem | 05 |
+| 0x0000-0x0007 | Entrées DI1-DI8 | bits | 02 |
+| 0x1000-0x1007 | Mode CH1-CH8 | 0 normal, 1 liaison, 2 bascule, 3 front | 03, 06, 10 |
+| 0x2000 | UART | octet haut parité, octet bas vitesse (0x01 = 9600, 0x05 = 115200) | 03, 06 |
+| 0x4000 | Adresse Modbus | 1-255 | 03, 06 |
+| 0x8000 | Version logicielle | valeur / 100 | 03 |
+Trames de référence : `01 05 00 00 FF 00 8C 3A` (CH1 ON), `01 01 00 00 00 08 3D CC` (lecture relais), `01 02 00 00 00 08 79 CC` (lecture entrées). Les tests vérifient ces CRC.
+
+## Registres Modbus — Analog Output 8CH (B)
+Écriture d'une voie en FC06 à l'adresse 0x0000 + (voie − 1), valeur en **mV** (0-10000) : fonctionne sur le matériel réel. Adresse Modbus en 0x4000, adresse 2.
+
+## Règles de sécurité — non négociables dans le code
+1. **Au démarrage et à la sortie** (y compris exception, Ctrl+C) : tous les relais ouverts, consigne à 0 V.
+2. **Dosage (CH1) et retrait (CH2) jamais fermés en même temps** : verrouillage dans le pilote, pas seulement dans l'interface.
+3. **Dosage toujours en `flash_on`** (durée gérée par le module) : un plantage PC ne doit jamais laisser le doseur tourner.
+4. Pause minimale entre fin de dosage et retrait : 20 ms (eco-PEN XS 180), 30 ms (300/330/450), 70 ms (600/700).
+5. Retrait toujours **plus court** que le dosage (risque de marche à sec, stator détruit).
+6. **Défaut clignotant** (ancien plug'n'dose) : lire DI2 toutes les 100-200 ms ; plusieurs changements d'état en ~1,5 s = défaut → arrêt immédiat de tout.
+7. L'arrêt d'urgence matériel coupe le +24 V des COM des relais : le logiciel n'est jamais la seule sécurité.
+8. Ne jamais modifier l'adresse Modbus ou la vitesse d'un module sans demande explicite (risque de perdre la communication).
+
+## Feuille de route
+1. ✅ Client Modbus + Relay (D) + simulateur + console + tests.
+2. ✅ Relay, AO 8CH, doseur et modulation du débit validés sur le matériel.
+3. 🔶 **Robot Janome COM1** : sonde en lecture seule (`info`, `statut`), puis programmes lancés à distance (voir plan ci-dessus).
+4. Classe `Doseur` (Relay + AO) avec les règles de sécurité ; détection du défaut clignotant.
+5. Recettes (points, cordons) et séquenceur PC + robot ; synchronisation DB37.
+6. Interface (Tkinter ou web locale), journal, balance pour l'étalonnage débit/tension, caméra.
+
+## Points ouverts
+- Robot : le protocole vient du manuel JR2000N ; obtenir le manuel JR3000N « External Control II (COM) » (annexes A, B, C, formats N/M/F) et « External Control I (I/O-SYS) » (brochage DB37, NPN/PNP).
+- Réglages réels du COM1 du JR3303N-BC (vitesse, format), mode de fonctionnement, canal de départ (doit être COM1), type de câble.
+- Fonctionnement du robot sans télécommande (boucle d'arrêt d'urgence).
