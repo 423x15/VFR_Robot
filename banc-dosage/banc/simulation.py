@@ -283,6 +283,49 @@ class FauxJanome:
         return self._erreur("2")
 
 
+class FauxJanomeEthernet:
+    """Bouchon socket pour tester `JanomeEthernet` sans matériel.
+
+    Réutilise la logique métier de `FauxJanome` (même simulateur, même état interne),
+    mais encode/décode avec la trame binaire Ethernet (longueur + 0x0303 + ASCII)
+    au lieu de `$...SUM...CR`. Exposé via `_interne` pour les assertions de test.
+    """
+
+    def __init__(self):
+        from .janome import analyser_trame
+        from .janome_ethernet import construire_trame_eth
+        self._analyser_trame = analyser_trame
+        self._construire_trame_eth = construire_trame_eth
+        self._interne = FauxJanome()
+        self._tampon = bytearray()
+
+    # ---------------------------------------------------------- API socket
+    def settimeout(self, _) -> None:
+        pass
+
+    def sendall(self, data: bytes) -> None:
+        longueur = struct.unpack(">I", data[:4])[0]
+        corps = data[6:longueur]
+        texte = corps.decode("ascii")
+        trame_serie = f"${texte}{FauxJanome._sum(texte)}\r".encode("ascii")
+        reponse_serie = self._interne._traiter(trame_serie)
+        for segment in reponse_serie.split(b"\r"):
+            if not segment:
+                continue
+            rep = self._analyser_trame(segment + b"\r")
+            self._tampon.extend(
+                self._construire_trame_eth(rep.cmd, rep.sous_cmd, rep.donnees)
+            )
+
+    def recv(self, n: int) -> bytes:
+        data = bytes(self._tampon[:n])
+        del self._tampon[:n]
+        return data
+
+    def close(self) -> None:
+        self._interne.close()
+
+
 class FauxAoB:
     """Remplace `serial.Serial` pour le module Analog Output 8CH (B)."""
 

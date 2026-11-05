@@ -10,7 +10,11 @@ Langue du projet : **français** (interface, messages, commentaires, noms métie
 
 ## État d'avancement
 - ✅ **Validé sur le matériel réel** : Relay (D) (adresse 1), AO 8CH (B) (adresse 2), plug'n'dose + eco-PEN : dosage, retrait, modulation du débit 0-10 V.
-- 🔶 **Étape en cours : robot Janome JR3303N-BC via COM1** (USB-RS232 → D-sub 9 du robot, 3 fils utilisés). Premier objectif : parler au robot **en lecture seule**, puis seulement ensuite le faire bouger.
+- ✅ **Robot Janome JR3303N-BC par Ethernet** : lecture (B0/B1/N0/N1/F1/F2/I0/K0/K1) et action R0
+  (initialisation mécanique) confirmées sur le robot réel. Voir section Ethernet plus bas.
+- 🔶 **COM1 (RS232) laissé en pause** : l'adaptateur USB-RS232 n'était pas détecté par Windows
+  (aucun pilote FTDI/CH340/CP210/Prolific visible). On est passés par Ethernet à la place, qui
+  fonctionne. À reprendre seulement si besoin du COM1 spécifiquement.
 
 ## Étape en cours : robot Janome par COM1
 
@@ -37,7 +41,7 @@ Protocole tiré du manuel **« JR2000N External Control II (COM) »** (famille J
 | B0 | Infos robot (matériel, version logiciel) | — | ✅ `info()` |
 | B1 | Statut : mode (2 car.: 0 Teaching, 2 Run, 4 Test Run, 5 Point Run, 6 Admin), sous-mode (2), **canal de départ** (2: 0 I/O-SYS, **1 COM1**, 2 utilisateur), extension (2), programme (4), code d'état (8), temps sous tension (8), temps de marche (8) | — | ✅ `statut()` |
 | code d'état B1 | 0004 apprentissage, 000A Run prêt, 0088 attente de départ, 0069 en marche, 00C8 arrêt temporaire, 05C8 arrêt sur erreur d'opération, 0908 arrêt sur erreur système, **110A arrêt d'urgence** | | |
-| K0 / K1 | Lire les E/S par type (0 sysIn, 1 genIn, 2 handIn, 3 sysOut, 4 genOut, 5 handOut, 6 mv, 7 mkv, 8 sysFlag…) ; K1 : 4 car. type + 8 car. numéro ; état 0 = ON, 1 = OFF | | ✅ lecture (largeurs exactes à confirmer) |
+| K0 / K1 | Lire les E/S par type (0 sysIn, 1 genIn, 2 handIn, 3 sysOut, 4 genOut, 5 handOut, 6 mv, 7 mkv, 8 sysFlag…) ; K0 : **4 car. type** (confirmé sur matériel réel via Ethernet, 2 car. donne `e2`) ; K1 : 4 car. type + 8 car. numéro ; état 0 = ON, 1 = OFF | | ✅ lecture, largeurs confirmées |
 | K2…K9 | Mettre à 1/0 une sortie, avec délai/impulsion | | ❌ non implémenté |
 | R0 | Servos ON | — | ✅ (armé) |
 | R1 | Changer de programme | numéro 4 car. | ✅ (armé) |
@@ -53,8 +57,9 @@ Conditions pour **R2/R3/R8/R9 et M\*** : robot en mode **Run (externe)**, canal 
 ### Code déjà écrit (étape robot)
 - `banc/janome.py` : `construire_trame`, `analyser_trame` (vérifie la SUM), classe `Janome` (`info`, `statut`, `lire_entree`, `lire_es`, `brut` en liste blanche lecture seule, `servos_on`, `changer_programme`, `demarrer`, `arret_temporaire`). **Les actions exigent `mouvements_autorises = True`** (commande « armer » dans la console) ; `arret_temporaire` est toujours permis.
 - `banc/simulation.py` : `FauxJanome` (B0, B1, K1, R0/R1/R3/R4, erreurs `e`), même principe que `FauxRelayD`.
-- `robot_console.py` : console (`info`, `statut`, `entree`, `es`, `brut`, `armer`, `servos`, `programme`, `demarrer`, `stop`), options `--port --vitesse --rtscts --sim --debug --lister`.
-- `tests/test_janome.py` : trames du manuel, SUM, simulateur, refus sans armement.
+- `robot_console.py` : console (`info`, `statut`, `entree`, `es`, `brut`, `armer`, `servos`, `programme`, `demarrer`, `stop`), options `--port --vitesse --rtscts --ip --port-tcp --sim --debug --lister`. `--ip` utilise le transport Ethernet (`JanomeEthernet`) à la place du COM1.
+- `banc/janome_ethernet.py` : `construire_trame_eth`, `analyser_trame_eth`, classe `JanomeEthernet` — même interface publique que `Janome`, transport TCP (port 10031) au lieu du port série. Voir section Ethernet plus bas pour le détail du protocole.
+- `tests/test_janome.py`, `tests/test_janome_ethernet.py` : trames du manuel/matériel, SUM, simulateurs, refus sans armement.
 
 ### Plan prudent pour le robot réel
 1. `python robot_console.py --lister` puis `--port COMx --debug`. Taper `info` (`$B072`). **Rien d'autre tant que ça ne répond pas.**
@@ -70,6 +75,70 @@ Conditions pour **R2/R3/R8/R9 et M\*** : robot en mode **Run (externe)**, canal 
 - Arrêt d'urgence du robot : on ne le contourne jamais depuis le logiciel.
 - Ne **jamais inventer** une commande ou un format absents du manuel ; `e2` = on s'arrête et on demande.
 - 0 V de l'alimentation 24 V relié à la masse E/S du robot (jamais le +24 V) pour le DB37.
+
+## Robot Janome par Ethernet (LAN) — ✅ fonctionne, confirmé sur matériel réel
+Utilisé parce que l'adaptateur USB-RS232 (COM1) n'était pas détecté par Windows (aucun périphérique
+FTDI/CH340/CP210/Prolific dans le Gestionnaire de périphériques). Robot relié directement au PC par
+câble Ethernet (port LAN du robot). Protocole confirmé en envoyant `R0` pour de vrai (initialisation
+mécanique observée sur le robot réel) — pas une déduction, un essai réussi.
+
+### Configuration réseau (vérifiée)
+- IP du robot : **192.168.200.180**, masque **255.255.255.0** (lue sur le pendant).
+- PC en IP statique dans le même sous-réseau avant de parler au robot :
+  `netsh interface ip set address name="Ethernet" static 192.168.200.250 255.255.255.0`
+  (invite **administrateur** ; revenir en DHCP avec `... dhcp` après usage).
+- Réglages obligatoires sur le pendant (sinon le robot ne répond à rien, même pas au ping) :
+  1. `MODE` → **External Run Mode**
+  2. `MODE` → Administration → Administration Settings Mode → **Start Channel** → **Ethernet**
+
+### Trame Ethernet (différente du COM1, confirmée sur matériel)
+Pas de `$` / SUM / CR comme en RS232. À la place :
+`longueur (4 octets, big-endian, trame ENTIÈRE y compris ces 4 octets)` + `identifiant fixe 0x03 0x03`
++ `données ASCII (cmd + sous_cmd + données, comme en COM1)`.
+Exemple vérifié : `R0` → requête `00 00 00 08 03 03 52 30` (= longueur 8, id, "R0") ; réponse tempo
+`...03 03 52 30` (écho "R0") puis réponse finale `...03 03 72 30 30 30 30 30` (= "r0" + "0000" = OK).
+Même jeu de commandes ASCII, mêmes codes d'erreur `e0/e1/e2/e4`, même principe tempo+finale pour les
+actions que le COM1 — seul l'encadrement change. Implémenté dans `banc/janome_ethernet.py`
+(`construire_trame_eth`, `analyser_trame_eth`, classe `JanomeEthernet`, même interface publique que
+`Janome`). Simulateur : `FauxJanomeEthernet` dans `banc/simulation.py`.
+
+### Ports TCP
+- **10031** : port de contrôle externe, à utiliser (`PORT_CONTROLE` dans `banc/janome_ethernet.py`).
+- **10030** : vu ouvert au scan mais **à ne jamais utiliser** — probablement réservé au logiciel
+  officiel Janome (JR C-Points II) d'après une source non vérifiée ; `JanomeEthernet` lève une
+  exception si on essaie de s'y connecter.
+
+### Commandes confirmées fonctionnelles via Ethernet (testées en lecture, + R0 en action)
+`B0`, `B1`, `N0`, `N1`, `F1`, `F2`, `I0`, `K0` (type sur **4 car. hex**, pas 2 — corrigé aussi dans
+le pilote COM1 puisque c'est le même protocole ASCII), `K1` (4 car. type + 8 car. numéro), `R0`.
+Pas testées : R1/R2/R3/R4/M1 (actions autres que R0 — mêmes garde-fous `mouvements_autorises` que
+COM1, à tester avec Alexis présent, robot dégagé, main sur l'arrêt d'urgence).
+
+### Point ouvert : code mode B1 observé = 04 avec External Run Mode actif
+Le manuel JR2000N (déjà dans ce fichier) documente mode `04 = Test Run`, pas `External Run`. Sur le
+robot réel, juste après avoir sélectionné *External Run Mode* au pendant, le `B1` renvoyait `mode=04`.
+Soit ce modèle numérote différemment, soit *External Run Mode* correspond en interne à ce code
+« Test Run » du manuel. `MODES_B1` dans `banc/janome.py` reflète cette incertitude plutôt que
+d'affirmer un des deux sans confirmation.
+
+### Sources non fiables rencontrées pendant cette recherche (pour mémoire)
+Deux textes « trouvés en ligne » se sont révélés être des réponses d'IA généralistes (signes clairs :
+chiffres de citation collés en plein texte, puis une relance du type « voulez-vous un exemple de
+code ? ») et non des extraits de manuel — leurs affirmations sur le format de trame et les ports
+étaient fausses ou invérifiables, testées et rejetées avant d'avancer. Un troisième texte, cette
+fois issu de NotebookLM **interrogeant le vrai PDF du manuel**, s'est révélé exact une fois le détail
+de l'encodage de longueur corrigé (lui disait "longueur des données", en réalité longueur de la trame
+entière). Retenir : une réponse d'IA généraliste sur un protocole matériel n'est pas une source, un
+outil RAG sur le vrai document peut l'être mais ses détails numériques précis doivent quand même être
+vérifiés par un test réel avant d'être considérés acquis — exactement ce qui vient d'être fait ici.
+
+### Commandes listées par Ethernet mais **non implémentées, non testées**
+Vu dans un des textes (origine : NotebookLM sur le manuel, donc probablement réel, mais pas encore
+vérifié un par un) : `R1/R2/R3/R5/R7/R8/R9`, `M1-M7` (mouvements), `K2-K9`/`KA`/`KB` (piloter des
+sorties — pourrait inclure le doseur), `S*/SA-SE/S7/SH/SI` (édition de points/programmes), `J0-J4`,
+`F8` (**changer l'IP du robot** — ne jamais appeler sans certitude absolue, risque de perdre l'accès),
+`T3` (**redémarrage à distance** — idem, prudence). Ne pas implémenter sans vérifier chacune
+individuellement en lecture/effet minimal, avec Alexis présent pour les actions.
 
 ## Étape 1 (terminée) : Relay (D) seul + une lampe
 Câblage de référence : alim 24 V → Relay `V+/V−` ; +24 V via arrêt d'urgence → `COM1` ; `NO1` → récepteur ; bouton `DI1`↔`DGND` ; USB-RS485 `A/B/GND` → Relay `A/B/GND`.
@@ -90,10 +159,14 @@ python -m pytest -q                         # tests (sans matériel)
 banc/
   modbus_rtu.py   client Modbus RTU maison sur pyserial (CRC, FC01/02/03/05/06, erreurs en français)
   relay_d.py      pilote du Waveshare Relay (D) : relais, entrées, flash, modes
-  janome.py       client COM1 du robot Janome (trames $…SUM CR), lecture seule + actions armées
-  simulation.py   FauxRelayD et FauxJanome : faux ports série qui décodent les vraies trames
+  janome.py          client COM1 du robot Janome (trames $…SUM CR), lecture seule + actions armées
+  janome_ethernet.py client Ethernet du robot Janome (trame longueur+0x0303+ASCII, port 10031),
+                     même interface publique que janome.py, actions armées pareil
+  simulation.py      FauxRelayD, FauxJanome, FauxJanomeEthernet, FauxAoB : faux ports/sockets qui
+                     décodent les vraies trames
 relay_console.py  console interactive du Relay (état, surveiller, on/off, flash, lampe, modes)
-robot_console.py  console du robot Janome (info, statut, E/S, puis actions après « armer »)
+robot_console.py  console du robot Janome (info, statut, E/S, puis actions après « armer »),
+                  `--port` (COM1) ou `--ip` (Ethernet)
 tests/            pytest contre le simulateur
 ```
 Principes :
@@ -157,12 +230,13 @@ Trames de référence : `01 05 00 00 FF 00 8C 3A` (CH1 ON), `01 01 00 00 00 08 3
 ## Feuille de route
 1. ✅ Client Modbus + Relay (D) + simulateur + console + tests.
 2. ✅ Relay, AO 8CH, doseur et modulation du débit validés sur le matériel.
-3. 🔶 **Robot Janome COM1** : sonde en lecture seule (`info`, `statut`), puis programmes lancés à distance (voir plan ci-dessus).
+3. ✅ **Robot Janome par Ethernet** : lecture confirmée, R0 confirmé. 🔶 reste à tester R1/R2/R3/R4/M1
+   avec Alexis présent, puis lancer des programmes à distance.
 4. Classe `Doseur` (Relay + AO) avec les règles de sécurité ; détection du défaut clignotant.
 5. Recettes (points, cordons) et séquenceur PC + robot ; synchronisation DB37.
 6. Interface (Tkinter ou web locale), journal, balance pour l'étalonnage débit/tension, caméra.
 
 ## Points ouverts
-- Robot : le protocole vient du manuel JR2000N ; obtenir le manuel JR3000N « External Control II (COM) » (annexes A, B, C, formats N/M/F) et « External Control I (I/O-SYS) » (brochage DB37, NPN/PNP).
-- Réglages réels du COM1 du JR3303N-BC (vitesse, format), mode de fonctionnement, canal de départ (doit être COM1), type de câble.
+- Robot (COM1, en pause) : le protocole vient du manuel JR2000N ; obtenir le manuel JR3000N « External Control II (COM) » (annexes A, B, C, formats N/M/F) et « External Control I (I/O-SYS) » (brochage DB37, NPN/PNP) si on reprend cette voie. Adaptateur USB-RS232 pas détecté par Windows pour l'instant.
+- Robot (Ethernet) : rôle exact du code mode `04` observé en B1 (voir section Ethernet) ; vérifier R1/R2/R3/R4/M1 avec Alexis présent ; confirmer ou non les commandes K2-K9/M2-M7/S*/F8/T3 listées par une source tierce mais jamais testées — ne pas les utiliser sans vérification individuelle.
 - Fonctionnement du robot sans télécommande (boucle d'arrêt d'urgence).

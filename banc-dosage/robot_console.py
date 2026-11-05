@@ -2,6 +2,7 @@
 
     python robot_console.py --lister
     python robot_console.py --port COM3 --debug
+    python robot_console.py --ip 192.168.200.180 --debug   (robot sur Ethernet, port 10031)
     python robot_console.py --sim
 
 Toutes les commandes de lecture sont toujours disponibles.
@@ -14,6 +15,7 @@ import argparse
 import sys
 
 from banc.janome import Janome, JanomeError
+from banc.janome_ethernet import JanomeEthernet, PORT_CONTROLE
 
 AIDE = """
 Lecture (toujours disponible) :
@@ -167,13 +169,21 @@ def executer(robot: Janome, mots: list[str]) -> bool:
 
 
 def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
     p = argparse.ArgumentParser(description="Console robot Janome JR3303N-BC")
     p.add_argument("--port", help="port série RS232, ex. COM3 ou /dev/ttyUSB1")
     p.add_argument("--vitesse", type=int, default=9600)
     p.add_argument("--rtscts", action="store_true",
                    help="activer contrôle de flux RTS/CTS (essayer si pas de réponse)")
+    p.add_argument("--ip", help="IP du robot sur Ethernet (Start Channel doit être réglé "
+                                "sur Ethernet, mode External Run)")
+    p.add_argument("--port-tcp", type=int, default=PORT_CONTROLE,
+                   help=f"port TCP de contrôle (défaut {PORT_CONTROLE} ; jamais 10030, "
+                        "réservé au logiciel officiel Janome)")
     p.add_argument("--sim", action="store_true", help="simulation sans matériel")
-    p.add_argument("--debug", action="store_true", help="affiche les trames RS232")
+    p.add_argument("--debug", action="store_true", help="affiche les trames")
     p.add_argument("--lister", action="store_true", help="liste les ports série disponibles")
     a = p.parse_args()
 
@@ -183,13 +193,16 @@ def main() -> int:
             print(f"  {port.device:<12} {port.description}")
         return 0
 
-    if not a.sim and not a.port:
-        p.error("indiquez --port, ou --sim pour la simulation")
+    if not a.sim and not a.port and not a.ip:
+        p.error("indiquez --port (COM1), --ip (Ethernet), ou --sim pour la simulation")
 
     if a.sim:
         from banc.simulation import FauxJanome
         robot = Janome(ser=FauxJanome(), verbose=a.debug)
         print("Mode SIMULATION.")
+    elif a.ip:
+        robot = JanomeEthernet(ip=a.ip, port=a.port_tcp, verbose=a.debug)
+        print(f"Connecté en Ethernet à {a.ip}:{a.port_tcp}.")
     else:
         robot = Janome(port=a.port, vitesse=a.vitesse,
                        rtscts=a.rtscts, verbose=a.debug)

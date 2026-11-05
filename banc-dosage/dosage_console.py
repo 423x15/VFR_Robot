@@ -211,6 +211,9 @@ def executer(relay: RelayD, ao: AoB, faux, mots: list[str]) -> bool:
 
 
 def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
     p = argparse.ArgumentParser(description="Console de dosage plug'n'dose")
     p.add_argument("--port", help="port série RS485, ex. /dev/ttyUSB0")
     p.add_argument("--adresse-relay", type=int, default=1)

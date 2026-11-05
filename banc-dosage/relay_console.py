@@ -128,6 +128,9 @@ def lister_ports() -> None:
 
 
 def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
     p = argparse.ArgumentParser(description="Console de test du Waveshare Relay (D)")
     p.add_argument("--port", help="port série RS485, ex. COM5 ou /dev/ttyUSB0")
     p.add_argument("--adresse", type=int, default=1, help="adresse Modbus (défaut 1)")

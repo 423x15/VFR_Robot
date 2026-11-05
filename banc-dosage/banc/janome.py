@@ -22,7 +22,17 @@ except ImportError:  # pragma: no cover
 
 
 # ------------------------------------------------------------------ codes B1
-MODES_B1 = {"00": "Teaching", "01": "Switch Run", "02": "External Run"}
+# Valeurs du manuel JR2000N (CLAUDE.md) : 0 Teaching, 2 Run, 4 Test Run, 5 Point Run, 6 Admin.
+# Sur le JR3303N-BC réel, code observé = 04 alors que « External Run Mode » venait d'être
+# sélectionné au pendant : soit ce modèle numérote différemment, soit External Run Mode
+# correspond en interne à ce code Test Run. Pas encore élucidé, voir CLAUDE.md.
+MODES_B1 = {
+    "00": "Teaching",
+    "02": "Run",
+    "04": "Test Run (manuel) — observé avec External Run Mode actif, à vérifier",
+    "05": "Point Run",
+    "06": "Admin",
+}
 ETATS_B1 = {
     "00020000": "attente init mécanique",
     "00030000": "init mécanique en cours",
@@ -220,7 +230,7 @@ class Janome:
 
     def lire_es(self, type_es: int) -> str:
         """K0 : lit toutes les E/S d'un type donné (hex brut)."""
-        rep = self._requete("K", "0", f"{type_es:02X}")
+        rep = self._requete("K", "0", f"{type_es:04X}")
         return rep.donnees
 
     def lire_erreur_systeme(self) -> str:
