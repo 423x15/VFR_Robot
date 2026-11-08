@@ -1,0 +1,210 @@
+/**
+ * CanvasVFR — canvas zoomable/pannable + dessin main levée + feedback SSE.
+ * Espace de travail : 400×400 mm, coordonnées en mm dans [0, 400].
+ */
+export class CanvasVFR {
+  constructor(canvasEl, largeur_mm = 400, hauteur_mm = 400) {
+    this._el = canvasEl;
+    this._ctx = canvasEl.getContext('2d');
+    this._W = largeur_mm;
+    this._H = hauteur_mm;
+
+    this._scale = 1;
+    this._tx = 0;
+    this._ty = 0;
+
+    this._points = [];
+    this._progressIndex = -1;
+    this._drawing = false;
+
+    this._ptrs = {};
+    this._pinchDist = null;
+
+    window.addEventListener('resize', () => this._resize());
+    this._resize();
+
+    this._el.addEventListener('pointerdown',   e => this._onDown(e));
+    this._el.addEventListener('pointermove',   e => this._onMove(e));
+    this._el.addEventListener('pointerup',     e => this._onUp(e));
+    this._el.addEventListener('pointercancel', e => this._onUp(e));
+    this._el.addEventListener('wheel',         e => this._onWheel(e), { passive: false });
+  }
+
+  startDraw() { this._drawing = true; this._points = []; this._progressIndex = -1; this._render(); }
+  stopDraw()  { this._drawing = false; }
+
+  getPoints() { return this._points.slice(); }
+
+  setPoints(pts) {
+    this._points = pts.slice();
+    this._progressIndex = -1;
+    this._render();
+  }
+
+  clear() {
+    this._points = [];
+    this._progressIndex = -1;
+    this._render();
+  }
+
+  markProgress(index) {
+    this._progressIndex = index;
+    this._render();
+  }
+
+  pxToMm(x_px, y_px) {
+    return {
+      x_mm: Math.max(0, Math.min(this._W, (x_px - this._tx) / this._scale)),
+      y_mm: Math.max(0, Math.min(this._H, (y_px - this._ty) / this._scale)),
+    };
+  }
+
+  _resize() {
+    const parent = this._el.parentElement;
+    const w = parent ? parent.clientWidth  : window.innerWidth;
+    const h = parent ? parent.clientHeight : window.innerHeight;
+    this._el.width  = w;
+    this._el.height = h;
+    const fit = Math.min(w, h) / Math.max(this._W, this._H);
+    this._scale = fit;
+    this._tx = (w - this._W * fit) / 2;
+    this._ty = (h - this._H * fit) / 2;
+    this._render();
+  }
+
+  _pointerPos(e) {
+    const rect = this._el.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  _pinchDistance() {
+    const pts = Object.values(this._ptrs);
+    if (pts.length < 2) return null;
+    const [a, b] = pts;
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  }
+
+  _onDown(e) {
+    e.preventDefault();
+    this._el.setPointerCapture(e.pointerId);
+    const pos = this._pointerPos(e);
+    this._ptrs[e.pointerId] = pos;
+
+    if (Object.keys(this._ptrs).length >= 2) {
+      this._pinchDist = this._pinchDistance();
+      return;
+    }
+
+    if (e.isPrimary && this._drawing) {
+      const { x_mm, y_mm } = this.pxToMm(pos.x, pos.y);
+      this._points.push([x_mm, y_mm]);
+      this._render();
+    }
+  }
+
+  _onMove(e) {
+    e.preventDefault();
+    const pos = this._pointerPos(e);
+    const prevPos = this._ptrs[e.pointerId];
+    this._ptrs[e.pointerId] = pos;
+
+    if (Object.keys(this._ptrs).length >= 2) {
+      const newDist = this._pinchDistance();
+      if (this._pinchDist && newDist) {
+        const ratio = newDist / this._pinchDist;
+        const pts = Object.values(this._ptrs);
+        const cx = (pts[0].x + pts[1].x) / 2;
+        const cy = (pts[0].y + pts[1].y) / 2;
+        this._applyZoom(ratio, cx, cy);
+        this._pinchDist = newDist;
+      }
+      return;
+    }
+
+    if (e.isPrimary && !this._drawing && e.buttons > 0 && prevPos) {
+      this._tx += pos.x - prevPos.x;
+      this._ty += pos.y - prevPos.y;
+      this._render();
+      return;
+    }
+
+    if (e.isPrimary && this._drawing && e.buttons > 0) {
+      const { x_mm, y_mm } = this.pxToMm(pos.x, pos.y);
+      const last = this._points[this._points.length - 1];
+      if (!last || Math.hypot(x_mm - last[0], y_mm - last[1]) > 0.5) {
+        this._points.push([x_mm, y_mm]);
+        this._render();
+      }
+    }
+  }
+
+  _onUp(e) {
+    delete this._ptrs[e.pointerId];
+    this._pinchDist = Object.keys(this._ptrs).length >= 2 ? this._pinchDistance() : null;
+  }
+
+  _onWheel(e) {
+    e.preventDefault();
+    const rect = this._el.getBoundingClientRect();
+    const cx = e.clientX - rect.left;
+    const cy = e.clientY - rect.top;
+    this._applyZoom(e.deltaY < 0 ? 1.1 : 0.9, cx, cy);
+  }
+
+  _applyZoom(ratio, cx, cy) {
+    const newScale = Math.max(0.5, Math.min(10, this._scale * ratio));
+    const actual = newScale / this._scale;
+    this._tx = cx - actual * (cx - this._tx);
+    this._ty = cy - actual * (cy - this._ty);
+    this._scale = newScale;
+    this._render();
+  }
+
+  _render() {
+    const ctx = this._ctx;
+    const W = this._el.width;
+    const H = this._el.height;
+
+    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    ctx.setTransform(this._scale, 0, 0, this._scale, this._tx, this._ty);
+
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, this._W, this._H);
+
+    ctx.strokeStyle = 'rgba(0,0,0,0.08)';
+    ctx.lineWidth = 0.5 / this._scale;
+    for (let x = 0; x <= this._W; x += 50) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, this._H); ctx.stroke();
+    }
+    for (let y = 0; y <= this._H; y += 50) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(this._W, y); ctx.stroke();
+    }
+
+    if (this._points.length > 1) {
+      ctx.lineWidth = 2 / this._scale;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+
+      for (let i = 1; i < this._points.length; i++) {
+        const [x1, y1] = this._points[i - 1];
+        const [x2, y2] = this._points[i];
+        ctx.strokeStyle = (i - 1) <= this._progressIndex ? '#2ecc71' : '#e94560';
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      }
+
+      if (this._progressIndex >= 0 && this._progressIndex < this._points.length) {
+        const [px, py] = this._points[this._progressIndex];
+        ctx.fillStyle = '#2ecc71';
+        ctx.beginPath();
+        ctx.arc(px, py, 3 / this._scale, 0, 2 * Math.PI);
+        ctx.fill();
+      }
+    }
+
+    ctx.restore();
+  }
+}
