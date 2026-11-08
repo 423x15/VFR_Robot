@@ -1,85 +1,71 @@
-// Dessin de chemin sur canvas + envoi à l'API
+import { CanvasVFR } from './canvas.js';
 
-const canvas = document.getElementById('canvas');
-const ctx = canvas.getContext('2d');
+const canvasEl = document.getElementById('canvas');
+const wrap = document.getElementById('canvas-wrap');
+canvasEl.width  = wrap.clientWidth;
+canvasEl.height = wrap.clientHeight;
+
+const canvas = new CanvasVFR(canvasEl, 400, 400);
+canvas.startDraw();
+
 const status = document.getElementById('status');
-
-let points = [];
-let dessin = false;
-
-function redessiner() {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  if (points.length === 0) return;
-
-  ctx.beginPath();
-  ctx.moveTo(points[0].x, points[0].y);
-  for (let i = 1; i < points.length; i++) {
-    ctx.lineTo(points[i].x, points[i].y);
-  }
-  ctx.strokeStyle = '#e74c3c';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  points.forEach((p, i) => {
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, i === 0 ? 5 : 3, 0, Math.PI * 2);
-    ctx.fillStyle = i === 0 ? '#2ecc71' : '#3498db';
-    ctx.fill();
-  });
-}
-
-canvas.addEventListener('mousedown', (e) => {
-  dessin = true;
-  const r = canvas.getBoundingClientRect();
-  points.push({ x: e.clientX - r.left, y: e.clientY - r.top });
-  redessiner();
-});
-
-canvas.addEventListener('mousemove', (e) => {
-  if (!dessin) return;
-  const r = canvas.getBoundingClientRect();
-  points.push({ x: e.clientX - r.left, y: e.clientY - r.top });
-  redessiner();
-});
-
-canvas.addEventListener('mouseup', () => { dessin = false; });
-canvas.addEventListener('mouseleave', () => { dessin = false; });
+const btnLancer = document.getElementById('btn-lancer');
+let es = null;
 
 document.getElementById('btn-effacer').addEventListener('click', () => {
-  points = [];
-  redessiner();
-  status.textContent = 'Canvas effacé.';
+  canvas.clear();
+  canvas.startDraw();
+  status.textContent = 'Dessinez un cordon.';
 });
 
-document.getElementById('btn-envoyer').addEventListener('click', async () => {
-  if (points.length < 2) {
-    status.textContent = 'Dessinez un chemin d\'abord.';
+btnLancer.addEventListener('click', async () => {
+  const points = canvas.getPoints();
+  if (points.length < 2) { status.textContent = 'Tracé trop court.'; return; }
+
+  canvas.stopDraw();
+  btnLancer.disabled = true;
+  status.textContent = 'Exécution en cours…';
+
+  const res = await fetch('/api/trajectoire', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ points }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    status.textContent = 'Erreur : ' + (err.detail || res.status);
+    btnLancer.disabled = false;
+    canvas.startDraw();
     return;
   }
-  status.textContent = 'Envoi en cours…';
-  try {
-    const res = await fetch('/robot/chemin', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ points }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      status.textContent = `Erreur ${res.status} : ${data.detail}`;
-    } else {
-      status.textContent = 'Chemin envoyé.';
+
+  es = new EventSource('/api/events');
+  es.onmessage = (e) => {
+    const data = JSON.parse(e.data);
+    if (data.type === 'point') {
+      canvas.markProgress(data.index);
+      status.textContent = `Point ${data.index + 1}`;
+    } else if (data.type === 'fin') {
+      status.textContent = 'Cordon terminé ✓';
+      es.close(); es = null;
+      btnLancer.disabled = false;
+    } else if (data.type === 'erreur') {
+      status.textContent = 'Erreur : ' + data.msg;
+      es.close(); es = null;
+      btnLancer.disabled = false;
     }
-  } catch (e) {
-    status.textContent = `Erreur réseau : ${e.message}`;
-  }
+  };
+  es.onerror = () => {
+    status.textContent = 'Connexion SSE perdue.';
+    es.close(); es = null;
+    btnLancer.disabled = false;
+  };
 });
 
 document.getElementById('btn-arret').addEventListener('click', async () => {
-  status.textContent = 'Arrêt d\'urgence…';
-  try {
-    await fetch('/doseur/arret', { method: 'POST' });
-    status.textContent = 'Arrêt d\'urgence envoyé.';
-  } catch (e) {
-    status.textContent = `Erreur réseau : ${e.message}`;
-  }
+  await fetch('/api/stop', { method: 'POST' });
+  if (es) { es.close(); es = null; }
+  btnLancer.disabled = false;
+  canvas.stopDraw();
+  status.textContent = "Arrêt d'urgence.";
 });

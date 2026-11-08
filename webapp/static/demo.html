@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>Démo — VFR Robot</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    body { overflow: hidden; }
+    #canvas-wrap {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      bottom: 60px;
+    }
+    #canvas-wrap canvas { width: 100%; height: 100%; display: block; }
+    .bottom-bar {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 16px;
+      background: var(--bg);
+      border-top: 1px solid var(--accent);
+    }
+    #setup-link {
+      position: fixed;
+      top: 12px; right: 16px;
+      font-size: 1.3rem;
+      color: var(--muted);
+      z-index: 10;
+    }
+    #status { flex: 1; font-size: 0.85rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <a id="setup-link" href="/setup.html" title="Setup">⚙</a>
+
+  <div id="canvas-wrap">
+    <canvas id="canvas"></canvas>
+  </div>
+
+  <div class="bottom-bar">
+    <button class="btn" id="btn-effacer">Effacer</button>
+    <button class="btn btn-large" id="btn-lancer">▶ Lancer</button>
+    <span id="status">Dessinez un cordon.</span>
+    <button class="btn btn-danger" id="btn-arret">⬛ ARRÊT</button>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
