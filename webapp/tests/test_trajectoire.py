@@ -1,4 +1,4 @@
-"""Tests du service trajectoire : Douglas-Peucker + générateurs de formes."""
+"""Tests du service trajectoire : Douglas-Peucker + générateurs de formes + API."""
 import math
 import sys
 from pathlib import Path
@@ -79,3 +79,37 @@ def test_clamp_points_ne_modifie_pas_dans_limites():
     from services.trajectoire import clamp_points
     pts = [(100.0, 100.0), (300.0, 300.0)]
     assert clamp_points(pts, 0, 400, 0, 400) == pts
+
+
+# ------------------------------------------------------------------ API trajectoire
+
+def _make_client():
+    import main
+    import api.trajectoire as mod
+    mod._en_cours = False
+    mod._robot = None
+    mod._doseur = None
+    from fastapi.testclient import TestClient
+    return TestClient(main.app), mod
+
+
+def test_statut_en_cours_false_par_defaut():
+    client, _ = _make_client()
+    r = client.get("/api/statut")
+    assert r.status_code == 200
+    assert r.json()["en_cours"] is False
+
+
+def test_post_trajectoire_409_si_en_cours():
+    client, mod = _make_client()
+    mod._en_cours = True
+    r = client.post("/api/trajectoire", json={"points": [[0, 0], [10, 0]]})
+    assert r.status_code == 409
+    mod._en_cours = False
+
+
+def test_post_stop_retourne_ok():
+    client, _ = _make_client()
+    r = client.post("/api/stop")
+    assert r.status_code == 200
+    assert r.json()["ok"] is True

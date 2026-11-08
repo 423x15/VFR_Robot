@@ -1,0 +1,143 @@
+"""Routes FastAPI : exécution cordon + SSE.
+
+POST /api/trajectoire  — lance l'exécution en background
+POST /api/stop         — arrêt d'urgence
+GET  /api/events       — flux SSE du cordon en cours
+GET  /api/statut       — état courant (en_cours, robot)
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import sys
+import threading
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, BackgroundTasks, HTTPException
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
+
+sys.path.insert(0, str(Path(__file__).parent.parent.parent / "banc-dosage"))
+
+router = APIRouter()
+
+# ------------------------------------------------------------------ état global
+
+_en_cours: bool = False
+_stop_event: threading.Event = threading.Event()
+_loop: asyncio.AbstractEventLoop | None = None
+_queue: asyncio.Queue = asyncio.Queue()
+
+_robot = None
+_doseur = None
+
+
+def init_services(robot, doseur) -> None:
+    """Injecte les services robot et doseur (appelé depuis main.py au démarrage)."""
+    global _robot, _doseur
+    _robot = robot
+    _doseur = doseur
+
+
+# ------------------------------------------------------------------ modèles
+
+class TrajectoireBody(BaseModel):
+    points: list[list[float]]
+
+
+# ------------------------------------------------------------------ routes
+
+@router.post("/trajectoire")
+def lancer_trajectoire(body: TrajectoireBody, background_tasks: BackgroundTasks):
+    global _en_cours, _stop_event, _queue, _loop
+    if _en_cours:
+        raise HTTPException(409, "Un cordon est déjà en cours. Envoyez POST /api/stop d'abord.")
+    _stop_event = threading.Event()
+    _queue = asyncio.Queue()
+    try:
+        _loop = asyncio.get_event_loop()
+    except RuntimeError:
+        _loop = asyncio.new_event_loop()
+    _en_cours = True
+    pts = [(float(p[0]), float(p[1])) for p in body.points]
+    background_tasks.add_task(_lancer_en_fond, pts)
+    return {"ok": True}
+
+
+def _put_event(evt: dict) -> None:
+    if _loop is not None:
+        try:
+            asyncio.run_coroutine_threadsafe(_queue.put(evt), _loop)
+        except Exception:
+            pass
+
+
+def _lancer_en_fond(points: list[tuple[float, float]]) -> None:
+    global _en_cours
+    from services.config import read_config
+    from services.trajectoire import executer_cordon
+
+    cfg = read_config()
+
+    def on_point(i, x, y):
+        _put_event({"type": "point", "index": i, "x": x, "y": y})
+
+    def on_fin():
+        global _en_cours
+        _en_cours = False
+        _put_event({"type": "fin"})
+
+    def on_erreur(msg: str):
+        global _en_cours
+        _en_cours = False
+        _put_event({"type": "erreur", "msg": msg})
+
+    if _robot is None or _doseur is None:
+        on_erreur("services non initialisés (robot/doseur) — démarrer avec --sim ou --ip")
+        return
+
+    executer_cordon(points, _robot, _doseur, cfg, on_point, on_fin, on_erreur, _stop_event)
+
+
+@router.post("/stop")
+def stop():
+    global _en_cours
+    _stop_event.set()
+    _en_cours = False
+    if _robot is not None:
+        _robot.arret_urgence()
+    if _doseur is not None:
+        try:
+            _doseur.arret_urgence()
+        except Exception:
+            pass
+    _put_event({"type": "erreur", "msg": "arrêt d'urgence"})
+    return {"ok": True}
+
+
+@router.get("/events")
+async def events():
+    async def generator():
+        while True:
+            evt: dict = await _queue.get()
+            yield f"data: {json.dumps(evt)}\n\n"
+            if evt.get("type") in ("fin", "erreur"):
+                break
+
+    return StreamingResponse(
+        generator(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@router.get("/statut")
+def statut() -> dict[str, Any]:
+    robot_statut = None
+    if _robot is not None:
+        try:
+            robot_statut = _robot.statut()
+        except Exception:
+            pass
+    return {"en_cours": _en_cours, "robot": robot_statut}
