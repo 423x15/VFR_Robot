@@ -80,12 +80,156 @@ function genDebitSinus(moy, amp, freq, n) {
   return Array.from({ length: n }, (_, i) => moy + amp * Math.sin(2 * Math.PI * freq * i));
 }
 
+function genDebitPerso(noeuds, n) {
+  if (n <= 1) return [noeuds[0] ?? 0];
+  const pos = [0, 0.25, 0.5, 0.75, 1.0];
+  return Array.from({ length: n }, (_, i) => {
+    const t = i / (n - 1);
+    for (let j = 0; j < pos.length - 1; j++) {
+      if (t <= pos[j + 1]) {
+        const frac = (t - pos[j]) / (pos[j + 1] - pos[j]);
+        return noeuds[j] + frac * (noeuds[j + 1] - noeuds[j]);
+      }
+    }
+    return noeuds[noeuds.length - 1];
+  });
+}
+
+// ------------------------------------------------------------------ éditeur de débit (5 nœuds)
+
+class EditeurDebit {
+  constructor(canvasEl, inputIds) {
+    this._el = canvasEl;
+    this._ctx = canvasEl.getContext('2d');
+    this._W = canvasEl.width;
+    this._H = canvasEl.height;
+    this._inputs = inputIds.map(id => document.getElementById(id));
+    this._values = this._inputs.map(inp => parseFloat(inp.value) || 5.0);
+    this._drag = null;
+
+    this._el.addEventListener('pointerdown',   e => this._onDown(e));
+    this._el.addEventListener('pointermove',   e => this._onMove(e));
+    this._el.addEventListener('pointerup',     e => this._onUp(e));
+    this._el.addEventListener('pointercancel', e => this._onUp(e));
+
+    this._inputs.forEach((inp, i) => {
+      inp.addEventListener('input', () => {
+        const v = parseFloat(inp.value);
+        if (!isNaN(v)) {
+          this._values[i] = Math.max(0, Math.min(10, v));
+          this._render();
+        }
+      });
+    });
+
+    this._render();
+  }
+
+  getValues() { return [...this._values]; }
+
+  _nodeX(i) { return 2 + i * (this._W - 4) / 4; }
+
+  _valToY(v) { return this._H - 4 - (v / 10) * (this._H - 8); }
+
+  _yToVal(y) { return Math.max(0, Math.min(10, (1 - (y - 4) / (this._H - 8)) * 10)); }
+
+  _nearestNode(x, y) {
+    let best = null, bestD = Infinity;
+    for (let i = 0; i < 5; i++) {
+      const d = Math.hypot(x - this._nodeX(i), y - this._valToY(this._values[i]));
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    return bestD < 24 ? best : null;
+  }
+
+  _pointerPos(e) {
+    const r = this._el.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  _onDown(e) {
+    e.preventDefault();
+    this._el.setPointerCapture(e.pointerId);
+    const { x, y } = this._pointerPos(e);
+    this._drag = this._nearestNode(x, y);
+    if (this._drag !== null) this._applyDrag(y);
+  }
+
+  _onMove(e) {
+    if (this._drag === null) return;
+    e.preventDefault();
+    this._applyDrag(this._pointerPos(e).y);
+  }
+
+  _onUp() { this._drag = null; this._render(); }
+
+  _applyDrag(y) {
+    const v = Math.round(this._yToVal(y) * 10) / 10;
+    this._values[this._drag] = v;
+    this._inputs[this._drag].value = v.toFixed(1);
+    this._render();
+  }
+
+  _render() {
+    const ctx = this._ctx;
+    const { _W: W, _H: H } = this;
+    ctx.clearRect(0, 0, W, H);
+
+    // grille 0 / 2.5 / 5 / 7.5 / 10 V
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    ctx.lineWidth = 0.5;
+    [0, 2.5, 5, 7.5, 10].forEach(v => {
+      const y = this._valToY(v);
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    });
+
+    // étiquette 10V / 0V
+    ctx.fillStyle = 'rgba(255,255,255,0.3)';
+    ctx.font = '8px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('10V', 2, this._valToY(10) + 9);
+    ctx.fillText(' 0V', 2, this._valToY(0) - 2);
+
+    // ligne entre nœuds
+    ctx.strokeStyle = '#2ecc71';
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const x = this._nodeX(i), y = this._valToY(this._values[i]);
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // nœuds
+    for (let i = 0; i < 5; i++) {
+      const x = this._nodeX(i), y = this._valToY(this._values[i]);
+      const actif = this._drag === i;
+      ctx.fillStyle = actif ? '#fff' : '#2ecc71';
+      ctx.beginPath();
+      ctx.arc(x, y, actif ? 7 : 5, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+
+    // valeur sur le nœud actif
+    if (this._drag !== null) {
+      const x = this._nodeX(this._drag);
+      const y = this._valToY(this._values[this._drag]);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 10px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(this._values[this._drag].toFixed(1) + ' V', x, Math.max(12, y - 10));
+    }
+  }
+}
+
 function lireTensions(n) {
   const v = id => parseFloat(document.getElementById(id).value);
   const profil = document.getElementById('debit-profil').value;
   if (profil === 'constant') return genDebitConstant(v('d_cst'), n);
   if (profil === 'rampe')    return genDebitRampe(v('d_debut'), v('d_fin'), n);
   if (profil === 'sinus')    return genDebitSinus(v('d_moy'), v('d_amp'), v('d_freq'), n);
+  if (profil === 'perso')    return genDebitPerso(_editeurDebit.getValues(), n);
   return null;
 }
 
@@ -128,12 +272,16 @@ canvasEl.height = wrap.clientHeight;
 
 const canvas = new CanvasVFR(canvasEl, 400, 400);
 
+const _editeurDebit = new EditeurDebit(
+  document.getElementById('debit-draw'),
+  ['n0', 'n1', 'n2', 'n3', 'n4'],
+);
+
 // ------------------------------------------------------------------ UI
 
 const status = document.getElementById('status');
 const btnLancer = document.getElementById('btn-lancer');
 let currentPoints = [];
-let currentTensions = null;
 let es = null;
 
 document.getElementById('forme').addEventListener('change', (e) => {
@@ -146,17 +294,19 @@ document.getElementById('debit-profil').addEventListener('change', (e) => {
   document.querySelectorAll('.params-block[data-debit]').forEach(b => b.classList.remove('active'));
   const bloc = document.querySelector(`.params-block[data-debit="${e.target.value}"]`);
   if (bloc) bloc.classList.add('active');
-  if (currentPoints.length > 0) {
-    currentTensions = lireTensions(currentPoints.length);
-    afficherDebitChart(currentTensions);
+  const perso = e.target.value === 'perso';
+  if (perso) {
+    afficherDebitChart(null);
+  } else if (currentPoints.length > 0) {
+    afficherDebitChart(lireTensions(currentPoints.length));
   }
 });
 
 document.getElementById('btn-preview').addEventListener('click', () => {
   currentPoints = lireParams();
-  currentTensions = lireTensions(currentPoints.length);
   canvas.setPoints(currentPoints);
-  afficherDebitChart(currentTensions);
+  const profil = document.getElementById('debit-profil').value;
+  if (profil !== 'perso') afficherDebitChart(lireTensions(currentPoints.length));
   status.textContent = `${currentPoints.length} points.`;
 });
 
@@ -166,8 +316,9 @@ btnLancer.addEventListener('click', async () => {
   btnLancer.disabled = true;
   status.textContent = 'Exécution en cours…';
 
+  const tensions = lireTensions(currentPoints.length);
   const body = { points: currentPoints };
-  if (currentTensions) body.tensions = currentTensions;
+  if (tensions) body.tensions = tensions;
   const res = await fetch('/api/trajectoire', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

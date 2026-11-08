@@ -128,6 +128,7 @@
         <option value="constant">Constant</option>
         <option value="rampe">Rampe</option>
         <option value="sinus">Sinusoïde</option>
+        <option value="perso">Personnalisé ✏</option>
       </select>
 
       <div class="params-block" data-debit="constant">
@@ -149,6 +150,39 @@
         <input class="input" id="d_amp" type="number" value="2.0" step="0.1" min="0" max="5">
         <label class="label" for="d_freq">Fréq. (cycles/point)</label>
         <input class="input" id="d_freq" type="number" value="0.05" step="0.005" min="0" max="1">
+      </div>
+
+      <!-- Personnalisé : canvas éditeur + 5 nœuds -->
+      <div class="params-block" data-debit="perso">
+        <canvas id="debit-draw" width="248" height="80"
+          style="background:var(--accent); border-radius:4px; touch-action:none; cursor:crosshair; display:block"></canvas>
+        <div style="display:flex; gap:3px; margin-top:4px">
+          <div style="flex:1; text-align:center">
+            <div style="font-size:9px; color:var(--muted)">0%</div>
+            <input class="input" id="n0" type="number" value="5.0" step="0.1" min="0" max="10"
+              style="padding:2px 3px; font-size:11px; text-align:center">
+          </div>
+          <div style="flex:1; text-align:center">
+            <div style="font-size:9px; color:var(--muted)">25%</div>
+            <input class="input" id="n1" type="number" value="5.0" step="0.1" min="0" max="10"
+              style="padding:2px 3px; font-size:11px; text-align:center">
+          </div>
+          <div style="flex:1; text-align:center">
+            <div style="font-size:9px; color:var(--muted)">50%</div>
+            <input class="input" id="n2" type="number" value="5.0" step="0.1" min="0" max="10"
+              style="padding:2px 3px; font-size:11px; text-align:center">
+          </div>
+          <div style="flex:1; text-align:center">
+            <div style="font-size:9px; color:var(--muted)">75%</div>
+            <input class="input" id="n3" type="number" value="5.0" step="0.1" min="0" max="10"
+              style="padding:2px 3px; font-size:11px; text-align:center">
+          </div>
+          <div style="flex:1; text-align:center">
+            <div style="font-size:9px; color:var(--muted)">100%</div>
+            <input class="input" id="n4" type="number" value="5.0" step="0.1" min="0" max="10"
+              style="padding:2px 3px; font-size:11px; text-align:center">
+          </div>
+        </div>
       </div>
 
       <canvas id="debit-chart" width="248" height="48"
