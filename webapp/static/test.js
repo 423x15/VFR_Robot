@@ -65,6 +65,49 @@ function genSinusoide(longueur, amplitude, freq, x0, y0, pas = 1) {
   return pts;
 }
 
+// ------------------------------------------------------------------ générateurs de débit
+
+function genDebitConstant(val, n) {
+  return Array(n).fill(val);
+}
+
+function genDebitRampe(debut, fin, n) {
+  if (n <= 1) return [debut];
+  return Array.from({ length: n }, (_, i) => debut + (fin - debut) * i / (n - 1));
+}
+
+function genDebitSinus(moy, amp, freq, n) {
+  return Array.from({ length: n }, (_, i) => moy + amp * Math.sin(2 * Math.PI * freq * i));
+}
+
+function lireTensions(n) {
+  const v = id => parseFloat(document.getElementById(id).value);
+  const profil = document.getElementById('debit-profil').value;
+  if (profil === 'constant') return genDebitConstant(v('d_cst'), n);
+  if (profil === 'rampe')    return genDebitRampe(v('d_debut'), v('d_fin'), n);
+  if (profil === 'sinus')    return genDebitSinus(v('d_moy'), v('d_amp'), v('d_freq'), n);
+  return null;
+}
+
+function afficherDebitChart(tensions) {
+  const chart = document.getElementById('debit-chart');
+  if (!tensions || tensions.length === 0) { chart.style.display = 'none'; return; }
+  chart.style.display = 'block';
+  const ctx = chart.getContext('2d');
+  const W = chart.width, H = chart.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.strokeStyle = '#2ecc71';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  const n = tensions.length;
+  tensions.forEach((t, i) => {
+    const x = n > 1 ? (i / (n - 1)) * (W - 4) + 2 : W / 2;
+    const y = H - 4 - Math.max(0, Math.min(1, t / 10)) * (H - 8);
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+}
+
 function lireParams() {
   const v = id => parseFloat(document.getElementById(id).value);
   const forme = document.getElementById('forme').value;
@@ -90,17 +133,30 @@ const canvas = new CanvasVFR(canvasEl, 400, 400);
 const status = document.getElementById('status');
 const btnLancer = document.getElementById('btn-lancer');
 let currentPoints = [];
+let currentTensions = null;
 let es = null;
 
 document.getElementById('forme').addEventListener('change', (e) => {
-  document.querySelectorAll('.params-block').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.params-block[data-forme]').forEach(b => b.classList.remove('active'));
   const bloc = document.querySelector(`.params-block[data-forme="${e.target.value}"]`);
   if (bloc) bloc.classList.add('active');
 });
 
+document.getElementById('debit-profil').addEventListener('change', (e) => {
+  document.querySelectorAll('.params-block[data-debit]').forEach(b => b.classList.remove('active'));
+  const bloc = document.querySelector(`.params-block[data-debit="${e.target.value}"]`);
+  if (bloc) bloc.classList.add('active');
+  if (currentPoints.length > 0) {
+    currentTensions = lireTensions(currentPoints.length);
+    afficherDebitChart(currentTensions);
+  }
+});
+
 document.getElementById('btn-preview').addEventListener('click', () => {
   currentPoints = lireParams();
+  currentTensions = lireTensions(currentPoints.length);
   canvas.setPoints(currentPoints);
+  afficherDebitChart(currentTensions);
   status.textContent = `${currentPoints.length} points.`;
 });
 
@@ -110,10 +166,12 @@ btnLancer.addEventListener('click', async () => {
   btnLancer.disabled = true;
   status.textContent = 'Exécution en cours…';
 
+  const body = { points: currentPoints };
+  if (currentTensions) body.tensions = currentTensions;
   const res = await fetch('/api/trajectoire', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ points: currentPoints }),
+    body: JSON.stringify(body),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));

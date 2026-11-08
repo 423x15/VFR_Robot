@@ -44,6 +44,7 @@ def init_services(robot, doseur) -> None:
 
 class TrajectoireBody(BaseModel):
     points: list[tuple[float, float]]
+    tensions: list[float] | None = None
 
 
 # ------------------------------------------------------------------ routes
@@ -57,7 +58,7 @@ def lancer_trajectoire(body: TrajectoireBody, background_tasks: BackgroundTasks)
     _queue = asyncio.Queue()
     _en_cours = True
     pts = [(float(p[0]), float(p[1])) for p in body.points]
-    background_tasks.add_task(_lancer_en_fond, pts)
+    background_tasks.add_task(_lancer_en_fond, pts, body.tensions)
     return {"ok": True}
 
 
@@ -69,7 +70,7 @@ def _put_event(evt: dict) -> None:
             pass
 
 
-def _lancer_en_fond(points: list[tuple[float, float]]) -> None:
+def _lancer_en_fond(points: list[tuple[float, float]], tensions: list[float] | None = None) -> None:
     global _en_cours
     from services.config import read_config
     from services.trajectoire import executer_cordon
@@ -93,7 +94,7 @@ def _lancer_en_fond(points: list[tuple[float, float]]) -> None:
         on_erreur("services non initialisés (robot/doseur) — démarrer avec --sim ou --ip")
         return
 
-    executer_cordon(points, _robot, _doseur, cfg, on_point, on_fin, on_erreur, _stop_event)
+    executer_cordon(points, _robot, _doseur, cfg, on_point, on_fin, on_erreur, _stop_event, tensions)
 
 
 @router.post("/stop")

@@ -122,6 +122,60 @@ def gen_sinusoide(
     ]
 
 
+# ------------------------------------------------------------------ interpolation tensions
+
+def interpoler_tensions(
+    tensions: list[float],
+    points_bruts: list[tuple[float, float]],
+    points_simplifies: list[tuple[float, float]],
+) -> list[float]:
+    """Interpole tensions (alignées sur points_bruts) vers len(points_simplifies) valeurs."""
+    if not tensions or not points_simplifies:
+        return []
+    if len(tensions) != len(points_bruts):
+        raise ValueError("tensions et points_bruts doivent avoir la même longueur")
+    if len(tensions) == 1:
+        return [tensions[0]] * len(points_simplifies)
+
+    longueurs: list[float] = [0.0]
+    for i in range(1, len(points_bruts)):
+        x1, y1 = points_bruts[i - 1]
+        x2, y2 = points_bruts[i]
+        longueurs.append(longueurs[-1] + math.hypot(x2 - x1, y2 - y1))
+    total = longueurs[-1]
+    if total == 0.0:
+        return [tensions[0]] * len(points_simplifies)
+    s_bruts = [l / total for l in longueurs]
+
+    longueurs_s: list[float] = [0.0]
+    for i in range(1, len(points_simplifies)):
+        x1, y1 = points_simplifies[i - 1]
+        x2, y2 = points_simplifies[i]
+        longueurs_s.append(longueurs_s[-1] + math.hypot(x2 - x1, y2 - y1))
+    total_s = longueurs_s[-1]
+    if total_s == 0.0:
+        return [tensions[0]] * len(points_simplifies)
+    s_simpl = [l / total_s for l in longueurs_s]
+
+    result: list[float] = []
+    for s in s_simpl:
+        if s <= s_bruts[0]:
+            result.append(tensions[0])
+        elif s >= s_bruts[-1]:
+            result.append(tensions[-1])
+        else:
+            lo, hi = 0, len(s_bruts) - 1
+            while lo + 1 < hi:
+                mid = (lo + hi) // 2
+                if s_bruts[mid] <= s:
+                    lo = mid
+                else:
+                    hi = mid
+            t = (s - s_bruts[lo]) / (s_bruts[hi] - s_bruts[lo])
+            result.append(tensions[lo] + t * (tensions[hi] - tensions[lo]))
+    return result
+
+
 # ------------------------------------------------------------------ exécution cordon
 
 def executer_cordon(
@@ -133,6 +187,7 @@ def executer_cordon(
     on_fin: Callable[[], None],
     on_erreur: Callable[[str], None],
     stop_event: threading.Event,
+    tensions: list[float] | None = None,
 ) -> None:
     """Exécute un cordon : simplification → flash glissant → M1 point par point → retrait."""
     limites = cfg.get("limites", {"x_min": 0, "x_max": 400, "y_min": 0, "y_max": 400})
@@ -152,6 +207,18 @@ def executer_cordon(
     duree_retrait = mat.get("duree_retrait_s", 0.07)
     pause_retrait = mat.get("pause_avant_retrait_s", 0.07)
 
+    tensions_interpolees: list[float] | None = None
+    if tensions is not None and len(tensions) == len(points_bruts):
+        tensions_interpolees = interpoler_tensions(tensions, points_bruts, points)
+
+    def _on_point_avecdebit(i: int, x: float, y: float) -> None:
+        if tensions_interpolees is not None and i < len(tensions_interpolees):
+            try:
+                doseur.regler_debit(tensions_interpolees[i])
+            except Exception:
+                pass
+        on_point(i, x, y)
+
     _flash_stop = threading.Event()
 
     def _flash_glissant():
@@ -165,7 +232,7 @@ def executer_cordon(
 
     try:
         flash_thread.start()
-        robot.executer_chemin(points, z_mm, vitesse, on_point, stop_event)
+        robot.executer_chemin(points, z_mm, vitesse, _on_point_avecdebit, stop_event)
     except Exception as e:
         _flash_stop.set()
         flash_thread.join(timeout=1.0)
@@ -189,4 +256,9 @@ def executer_cordon(
         doseur.retraire(duree_retrait)
     except Exception:
         pass
+    if tensions_interpolees is not None:
+        try:
+            doseur.regler_debit(mat.get("tension_debit_V", 0.0))
+        except Exception:
+            pass
     on_fin()

@@ -186,3 +186,61 @@ def test_executer_cordon_completion_normale_appelle_on_fin():
     )
 
     assert fin_appele == [True], "on_fin doit être appelé sur completion normale"
+
+
+# ------------------------------------------------------------------ interpoler_tensions
+
+def test_interpoler_tensions_identique_si_meme_points():
+    from services.trajectoire import interpoler_tensions
+    pts = [(0.0, 0.0), (50.0, 0.0), (100.0, 0.0)]
+    t = [1.0, 5.0, 10.0]
+    result = interpoler_tensions(t, pts, pts)
+    assert len(result) == 3
+    assert abs(result[0] - 1.0) < 1e-9
+    assert abs(result[1] - 5.0) < 1e-9
+    assert abs(result[2] - 10.0) < 1e-9
+
+
+def test_interpoler_tensions_interpolation_lineaire():
+    from services.trajectoire import interpoler_tensions
+    pts_bruts = [(float(i * 25), 0.0) for i in range(5)]
+    tensions = [0.0, 2.0, 4.0, 6.0, 8.0]
+    pts_simpl = [(0.0, 0.0), (50.0, 0.0), (100.0, 0.0)]
+    result = interpoler_tensions(tensions, pts_bruts, pts_simpl)
+    assert len(result) == 3
+    assert abs(result[0] - 0.0) < 1e-9
+    assert abs(result[1] - 4.0) < 1e-9
+    assert abs(result[2] - 8.0) < 1e-9
+
+
+def test_executer_cordon_applique_tensions_via_regler_debit():
+    import threading
+    from services.trajectoire import executer_cordon
+
+    class RobotOK2:
+        def executer_chemin(self, points, z_mm, vitesse_mm_s, callback, stop_event):
+            for i, (x, y) in enumerate(points):
+                callback(i, x, y)
+
+    debits = []
+
+    class FauxDoseurAO:
+        CH_DOSAGE = 1
+        relay = _FauxRelay()
+        def arret_urgence(self): pass
+        def retraire(self, duree): pass
+        def regler_debit(self, v): debits.append(v)
+
+    executer_cordon(
+        [(0.0, 0.0), (100.0, 0.0)],
+        RobotOK2(), FauxDoseurAO(), _CFG_TEST,
+        on_point=lambda i, x, y: None,
+        on_fin=lambda: None,
+        on_erreur=lambda msg: None,
+        stop_event=threading.Event(),
+        tensions=[3.0, 7.0],
+    )
+
+    assert len(debits) >= 2
+    assert abs(debits[0] - 3.0) < 1e-9
+    assert abs(debits[1] - 7.0) < 1e-9

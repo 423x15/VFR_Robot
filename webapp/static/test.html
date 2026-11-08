@@ -120,6 +120,40 @@
         <input class="input" id="s_y0" type="number" value="200" step="1">
       </div>
 
+      <hr style="border-color:var(--accent); margin:16px 0 12px">
+
+      <label class="label" for="debit-profil">Profil de débit</label>
+      <select class="input" id="debit-profil">
+        <option value="aucun">Aucun (config setup)</option>
+        <option value="constant">Constant</option>
+        <option value="rampe">Rampe</option>
+        <option value="sinus">Sinusoïde</option>
+      </select>
+
+      <div class="params-block" data-debit="constant">
+        <label class="label" for="d_cst">Tension (V, 0-10)</label>
+        <input class="input" id="d_cst" type="number" value="5.0" step="0.1" min="0" max="10">
+      </div>
+
+      <div class="params-block" data-debit="rampe">
+        <label class="label" for="d_debut">Début (V)</label>
+        <input class="input" id="d_debut" type="number" value="2.0" step="0.1" min="0" max="10">
+        <label class="label" for="d_fin">Fin (V)</label>
+        <input class="input" id="d_fin" type="number" value="8.0" step="0.1" min="0" max="10">
+      </div>
+
+      <div class="params-block" data-debit="sinus">
+        <label class="label" for="d_moy">Moyenne (V)</label>
+        <input class="input" id="d_moy" type="number" value="5.0" step="0.1" min="0" max="10">
+        <label class="label" for="d_amp">Amplitude (V)</label>
+        <input class="input" id="d_amp" type="number" value="2.0" step="0.1" min="0" max="5">
+        <label class="label" for="d_freq">Fréq. (cycles/point)</label>
+        <input class="input" id="d_freq" type="number" value="0.05" step="0.005" min="0" max="1">
+      </div>
+
+      <canvas id="debit-chart" width="248" height="48"
+        style="margin-top:8px; background:var(--accent); border-radius:4px; display:none"></canvas>
+
       <div class="btn-row">
         <button class="btn" id="btn-preview">Prévisualiser</button>
       </div>
