@@ -1,4 +1,5 @@
 import { CanvasVFR } from './canvas.js';
+import { EditeurDebit, lireTensions } from './debit.js';
 
 const canvasEl = document.getElementById('canvas');
 const wrap = document.getElementById('canvas-wrap');
@@ -8,7 +9,36 @@ canvasEl.height = wrap.clientHeight;
 const canvas = new CanvasVFR(canvasEl, 400, 400);
 canvas.startDraw();
 
-const status = document.getElementById('status');
+const _editeurDebit = new EditeurDebit(
+  document.getElementById('debit-draw'),
+  {
+    plusBtn:  document.getElementById('debit-plus'),
+    moinsBtn: document.getElementById('debit-moins'),
+    infoEl:   document.getElementById('debit-info'),
+    valInput: document.getElementById('debit-val'),
+  },
+);
+
+// ------------------------------------------------------------------ panel débit
+
+const debitPanel = document.getElementById('debit-panel');
+const btnDebit   = document.getElementById('btn-debit');
+
+btnDebit.addEventListener('click', () => {
+  const open = debitPanel.style.display !== 'none';
+  debitPanel.style.display = open ? 'none' : 'block';
+  btnDebit.style.color = open ? '' : 'var(--green)';
+});
+
+document.getElementById('debit-profil').addEventListener('change', (e) => {
+  document.querySelectorAll('#debit-panel .params-block[data-debit]').forEach(b => b.classList.remove('active'));
+  const bloc = document.querySelector(`#debit-panel .params-block[data-debit="${e.target.value}"]`);
+  if (bloc) bloc.classList.add('active');
+});
+
+// ------------------------------------------------------------------ UI
+
+const status    = document.getElementById('status');
 const btnLancer = document.getElementById('btn-lancer');
 let es = null;
 
@@ -26,10 +56,14 @@ btnLancer.addEventListener('click', async () => {
   btnLancer.disabled = true;
   status.textContent = 'Exécution en cours…';
 
+  const tensions = lireTensions(points.length, _editeurDebit);
+  const body = { points };
+  if (tensions) body.tensions = tensions;
+
   const res = await fetch('/api/trajectoire', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ points }),
+    body: JSON.stringify(body),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
