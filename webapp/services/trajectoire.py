@@ -1,0 +1,187 @@
+"""Algorithmes de trajectoire : simplification, générateurs de formes, exécution cordon."""
+from __future__ import annotations
+
+import math
+import threading
+import time
+from typing import Callable, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from services.robot import ServiceRobot
+    from services.doseur import ServiceDoseur
+
+
+# ------------------------------------------------------------------ utilitaires
+
+def clamp_points(
+    points: list[tuple[float, float]],
+    x_min: float, x_max: float,
+    y_min: float, y_max: float,
+) -> list[tuple[float, float]]:
+    return [
+        (max(x_min, min(x_max, x)), max(y_min, min(y_max, y)))
+        for x, y in points
+    ]
+
+
+def _dist_point_segment(p, a, b):
+    ax, ay = a
+    bx, by = b
+    px, py = p
+    dx, dy = bx - ax, by - ay
+    longueur_sq = dx * dx + dy * dy
+    if longueur_sq == 0:
+        return math.sqrt((px - ax) ** 2 + (py - ay) ** 2)
+    t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / longueur_sq))
+    return math.sqrt((px - ax - t * dx) ** 2 + (py - ay - t * dy) ** 2)
+
+
+def douglas_peucker(
+    points: list[tuple[float, float]], tolerance: float
+) -> list[tuple[float, float]]:
+    if len(points) <= 2:
+        return list(points)
+    max_dist = 0.0
+    index = 0
+    for i in range(1, len(points) - 1):
+        d = _dist_point_segment(points[i], points[0], points[-1])
+        if d > max_dist:
+            max_dist = d
+            index = i
+    if max_dist > tolerance:
+        gauche = douglas_peucker(points[: index + 1], tolerance)
+        droite = douglas_peucker(points[index:], tolerance)
+        return gauche[:-1] + droite
+    return [points[0], points[-1]]
+
+
+# ------------------------------------------------------------------ générateurs
+
+def gen_ligne(
+    longueur_mm: float, angle_deg: float, x0: float, y0: float, pas_mm: float = 1.0
+) -> list[tuple[float, float]]:
+    angle_rad = math.radians(angle_deg)
+    dx = math.cos(angle_rad) * pas_mm
+    dy = math.sin(angle_rad) * pas_mm
+    n = max(2, round(longueur_mm / pas_mm) + 1)
+    return [(round(x0 + i * dx, 6), round(y0 + i * dy, 6)) for i in range(n)]
+
+
+def gen_rectangle(
+    largeur: float, hauteur: float, x0: float, y0: float, pas_mm: float = 1.0
+) -> list[tuple[float, float]]:
+    coins = [
+        (x0, y0), (x0 + largeur, y0),
+        (x0 + largeur, y0 + hauteur), (x0, y0 + hauteur), (x0, y0),
+    ]
+    pts: list[tuple[float, float]] = []
+    for i in range(len(coins) - 1):
+        ax, ay = coins[i]
+        bx, by = coins[i + 1]
+        seg_len = math.sqrt((bx - ax) ** 2 + (by - ay) ** 2)
+        seg = gen_ligne(seg_len, math.degrees(math.atan2(by - ay, bx - ax)), ax, ay, pas_mm)
+        pts.extend(seg[:-1])
+    pts.append(coins[0])
+    return pts
+
+
+def gen_cercle(
+    cx: float, cy: float, rayon: float, pas_mm: float = 1.0
+) -> list[tuple[float, float]]:
+    perimetre = 2 * math.pi * rayon
+    n = max(8, round(perimetre / pas_mm))
+    angles = [2 * math.pi * i / n for i in range(n + 1)]
+    return [(cx + rayon * math.cos(a), cy + rayon * math.sin(a)) for a in angles]
+
+
+def gen_spirale(
+    cx: float, cy: float,
+    r_min: float, r_max: float,
+    pas_rad: float, pas_mm: float = 1.0,
+) -> list[tuple[float, float]]:
+    pts = []
+    r = r_min
+    theta = 0.0
+    dr = (r_max - r_min) * pas_rad / (2 * math.pi) if pas_rad > 0 else 0
+    while r <= r_max and len(pts) < 10000:
+        pts.append((cx + r * math.cos(theta), cy + r * math.sin(theta)))
+        theta += pas_rad
+        r += dr
+    return pts
+
+
+def gen_sinusoide(
+    longueur_mm: float, amplitude_mm: float, freq_par_mm: float,
+    x0: float, y0: float, pas_mm: float = 1.0,
+) -> list[tuple[float, float]]:
+    n = max(2, round(longueur_mm / pas_mm) + 1)
+    return [
+        (round(x0 + i * pas_mm, 6),
+         round(y0 + amplitude_mm * math.sin(2 * math.pi * freq_par_mm * i * pas_mm), 6))
+        for i in range(n)
+    ]
+
+
+# ------------------------------------------------------------------ exécution cordon
+
+def executer_cordon(
+    points_bruts: list[tuple[float, float]],
+    robot: "ServiceRobot",
+    doseur: "ServiceDoseur",
+    cfg: dict,
+    on_point: Callable[[int, float, float], None],
+    on_fin: Callable[[], None],
+    on_erreur: Callable[[str], None],
+    stop_event: threading.Event,
+) -> None:
+    """Exécute un cordon : simplification → flash glissant → M1 point par point → retrait."""
+    limites = cfg.get("limites", {"x_min": 0, "x_max": 400, "y_min": 0, "y_max": 400})
+    points = clamp_points(
+        points_bruts,
+        limites["x_min"], limites["x_max"],
+        limites["y_min"], limites["y_max"],
+    )
+    points = douglas_peucker(points, cfg.get("simplification_tolerance_mm", 0.5))
+    if not points:
+        on_erreur("trajectoire vide après simplification")
+        return
+
+    z_mm = cfg.get("z_depot_mm", 5.0)
+    vitesse = cfg.get("vitesse_avance_mm_s", 50.0)
+    mat = cfg.get("materiau", {})
+    duree_retrait = mat.get("duree_retrait_s", 0.07)
+    pause_retrait = mat.get("pause_avant_retrait_s", 0.07)
+
+    _flash_stop = threading.Event()
+
+    def _flash_glissant():
+        while not _flash_stop.wait(timeout=4.0):
+            try:
+                doseur.relay.flash_on(doseur.CH_DOSAGE, 5.0)
+            except Exception:
+                pass
+
+    flash_thread = threading.Thread(target=_flash_glissant, daemon=True)
+
+    try:
+        flash_thread.start()
+        robot.executer_chemin(points, z_mm, vitesse, on_point, stop_event)
+    except Exception as e:
+        _flash_stop.set()
+        flash_thread.join(timeout=1.0)
+        try:
+            doseur.arret_urgence()
+        except Exception:
+            pass
+        on_erreur(str(e))
+        return
+
+    _flash_stop.set()
+    flash_thread.join(timeout=1.0)
+    try:
+        doseur.relay.eteindre(doseur.CH_DOSAGE)
+        time.sleep(pause_retrait)
+        doseur.retraire(duree_retrait)
+    except Exception:
+        pass
+    on_fin()
