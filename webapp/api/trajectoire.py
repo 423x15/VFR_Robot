@@ -154,6 +154,13 @@ def desarmer():
     return {"ok": True, "arme": False}
 
 
+@router.get("/robot/position")
+def robot_position():
+    if _robot is None:
+        raise HTTPException(503, "Service robot non initialisé.")
+    return _robot.position()
+
+
 @router.get("/statut")
 def statut() -> dict[str, Any]:
     robot_statut = None

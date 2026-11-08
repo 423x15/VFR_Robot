@@ -55,6 +55,22 @@ document.getElementById('btn-save').addEventListener('click', async () => {
   }
 });
 
+document.getElementById('btn-lire-z').addEventListener('click', async () => {
+  const zMsg = document.getElementById('z-msg');
+  zMsg.textContent = 'Lecture…';
+  try {
+    const r = await fetch('/api/robot/position');
+    if (!r.ok) { zMsg.textContent = 'Erreur ' + r.status; return; }
+    const d = await r.json();
+    if (d.erreur) { zMsg.textContent = 'Erreur robot : ' + d.erreur; return; }
+    if (d.z_mm === undefined) { zMsg.textContent = 'Position illisible (réponse brute : ' + d.raw + ')'; return; }
+    document.getElementById('z_depot_mm').value = d.z_mm;
+    zMsg.textContent = `Z capturé : ${d.z_mm} mm (X=${d.x_mm} Y=${d.y_mm})`;
+  } catch (e) {
+    zMsg.textContent = 'Erreur réseau : ' + e.message;
+  }
+});
+
 document.getElementById('btn-reset').addEventListener('click', () => location.reload());
 
 document.getElementById('btn-arret').addEventListener('click', async () => {

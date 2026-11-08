@@ -47,6 +47,12 @@ class ServiceRobot:
         except Exception:
             pass
 
+    def position(self) -> dict:
+        try:
+            return self._robot.position()
+        except Exception as e:
+            return {"erreur": str(e)}
+
     def statut(self) -> dict:
         try:
             return self._robot.statut()

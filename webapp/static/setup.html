@@ -20,7 +20,11 @@
     <div class="card">
       <div class="section-title">Robot</div>
       <label class="label" for="z_depot_mm">Z dépôt (mm)</label>
-      <input class="input" id="z_depot_mm" type="number" step="0.1">
+      <div style="display:flex; gap:8px; align-items:center">
+        <input class="input" id="z_depot_mm" type="number" step="0.1" style="flex:1">
+        <button class="btn" id="btn-lire-z" style="white-space:nowrap" title="Positionner le robot avec le pendant puis cliquer">📍 Lire Z</button>
+      </div>
+      <div id="z-msg" style="font-size:0.8rem; color:var(--muted); min-height:1em"></div>
 
       <label class="label" for="vitesse_avance_mm_s">Vitesse avance (mm/s)</label>
       <input class="input" id="vitesse_avance_mm_s" type="number" step="1">
