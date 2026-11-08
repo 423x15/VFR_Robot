@@ -178,6 +178,11 @@ def executer_cordon(
 
     _flash_stop.set()
     flash_thread.join(timeout=1.0)
+
+    if stop_event.is_set():
+        on_erreur("arrêt demandé")
+        return
+
     try:
         doseur.relay.eteindre(doseur.CH_DOSAGE)
         time.sleep(pause_retrait)

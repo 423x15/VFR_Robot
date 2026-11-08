@@ -63,6 +63,7 @@ export class CanvasVFR {
     const parent = this._el.parentElement;
     const w = parent ? parent.clientWidth  : window.innerWidth;
     const h = parent ? parent.clientHeight : window.innerHeight;
+    if (w === 0 || h === 0) return;
     this._el.width  = w;
     this._el.height = h;
     const fit = Math.min(w, h) / Math.max(this._W, this._H);

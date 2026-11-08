@@ -113,3 +113,76 @@ def test_post_stop_retourne_ok():
     r = client.post("/api/stop")
     assert r.status_code == 200
     assert r.json()["ok"] is True
+
+
+def test_post_trajectoire_422_si_point_mal_forme():
+    client, _ = _make_client()
+    r = client.post("/api/trajectoire", json={"points": [[0], [10, 0]]})
+    assert r.status_code == 422
+
+
+# ------------------------------------------------------------------ executer_cordon stop path
+
+class _FauxRelay:
+    def flash_on(self, ch, duree): pass
+    def eteindre(self, ch): pass
+
+class _FauxDoseur:
+    CH_DOSAGE = 1
+    relay = _FauxRelay()
+    def arret_urgence(self): pass
+    def retraire(self, duree): pass
+
+_CFG_TEST = {
+    "z_depot_mm": 5.0,
+    "vitesse_avance_mm_s": 50.0,
+    "limites": {"x_min": 0, "x_max": 400, "y_min": 0, "y_max": 400},
+    "simplification_tolerance_mm": 0.1,
+    "materiau": {"duree_retrait_s": 0.01, "pause_avant_retrait_s": 0.0},
+}
+
+
+def test_executer_cordon_stop_ne_appelle_pas_on_fin():
+    import threading
+    from services.trajectoire import executer_cordon
+
+    class RobotStop:
+        def executer_chemin(self, points, z_mm, vitesse_mm_s, callback, stop_event):
+            stop_event.set()
+
+    stop = threading.Event()
+    fin_appele = []
+
+    executer_cordon(
+        [(0.0, 0.0), (100.0, 0.0)],
+        RobotStop(), _FauxDoseur(), _CFG_TEST,
+        on_point=lambda i, x, y: None,
+        on_fin=lambda: fin_appele.append(True),
+        on_erreur=lambda msg: None,
+        stop_event=stop,
+    )
+
+    assert fin_appele == [], "on_fin ne doit pas être appelé après un stop"
+
+
+def test_executer_cordon_completion_normale_appelle_on_fin():
+    import threading
+    from services.trajectoire import executer_cordon
+
+    class RobotOK:
+        def executer_chemin(self, points, z_mm, vitesse_mm_s, callback, stop_event):
+            for i, (x, y) in enumerate(points):
+                callback(i, x, y)
+
+    fin_appele = []
+
+    executer_cordon(
+        [(0.0, 0.0), (100.0, 0.0)],
+        RobotOK(), _FauxDoseur(), _CFG_TEST,
+        on_point=lambda i, x, y: None,
+        on_fin=lambda: fin_appele.append(True),
+        on_erreur=lambda msg: None,
+        stop_event=threading.Event(),
+    )
+
+    assert fin_appele == [True], "on_fin doit être appelé sur completion normale"

@@ -43,7 +43,7 @@ def init_services(robot, doseur) -> None:
 # ------------------------------------------------------------------ modèles
 
 class TrajectoireBody(BaseModel):
-    points: list[list[float]]
+    points: list[tuple[float, float]]
 
 
 # ------------------------------------------------------------------ routes
@@ -55,10 +55,6 @@ def lancer_trajectoire(body: TrajectoireBody, background_tasks: BackgroundTasks)
         raise HTTPException(409, "Un cordon est déjà en cours. Envoyez POST /api/stop d'abord.")
     _stop_event = threading.Event()
     _queue = asyncio.Queue()
-    try:
-        _loop = asyncio.get_event_loop()
-    except RuntimeError:
-        _loop = asyncio.new_event_loop()
     _en_cours = True
     pts = [(float(p[0]), float(p[1])) for p in body.points]
     background_tasks.add_task(_lancer_en_fond, pts)
@@ -103,6 +99,7 @@ def _lancer_en_fond(points: list[tuple[float, float]]) -> None:
 @router.post("/stop")
 def stop():
     global _en_cours
+    etait_en_cours = _en_cours
     _stop_event.set()
     _en_cours = False
     if _robot is not None:
@@ -112,15 +109,22 @@ def stop():
             _doseur.arret_urgence()
         except Exception:
             pass
-    _put_event({"type": "erreur", "msg": "arrêt d'urgence"})
+    if etait_en_cours:
+        _put_event({"type": "erreur", "msg": "arrêt d'urgence"})
     return {"ok": True}
 
 
 @router.get("/events")
 async def events():
+    global _loop
+    _loop = asyncio.get_running_loop()
+
     async def generator():
         while True:
-            evt: dict = await _queue.get()
+            try:
+                evt: dict = await asyncio.wait_for(_queue.get(), timeout=60.0)
+            except asyncio.TimeoutError:
+                break
             yield f"data: {json.dumps(evt)}\n\n"
             if evt.get("type") in ("fin", "erreur"):
                 break
@@ -130,6 +134,23 @@ async def events():
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+@router.post("/armer")
+def armer():
+    """Autorise les mouvements robot (hardware). Doit être appelé explicitement par l'opérateur."""
+    if _robot is None:
+        raise HTTPException(503, "Service robot non initialisé.")
+    _robot._robot.mouvements_autorises = True
+    return {"ok": True, "arme": True}
+
+
+@router.post("/desarmer")
+def desarmer():
+    if _robot is None:
+        raise HTTPException(503, "Service robot non initialisé.")
+    _robot._robot.mouvements_autorises = False
+    return {"ok": True, "arme": False}
 
 
 @router.get("/statut")

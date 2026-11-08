@@ -19,4 +19,4 @@ app.include_router(robot_router, prefix="/robot", tags=["robot"])
 app.include_router(config_router, prefix="/api", tags=["config"])
 app.include_router(trajectoire_router, prefix="/api", tags=["trajectoire"])
 
-app.mount("/", StaticFiles(directory="static", html=True), name="static")
+app.mount("/", StaticFiles(directory=str(Path(__file__).parent / "static"), html=True), name="static")
