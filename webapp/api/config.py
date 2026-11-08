@@ -1,0 +1,53 @@
+"""Routes FastAPI pour la configuration : GET/PUT /api/config."""
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter
+from pydantic import BaseModel
+
+from services.config import read_config, write_config
+
+router = APIRouter()
+
+
+class MateriauParams(BaseModel):
+    nom: str | None = None
+    viscosite_mPas: float | None = None
+    densite_g_cm3: float | None = None
+    tension_debit_V: float | None = None
+    duree_retrait_s: float | None = None
+    pause_avant_retrait_s: float | None = None
+
+
+class LimitesParams(BaseModel):
+    x_min: float | None = None
+    x_max: float | None = None
+    y_min: float | None = None
+    y_max: float | None = None
+
+
+class ConfigParams(BaseModel):
+    z_depot_mm: float | None = None
+    vitesse_avance_mm_s: float | None = None
+    limites: LimitesParams | None = None
+    simplification_tolerance_mm: float | None = None
+    materiau: MateriauParams | None = None
+
+
+@router.get("/config")
+def get_config() -> dict[str, Any]:
+    return read_config()
+
+
+@router.put("/config")
+def put_config(params: ConfigParams) -> dict[str, Any]:
+    cfg = read_config()
+    update = params.model_dump(exclude_none=True)
+    if "limites" in update and isinstance(update["limites"], dict):
+        cfg["limites"] = {**cfg.get("limites", {}), **update.pop("limites")}
+    if "materiau" in update and isinstance(update["materiau"], dict):
+        cfg["materiau"] = {**cfg.get("materiau", {}), **update.pop("materiau")}
+    cfg.update(update)
+    write_config(cfg)
+    return cfg

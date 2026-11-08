@@ -1,0 +1,47 @@
+"""Lecture et écriture de la configuration webapp (config.json)."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+_DEFAUTS: dict = {
+    "z_depot_mm": 5.0,
+    "vitesse_avance_mm_s": 50.0,
+    "limites": {"x_min": 0, "x_max": 400, "y_min": 0, "y_max": 400},
+    "simplification_tolerance_mm": 0.5,
+    "materiau": {
+        "nom": "materiau test",
+        "viscosite_mPas": 1000,
+        "densite_g_cm3": 1.2,
+        "tension_debit_V": 5.0,
+        "duree_retrait_s": 0.07,
+        "pause_avant_retrait_s": 0.07,
+    },
+}
+
+_CHEMIN_DEFAUT = Path(__file__).parent.parent / "config.json"
+
+
+def _fusionner(base: dict, surcharge: dict) -> dict:
+    result = dict(base)
+    for k, v in surcharge.items():
+        if k in result and isinstance(result[k], dict) and isinstance(v, dict):
+            result[k] = {**result[k], **v}
+        else:
+            result[k] = v
+    return result
+
+
+def read_config(path: Path | None = None) -> dict:
+    """Lit config.json. Si absent ou clés manquantes, complète avec les défauts."""
+    p = Path(path) if path is not None else _CHEMIN_DEFAUT
+    if not p.exists():
+        return dict(_DEFAUTS)
+    data = json.loads(p.read_text(encoding="utf-8"))
+    return _fusionner(_DEFAUTS, data)
+
+
+def write_config(data: dict, path: Path | None = None) -> None:
+    """Écrit data dans config.json (JSON indenté 2 espaces)."""
+    p = Path(path) if path is not None else _CHEMIN_DEFAUT
+    p.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
