@@ -2,38 +2,42 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <title>VFR Robot — Dosage</title>
-  <style>
-    body { font-family: sans-serif; margin: 20px; background: #1a1a1a; color: #ddd; }
-    h1 { font-size: 1.2rem; margin-bottom: 12px; }
-    #canvas-container { border: 1px solid #444; display: inline-block; }
-    canvas { display: block; cursor: crosshair; background: #fff; }
-    .controls { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
-    button {
-      padding: 6px 14px; border: none; border-radius: 4px;
-      background: #3a7bd5; color: #fff; cursor: pointer; font-size: 0.9rem;
-    }
-    button:hover { background: #2a5fb5; }
-    button.danger { background: #c0392b; }
-    button.danger:hover { background: #a93226; }
-    #status { margin-top: 10px; font-size: 0.85rem; color: #aaa; }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>VFR Robot — Banc de dosage</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <h1>VFR Robot — Chemin de dosage</h1>
+  <div class="main-content">
+    <p class="page-title">VFR Robot — Banc de dosage</p>
 
-  <div id="canvas-container">
-    <canvas id="canvas" width="600" height="400"></canvas>
+    <div class="cards-grid">
+      <a href="/setup.html" class="card">
+        <h2>⚙ Setup</h2>
+        <p>Paramètres robot, matériau, Z dépôt — à configurer avant la démo.</p>
+      </a>
+
+      <a href="/demo.html" class="card">
+        <h2>✏ Démo</h2>
+        <p>Dessin main levée sur tablette, le robot exécute le cordon.</p>
+      </a>
+
+      <a href="/test.html" class="card">
+        <h2>⚗ Test</h2>
+        <p>Formes géométriques paramétriques pour qualifications matériau.</p>
+      </a>
+    </div>
   </div>
 
-  <div class="controls">
-    <button id="btn-effacer">Effacer</button>
-    <button id="btn-envoyer">Envoyer chemin</button>
-    <button id="btn-arret" class="danger">ARRÊT</button>
+  <div class="footer-arret">
+    <span id="status">Prêt.</span>
+    <button class="btn btn-danger" id="btn-arret">⬛ ARRÊT</button>
   </div>
 
-  <div id="status">Cliquez sur le canvas pour dessiner un chemin.</div>
-
-  <script src="app.js"></script>
+  <script>
+    document.getElementById('btn-arret').addEventListener('click', async () => {
+      await fetch('/api/stop', { method: 'POST' });
+      document.getElementById('status').textContent = 'Arrêt d\'urgence envoyé.';
+    });
+  </script>
 </body>
 </html>
