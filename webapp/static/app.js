@@ -1,5 +1,5 @@
 import { CanvasVFR } from './canvas.js';
-import { EditeurDebit, lireTensions } from './debit.js';
+import { EditeurDebit, lireTensions, genDebitPerso } from './debit.js';
 
 const canvasEl = document.getElementById('canvas');
 const wrap = document.getElementById('canvas-wrap');
@@ -16,6 +16,13 @@ const _editeurDebit = new EditeurDebit(
     moinsBtn: document.getElementById('debit-moins'),
     infoEl:   document.getElementById('debit-info'),
     valInput: document.getElementById('debit-val'),
+    onChange: (nodes, sel) => {
+      const pts = canvas.getPoints();
+      if (pts.length < 2) return;
+      if (document.getElementById('debit-profil').value === 'perso') {
+        canvas.setDebitProfile(genDebitPerso(nodes, pts.length), nodes, sel ?? -1);
+      }
+    },
   },
 );
 
@@ -34,6 +41,16 @@ document.getElementById('debit-profil').addEventListener('change', (e) => {
   document.querySelectorAll('#debit-panel .params-block[data-debit]').forEach(b => b.classList.remove('active'));
   const bloc = document.querySelector(`#debit-panel .params-block[data-debit="${e.target.value}"]`);
   if (bloc) bloc.classList.add('active');
+  const pts = canvas.getPoints();
+  if (pts.length > 1) {
+    const profil = e.target.value;
+    const tensions = lireTensions(pts.length, _editeurDebit);
+    canvas.setDebitProfile(
+      tensions,
+      profil !== 'aucun' ? _editeurDebit.getNodes() : null,
+      _editeurDebit.selectedIndex ?? -1,
+    );
+  }
 });
 
 // ------------------------------------------------------------------ UI

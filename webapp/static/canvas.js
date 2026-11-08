@@ -17,6 +17,10 @@ export class CanvasVFR {
     this._progressIndex = -1;
     this._drawing = false;
 
+    this._debitTensions = null;
+    this._debitNodes = null;
+    this._debitSelectedNode = -1;
+
     this._ptrs = {};
     this._pinchDist = null;
 
@@ -30,8 +34,56 @@ export class CanvasVFR {
     this._el.addEventListener('wheel',         e => this._onWheel(e), { passive: false });
   }
 
-  startDraw() { this._drawing = true; this._points = []; this._progressIndex = -1; this._render(); }
-  stopDraw()  { this._drawing = false; }
+  startDraw() {
+    this._drawing = true;
+    this._points = [];
+    this._progressIndex = -1;
+    this._debitTensions = null;
+    this._debitNodes = null;
+    this._debitSelectedNode = -1;
+    this._render();
+  }
+  stopDraw() { this._drawing = false; }
+
+  setDebitProfile(tensions, nodes = null, selectedNode = -1) {
+    this._debitTensions = tensions && tensions.length > 0 ? tensions : null;
+    this._debitNodes = nodes && nodes.length > 0 ? nodes.map(n => ({ ...n })) : null;
+    this._debitSelectedNode = selectedNode;
+    this._render();
+  }
+
+  clearDebitProfile() {
+    this._debitTensions = null;
+    this._debitNodes = null;
+    this._debitSelectedNode = -1;
+    this._render();
+  }
+
+  _tensionToColor(t) {
+    const f = Math.max(0, Math.min(1, t / 10));
+    return `hsl(${Math.round(220 - f * 100)}, 80%, 55%)`;
+  }
+
+  _arcFractions() {
+    const pts = this._points;
+    if (pts.length < 2) return pts.map((_, i) => i);
+    const lens = [0];
+    for (let i = 1; i < pts.length; i++) {
+      const [x1, y1] = pts[i - 1], [x2, y2] = pts[i];
+      lens.push(lens[i - 1] + Math.hypot(x2 - x1, y2 - y1));
+    }
+    const total = lens[lens.length - 1];
+    return total > 0 ? lens.map(l => l / total) : lens.map((_, i) => i / (lens.length - 1));
+  }
+
+  _pointAtFraction(fracs, f) {
+    for (let i = 0; i < fracs.length - 1; i++) {
+      if (f <= fracs[i + 1]) {
+        return (f - fracs[i]) > (fracs[i + 1] - f) ? i + 1 : i;
+      }
+    }
+    return fracs.length - 1;
+  }
 
   getPoints() { return this._points.slice(); }
 
@@ -187,14 +239,26 @@ export class CanvasVFR {
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
 
-      for (let i = 1; i < this._points.length; i++) {
-        const [x1, y1] = this._points[i - 1];
-        const [x2, y2] = this._points[i];
-        ctx.strokeStyle = (i - 1) <= this._progressIndex ? '#2ecc71' : '#e94560';
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
+      if (this._debitTensions && this._debitTensions.length >= this._points.length) {
+        for (let i = 1; i < this._points.length; i++) {
+          const [x1, y1] = this._points[i - 1];
+          const [x2, y2] = this._points[i];
+          ctx.strokeStyle = this._tensionToColor(this._debitTensions[i - 1]);
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+        }
+      } else {
+        for (let i = 1; i < this._points.length; i++) {
+          const [x1, y1] = this._points[i - 1];
+          const [x2, y2] = this._points[i];
+          ctx.strokeStyle = (i - 1) <= this._progressIndex ? '#2ecc71' : '#e94560';
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+        }
       }
 
       if (this._progressIndex >= 0 && this._progressIndex < this._points.length) {
@@ -203,6 +267,25 @@ export class CanvasVFR {
         ctx.beginPath();
         ctx.arc(px, py, 3 / this._scale, 0, 2 * Math.PI);
         ctx.fill();
+      }
+
+      if (this._debitTensions && this._debitNodes && this._debitNodes.length > 0) {
+        const fracs = this._arcFractions();
+        this._debitNodes.forEach((node, idx) => {
+          const ptIdx = this._pointAtFraction(fracs, node.pos);
+          const [px, py] = this._points[ptIdx];
+          const sel = idx === this._debitSelectedNode;
+          ctx.fillStyle = sel ? '#fff' : 'rgba(255, 220, 50, 0.9)';
+          ctx.beginPath();
+          ctx.arc(px, py, (sel ? 6 : 4) / this._scale, 0, 2 * Math.PI);
+          ctx.fill();
+          if (sel) {
+            ctx.fillStyle = '#222';
+            ctx.font = `bold ${10 / this._scale}px monospace`;
+            ctx.textAlign = 'center';
+            ctx.fillText(node.val.toFixed(1) + ' V', px, py - 8 / this._scale);
+          }
+        });
       }
     }
 

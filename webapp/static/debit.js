@@ -49,7 +49,7 @@ export function lireTensions(n, editeur) {
 // ------------------------------------------------------------------ EditeurDebit
 
 export class EditeurDebit {
-  constructor(canvasEl, { plusBtn, moinsBtn, infoEl, valInput }) {
+  constructor(canvasEl, { plusBtn, moinsBtn, infoEl, valInput, onChange = null }) {
     this._el = canvasEl;
     this._ctx = canvasEl.getContext('2d');
     this._W = canvasEl.width;
@@ -64,6 +64,7 @@ export class EditeurDebit {
     this._moins  = moinsBtn;
     this._info   = infoEl;
     this._valInp = valInput;
+    this._onChange = onChange;
 
     this._el.addEventListener('pointerdown',   e => this._onDown(e));
     this._el.addEventListener('pointermove',   e => this._onMove(e));
@@ -79,6 +80,7 @@ export class EditeurDebit {
       this._nodes[this._selected].val = Math.round(v * 10) / 10;
       this._updateInfo();
       this._render();
+      this._onChange?.(this._nodes, this._selected);
     });
 
     this._updateInfo();
@@ -86,6 +88,7 @@ export class EditeurDebit {
   }
 
   getNodes() { return this._nodes.map(n => ({ ...n })); }
+  get selectedIndex() { return this._selected; }
 
   _nodeX(i)  { return 2 + this._nodes[i].pos * (this._W - 4); }
   _valToY(v) { return this._H - 4 - (v / 10) * (this._H - 8); }
@@ -137,6 +140,7 @@ export class EditeurDebit {
     }
     this._updateInfo();
     this._render();
+    this._onChange?.(this._nodes, this._selected);
   }
 
   _addNode() {
@@ -155,6 +159,7 @@ export class EditeurDebit {
     this._drag = null;
     this._updateInfo();
     this._render();
+    this._onChange?.(this._nodes, this._selected);
   }
 
   _removeNode() {
@@ -164,6 +169,7 @@ export class EditeurDebit {
     this._drag = null;
     this._updateInfo();
     this._render();
+    this._onChange?.(this._nodes, this._selected);
   }
 
   _updateInfo() {

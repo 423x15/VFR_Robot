@@ -1,5 +1,5 @@
 import { CanvasVFR } from './canvas.js';
-import { EditeurDebit, lireTensions, afficherDebitChart } from './debit.js';
+import { EditeurDebit, lireTensions, afficherDebitChart, genDebitPerso } from './debit.js';
 
 // ------------------------------------------------------------------ générateurs JS (miroir Python)
 
@@ -93,6 +93,12 @@ const _editeurDebit = new EditeurDebit(
     moinsBtn: document.getElementById('debit-moins'),
     infoEl:   document.getElementById('debit-info'),
     valInput: document.getElementById('debit-val'),
+    onChange: (nodes, sel) => {
+      if (currentPoints.length < 2) return;
+      if (document.getElementById('debit-profil').value === 'perso') {
+        canvas.setDebitProfile(genDebitPerso(nodes, currentPoints.length), nodes, sel ?? -1);
+      }
+    },
   },
 );
 
@@ -113,12 +119,20 @@ document.getElementById('debit-profil').addEventListener('change', (e) => {
   document.querySelectorAll('.params-block[data-debit]').forEach(b => b.classList.remove('active'));
   const bloc = document.querySelector(`.params-block[data-debit="${e.target.value}"]`);
   if (bloc) bloc.classList.add('active');
-  const perso = e.target.value === 'perso';
+  const profil = e.target.value;
   const chart = document.getElementById('debit-chart');
-  if (perso) {
+  if (profil === 'perso') {
     afficherDebitChart(chart, null);
   } else if (currentPoints.length > 0) {
     afficherDebitChart(chart, lireTensions(currentPoints.length, _editeurDebit));
+  }
+  if (currentPoints.length > 1) {
+    const tensions = lireTensions(currentPoints.length, _editeurDebit);
+    canvas.setDebitProfile(
+      tensions,
+      profil !== 'aucun' ? _editeurDebit.getNodes() : null,
+      _editeurDebit.selectedIndex ?? -1,
+    );
   }
 });
 
@@ -127,7 +141,13 @@ document.getElementById('btn-preview').addEventListener('click', () => {
   canvas.setPoints(currentPoints);
   const profil = document.getElementById('debit-profil').value;
   const chart = document.getElementById('debit-chart');
-  if (profil !== 'perso') afficherDebitChart(chart, lireTensions(currentPoints.length, _editeurDebit));
+  const tensions = lireTensions(currentPoints.length, _editeurDebit);
+  if (profil !== 'perso') afficherDebitChart(chart, tensions);
+  canvas.setDebitProfile(
+    tensions,
+    profil !== 'aucun' ? _editeurDebit.getNodes() : null,
+    _editeurDebit.selectedIndex ?? -1,
+  );
   status.textContent = `${currentPoints.length} points.`;
 });
 
