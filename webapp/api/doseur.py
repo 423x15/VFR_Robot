@@ -44,6 +44,8 @@ def connecter(params: ConnexionParams):
         _doseur = ServiceDoseur(port=params.port, sim=params.sim)
     except Exception as e:
         raise HTTPException(400, str(e))
+    from api.trajectoire import init_services
+    init_services(doseur=_doseur)
     return {"ok": True}
 
 

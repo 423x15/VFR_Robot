@@ -33,11 +33,14 @@ _robot = None
 _doseur = None
 
 
-def init_services(robot, doseur) -> None:
-    """Injecte les services robot et doseur (appelé depuis main.py au démarrage)."""
+def init_services(robot=None, doseur=None) -> None:
+    """Injecte le service robot et/ou doseur (appelé par /robot/connecter et /doseur/connecter).
+    Un argument None laisse le service déjà en place."""
     global _robot, _doseur
-    _robot = robot
-    _doseur = doseur
+    if robot is not None:
+        _robot = robot
+    if doseur is not None:
+        _doseur = doseur
 
 
 # ------------------------------------------------------------------ modèles
@@ -142,7 +145,7 @@ def armer():
     """Autorise les mouvements robot (hardware). Doit être appelé explicitement par l'opérateur."""
     if _robot is None:
         raise HTTPException(503, "Service robot non initialisé.")
-    _robot._robot.mouvements_autorises = True
+    _robot.armer()
     return {"ok": True, "arme": True}
 
 
@@ -150,7 +153,7 @@ def armer():
 def desarmer():
     if _robot is None:
         raise HTTPException(503, "Service robot non initialisé.")
-    _robot._robot.mouvements_autorises = False
+    _robot.desarmer()
     return {"ok": True, "arme": False}
 
 

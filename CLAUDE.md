@@ -111,15 +111,72 @@ actions que le COM1 — seul l'encadrement change. Implémenté dans `banc/janom
 ### Commandes confirmées fonctionnelles via Ethernet (testées en lecture, + R0 en action)
 `B0`, `B1`, `N0`, `N1`, `F1`, `F2`, `I0`, `K0` (type sur **4 car. hex**, pas 2 — corrigé aussi dans
 le pilote COM1 puisque c'est le même protocole ASCII), `K1` (4 car. type + 8 car. numéro), `R0`.
-Pas testées : R1/R2/R3/R4/M1 (actions autres que R0 — mêmes garde-fous `mouvements_autorises` que
-COM1, à tester avec Alexis présent, robot dégagé, main sur l'arrêt d'urgence).
+`R1` aussi (voir résultats 2026-11-14). `R4` renvoie `e2`.
+Pas testées : R2/R3/M1 (actions — mêmes garde-fous `mouvements_autorises` que COM1, à tester
+avec Alexis présent, robot dégagé, main sur l'arrêt d'urgence).
 
-### Point ouvert : code mode B1 observé = 04 avec External Run Mode actif
-Le manuel JR2000N (déjà dans ce fichier) documente mode `04 = Test Run`, pas `External Run`. Sur le
-robot réel, juste après avoir sélectionné *External Run Mode* au pendant, le `B1` renvoyait `mode=04`.
-Soit ce modèle numérote différemment, soit *External Run Mode* correspond en interne à ce code
-« Test Run » du manuel. `MODES_B1` dans `banc/janome.py` reflète cette incertitude plutôt que
-d'affirmer un des deux sans confirmation.
+### B1 : disposition confirmée (point ouvert « mode 04 » résolu)
+Données B1 : `mode(2) sous-mode(2) canal(2) extension(2) programme(4) état(8) …`. Observé :
+`02 00 04 00 0001 00000008` = mode **02 Run (externe)**, canal **04 = Ethernet**, programme **1**,
+état **00000008 = standby**. Avant `R0` : état `00000002` (attente init). Le « mode 04 » vu avant
+était en fait le canal (ancien décodage décalé, corrigé dans `decoder_b1`). Les autres codes d'état
+(00000028 arrêt temporaire, 00000029 en marche, 00001100 arrêt d'urgence…) viennent de la doc,
+pas encore vus sur le robot.
+
+### Résultats de la session du 2026-11-14 (matériel réel)
+- `R0` → `r00000` : OK, état 2 → 8.
+- **`R1`** : réponse **unique** `r1` + programme (4 hex), **sans réponse temporaire** (`R10001` → `r10001`).
+  `changer_programme` utilise donc `_requete`. `R10064` (programme 100 « 2 points ») : **aucune
+  réponse** (ni `r1` ni `e_`) ; programme 1 actuellement sélectionné. Cause non élucidée.
+- **R4 ✅ confirmé pendant un mouvement** (programme 12, envoyé 4,5 s après R3) : réponse unique
+  `r40000` (sans tempo), état `00000028` (arrêt temporaire), position figée à mi-trajectoire
+  (X 82,44 / Y 175,03 / Z 36,06). La réponse finale de R3 n'est **pas** envoyée pendant la pause
+  (pas de `FFFF` reçu en 30 s). À l'arrêt, R4 renvoie `e2` (normal : valide seulement en
+  mouvement). Géré dans `JanomeEthernet.arret_temporaire()` (envoi sans verrou pendant une action).
+- **Reprise par R3 après R4** : le robot répond **deux fois `r30000`** (pas d'écho `R3` majuscule
+  comme au départ à froid), l'état repasse à `00000008` en ~1 s et `N0` revient à 0.
+  Interprétation prudente : `demarrer()` accepte l'ensemble (le contrôle « tempo » ne regarde que
+  la lettre `R/r`). **Constaté visuellement : le robot n'a PAS repris sa trajectoire, il est
+  reparti directement à sa position initiale.** Donc après un R4, `R3` = abandon du cycle et
+  retour au départ (contrairement à ce que disait NotebookLM : « reprise là où interrompu »).
+  Pour la webapp : R4 = arrêt qui annule le cordon ; ne pas promettre de reprise.
+- **`N0` ✅ confirmé** : 0 partout juste après init, puis après un mouvement
+  `…00039062 0002F12A 0001 3E8E…` = X 116,785 / Y 96,405 / Z 40,775 mm, pendant : +117/+96/+41.
+  Échelle **0,0005 mm/compte** (signé 32 bits) validée pour X, Y, Z. R non vérifié (resté à 0).
+- **Une seule connexion TCP à la fois** sur le port 10031 : une 2e connexion est refusée
+  (WinError 10061). Pas de suivi B1/N0 depuis un 2e client pendant qu'un `R3` bloque la 1re.
+  Le suivi pendant un mouvement doit se faire sur la même connexion (thread + verrou, ou
+  R3 non bloquant).
+- **R1 est intermittent / lent** : `R10001` a répondu `r10001` immédiatement une fois, puis est resté
+  muet à d'autres essais (timeout 5 s et 15 s). `R10064` jamais de réponse, mais B1 a ensuite
+  affiché programme 100 (0064) : la sélection a peut-être été appliquée avec retard, ou faite au
+  pendant — non élucidé.
+- **R3 ✅ confirmé** sur le programme 12 (standby, programme sélectionné au pendant) : `R3` → écho
+  temporaire `R3`, puis `r30000` (OK) après **11,2 s** (= durée du programme) ; état revenu à
+  `00000008`. `N0` = 0 avant et après (le programme revient à son point de départ ; N0 était non
+  nul seulement pendant une pause à mi-trajectoire). Un essai précédent (programme 100) s'était
+  arrêté en `00000028` (arrêt temporaire), cause non élucidée.
+
+- **Refus de R3 = `r3FFFF` immédiat** (sans accusé `R3`) quand les conditions ne sont pas remplies.
+  Constaté avec B1 mode `01` (au lieu de `02` jusque-là), standby, programme 12, canal Ethernet.
+  Le pilote traite maintenant ce cas tout de suite (avant : attente infinie). Cause du mode `01` à
+  élucider au pendant ; tant que B1 ne redonne pas mode `02`, R3 est refusé.
+
+- **R4 : réponse tardive.** Sur R3 du programme 12, R4 envoyé à t=4,5 s → `r40000` reçu à t=10,4 s
+  (≈ 6 s plus tard) ; le robot reste ensuite en pause (`00000028`) et n'envoie PAS la réponse
+  finale de R3. Le pilote déclare l'action interrompue 2 s après le `r40000` (`DELAI_APRES_R4`).
+  Arrêt constaté visuellement (« il s'est arrêté ») ; à valider plus tard : R4 n'est peut-être pas
+  instantané (le robot pourrait finir un segment) → le doseur doit être coupé tout de suite côté PC,
+  sans attendre le robot. Sortie de pause : R3 → le robot retourne à son point de départ (~1 s).
+- **M1 ✅ validé** (2026-11-14, robot standby, mode 02, départ N0 = 0/0/0) : trame
+  `M1` + `00000001`(Righty) + X + Y + Z + R + MT1 + MT2, chaque coordonnée en 8 hex signés,
+  **0,0005 mm/compte** (ex. X=5 mm → `00002710`). Réponse : accusé `M1` puis `m10000` en ~0,3 s.
+  `N0` relu = position demandée : (5,0,0), (5,5,0), (5,5,5) et retour (0,0,0) exacts.
+  **R non confirmé** : R=5° demandé, `N0` renvoie R=0 (axe R inactif sur ce montage, ou champ/unité
+  différents) → ne pas s'appuyer sur R tant que ce n'est pas vérifié. Vitesse de M1 : non réglable
+  par cette trame (vitesse du robot). **M2/M3 non testés** : format de la trame inconnu
+  (NotebookLM n'a donné que : vitesse M2 en 0,1 mm/s sur 4 hex `00C8` = 20 mm/s ; ordre des champs
+  et position de la vitesse non fournis) → ne pas deviner.
 
 ### Sources non fiables rencontrées pendant cette recherche (pour mémoire)
 Deux textes « trouvés en ligne » se sont révélés être des réponses d'IA généralistes (signes clairs :

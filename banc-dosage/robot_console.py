@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+import threading
 
 from banc.janome import Janome, JanomeError
 from banc.janome_ethernet import JanomeEthernet, PORT_CONTROLE
@@ -50,6 +51,7 @@ TYPES_ES = {
 
 def afficher_statut(s: dict) -> None:
     print(f"  Mode         : {s.get('mode_nom', '?')} ({s.get('mode', '?')})")
+    print(f"  Canal départ : {s.get('canal_nom', '?')} ({s.get('canal', '?')})")
     print(f"  Programme    : {s.get('programme', '?')}")
     print(f"  État         : {s.get('etat_nom', '?')} ({s.get('code_etat', '?')})")
     if "raw" in s:
@@ -144,14 +146,29 @@ def executer(robot: Janome, mots: list[str]) -> bool:
     elif cmd == "demarrer":
         s = robot.statut()
         print(f"  Lancement programme {s.get('programme', '?')}…")
-        robot.demarrer()
-        print("  Programme terminé.")
-        afficher_statut(robot.statut())
+        if hasattr(robot, "_action_en_cours"):
+            # Ethernet : R3 tourne dans un thread, « stop » (R4) reste utilisable pendant ce temps.
+            def _lancer() -> None:
+                try:
+                    robot.demarrer()
+                    fin = " (interrompu par R4)" if robot.derniere_action_interrompue else ""
+                    print()
+                    print(f"  Programme terminé{fin}.  R4 : {robot.reponses_r4 or 'aucune réponse'}")
+                except JanomeError as e:
+                    print()
+                    print(f"  Erreur robot pendant le programme : {e}")
+            threading.Thread(target=_lancer, daemon=True).start()
+            print("  Programme lancé. Tapez « stop » pour R4 ; les autres commandes attendent la fin.")
+        else:
+            robot.demarrer()
+            print("  Programme terminé.")
+            afficher_statut(robot.statut())
 
     elif cmd == "stop":
         robot.arret_temporaire()
         print("  Arrêt temporaire envoyé.")
-        afficher_statut(robot.statut())
+        if not getattr(robot, "_action_en_cours", False):
+            afficher_statut(robot.statut())
 
     elif cmd == "aller":
         if len(args) < 3:

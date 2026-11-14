@@ -218,8 +218,8 @@ class FauxJanome:
 
         if cmd == "B" and sous_cmd == "1":
             prog = f"{self._programme:04X}"
-            etat = "00290000" if self._en_marche else "00080000"
-            data = f"000002000000{prog}{etat}{'0' * 16}"
+            etat = "00000029" if self._en_marche else "00000008"
+            data = f"02000400{prog}{etat}{'0' * 16}"
             return self._rep("b", "1", data)
 
         if cmd == "N" and sous_cmd == "0":
@@ -251,7 +251,7 @@ class FauxJanome:
                 self._programme = int(donnees, 16)
             except ValueError:
                 return self._erreur("2")
-            return self._rep("R", "1") + self._rep("r", "1", "0000")
+            return self._rep("r", "1", f"{self._programme:04X}")   # réponse unique
 
         if cmd == "R" and sous_cmd == "2":
             self._position = {"x": 0.0, "y": 0.0, "z": 0.0, "r": 0.0}

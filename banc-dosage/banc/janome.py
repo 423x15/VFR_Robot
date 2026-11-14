@@ -22,26 +22,47 @@ except ImportError:  # pragma: no cover
 
 
 # ------------------------------------------------------------------ codes B1
-# Valeurs du manuel JR2000N (CLAUDE.md) : 0 Teaching, 2 Run, 4 Test Run, 5 Point Run, 6 Admin.
-# Sur le JR3303N-BC réel, code observé = 04 alors que « External Run Mode » venait d'être
-# sélectionné au pendant : soit ce modèle numérote différemment, soit External Run Mode
-# correspond en interne à ce code Test Run. Pas encore élucidé, voir CLAUDE.md.
+# Disposition de la réponse B1 (données après "b1"), confirmée sur le robot réel :
+#   mode(2) sous-mode(2) canal de départ(2) extension(2) programme(4) état(8) ...
+# Observé : "02 00 04 00 0001 00000008" = Run, canal Ethernet, programme 1, standby.
 MODES_B1 = {
     "00": "Teaching",
-    "02": "Run",
-    "04": "Test Run (manuel) — observé avec External Run Mode actif, à vérifier",
+    "02": "Run (externe)",
+    "04": "Test Run",
     "05": "Point Run",
     "06": "Admin",
 }
-ETATS_B1 = {
-    "00020000": "attente init mécanique",
-    "00030000": "init mécanique en cours",
-    "00080000": "standby / prêt",
-    "00280000": "arrêt temporaire",
-    "00290000": "en mouvement",
-    "00680000": "en mouvement, attente condition entrée",
-    "11000000": "ARRÊT D'URGENCE",
+CANAUX_B1 = {
+    "00": "I/O-SYS",
+    "04": "Ethernet",   # observé ; les autres valeurs (COM1…) non confirmées sur ce robot
 }
+# Codes d'état sur 8 car. Observés : 00000002 (attente init), 00000008 (standby).
+# Les autres viennent de la documentation (NotebookLM / manuel), pas encore vus sur le robot.
+ETATS_B1 = {
+    "00000002": "attente init mécanique",
+    "00000003": "init mécanique en cours",
+    "00000008": "standby / prêt",
+    "00000028": "arrêt temporaire",
+    "00000029": "en mouvement",
+    "00000068": "en mouvement, attente condition entrée",
+    "00001100": "ARRÊT D'URGENCE",
+}
+
+
+def decoder_b1(d: str) -> dict:
+    """Décode les données d'une réponse B1 (voir disposition ci-dessus)."""
+    if len(d) < 20:
+        return {"raw": d}
+    return {
+        "mode": d[0:2],
+        "mode_nom": MODES_B1.get(d[0:2], d[0:2]),
+        "canal": d[4:6],
+        "canal_nom": CANAUX_B1.get(d[4:6], d[4:6]),
+        "programme": int(d[8:12], 16),
+        "code_etat": d[12:20],
+        "etat_nom": ETATS_B1.get(d[12:20], d[12:20]),
+        "raw": d,
+    }
 
 
 # ------------------------------------------------------------------ protocole
@@ -185,20 +206,8 @@ class Janome:
         return {"raw": rep.donnees}
 
     def statut(self) -> dict:
-        """B1 : état du robot (mode, programme, code d'état)."""
-        rep = self._requete("B", "1")
-        d = rep.donnees
-        if len(d) < 24:
-            return {"raw": d}
-        code_etat = d[16:24]
-        return {
-            "mode": d[4:6],
-            "mode_nom": MODES_B1.get(d[4:6], d[4:6]),
-            "programme": int(d[12:16], 16),
-            "code_etat": code_etat,
-            "etat_nom": ETATS_B1.get(code_etat, code_etat),
-            "raw": d,
-        }
+        """B1 : état du robot (mode, canal, programme, code d'état)."""
+        return decoder_b1(self._requete("B", "1").donnees)
 
     def position(self) -> dict:
         """N0 : position courante des axes en mm."""
@@ -269,7 +278,9 @@ class Janome:
     def changer_programme(self, numero: int) -> None:
         """R1 : sélectionner le programme numéro."""
         self._verif_arme()
-        self._action("R", "1", f"{numero:04X}")
+        rep = self._requete("R", "1", f"{numero:04X}")   # réponse unique, sans tempo
+        if rep.donnees.upper() != f"{numero:04X}":
+            raise JanomeError(f"R1 : programme {numero} non confirmé (réponse {rep.donnees!r})")
 
     def retour_home(self) -> None:
         """R2 : retour à la position de travail de référence (Work Home)."""

@@ -1,4 +1,8 @@
 """Tests du pilote Janome Ethernet contre le simulateur (aucun matériel requis)."""
+import queue
+import threading
+import time
+
 import pytest
 
 from banc.janome import JanomeError
@@ -62,7 +66,9 @@ def test_info(robot):
 def test_statut(robot):
     s = robot.statut()
     assert s["mode"] == "02"
-    assert s["code_etat"] == "00080000"
+    assert s["code_etat"] == "00000008"
+    assert s["canal"] == "04"               # Ethernet (comme sur le robot réel)
+    assert s["programme"] == 0
 
 
 def test_position_initiale(robot):
@@ -121,7 +127,7 @@ def test_demarrer(robot_arme):
     robot_arme.changer_programme(1)
     robot_arme.demarrer()
     s = robot_arme.statut()
-    assert s["code_etat"] == "00080000"
+    assert s["code_etat"] == "00000008"
 
 
 def test_aller_a(robot_arme):
@@ -130,3 +136,140 @@ def test_aller_a(robot_arme):
     assert p["x_mm"] == pytest.approx(150.0, abs=0.001)
     assert p["y_mm"] == pytest.approx(100.0, abs=0.001)
     assert p["z_mm"] == pytest.approx(25.0, abs=0.001)
+
+
+# ------------------------------------------------------------------ R4 pendant une action
+class SocketLent:
+    """Faux socket scripté : R3 reçoit son accusé, mais la réponse finale n'arrive qu'après
+    un R4 (comme un robot qui exécute un programme long)."""
+
+    def __init__(self, reponse_r4="ok"):
+        self._q = queue.Queue()
+        self._tampon = bytearray()
+        self.recus: list[str] = []
+        self._reponse_r4 = reponse_r4
+
+    def settimeout(self, _):
+        pass
+
+    def _pousser(self, cmd, sous, donnees=""):
+        self._q.put(construire_trame_eth(cmd, sous, donnees))
+
+    def sendall(self, data: bytes):
+        corps = data[6:].decode("ascii")
+        self.recus.append(corps)
+        if corps == "R3":
+            self._pousser("R", "3")
+        elif corps == "R4":
+            if self._reponse_r4 == "ok":
+                self._pousser("R", "4")
+                self._pousser("r", "4", "0000")
+                self._pousser("r", "3", "FFFF")        # programme interrompu
+            else:                                       # e2 : R4 refusé, le programme continue
+                self._pousser("e", "2", "00")
+                self._pousser("r", "3", "0000")
+
+    def recv(self, n: int) -> bytes:
+        if not self._tampon:
+            try:
+                self._tampon.extend(self._q.get(timeout=3))
+            except queue.Empty:
+                raise TimeoutError("timed out")
+        data = bytes(self._tampon[:n])
+        del self._tampon[:n]
+        return data
+
+    def close(self):
+        pass
+
+
+def _lancer_r3(robot):
+    erreurs = []
+
+    def cible():
+        try:
+            robot.demarrer()
+        except Exception as exc:                        # pragma: no cover
+            erreurs.append(exc)
+
+    th = threading.Thread(target=cible)
+    th.start()
+    t0 = time.time()
+    while not robot._action_en_cours and time.time() - t0 < 2:
+        time.sleep(0.01)
+    time.sleep(0.05)
+    return th, erreurs
+
+
+def test_r4_pendant_action_interrompt_r3():
+    sock = SocketLent()
+    robot = JanomeEthernet(sock=sock)
+    robot.mouvements_autorises = True
+    th, erreurs = _lancer_r3(robot)
+    robot.arret_temporaire()
+    th.join(5)
+    assert not th.is_alive() and not erreurs
+    assert sock.recus == ["R3", "R4"]
+    assert robot.derniere_action_interrompue is True
+    assert robot.reponses_r4 == ["accusé", "0000"]
+
+
+def test_r4_refuse_pendant_action_ne_casse_pas_r3():
+    sock = SocketLent(reponse_r4="e2")
+    robot = JanomeEthernet(sock=sock)
+    robot.mouvements_autorises = True
+    th, erreurs = _lancer_r3(robot)
+    robot.arret_temporaire()
+    th.join(5)
+    assert not th.is_alive() and not erreurs
+    assert robot.derniere_action_interrompue is False
+    assert len(robot.reponses_r4) == 1 and "e2" in robot.reponses_r4[0]
+
+
+def test_ffff_sans_r4_reste_une_erreur():
+    sock = SocketLent()
+    robot = JanomeEthernet(sock=sock)
+    robot.mouvements_autorises = True
+    sock._pousser("R", "3")
+    sock._pousser("r", "3", "FFFF")
+    with pytest.raises(JanomeError):
+        robot._action("R", "3")
+
+
+def test_refus_immediat_ffff_leve_tout_de_suite():
+    """Constaté sur le robot : R3 refusé -> directement `r3FFFF`, sans accusé `R3`."""
+    class SocketRefus(SocketLent):
+        def sendall(self, data):
+            self.recus.append(data[6:].decode("ascii"))
+            self._pousser("r", "3", "FFFF")
+
+    robot = JanomeEthernet(sock=SocketRefus())
+    robot.mouvements_autorises = True
+    t0 = time.time()
+    with pytest.raises(JanomeError, match="FFFF"):
+        robot.demarrer()
+    assert time.time() - t0 < 1.0
+
+
+def test_r4_accepte_sans_reponse_finale_termine_l_action(monkeypatch):
+    """Constaté sur le robot : après `r40000` plus aucune réponse (robot en pause)."""
+    import banc.janome_ethernet as mod
+    monkeypatch.setattr(mod, "DELAI_APRES_R4", 0.3)
+
+    class SocketPause(SocketLent):
+        def sendall(self, data):
+            corps = data[6:].decode("ascii")
+            self.recus.append(corps)
+            if corps == "R3":
+                self._pousser("R", "3")
+            elif corps == "R4":
+                self._pousser("r", "4", "0000")        # et rien d'autre
+
+    sock = SocketPause()
+    robot = JanomeEthernet(sock=sock)
+    robot.mouvements_autorises = True
+    th, erreurs = _lancer_r3(robot)
+    robot.arret_temporaire()
+    th.join(5)
+    assert not th.is_alive() and not erreurs
+    assert robot.derniere_action_interrompue is True

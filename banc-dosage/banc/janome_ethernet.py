@@ -29,6 +29,7 @@ IDENTIFIANT = b"\x03\x03"
 TAILLE_ENTETE = 4 + len(IDENTIFIANT)  # longueur (4o) + identifiant (2o)
 
 PORT_CONTROLE = 10031
+DELAI_APRES_R4 = 2.0   # s : attente de la réponse finale après un R4 accepté
 PORT_LOGICIEL_OFFICIEL = 10030  # JR C-Points II : ne jamais s'y connecter
 
 
@@ -102,6 +103,12 @@ class JanomeEthernet:
         self._lock = threading.Lock()
         self.verbose = verbose
         self.mouvements_autorises = False
+        # Suivi d'une action en cours (R0/R2/R3/M*) pour pouvoir envoyer R4 depuis un
+        # autre thread pendant que l'action bloque la lecture.
+        self._action_en_cours = False
+        self._arret_demande = False
+        self.reponses_r4: list[str] = []
+        self.derniere_action_interrompue = False
 
     def close(self) -> None:
         self._sock.close()
@@ -145,23 +152,71 @@ class JanomeEthernet:
     def _requete(self, cmd: str, sous_cmd: str, donnees: str = "") -> ReponseJanome:
         with self._lock:
             self._envoyer(cmd, sous_cmd, donnees)
-            return self._lire_trame()
+            # Une réponse tardive d'une commande précédente (ex. R1 arrivée après un timeout)
+            # peut traîner sur la liaison : on l'écarte au lieu de la prendre pour la bonne.
+            for _ in range(4):
+                rep = self._lire_trame()
+                if rep.cmd == cmd.lower() and rep.sous_cmd == sous_cmd:
+                    return rep
+                if self.verbose:
+                    print(f"  (réponse {rep.cmd}{rep.sous_cmd} écartée, attendu {cmd.lower()}{sous_cmd})")
+            raise JanomeError(f"pas de réponse {cmd.lower()}{sous_cmd} (liaison désynchronisée ?)")
+
+    def _lire_trame_action(self) -> ReponseJanome:
+        """Lit la prochaine trame d'une action en cours, en mettant à part les réponses
+        à un R4 envoyé pendant ce temps (accusés `R4`/`r4…` ou erreur `e…`).
+
+        Constaté sur le robot : après un R4 accepté (`r40000`) le robot reste en pause
+        (état 00000028) et n'envoie PAS la réponse finale de l'action. On n'attend donc
+        que `DELAI_APRES_R4` ; sans réponse, l'action est déclarée interrompue (FFFF)."""
+        while True:
+            r4_accepte = self._arret_demande and "0000" in self.reponses_r4
+            if r4_accepte:
+                self._sock.settimeout(DELAI_APRES_R4)
+            try:
+                rep = self._lire_trame()
+            except JanomeError as exc:
+                if r4_accepte and "timeout" in str(exc):
+                    return ReponseJanome(cmd="r", sous_cmd="", donnees="FFFF", ok=False)
+                if self._arret_demande and not self.reponses_r4 and "erreur robot" in str(exc):
+                    self.reponses_r4.append(str(exc))   # R4 refusé (ex. e2) : l'action continue
+                    continue
+                raise
+            if rep.cmd.upper() == "R" and rep.sous_cmd == "4":
+                self.reponses_r4.append(rep.donnees or "accusé")
+                continue
+            return rep
 
     def _action(self, cmd: str, sous_cmd: str, donnees: str = "",
                 timeout_action: float = 60.0) -> ReponseJanome:
         with self._lock:
-            self._envoyer(cmd, sous_cmd, donnees)
-            rep_tempo = self._lire_trame()
-            if rep_tempo.cmd.upper() != cmd:
-                raise JanomeError(
-                    f"réponse temporaire inattendue : {rep_tempo.cmd!r} (attendu {cmd!r})"
-                )
-            self._sock.settimeout(timeout_action)
+            self._action_en_cours = True
+            self._arret_demande = False
+            self.reponses_r4 = []
+            self.derniere_action_interrompue = False
             try:
-                rep_finale = self._lire_trame()
+                self._envoyer(cmd, sous_cmd, donnees)
+                rep_tempo = self._lire_trame_action()
+                if rep_tempo.cmd.upper() != cmd:
+                    raise JanomeError(
+                        f"réponse temporaire inattendue : {rep_tempo.cmd!r} (attendu {cmd!r})"
+                    )
+                if rep_tempo.cmd == cmd.lower() and rep_tempo.donnees.upper().startswith("FFFF"):
+                    # Le robot refuse tout de suite (conditions non remplies) : pas d'accusé
+                    # temporaire, directement la réponse finale -1 (constaté sur R3).
+                    rep_finale = rep_tempo
+                else:
+                    self._sock.settimeout(timeout_action)
+                    try:
+                        rep_finale = self._lire_trame_action()
+                    finally:
+                        self._sock.settimeout(self._timeout)
             finally:
-                self._sock.settimeout(self._timeout)
+                self._action_en_cours = False
         if rep_finale.donnees.upper().startswith("FFFF"):
+            if self._arret_demande:
+                self.derniere_action_interrompue = True   # interrompue par notre R4
+                return rep_finale
             raise JanomeError(
                 "robot a retourné FFFF : vérifier mode External Run, "
                 "Start Channel=Ethernet, départ non inhibé (statut ?)"
@@ -175,21 +230,9 @@ class JanomeEthernet:
         return {"raw": rep.donnees}
 
     def statut(self) -> dict:
-        """B1 : état du robot (mode, programme, code d'état)."""
-        from .janome import ETATS_B1, MODES_B1
-        rep = self._requete("B", "1")
-        d = rep.donnees
-        if len(d) < 24:
-            return {"raw": d}
-        code_etat = d[16:24]
-        return {
-            "mode": d[4:6],
-            "mode_nom": MODES_B1.get(d[4:6], d[4:6]),
-            "programme": int(d[12:16], 16),
-            "code_etat": code_etat,
-            "etat_nom": ETATS_B1.get(code_etat, code_etat),
-            "raw": d,
-        }
+        """B1 : état du robot (mode, canal, programme, code d'état)."""
+        from .janome import decoder_b1
+        return decoder_b1(self._requete("B", "1").donnees)
 
     def position(self) -> dict:
         """N0 : position courante des axes en mm."""
@@ -263,7 +306,9 @@ class JanomeEthernet:
     def changer_programme(self, numero: int) -> None:
         """R1 : sélectionner le programme numéro."""
         self._verif_arme()
-        self._action("R", "1", f"{numero:04X}")
+        rep = self._requete("R", "1", f"{numero:04X}")   # réponse unique, sans tempo
+        if rep.donnees.upper() != f"{numero:04X}":
+            raise JanomeError(f"R1 : programme {numero} non confirmé (réponse {rep.donnees!r})")
 
     def retour_home(self) -> None:
         """R2 : retour à la position de travail de référence (Work Home)."""
@@ -276,7 +321,15 @@ class JanomeEthernet:
         self._action("R", "3", timeout_action=300.0)
 
     def arret_temporaire(self) -> None:
-        """R4 : arrêt temporaire. Toujours autorisé."""
+        """R4 : arrêt temporaire. Toujours autorisé.
+
+        Si une action bloque la connexion (R3, M1…), R4 est envoyé tout de suite, sans
+        verrou ni attente de réponse : l'action en cours la recevra et la mettra de côté
+        (`reponses_r4`). Le robot n'accepte qu'une seule connexion TCP."""
+        if self._action_en_cours:
+            self._arret_demande = True
+            self._envoyer("R", "4")
+            return
         self._requete("R", "4")
 
     def aller_a(self, x_mm: float, y_mm: float, z_mm: float,

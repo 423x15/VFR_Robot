@@ -55,3 +55,98 @@ def test_statut_retourne_dict():
     robot = ServiceRobot(sim=True)
     s = robot.statut()
     assert isinstance(s, dict)
+
+
+# ------------------------------------------------------------------ actions de fond
+import time
+
+import pytest
+
+from banc.janome import JanomeError
+
+
+def _attendre(cond, delai=3.0):
+    t0 = time.time()
+    while not cond() and time.time() - t0 < delai:
+        time.sleep(0.01)
+    return cond()
+
+
+def _sim():
+    from services.robot import ServiceRobot
+    return ServiceRobot(sim=True)
+
+
+def test_lancer_programme_sim_va_au_bout():
+    robot = _sim()
+    robot.lancer_programme(12)
+    assert _attendre(lambda: not robot.execution()["en_cours"])
+    e = robot.execution()
+    assert e["erreur"] is None and e["programme"] == 12 and e["interrompu"] is False
+    assert robot.statut()["programme"] == 12
+
+
+def test_lancer_programme_refuse_si_non_arme():
+    robot = _sim()
+    robot.desarmer()
+    with pytest.raises(PermissionError):
+        robot.lancer_programme(12)
+    with pytest.raises(PermissionError):
+        robot.initialiser()
+
+
+def test_lancer_programme_refuse_si_occupe_et_statut_perime():
+    robot = _sim()
+    lache = threading.Event()
+
+    def demarrer_bloquant():
+        robot._robot._action_en_cours = True     # comme un vrai R3 qui bloque la liaison
+        lache.wait(3)
+        robot._robot._action_en_cours = False
+
+    robot._robot.demarrer = demarrer_bloquant
+    robot.lancer_programme(12)
+    assert _attendre(lambda: robot._robot._action_en_cours)
+    with pytest.raises(RuntimeError):
+        robot.lancer_programme(13)
+    assert robot.statut().get("perime") is True      # ne bloque pas, dernières valeurs lues
+    assert robot.position().get("perime") is True
+    lache.set()
+    assert _attendre(lambda: not robot.execution()["en_cours"])
+
+
+def test_erreur_du_programme_est_rapportee():
+    robot = _sim()
+
+    def plante():
+        raise JanomeError("FFFF")
+
+    robot._robot.demarrer = plante
+    robot.lancer_programme(12)
+    assert _attendre(lambda: not robot.execution()["en_cours"])
+    assert "FFFF" in robot.execution()["erreur"]
+
+
+def test_selection_programme_verifiee_par_b1_si_r1_muet():
+    robot = _sim()
+
+    def r1_muet(_n):
+        raise JanomeError("timeout : pas de réponse")
+
+    robot._robot.changer_programme = r1_muet
+    robot._robot._sock._interne._programme = 7        # le robot l'a bien sélectionné quand même
+    robot.selectionner_programme(7, attente_s=1.0)    # ne lève pas
+    with pytest.raises(JanomeError):
+        robot.selectionner_programme(8, attente_s=0.5)
+
+
+def test_arreter_toujours_permis():
+    robot = _sim()
+    robot.desarmer()
+    robot.arreter()
+
+
+def test_annuler_cycle_refuse_si_pas_en_pause():
+    robot = _sim()
+    with pytest.raises(RuntimeError):
+        robot.annuler_cycle()          # standby : rien à annuler

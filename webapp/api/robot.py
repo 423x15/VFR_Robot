@@ -1,33 +1,137 @@
-"""Routes FastAPI pour le robot Janome — stubs, non implémentées."""
+"""Routes FastAPI pour le robot Janome (préfixe /robot).
+
+POST /robot/connecter        ouvre la connexion (ip ou sim)
+GET  /robot/etat             connecté, armé, statut B1, position, action en cours
+POST /robot/armer|desarmer   autorise / interdit les actions (opérateur présent)
+POST /robot/initialiser      R0 (le robot bouge), non bloquant
+POST /robot/programme/lancer sélectionne puis démarre un programme, non bloquant
+POST /robot/arret            R4 : arrêt temporaire, toujours permis (robot en pause 00000028)
+POST /robot/annuler          sort de la pause : le robot retourne à son point de départ
+
+Non validés sur le robot réel (donc 501) : /home (R2), /aller et /chemin (M1).
+"""
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
 from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+
+sys.path.insert(0, str(Path(__file__).parent.parent.parent / "banc-dosage"))
+from banc.janome import JanomeError  # noqa: E402
 
 router = APIRouter()
 
-_NON_IMPL = "Robot non implémenté — manuels External Control I et II requis."
+_service = None
+
+
+class ConnexionRobot(BaseModel):
+    ip: str | None = None
+    sim: bool = False
+
+
+class ProgrammeBody(BaseModel):
+    numero: int = Field(..., ge=1, le=9999)
+
+
+def get_service():
+    if _service is None:
+        raise HTTPException(503, "Robot non connecté — appeler POST /robot/connecter")
+    return _service
+
+
+def _erreurs(fn):
+    """Traduit les erreurs du service en codes HTTP."""
+    try:
+        return fn()
+    except PermissionError as e:
+        raise HTTPException(403, str(e))
+    except RuntimeError as e:
+        raise HTTPException(409, str(e))
+    except JanomeError as e:
+        raise HTTPException(502, f"Robot : {e}")
+
+
+@router.post("/connecter")
+def connecter(params: ConnexionRobot):
+    global _service
+    from services.robot import ServiceRobot
+    if _service is not None:
+        # Le robot n'accepte qu'une connexion TCP : fermer l'ancienne AVANT d'ouvrir la nouvelle.
+        _service.close()
+        _service = None
+    try:
+        _service = ServiceRobot(ip=params.ip, sim=params.sim)
+    except (ValueError, OSError) as e:
+        raise HTTPException(400, f"Connexion robot impossible : {e}")
+    from api.trajectoire import init_services
+    init_services(robot=_service)
+    return {"ok": True, "arme": _service.arme}
 
 
 @router.get("/etat")
 def etat():
-    raise HTTPException(501, _NON_IMPL)
+    s = get_service()
+    return {
+        "connecte": True,
+        "arme": s.arme,
+        "statut": s.statut(),
+        "position": s.position(),
+        "execution": s.execution(),
+    }
 
 
-@router.post("/connecter")
-def connecter():
-    raise HTTPException(501, _NON_IMPL)
+@router.post("/armer")
+def armer():
+    get_service().armer()
+    return {"ok": True, "arme": True}
+
+
+@router.post("/desarmer")
+def desarmer():
+    get_service().desarmer()
+    return {"ok": True, "arme": False}
+
+
+@router.post("/initialiser")
+def initialiser():
+    _erreurs(get_service().initialiser)
+    return {"ok": True}
+
+
+@router.post("/programme/lancer")
+def lancer_programme(body: ProgrammeBody):
+    _erreurs(lambda: get_service().lancer_programme(body.numero))
+    return {"ok": True, "programme": body.numero}
+
+
+@router.post("/annuler")
+def annuler():
+    """Après un arrêt : ramène le robot à son point de départ (il bouge)."""
+    _erreurs(get_service().annuler_cycle)
+    return {"ok": True}
+
+
+@router.post("/arret")
+def arret():
+    _erreurs(get_service().arreter)
+    return {"ok": True}
+
+
+_NON_VALIDE = "Non validé sur le robot réel : {}"
 
 
 @router.post("/home")
 def home():
-    raise HTTPException(501, _NON_IMPL)
+    raise HTTPException(501, _NON_VALIDE.format("R2 (retour home) pas encore testé."))
 
 
 @router.post("/aller")
 def aller_a():
-    raise HTTPException(501, _NON_IMPL)
+    raise HTTPException(501, _NON_VALIDE.format("M1 (encodage de position) pas encore testé."))
 
 
 @router.post("/chemin")
 def executer_chemin():
-    raise HTTPException(501, _NON_IMPL)
+    raise HTTPException(501, _NON_VALIDE.format("M1/M2/M3 pas encore validés."))

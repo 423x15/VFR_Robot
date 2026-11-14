@@ -89,7 +89,7 @@ def test_statut(robot):
     assert "programme" in s
     assert "code_etat" in s
     assert s["mode"] == "02"              # External Run dans le simulateur
-    assert s["code_etat"] == "00080000"   # standby
+    assert s["code_etat"] == "00000008"   # standby
 
 
 def test_position_initiale(robot):
@@ -157,7 +157,7 @@ def test_demarrer(robot_arme):
     robot_arme.changer_programme(1)
     robot_arme.demarrer()
     s = robot_arme.statut()
-    assert s["code_etat"] == "00080000"   # standby après fin programme
+    assert s["code_etat"] == "00000008"   # standby après fin programme
 
 
 def test_retour_home(robot_arme):
