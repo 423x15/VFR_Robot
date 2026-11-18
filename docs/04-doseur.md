@@ -60,7 +60,7 @@ Nous n'utilisons **que** AO5 (voie du débit). Ne jamais modifier l'adresse Modb
 
 ## Débit
 `ServiceDoseur.regler_debit(volts)` écrit AO5. Cordon à débit constant : tension du matériau (`materiau.tension_debit_V`, appliquée avant le premier flash).
-Cordon à débit variable : liste de tensions par point (éditeur de nœuds, rampe, sinus du canvas) interpolée par abscisse curviligne
+Cordon à débit variable ✅ (validé au banc) : liste de tensions par point (éditeur de nœuds, rampe, sinus du canvas) interpolée par abscisse curviligne
 (`interpoler_tensions`) sur le chemin ré-échantillonné, puis appliquée **pendant le mouvement** : à chaque tick de position estimée (~10 Hz) on cherche le point
 le plus proche (vers l'avant) et on écrit sa tension sur AO5 si elle change de ≥ 0,02 V. *(Bug corrigé le 2026-11-18 : la tension n'était appliquée qu'à la fin
 d'un tronçon M7, donc tout d'un coup après le cordon → débit resté constant.)* La latence débit ↔ tension n'est pas compensée (voir [10](10-points-ouverts.md)).
