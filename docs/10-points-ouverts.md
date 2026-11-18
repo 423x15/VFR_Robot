@@ -1,0 +1,40 @@
+# 10 — Points ouverts et à valider
+
+← [Index](README.md) · précédent : [09 Refonte](09-refonte-webapp.md)
+
+## Robot
+| Sujet | État | À faire |
+|---|---|---|
+| Axe **R** | R=5° demandé en M1, N0 renvoie R=0 | vérifier si l'outil tourne, sinon R inactif sur ce montage |
+| **R2** (retour origine travail) | jamais testé | tester, position exacte ? |
+| **R4** : délai de ~6 s | non élucidé : arrêt instantané ou fin de segment ? | mesurer au chronomètre / vidéo ; en attendant le doseur est coupé côté PC |
+| **R1** / programme 100 | jamais de réponse (B1 l'affiche parfois ensuite) | plage de numéros ? délai ? (la webapp contourne avec B1) |
+| **M7 : réponse finale en retard** ? | hypothèse : `m7` arrive après l'arrêt réel | lire dans la console serveur `durée estimée` vs `réponse du robot après` ; caler `decalage_arret_dosage_s` |
+| **M7 : coins** | comportement (ralentit / arrondit) à une jonction de lignes vives non mesuré | observer un rectangle à vitesse croissante ; ajuster lissage/segmentation |
+| Vitesse de **M1** | non réglable par la trame | inutile pour la webapp (M2 lent à la place) |
+| **MT1/MT2** | toujours 0 (l'exemple constructeur met 1) | confirmer l'effet si besoin |
+| Repère | Y inversé confirmé ; X non inversé ; pas de rotation | valider sur un tracé en « L » asymétrique après tout changement mécanique |
+| Limites mécaniques | plateau supposé 0-400 mm | mesurer et renseigner `limites` |
+| DB37 (E/S) | brochage, NPN/PNP non relevés | manuel « External Control I (I/O-SYS) » ; 0 V de l'alim 24 V sur la masse E/S, jamais le +24 V |
+
+## Doseur
+| Sujet | État | À faire |
+|---|---|---|
+| Défaut clignotant (DI2) | règle écrite, **non implémentée** dans la webapp | lecture 100-200 ms, arrêt auto |
+| Étalonnage débit ↔ tension ↔ masse | non fait (balance) | courbe `tension_debit_V` → g/s par matériau |
+| Latence démarrage / arrêt du doseur | `pre_dosage_s = 0.2` et décalage 0 = valeurs de départ | mesurer par matériau, intégrer à la recette |
+| Fin du flash à l'ouverture du relais | non vérifié directement (le port COM était tenu par la webapp) | test relais seul : flash 5 s puis OFF, relire |
+| Adresse AO | 2 (changée par `changer_adresse_ao.py`) | ne pas modifier |
+| Port COM RS485 | COM5 (CH343) ; peut changer de prise | lister avant chaque session |
+
+## Webapp
+- Modulation de débit pendant un tronçon M7 (appliquée aujourd'hui entre tronçons seulement).
+- Un seul client SSE supporté ; flux non permanent (voir [09](09-refonte-webapp.md)).
+- `trace_continu_m7` absent de `PUT /api/config` (à éditer dans `config.json`).
+- La position pendant un tracé est estimée (pas lue) ; accélérations non modélisées.
+- Tracé à Z constant (pas de profil de hauteur).
+
+## Idées / pistes
+- Lire N0 entre les tronçons M7 (liaison libre) pour recaler la position réelle.
+- Reprise après arrêt : impossible par R3 (retour au départ) ; envisager de recalculer un M7 depuis le point d'arrêt estimé (nécessite de lire N0 en pause).
+- COM1 (RS232) : en pause (adaptateur non détecté) ; Ethernet suffit.

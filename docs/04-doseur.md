@@ -1,0 +1,65 @@
+# 04 — Doseur preeflow eco-PEN (plug'n'dose) et modules Waveshare
+
+← [Index](README.md) · précédent : [03 Comportements](03-janome-comportements.md) · suite : [05 Tracé d'un cordon](05-trace-cordon.md)
+
+## Matériel ✅
+| Élément | Liaison | Adresse |
+|---|---|---|
+| Waveshare **Modbus RTU Relay (D)** : 8 relais 10 A + 8 entrées 5-36 V | RS485 | Modbus **1** |
+| Waveshare **Modbus RTU Analog Output 8CH (B)** : 8 × 0-10 V, 12 bits | même bus | Modbus **2** (sortie d'usine à 1) |
+| Adaptateur USB → RS485 | port **COM5** (puce « USB-Enhanced-SERIAL CH343 ») | 9600 8N1 |
+| plug'n'dose (ancien modèle) + eco-PEN | fils vers relais et AO | alim 24 V 3 A |
+
+Sur ce PC, COM3 et COM4 sont des ports internes (identifiant USB Intel 8087:0ACA), **pas** le RS485. Le numéro de port peut changer si on change de prise
+USB : la page de démarrage liste les ports ; en cas de doute, débrancher/rebrancher l'adaptateur et voir quel port disparaît.
+
+## Câblage des E/S
+| E/S | Fonction |
+|---|---|
+| Relais CH1 (NO1) | plug'n'dose **blanc** : démarrage dosage |
+| Relais CH2 (NO2) | plug'n'dose **marron** : retrait anti-goutte |
+| Relais CH4 | (cible) entrée robot DB37 « dosage terminé » — pas câblé |
+| Entrée DI2 | plug'n'dose **rose** : défaut (**clignote**, voir règle 6) |
+| Entrée DI3 | (cible) sortie robot DB37 — pas câblé |
+| **AO1** | plug'n'dose **vert** : consigne de débit 0-10 V ✅ (confirmé au banc le 2026-11-18 ; le code écrivait à tort sur AO5) |
+| AGND | plug'n'dose **gris** |
+
+## Modbus — Relay (D)
+| Adresse | Contenu | FC |
+|---|---|---|
+| 0x0000-0x0007 | relais CH1-CH8 (0xFF00 ON, 0x0000 OFF, 0x5500 bascule) | 01, 05 |
+| 0x00FF | tous les relais | 05 |
+| 0x0200+ch | **flash ON** : ferme puis rouvre seul après (valeur × 100 ms) | 05 |
+| 0x0400+ch | flash OFF | 05 |
+| 0x0000-0x0007 (FC02) | entrées DI1-DI8 | 02 |
+| 0x1000+ch | mode du canal | 03/06 |
+Trames de référence : `01 05 00 00 FF 00 8C 3A` (CH1 ON), `01 01 00 00 00 08 3D CC` (lecture relais).
+Pilote : `RelayD.allumer/eteindre/flash_on/relais()/entrees()/tout_eteindre()`.
+
+## Modbus — AO 8CH (B)
+Écriture d'une voie en FC06 à `0x0000 + (voie − 1)`, valeur en **mV** (0-10000) ; lecture FC03 des 8 voies. Pilote : `AoB.ecrire(voie, volts)`, `lire_tout()`, `tout_a_zero()`.
+Nous n'utilisons **que** AO1. Ne jamais modifier l'adresse Modbus ni la vitesse d'un module sans demande explicite.
+
+## Règles de sécurité (non négociables, dans le code)
+1. Au démarrage et à la sortie (même exception/Ctrl+C) : relais ouverts, consigne à 0 V.
+2. Dosage (CH1) et retrait (CH2) jamais fermés ensemble (verrouillage dans le pilote).
+3. **Dosage toujours en flash court** : le module rouvre le relais seul, un plantage du PC ne laisse jamais tourner le doseur.
+4. Pause minimale entre fin de dosage et retrait : 20 ms (XS 180), 30 ms (300/330/450), 70 ms (600/700).
+5. Retrait toujours **plus court** que le dosage (marche à sec = stator détruit). Éviter de faire tourner la pompe à vide.
+6. Défaut clignotant (DI2) : plusieurs changements d'état en ~1,5 s ⇒ arrêt immédiat de tout. (Lecture 100-200 ms — **pas encore implémentée** dans la webapp.)
+7. L'arrêt d'urgence matériel coupe le +24 V des COM des relais : le logiciel n'est jamais la seule sécurité.
+
+## Flash et arrêt du dosage ✅ (leçon du 2026-11-18)
+- Flashs de **5 s renouvelés toutes les 4 s** : le doseur continuait à tourner jusqu'à ~5 s dans le vide à l'arrivée (l'ouverture du relais n'annule pas
+  forcément un flash en cours — non vérifié directement).
+- Maintenant (`services/trajectoire.py`) : flash **0,6 s** (`DUREE_FLASH_S`) renouvelé toutes les **0,25 s** (`RENOUVELLEMENT_FLASH_S`), premier flash
+  **immédiat** (avant, le premier flash n'arrivait que 4 s après le départ → cordon décalé de 120 mm à 30 mm/s).
+- À la fin : `_arreter_dosage()` ouvre le relais, **relit** l'état, 3 essais ; déclenché à l'arrivée **estimée** du robot (réglage
+  `decalage_arret_dosage_s`) et en filet de sécurité à la fin/erreur/arrêt. Résultat constaté : « beaucoup mieux ».
+- `pre_dosage_s` (0,2 s) : le dosage démarre avant le départ du robot pour compenser la latence du doseur.
+
+## Débit
+`ServiceDoseur.regler_debit(volts)` écrit AO1. Cordon à débit constant : tension du matériau (`materiau.tension_debit_V`, appliquée avant le premier flash).
+Cordon à débit variable : liste de tensions par point (éditeur de nœuds du canvas) interpolée par abscisse curviligne (`interpoler_tensions`) et appliquée
+point par point **à la fin de chaque tronçon** (pas de modulation continue pendant un M7 : voir [10](10-points-ouverts.md)).
+Étalonnage débit/tension/latence : **pas fait**.

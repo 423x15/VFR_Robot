@@ -1,5 +1,7 @@
 # TODO — prochaine session avec le robot + le doseur
 
+> État au 2026-11-18 : M2/M3/**M7**, tracé webapp, arrêt + retour 0/0/0 validés. Liste à jour des points ouverts : [`docs/10-points-ouverts.md`](docs/10-points-ouverts.md).
+
 Mis à jour le 2026-11-14. Les résultats détaillés (trames exactes) sont dans `CLAUDE.md`.
 
 Sécurité à chaque étape « armer » : Alexis présent, zone robot dégagée, main

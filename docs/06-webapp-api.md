@@ -1,0 +1,77 @@
+# 06 — Webapp : API, événements, configuration, pages
+
+← [Index](README.md) · précédent : [05 Tracé d'un cordon](05-trace-cordon.md) · suite : [07 Démarrage](07-demarrage-exploitation.md)
+
+Lancer : `cd webapp && python -m uvicorn main:app --port 8000` (sans `--reload` : le serveur détient la connexion TCP du robot et le port COM).
+Les routes sont montées dans `main.py` : `/doseur/*`, `/robot/*`, `/api/*`, puis les fichiers statiques à la racine.
+
+## Routes robot (`/robot/*`, `api/robot.py`)
+Erreurs : 403 robot non armé · 409 action en cours / mauvais état · 503 non connecté · 400 paramètre/connexion invalide.
+
+| Route | Effet |
+|---|---|
+| `POST /robot/connecter {ip?, sim?}` | ouvre la liaison (IP par défaut = `robot_ip` de la config) ; **ferme d'abord l'ancienne connexion** (le robot n'en accepte qu'une) ; branche le service dans `/api/*` |
+| `GET /robot/etat` | `{connecte, arme, statut, position, execution}` ; valeurs `perime:true` pendant une action |
+| `POST /robot/armer` · `/desarmer` | autorise / interdit les mouvements |
+| `POST /robot/initialiser` | R0 (le robot bouge), non bloquant |
+| `POST /robot/programme/lancer {numero}` | R1 vérifié par B1 puis R3, non bloquant (exige standby) |
+| `POST /robot/annuler` | sort de la pause : R3, le robot retourne à son point de départ (il bouge) |
+| `POST /robot/retour-origine` | **retour en 0/0/0** (sort de la pause si besoin, puis M2 lent Z puis XY) ✅ |
+| `POST /robot/arret` | R4 (toujours permis) |
+| `GET /robot/preparation?ip=&` | check-list de démarrage : état réel de chaque étape + `pret` ([07](07-demarrage-exploitation.md)) |
+| `POST /robot/ping?ip=` | ping système (IP validée) |
+| `/robot/home`, `/aller`, `/chemin` | **501** (non utilisés : les tracés passent par `/api/trajectoire`) |
+
+## Routes doseur (`/doseur/*`, `api/doseur.py`)
+`GET /ports` (ports série) · `POST /connecter {port?, sim}` (ferme l'ancien doseur d'abord ; tout mis à zéro) · `GET /etat` (500 si non connecté) ·
+`POST /debit {tension_v 0-10}` · `POST /doser {duree_s, debit_v?}` · `POST /retraire` · `POST /cycle {duree_dosage_s, duree_retrait_s, debit_v?}` · `POST /arret`.
+
+## Routes tracé (`/api/*`, `api/trajectoire.py`)
+| Route | Effet |
+|---|---|
+| `POST /api/trajectoire {points:[[x,y]…], tensions?:[V…]}` | lance le cordon en tâche de fond (409 si déjà en cours) |
+| `GET /api/events` | **SSE** : flux d'événements du cordon (ci-dessous) ; se ferme sur `fin`/`erreur` |
+| `POST /api/stop` | arrêt d'urgence logiciel : doseur coupé, R4 en thread |
+| `POST /api/armer` · `/api/desarmer` | idem robot (raccourci pour les pages Démo/Test) |
+| `GET /api/robot/position` · `GET /api/statut` | position robot · `{en_cours, robot}` |
+
+### Événements SSE
+```
+{"type":"pos","x":..,"y":..}      position estimée du robot (coordonnées CANVAS), ~10 Hz pendant un tronçon
+{"type":"fin"}                    cordon terminé (retrait fait, retour 0/0/0 fait)
+{"type":"erreur","msg":"…"}       arrêt, erreur robot/doseur, ou retour 0/0/0 impossible
+```
+(L'ancien événement `point` avec index a été supprimé.)
+
+## Configuration (`/api/config`, `webapp/config.json`)
+`GET /api/config` · `PUT /api/config` (fusion partielle ; `limites` et `materiau` fusionnés champ par champ).
+
+| Clé | Défaut | Rôle |
+|---|---|---|
+| `robot_ip` | 192.168.200.180 | IP du robot |
+| `z_depot_mm` | 5.0 | altitude de dépôt (réglée via « Lire Z » en Setup) |
+| `vitesse_avance_mm_s` | 50 (30 dans `config.json`) | vitesse du tracé (1-100) — champ dans la barre du bas des pages Démo/Test |
+| `vitesse_approche_mm_s` | 30 | approche du 1ᵉʳ point et retour 0/0/0 |
+| `pre_dosage_s` | 0.2 | avance du dosage sur le départ du robot |
+| `decalage_arret_dosage_s` | 0.0 | décale la coupure du dosage (négatif = plus tôt) |
+| `inverser_x`, `inverser_y` | false, **true** | miroir canvas → robot (cases « Miroir X/Y » de la barre du bas) |
+| `simplification_tolerance_mm` | 0.8 | tolérance de segmentation lignes/arcs |
+| `trace_continu_m7` | true | M7 ; `false` = un M2/M3 par segment (clé lue sans passer par `PUT /api/config`, à éditer à la main) |
+| `limites.{x,y}_{min,max}` | 0-400 | plateau |
+| `materiau.*` | | nom, viscosité, densité, `tension_debit_V`, `duree_retrait_s`, `pause_avant_retrait_s` |
+
+## Pages (`static/`)
+| Page | Rôle |
+|---|---|
+| `index.html` | accueil, liens (Démarrage en premier) |
+| `demarrage.html` + `demarrage.js` | **check-list de mise en route** avec ping, init, armement, doseur ([07](07-demarrage-exploitation.md)) |
+| `test.html` + `test.js` + `canvas.js` + `debit.js` | dessin + génération de formes + éditeur de débit, lancement réel |
+| `demo.html` + `app.js` | version démo |
+| `setup.html` + `setup.js` | paramètres (Z, vitesses, limites, matériau) |
+| `bandeau-robot.js` | barre du bas : vitesse, miroirs X/Y, bouton « ↩ 0/0/0 » |
+| `style.css` | thème sombre commun |
+
+Aucun framework, aucun build ; `localStorage` seulement pour des conforts (jamais pour un état de sécurité).
+
+## Tests
+`cd webapp && python -m pytest -q` (58 tests, `httpx` requis pour `TestClient`) ; `cd banc-dosage && python -m pytest -q` (76 tests). Tout en simulation.

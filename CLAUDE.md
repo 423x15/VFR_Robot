@@ -8,7 +8,13 @@ Logiciel Python qui pilote depuis un PC Windows :
 Usage : démos clients ViscoTec France et essais de dosage (points, cordons, suivi de forme).
 Langue du projet : **français** (interface, messages, commentaires, noms métier). Identifiants Python en français quand c'est du vocabulaire métier (`allumer`, `entrees`, `debit`), en anglais pour le reste si plus clair.
 
+## Documentation détaillée
+**Voir [`docs/README.md`](docs/README.md)** (architecture, protocole Janome incl. M7, comportements constatés, doseur, pipeline de tracé, API, démarrage,
+leçons, recommandations de refonte, points ouverts). Ce fichier garde l'historique chronologique des essais robot.
+
 ## État d'avancement
+- ✅ **Webapp complète validée au banc (2026-11-18)** : tracé continu **M7** fluide, approche/retour 0/0/0 lents, arrêt d'urgence + retour 0/0/0, dosage synchronisé
+  (flashs courts, arrêt à l'arrivée estimée), Y inversé (`inverser_y`), page de démarrage. Détails : `docs/`.
 - ✅ **Validé sur le matériel réel** : Relay (D) (adresse 1), AO 8CH (B) (adresse 2), plug'n'dose + eco-PEN : dosage, retrait, modulation du débit 0-10 V.
 - ✅ **Robot Janome JR3303N-BC par Ethernet** : lecture (B0/B1/N0/N1/F1/F2/I0/K0/K1) et action R0
   (initialisation mécanique) confirmées sur le robot réel. Voir section Ethernet plus bas.

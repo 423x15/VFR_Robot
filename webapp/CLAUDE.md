@@ -1,5 +1,7 @@
 # Webapp VFR Robot — contexte pour Claude Code
 
+> Documentation complète et à jour : [`../docs/README.md`](../docs/README.md) (API : `docs/06-webapp-api.md`, tracé : `docs/05-trace-cordon.md`).
+
 ## Objectif
 Interface web pour piloter depuis un navigateur :
 - le doseur preeflow eco-PEN (via banc-dosage/)
