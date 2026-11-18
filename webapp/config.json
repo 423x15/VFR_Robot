@@ -1,8 +1,8 @@
 {
   "robot_ip": "192.168.200.180",
-  "z_depot_mm": 71.6,
+  "z_depot_mm": 94.2,
   "vitesse_avance_mm_s": 50.0,
-  "vitesse_approche_mm_s": 30.0,
+  "vitesse_approche_mm_s": 50.0,
   "pre_dosage_s": 0.2,
   "inverser_x": false,
   "inverser_y": false,
