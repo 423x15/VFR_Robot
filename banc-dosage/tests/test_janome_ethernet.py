@@ -273,3 +273,52 @@ def test_r4_accepte_sans_reponse_finale_termine_l_action(monkeypatch):
     th.join(5)
     assert not th.is_alive() and not erreurs
     assert robot.derniere_action_interrompue is True
+
+
+# ------------------------------------------------------------------ M2 / M3 (format NotebookLM, non validé en réel)
+def test_encodage_vitesse():
+    assert JanomeEthernet._encoder_vitesse(20.0) == "00C8"
+    assert JanomeEthernet._encoder_vitesse(15.5) == "009B"
+    assert JanomeEthernet._encoder_vitesse(10.0) == "0064"
+    with pytest.raises(ValueError):
+        JanomeEthernet._encoder_vitesse(0.0)
+
+
+def test_trame_m2_exemple_notebooklm():
+    """Exemple chiffré fourni : 20 mm/s vers X100 Y150 Z15 R10 (avec MT1=MT2=1, que nous
+    n'utilisons pas : on compare la partie commune)."""
+    d = JanomeEthernet._encoder_vitesse(20.0) + JanomeEthernet._encoder_position(100, 150, 15, 10)
+    assert d.startswith("00C8" "00000001" "00030D40" "000493E0" "00007530" "00004E20")
+    assert len(d) == 60
+
+
+def test_trame_m3_exemple_notebooklm():
+    pos_fin = JanomeEthernet._encoder_position(50, 50, 0, -10)
+    assert pos_fin.startswith("00000001" "000186A0" "000186A0" "00000000" "FFFFB1E0")
+    d = (JanomeEthernet._encoder_vitesse(10) + JanomeEthernet._encoder_position(10, 10, 0, 10)
+         + JanomeEthernet._encoder_vitesse(10) + pos_fin)
+    assert len(d) == 120
+
+
+def test_m1_inchange_apres_refactor(robot_arme, faux):
+    robot_arme.aller_a(5.0, 0.0, 0.0)
+    assert faux._interne._position["x"] == 5.0
+
+
+def test_ligne_a_sim(robot_arme, faux):
+    robot_arme.ligne_a(10.0, 5.0, 2.0, vitesse_mm_s=10.0)
+    p = robot_arme.position()
+    assert (p["x_mm"], p["y_mm"], p["z_mm"]) == (10.0, 5.0, 2.0)
+
+
+def test_arc_par_sim_arrive_au_point_final(robot_arme):
+    robot_arme.arc_par(milieu=(5.0, 5.0, 0.0), fin=(10.0, 0.0, 0.0), vitesse_mm_s=10.0)
+    p = robot_arme.position()
+    assert (p["x_mm"], p["y_mm"]) == (10.0, 0.0)
+
+
+def test_m2_m3_refuses_sans_armement(robot):
+    with pytest.raises(JanomeError):
+        robot.ligne_a(1, 1, 1, 10.0)
+    with pytest.raises(JanomeError):
+        robot.arc_par((1, 1, 0), (2, 0, 0), 10.0)

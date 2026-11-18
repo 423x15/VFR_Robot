@@ -16,15 +16,15 @@ sur l'arrêt d'urgence. On ne contourne jamais ça.
 ## Fait et validé sur le robot réel
 - R0, R1 (intermittent, vérifié par B1), R3 (programme 12 : 11,3 s), R4 (arrêt en mouvement,
   réponse tardive ~6 s), sortie de pause par R3 (retour au départ), B1, N0.
-- **M1** : XYZ validés (0,0005 mm/compte). Trame : Righty + X Y Z R MT1 MT2.
+- **M1, M2, M3** : validés (0,0005 mm/compte ; M2/M3 avec vitesse en 0,1 mm/s). Trame : Righty + X Y Z R MT1 MT2.
 - Service robot webapp + routes `/robot/*` testés en réel (lancer programme, arrêt, annuler).
 
 ## Reste à faire
 
 ### A. Robot — mouvements
-1. **M2 (ligne) et M3 (arc)** : format de trame inconnu. Demander à NotebookLM la trame
-   complète (champs dans l'ordre, place de la vitesse en 0,1 mm/s, exemple chiffré) pour M1, M2,
-   M3 — puis tester petit et sûr, un axe à la fois, en gardant les trames brutes. Ne pas deviner.
+1. ~~M2 (ligne) et M3 (arc)~~ ✅ validés le 2026-11-18 (petits mouvements en XY, Z=0). Reste à les
+   enchaîner pour un vrai cordon (plusieurs segments, arrêt à chaque point ? continuité ?) :
+   M7 (jusqu'à 250 points) est cité par NotebookLM mais jamais vu — à voir si M2/M3 en série suffisent.
 2. **Axe R** : R=5° demandé en M1, `N0` renvoie R=0. Voir si l'outil tourne vraiment ;
    sinon R inactif sur ce montage.
 3. **R2 (retour home)** : jamais testé. Quelle position exacte ?

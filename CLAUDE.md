@@ -49,7 +49,7 @@ Protocole tiré du manuel **« JR2000N External Control II (COM) »** (famille J
 | R3 | **Démarrer** le programme | — | ✅ (armé) |
 | R4 | Arrêt temporaire | — | ✅ toujours permis |
 | R8 / R9 | Démarrer un programme désigné / point unique | | ❌ |
-| M1 / M2 / M3 | PTP / ligne CP (vitesse en 0,1 mm/s) / arc CP vers XYZR (24 car.) | | ❌ format de position inconnu |
+| M1 / M2 / M3 | PTP / ligne CP (vitesse en 0,1 mm/s) / arc CP : position = 56 car. (Righty+XYZR+MT1+MT2, 0,0005 mm/compte) | | ✅ validés sur le robot réel via Ethernet (voir résultats), `aller_a`/`ligne_a`/`arc_par` |
 | M4 / M5 / M6 | JOG : M5 toutes les 100 ms, le robot annule le JOG sans M5 sous 150 ms | | ❌ |
 | N0-N2, I, Q, F, S, T | Positions, infos, niveaux de rapport, erreurs, données | | ❌ à documenter |
 Conditions pour **R2/R3/R8/R9 et M\*** : robot en mode **Run (externe)**, canal de départ = **COM1**, départ non inhibé, et sorties externes [Ready for Start] / [Robot Stopping] pilotées. Si le résultat est `FFFF`, vérifier d'abord ça avec `statut`.
@@ -174,9 +174,23 @@ pas encore vus sur le robot.
   `N0` relu = position demandée : (5,0,0), (5,5,0), (5,5,5) et retour (0,0,0) exacts.
   **R non confirmé** : R=5° demandé, `N0` renvoie R=0 (axe R inactif sur ce montage, ou champ/unité
   différents) → ne pas s'appuyer sur R tant que ce n'est pas vérifié. Vitesse de M1 : non réglable
-  par cette trame (vitesse du robot). **M2/M3 non testés** : format de la trame inconnu
-  (NotebookLM n'a donné que : vitesse M2 en 0,1 mm/s sur 4 hex `00C8` = 20 mm/s ; ordre des champs
-  et position de la vitesse non fournis) → ne pas deviner.
+  par cette trame (vitesse du robot). **M2/M3 : voir ci-dessous (validés le 2026-11-18).**
+
+- **M2 ✅ et M3 ✅ validés** (2026-11-18, après redémarrage du robot + `R0`, standby, mode 02).
+  Format fourni par NotebookLM, vérifié (longueurs 66/126, SUM de ses exemples recalculées) puis testé :
+  - **M2** (ligne CP) : `M2` + vitesse(4 hex, pas de 0,1 mm/s : 10 mm/s = `0064`) + position(56 car.,
+    même encodage que M1, MT1=MT2=0). Réponse : accusé `M2` puis `m20000`.
+    (0,0,0)→(10,0,0) à 10 mm/s : **1,2 s**, position exacte ; retour idem.
+  - **M3** (arc CP) : `M3` + vitesse1(4) + position du point intermédiaire(56) + vitesse2(4) +
+    position d'arrivée(56). Point de départ = position courante. Réponse : accusé `M3` puis `m30000`.
+    Demi-cercle (0,0)→par (5,5)→(10,0) à 10 mm/s : **1,8 s** (≈ longueur d'arc 15,7 mm ; une ligne
+    de 10 mm aurait pris 1,0 s), arrivée exacte. Le point intermédiaire doit être vers le milieu de l'arc
+    (sinon erreur 22 « CP Speed Over » côté robot, non rencontrée).
+  - La vitesse est donc bien respectée (durées cohérentes). Mouvements testés seulement en petit,
+    dans le plan XY à Z=0, R=0. Pilote : `JanomeEthernet.ligne_a(x,y,z,vitesse_mm_s)` et
+    `arc_par(milieu, fin, vitesse_mm_s)`.
+  - Après un **redémarrage du robot** : le ping peut mettre un moment à revenir, B1 repasse en
+    `00000002` (attente init) ; refaire `R0` après avoir remis External Run Mode + Start Channel.
 
 ### Sources non fiables rencontrées pendant cette recherche (pour mémoire)
 Deux textes « trouvés en ligne » se sont révélés être des réponses d'IA généralistes (signes clairs :

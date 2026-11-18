@@ -280,6 +280,21 @@ class FauxJanome:
                 self._position["r"] = dec(donnees[32:40])
             return self._rep("M", "1") + self._rep("m", "1", "0000")
 
+        if cmd == "M" and sous_cmd in ("2", "3"):
+            # M2 : vitesse(4) + position(56) ; M3 : vitesse(4) + milieu(56) + vitesse(4) + fin(56)
+            attendu = 60 if sous_cmd == "2" else 120
+            if len(donnees) != attendu:
+                return self._erreur("2")
+            debut = 4 if sous_cmd == "2" else 64
+            def dec(s: str) -> float:
+                v = int(s, 16)
+                if v >= 0x80000000:
+                    v -= 0x100000000
+                return round(v * 0.0005, 4)
+            pos = donnees[debut:debut + 56]
+            self._position.update(x=dec(pos[8:16]), y=dec(pos[16:24]), z=dec(pos[24:32]), r=dec(pos[32:40]))
+            return self._rep("M", sous_cmd) + self._rep("m", sous_cmd, "0000")
+
         return self._erreur("2")
 
 

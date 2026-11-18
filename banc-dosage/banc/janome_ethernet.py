@@ -332,21 +332,54 @@ class JanomeEthernet:
             return
         self._requete("R", "4")
 
+    # ------------------------------------------------------------------ déplacements
+    # Encodage d'une position (56 car.) : Righty + X Y Z R MT1 MT2, chaque champ en 8 hex signés,
+    # 0,0005 mm (ou °) par compte. Validé sur le robot réel pour M1 en X, Y, Z (R non confirmé).
+    @staticmethod
+    def _encoder_coord(valeur: float) -> str:
+        return format(round(valeur / 0.0005) & 0xFFFFFFFF, "08X")
+
+    @classmethod
+    def _encoder_position(cls, x_mm: float, y_mm: float, z_mm: float, r_deg: float = 0.0) -> str:
+        return ("00000001"                                   # système de coordonnées Righty
+                + cls._encoder_coord(x_mm) + cls._encoder_coord(y_mm)
+                + cls._encoder_coord(z_mm) + cls._encoder_coord(r_deg)
+                + "00000000" + "00000000")                   # MT1, MT2 (non utilisés)
+
+    @staticmethod
+    def _encoder_vitesse(vitesse_mm_s: float) -> str:
+        """Vitesse CP sur 4 hex, pas de 0,1 mm/s (20 mm/s -> 200 -> `00C8`)."""
+        n = round(vitesse_mm_s * 10)
+        if not 1 <= n <= 0xFFFF:
+            raise ValueError(f"vitesse hors plage : {vitesse_mm_s} mm/s")
+        return format(n, "04X")
+
     def aller_a(self, x_mm: float, y_mm: float, z_mm: float,
                 r_deg: float = 0.0) -> None:
         """M1 : mouvement PTP vers (x, y, z) mm, r degrés (bloque jusqu'à l'arrivée)."""
         self._verif_arme()
+        self._action("M", "1", self._encoder_position(x_mm, y_mm, z_mm, r_deg),
+                     timeout_action=120.0)
 
-        def encode(val: float) -> str:
-            return format(round(val / 0.0005) & 0xFFFFFFFF, "08X")
+    def ligne_a(self, x_mm: float, y_mm: float, z_mm: float, vitesse_mm_s: float,
+                r_deg: float = 0.0) -> None:
+        """M2 : ligne droite CP vers (x, y, z) à vitesse constante (bloque jusqu'à l'arrivée).
 
-        donnees = (
-            "00000001"      # système coordonnées Righty
-            + encode(x_mm)
-            + encode(y_mm)
-            + encode(z_mm)
-            + encode(r_deg)
-            + "00000000"    # MT1
-            + "00000000"    # MT2
-        )
-        self._action("M", "1", donnees, timeout_action=120.0)
+        Trame (source NotebookLM, SUM recalculée, PAS ENCORE VALIDÉE sur le robot) :
+        vitesse(4) + position(56)."""
+        self._verif_arme()
+        donnees = self._encoder_vitesse(vitesse_mm_s) + self._encoder_position(x_mm, y_mm, z_mm, r_deg)
+        self._action("M", "2", donnees, timeout_action=120.0)
+
+    def arc_par(self, milieu: tuple[float, float, float], fin: tuple[float, float, float],
+                vitesse_mm_s: float, vitesse_fin_mm_s: float | None = None) -> None:
+        """M3 : arc CP depuis la position courante, par un point intermédiaire jusqu'à `fin`.
+
+        Le point intermédiaire doit être à peu près au milieu de l'arc (sinon erreur 22
+        « CP Speed Over »). Trame (source NotebookLM, PAS ENCORE VALIDÉE sur le robot) :
+        vitesse1(4) + position milieu(56) + vitesse2(4) + position fin(56)."""
+        self._verif_arme()
+        v2 = vitesse_mm_s if vitesse_fin_mm_s is None else vitesse_fin_mm_s
+        donnees = (self._encoder_vitesse(vitesse_mm_s) + self._encoder_position(*milieu)
+                   + self._encoder_vitesse(v2) + self._encoder_position(*fin))
+        self._action("M", "3", donnees, timeout_action=120.0)
