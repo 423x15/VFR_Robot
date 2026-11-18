@@ -36,10 +36,20 @@ def test_connecter_sim_puis_etat_et_injection_trajectoire():
     assert etat["connecte"] and etat["arme"] and etat["statut"]["code_etat"] == "00000008"
 
 
-def test_connecter_sans_ip_refuse():
+def test_connecter_sans_ip_utilise_l_ip_de_la_config_et_signale_l_echec(monkeypatch):
+    """Sans IP : IP par défaut de la config ; échec réseau -> 400. Aucune connexion réelle (ServiceRobot simulé)."""
+    import services.robot as services_robot
+    vues = []
+
+    def faux_service(ip=None, sim=False):
+        vues.append(ip)
+        raise OSError("injoignable")
+
+    monkeypatch.setattr(services_robot, "ServiceRobot", faux_service)
     with pytest.raises(HTTPException) as e:
         api_robot.connecter(api_robot.ConnexionRobot(sim=False))
     assert e.value.status_code == 400
+    assert vues and vues[0]
 
 
 def test_lancer_programme_403_si_non_arme_puis_ok():

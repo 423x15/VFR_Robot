@@ -67,3 +67,5 @@ webapp/
 - Progression affichée = position ESTIMÉE par le serveur (événement SSE `pos`), recalée à chaque fin de tronçon.
 - Dosage : flashs courts (0,6 s) renouvelés toutes les 0,25 s ; premier flash immédiat + `pre_dosage_s` d'avance. Consigne de débit sur **AO1**.
 - `/api/stop` : doseur coupé en premier, R4 dans un thread. Le robot répond à R4 avec ~6 s de retard (non élucidé).
+
+- Repère : l axe Y du robot est inversé par rapport au canvas (`inverser_y: true`, confirmé au banc) ; arrêt du dosage à l arrivée estimée (`decalage_arret_dosage_s`), confirmé efficace.

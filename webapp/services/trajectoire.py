@@ -390,6 +390,16 @@ def executer_cordon(
         limites["x_min"], limites["x_max"],
         limites["y_min"], limites["y_max"],
     )
+    # repère canvas -> repère robot : miroir autour du centre des limites (le tracé reste dans le plateau)
+    inv_x, inv_y = bool(cfg.get("inverser_x", False)), bool(cfg.get("inverser_y", False))
+    somme_x = limites["x_min"] + limites["x_max"]
+    somme_y = limites["y_min"] + limites["y_max"]
+
+    def vers_robot(x: float, y: float) -> tuple[float, float]:
+        return (somme_x - x if inv_x else x, somme_y - y if inv_y else y)
+
+    vers_canvas = vers_robot                      # un miroir est son propre inverse
+    points = [vers_robot(x, y) for x, y in points]
     # courbe dense (1 mm) : la segmentation en lignes/arcs fait elle-même la simplification
     points = lisser(reechantillonner(points, 1.0))
     if not points:
@@ -406,13 +416,17 @@ def executer_cordon(
     if tensions is not None and len(tensions) == len(points_bruts):
         tensions_interpolees = interpoler_tensions(tensions, points_bruts, points)
 
+    def _on_position(x: float, y: float) -> None:
+        if on_position is not None:
+            on_position(*vers_canvas(x, y))
+
     def _on_point_avecdebit(i: int, x: float, y: float) -> None:
         if tensions_interpolees is not None and i < len(tensions_interpolees):
             try:
                 doseur.regler_debit(tensions_interpolees[i])
             except Exception:
                 pass
-        on_point(i, x, y)
+        on_point(i, *vers_canvas(x, y))
 
     _flash_stop = threading.Event()
 
@@ -441,6 +455,23 @@ def executer_cordon(
         flash_thread.start()
         time.sleep(max(0.0, float(cfg.get("pre_dosage_s", 0.2))))
 
+    _dosage_arrete = threading.Event()
+
+    def _arreter_dosage() -> None:
+        """Coupe le dosage (idempotent) : arrête le renouvellement des flashs, ouvre le relais et
+        vérifie par lecture ; 3 essais."""
+        if _dosage_arrete.is_set():
+            return
+        _dosage_arrete.set()
+        _flash_stop.set()
+        for _ in range(3):
+            try:
+                doseur.relay.eteindre(doseur.CH_DOSAGE)
+                if not doseur.relay.relais()[doseur.CH_DOSAGE - 1]:
+                    return
+            except Exception:
+                continue
+
     def _joindre_flash() -> None:
         if flash_thread.is_alive():          # jamais démarré si le robot n'a pas atteint le départ
             flash_thread.join(timeout=1.0)
@@ -448,9 +479,11 @@ def executer_cordon(
     try:
         # le dosage ne démarre qu'une fois le robot arrivé au premier point
         robot.executer_chemin(points, z_mm, vitesse, _on_point_avecdebit, stop_event,
-                              au_depart=_demarrer_dosage, progression=on_position,
+                              au_depart=_demarrer_dosage, progression=_on_position,
                               vitesse_approche_mm_s=cfg.get("vitesse_approche_mm_s", 30.0),
                               continu=cfg.get("trace_continu_m7", True),
+                              arret_dosage=_arreter_dosage,
+                              decalage_arret_dosage_s=float(cfg.get("decalage_arret_dosage_s", 0.0)),
                               tolerance_arc_mm=cfg.get("simplification_tolerance_mm", 0.5))
     except Exception as e:
         _flash_stop.set()

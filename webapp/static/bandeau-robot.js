@@ -8,6 +8,8 @@
     try {
       const cfg = await fetch('/api/config').then((r) => r.json());
       champ.value = cfg.vitesse_avance_mm_s;
+      document.getElementById('miroir-x').checked = !!cfg.inverser_x;
+      document.getElementById('miroir-y').checked = !!cfg.inverser_y;
     } catch (e) { /* config indisponible */ }
   }
 
@@ -20,6 +22,17 @@
     });
     statut.textContent = res.ok ? 'Vitesse de tracé : ' + v + ' mm/s' : 'Vitesse non enregistrée (' + res.status + ')';
   });
+
+  for (const [id, cle] of [['miroir-x', 'inverser_x'], ['miroir-y', 'inverser_y']]) {
+    document.getElementById(id).addEventListener('change', async (e) => {
+      const res = await fetch('/api/config', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ [cle]: e.target.checked }),
+      });
+      statut.textContent = res.ok ? 'Miroir ' + cle.slice(-1).toUpperCase() + (e.target.checked ? ' activé' : ' désactivé')
+                                  : 'Réglage non enregistré (' + res.status + ')';
+    });
+  }
 
   btn.addEventListener('click', async () => {
     if (!confirm('Le robot va BOUGER vers 0/0/0 (sortie de pause puis retour). Zone dégagée, main sur l\'arrêt d\'urgence ?')) return;

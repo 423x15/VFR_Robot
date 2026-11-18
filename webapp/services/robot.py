@@ -217,6 +217,8 @@ class ServiceRobot:
         progression: Callable[[float, float], None] | None = None,
         vitesse_approche_mm_s: float = 30.0,
         continu: bool = True,
+        arret_dosage: Callable[[], None] | None = None,
+        decalage_arret_dosage_s: float = 0.0,
     ) -> None:
         """Trace le chemin : approche du 1er point en M1 (PTP, sans dosage), `au_depart()` (démarrage
         du dosage), puis lignes M2 et arcs M3 à `vitesse_mm_s` (altitude Z constante = z_mm).
@@ -244,16 +246,22 @@ class ServiceRobot:
         if au_depart is not None:
             au_depart()
 
-        if continu:
-            self._tracer_continu(points, segments, z_mm, vitesse_mm_s, callback, stop_event, progression)
-        else:
-            self._tracer_segments(points, segments, z_mm, vitesse_mm_s, callback, stop_event, progression)
+        fin = (arret_dosage, decalage_arret_dosage_s)
+        try:
+            if continu:
+                self._tracer_continu(points, segments, z_mm, vitesse_mm_s, callback, stop_event, progression, fin)
+            else:
+                self._tracer_segments(points, segments, z_mm, vitesse_mm_s, callback, stop_event, progression, fin)
+        finally:
+            if arret_dosage is not None:          # filet de sécurité : arrivée, arrêt ou erreur
+                arret_dosage()
 
     def _verifier_pas_interrompu(self) -> None:
         if self._robot.derniere_action_interrompue:
             raise RuntimeError("cordon interrompu par un arrêt : robot en pause, utiliser « Ramener au départ »")
 
-    def _tracer_segments(self, points, segments, z_mm, vitesse_mm_s, callback, stop_event, progression) -> None:
+    def _tracer_segments(self, points, segments, z_mm, vitesse_mm_s, callback, stop_event, progression,
+                         fin_dosage=(None, 0.0)) -> None:
         """Un M2/M3 par segment : le robot s'arrête brièvement entre deux segments."""
         dernier = 0
         debut_seg = points[0]
@@ -261,7 +269,9 @@ class ServiceRobot:
             if stop_event.is_set():
                 break
             x, y = seg["fin"]
-            fin_suivi = self._suivre_position([(debut_seg, seg)], vitesse_mm_s, progression)
+            dernier_seg = seg is segments[-1]
+            fin_suivi = self._suivre_position([(debut_seg, seg)], vitesse_mm_s, progression,
+                                              *(fin_dosage if dernier_seg else (None, 0.0)))
             try:
                 if seg["type"] == "ligne":
                     self._robot.ligne_a(x, y, z_mm, vitesse_mm_s)
@@ -278,7 +288,8 @@ class ServiceRobot:
                 callback(k, points[k][0], points[k][1])
             dernier = seg["i_fin"]
 
-    def _tracer_continu(self, points, segments, z_mm, vitesse_mm_s, callback, stop_event, progression) -> None:
+    def _tracer_continu(self, points, segments, z_mm, vitesse_mm_s, callback, stop_event, progression,
+                        fin_dosage=(None, 0.0)) -> None:
         """M7 : tout le chemin (ou des tronçons de 249 points max) sans arrêt entre segments.
         Arrêt (stop_event) : R4 immédiat, car on ne peut pas s'arrêter « à la fin du segment »."""
         from services.trajectoire import longueur_segment
@@ -306,11 +317,16 @@ class ServiceRobot:
             x, y, z, _ = cibles[-1]
             cibles[-1] = (x, y, z, R.M7_FIN)
             duree_max = sum(longueur_segment(d, sg) for d, sg in troncon) / vitesse_mm_s
-            fin_suivi = self._suivre_position(troncon, vitesse_mm_s, progression)
+            dernier_troncon = i >= len(segments)
+            fin_suivi = self._suivre_position(troncon, vitesse_mm_s, progression,
+                                              *(fin_dosage if dernier_troncon else (None, 0.0)))
+            t0 = time.time()
             try:
                 R.chemin_continu(cibles, vitesse_mm_s, timeout_s=duree_max * 2 + 30)
             finally:
                 fin_suivi.set()
+            print(f"[robot] M7 : durée estimée {duree_max:.1f} s, réponse du robot après {time.time() - t0:.1f} s",
+                  flush=True)
             if progression is not None:
                 progression(x, y)
             self._verifier_pas_interrompu()
@@ -346,12 +362,13 @@ class ServiceRobot:
         self._deplacer_doucement(*POSITION_INITIALE, vitesse_mm_s, z_en_dernier=False)
 
     @staticmethod
-    def _suivre_position(troncon, vitesse_mm_s, progression) -> threading.Event:
+    def _suivre_position(troncon, vitesse_mm_s, progression, a_la_fin=None,
+                         decalage_s: float = 0.0) -> threading.Event:
         """Pendant qu'un tronçon s'exécute (appel bloquant), publie une position ESTIMÉE
         (temps écoulé x vitesse) toutes les 100 ms : la liaison est occupée, le robot ne peut pas
         être lu. `troncon` = liste de (point de départ, segment). Retourne l'événement d'arrêt."""
         fin = threading.Event()
-        if progression is None:
+        if progression is None and a_la_fin is None:
             return fin
         from services.trajectoire import longueur_segment, point_sur_segment
         longueurs = [longueur_segment(d, sg) for d, sg in troncon]
@@ -359,7 +376,18 @@ class ServiceRobot:
         t0 = time.time()
 
         def boucle() -> None:
+            termine = False
             while not fin.wait(0.1):
+                # a_la_fin (arrêt du dosage) : à l'arrivée ESTIMÉE (longueur / vitesse), sans attendre la
+                # réponse du robot qui peut arriver bien après l'arrêt réel du mouvement
+                if a_la_fin is not None and not termine and time.time() - t0 >= total / vitesse_mm_s + decalage_s:
+                    termine = True
+                    try:
+                        a_la_fin()
+                    except Exception:
+                        pass
+                if progression is None:
+                    continue
                 s = min((time.time() - t0) * vitesse_mm_s, 0.97 * total)   # jamais « arrivé » avant la réponse
                 for (d, sg), lg in zip(troncon, longueurs):
                     if s <= lg or (d, sg) is troncon[-1]:
