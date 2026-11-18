@@ -122,6 +122,191 @@ def gen_sinusoide(
     ]
 
 
+# ------------------------------------------------------------------ segmentation lignes / arcs
+
+def _cercle_par_3_points(a, b, c):
+    """Centre et rayon du cercle passant par a, b, c ; None si presque alignés."""
+    ax, ay = a
+    bx, by = b
+    cx, cy = c
+    d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by))
+    if abs(d) < 1e-9:
+        return None
+    ux = ((ax * ax + ay * ay) * (by - cy) + (bx * bx + by * by) * (cy - ay)
+          + (cx * cx + cy * cy) * (ay - by)) / d
+    uy = ((ax * ax + ay * ay) * (cx - bx) + (bx * bx + by * by) * (ax - cx)
+          + (cx * cx + cy * cy) * (bx - ax)) / d
+    return (ux, uy), math.hypot(ax - ux, ay - uy)
+
+
+def _ecart_angle(a1: float, a2: float) -> float:
+    """Différence a2 - a1 ramenée dans ]-pi, pi]."""
+    d = (a2 - a1) % (2 * math.pi)
+    return d - 2 * math.pi if d > math.pi else d
+
+
+def _arc_valide(pts, i, j, tolerance_mm, angle_max_deg, rayon_max_mm):
+    """Teste si les points i..j tiennent sur un seul arc. Retourne l'indice du point
+    intermédiaire (vers le milieu de l'arc, en longueur) ou None."""
+    longueurs = [0.0]
+    for k in range(i + 1, j + 1):
+        longueurs.append(longueurs[-1] + math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]))
+    moitie = longueurs[-1] / 2
+    m = i + min(range(len(longueurs)), key=lambda k: abs(longueurs[k] - moitie))
+    if m in (i, j):
+        return None
+    cercle = _cercle_par_3_points(pts[i], pts[m], pts[j])
+    if cercle is None:
+        return None
+    (ux, uy), rayon = cercle
+    if rayon > rayon_max_mm:
+        return None
+    if any(abs(math.hypot(x - ux, y - uy) - rayon) > tolerance_mm for x, y in pts[i:j + 1]):
+        return None
+    angles = [math.atan2(y - uy, x - ux) for x, y in pts[i:j + 1]]
+    pas = [_ecart_angle(angles[k], angles[k + 1]) for k in range(len(angles) - 1)]
+    if not (all(d > 0 for d in pas) or all(d < 0 for d in pas)):
+        return None                       # le chemin fait demi-tour sur le cercle
+    if abs(sum(pas)) > math.radians(angle_max_deg):
+        return None
+    return m
+
+
+def reechantillonner(points: list[tuple[float, float]], pas_mm: float = 1.0) -> list[tuple[float, float]]:
+    """Points régulièrement espacés (pas_mm) le long de la polyligne ; les extrémités sont conservées.
+    Sert à donner à la segmentation une courbe dense (un cercle dessiné à la souris devient des arcs)."""
+    if len(points) < 2:
+        return list(points)
+    res = [points[0]]
+    reste = pas_mm
+    for (x1, y1), (x2, y2) in zip(points, points[1:]):
+        d = math.hypot(x2 - x1, y2 - y1)
+        pos = 0.0
+        while d - pos >= reste:
+            pos += reste
+            res.append((x1 + (x2 - x1) * pos / d, y1 + (y2 - y1) * pos / d))
+            reste = pas_mm
+        reste -= d - pos
+    if math.hypot(res[-1][0] - points[-1][0], res[-1][1] - points[-1][1]) > 1e-9:
+        res.append(points[-1])
+    return res
+
+
+def lisser(points: list[tuple[float, float]], demi_fenetre: int = 5,
+           angle_coin_deg: float = 35.0) -> list[tuple[float, float]]:
+    """Moyenne glissante sur des points déjà régulièrement espacés : enlève le tremblement de la main
+    (qui coupe les arcs en dizaines de petits segments). Les coins (changement de direction > angle_coin_deg
+    sur +-demi_fenetre points) et les extrémités ne sont pas touchés."""
+    n = len(points)
+    d = demi_fenetre
+    if n < 2 * d + 1:
+        return list(points)
+
+    def coin(k: int) -> bool:
+        a, b = max(0, k - d), min(n - 1, k + d)
+        v1 = (points[k][0] - points[a][0], points[k][1] - points[a][1])
+        v2 = (points[b][0] - points[k][0], points[b][1] - points[k][1])
+        n1, n2 = math.hypot(*v1), math.hypot(*v2)
+        if n1 < 1e-9 or n2 < 1e-9:
+            return False
+        c = (v1[0] * v2[0] + v1[1] * v2[1]) / (n1 * n2)
+        return math.degrees(math.acos(max(-1.0, min(1.0, c)))) > angle_coin_deg
+
+    coins = [coin(k) for k in range(n)]
+    res = [points[0]]
+    for k in range(1, n - 1):
+        if any(coins[max(1, k - d):min(n - 1, k + d + 1)]):
+            res.append(points[k])
+            continue
+        h = min(k, n - 1 - k, d)
+        fen = points[k - h:k + h + 1]
+        res.append((sum(p[0] for p in fen) / len(fen), sum(p[1] for p in fen) / len(fen)))
+    res.append(points[-1])
+    return res
+
+
+def _fin_ligne(pts, i, tolerance_mm):
+    """Plus grand j tel que les points i+1..j-1 restent à moins de tolerance_mm du segment pts[i]-pts[j]."""
+    j = i + 1
+    while j + 1 < len(pts) and all(
+            _dist_point_segment(pts[k], pts[i], pts[j + 1]) <= tolerance_mm for k in range(i + 1, j + 1)):
+        j += 1
+    return j
+
+
+def segmenter_chemin(
+    points: list[tuple[float, float]],
+    tolerance_mm: float = 0.3,
+    angle_max_deg: float = 170.0,
+    points_min_arc: int = 4,
+    rayon_max_mm: float = 2000.0,
+) -> list[dict]:
+    """Découpe une polyligne en segments robot : lignes (M2) et arcs (M3), le moins possible
+    (le robot s'arrête brièvement entre deux segments).
+
+    À partir d'un point on cherche le plus long arc (balayage <= `angle_max_deg`, sens constant,
+    tous les points à moins de `tolerance_mm` du cercle) et la plus longue ligne (points à moins de
+    `tolerance_mm` de la corde) ; on garde celui qui va le plus loin (ligne si égalité). Segments :
+      {"type": "ligne", "fin": (x, y), "i_fin": k}
+      {"type": "arc", "milieu": (x, y), "fin": (x, y), "i_fin": k}
+    `i_fin` = indice (dans `points`) du point où le segment se termine.
+    """
+    segments: list[dict] = []
+    n = len(points)
+    i = 0
+    while i < n - 1:
+        meilleur = None
+        j = i + points_min_arc - 1
+        while j <= n - 1:
+            m = _arc_valide(points, i, j, tolerance_mm, angle_max_deg, rayon_max_mm)
+            if m is None:
+                break
+            meilleur = (m, j)
+            j += 1
+        j_ligne = _fin_ligne(points, i, tolerance_mm)
+        if meilleur is not None and meilleur[1] > j_ligne:
+            m, j = meilleur
+            segments.append({"type": "arc", "milieu": points[m], "fin": points[j], "i_fin": j})
+            i = j
+        else:
+            if points[j_ligne] != points[i]:
+                segments.append({"type": "ligne", "fin": points[j_ligne], "i_fin": j_ligne})
+            i = j_ligne
+    return segments
+
+
+def _geometrie_arc(debut, milieu, fin):
+    cercle = _cercle_par_3_points(debut, milieu, fin)
+    if cercle is None:
+        return None
+    (ux, uy), r = cercle
+    a0 = math.atan2(debut[1] - uy, debut[0] - ux)
+    am = math.atan2(milieu[1] - uy, milieu[0] - ux)
+    a1 = math.atan2(fin[1] - uy, fin[0] - ux)
+    return (ux, uy), r, a0, _ecart_angle(a0, am) + _ecart_angle(am, a1)
+
+
+def longueur_segment(debut, seg) -> float:
+    """Longueur (mm) d'un segment produit par segmenter_chemin, parcouru depuis `debut`."""
+    if seg["type"] == "arc":
+        g = _geometrie_arc(debut, seg["milieu"], seg["fin"])
+        if g is not None:
+            return abs(g[3]) * g[1]
+    return math.hypot(seg["fin"][0] - debut[0], seg["fin"][1] - debut[1])
+
+
+def point_sur_segment(debut, seg, s_mm: float) -> tuple[float, float]:
+    """Position estimée après avoir parcouru s_mm sur le segment (bornée au segment)."""
+    total = longueur_segment(debut, seg)
+    f = 1.0 if total <= 0 else max(0.0, min(1.0, s_mm / total))
+    g = _geometrie_arc(debut, seg["milieu"], seg["fin"]) if seg["type"] == "arc" else None
+    if g is None:
+        return (debut[0] + (seg["fin"][0] - debut[0]) * f, debut[1] + (seg["fin"][1] - debut[1]) * f)
+    (ux, uy), r, a0, balayage = g
+    a = a0 + balayage * f
+    return (ux + r * math.cos(a), uy + r * math.sin(a))
+
+
 # ------------------------------------------------------------------ interpolation tensions
 
 def interpoler_tensions(
@@ -178,6 +363,13 @@ def interpoler_tensions(
 
 # ------------------------------------------------------------------ exécution cordon
 
+# Dosage = flashs courts renouvelés : le module rouvre le relais seul au bout de DUREE_FLASH_S, donc le
+# doseur ne peut pas tourner plus de ~0,6 s après la fin du cordon (avant : flashs de 5 s, le doseur
+# continuait jusqu'à 5 s dans le vide à l'arrivée), ni après un plantage du PC.
+DUREE_FLASH_S = 0.6
+RENOUVELLEMENT_FLASH_S = 0.25
+
+
 def executer_cordon(
     points_bruts: list[tuple[float, float]],
     robot: "ServiceRobot",
@@ -188,15 +380,18 @@ def executer_cordon(
     on_erreur: Callable[[str], None],
     stop_event: threading.Event,
     tensions: list[float] | None = None,
+    on_position: Callable[[float, float], None] | None = None,
 ) -> None:
-    """Exécute un cordon : simplification → flash glissant → M1 point par point → retrait."""
+    """Exécute un cordon : simplification → approche du 1er point (sans dosage) → flash glissant
+    → lignes M2 / arcs M3 → retrait."""
     limites = cfg.get("limites", {"x_min": 0, "x_max": 400, "y_min": 0, "y_max": 400})
     points = clamp_points(
         points_bruts,
         limites["x_min"], limites["x_max"],
         limites["y_min"], limites["y_max"],
     )
-    points = douglas_peucker(points, cfg.get("simplification_tolerance_mm", 0.5))
+    # courbe dense (1 mm) : la segmentation en lignes/arcs fait elle-même la simplification
+    points = lisser(reechantillonner(points, 1.0))
     if not points:
         on_erreur("trajectoire vide après simplification")
         return
@@ -222,20 +417,44 @@ def executer_cordon(
     _flash_stop = threading.Event()
 
     def _flash_glissant():
-        while not _flash_stop.wait(timeout=4.0):
+        # le premier flash est lancé par _demarrer_dosage() ; ici on le renouvelle avant qu'il expire
+        while not _flash_stop.wait(timeout=RENOUVELLEMENT_FLASH_S):
             try:
-                doseur.relay.flash_on(doseur.CH_DOSAGE, 5.0)
+                doseur.relay.flash_on(doseur.CH_DOSAGE, DUREE_FLASH_S)
             except Exception:
                 pass
 
     flash_thread = threading.Thread(target=_flash_glissant, daemon=True)
 
-    try:
+    def _demarrer_dosage() -> None:
+        """Dosage immédiat (avant : premier flash seulement 4 s après le départ = cordon décalé),
+        puis `pre_dosage_s` d'avance pour compenser la latence du doseur avant que le robot parte."""
+        if tensions_interpolees is None:           # débit constant : la tension du matériau
+            try:
+                doseur.regler_debit(mat.get("tension_debit_V", 0.0))
+            except Exception:
+                pass
+        try:
+            doseur.relay.flash_on(doseur.CH_DOSAGE, DUREE_FLASH_S)
+        except Exception:
+            pass
         flash_thread.start()
-        robot.executer_chemin(points, z_mm, vitesse, _on_point_avecdebit, stop_event)
+        time.sleep(max(0.0, float(cfg.get("pre_dosage_s", 0.2))))
+
+    def _joindre_flash() -> None:
+        if flash_thread.is_alive():          # jamais démarré si le robot n'a pas atteint le départ
+            flash_thread.join(timeout=1.0)
+
+    try:
+        # le dosage ne démarre qu'une fois le robot arrivé au premier point
+        robot.executer_chemin(points, z_mm, vitesse, _on_point_avecdebit, stop_event,
+                              au_depart=_demarrer_dosage, progression=on_position,
+                              vitesse_approche_mm_s=cfg.get("vitesse_approche_mm_s", 30.0),
+                              continu=cfg.get("trace_continu_m7", True),
+                              tolerance_arc_mm=cfg.get("simplification_tolerance_mm", 0.5))
     except Exception as e:
         _flash_stop.set()
-        flash_thread.join(timeout=1.0)
+        _joindre_flash()
         try:
             doseur.arret_urgence()
         except Exception:
@@ -244,7 +463,7 @@ def executer_cordon(
         return
 
     _flash_stop.set()
-    flash_thread.join(timeout=1.0)
+    _joindre_flash()
 
     if stop_event.is_set():
         on_erreur("arrêt demandé")
@@ -261,4 +480,11 @@ def executer_cordon(
             doseur.regler_debit(mat.get("tension_debit_V", 0.0))
         except Exception:
             pass
+    retour = getattr(robot, "retour_position_initiale", None)
+    if retour is not None:                    # cordon fini : le robot revient d'où il est parti
+        try:
+            retour(cfg.get("vitesse_approche_mm_s", 30.0))
+        except Exception as e:
+            on_erreur(f"cordon terminé mais retour à la position initiale impossible : {e}")
+            return
     on_fin()

@@ -175,9 +175,9 @@ btnLancer.addEventListener('click', async () => {
   es = new EventSource('/api/events');
   es.onmessage = (e) => {
     const data = JSON.parse(e.data);
-    if (data.type === 'point') {
-      canvas.markProgress(data.index);
-      status.textContent = `Point ${data.index + 1} / ${currentPoints.length}`;
+    if (data.type === 'pos') {
+      canvas.markPosition(data.x, data.y);
+      status.textContent = 'Robot en cours de tracé…';
     } else if (data.type === 'fin') {
       status.textContent = 'Cordon terminé ✓';
       es.close(); es = null;

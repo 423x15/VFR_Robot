@@ -295,6 +295,25 @@ class FauxJanome:
             self._position.update(x=dec(pos[8:16]), y=dec(pos[16:24]), z=dec(pos[24:32]), r=dec(pos[32:40]))
             return self._rep("M", sous_cmd) + self._rep("m", sous_cmd, "0000")
 
+        if cmd == "M" and sous_cmd == "7":
+            # M7 : N(4) + (N-1) x [vitesse(4) + type(4) + position(56)]
+            try:
+                n = int(donnees[:4], 16)
+            except ValueError:
+                return self._erreur("2")
+            if not 2 <= n <= 250 or len(donnees) != 4 + (n - 1) * 64:
+                return self._erreur("2")
+            bloc = donnees[4 + (n - 2) * 64: 4 + (n - 1) * 64]
+            if bloc[4:8] != "0002":
+                return self._rep("M", "7") + self._rep("m", "7", "FFFF")
+            pos = bloc[8:]
+
+            def dec(t: str) -> float:
+                v = int(t, 16)
+                return round((v - (1 << 32 if v >= 0x80000000 else 0)) * 0.0005, 4)
+            self._position.update(x=dec(pos[8:16]), y=dec(pos[16:24]), z=dec(pos[24:32]), r=dec(pos[32:40]))
+            return self._rep("M", "7") + self._rep("m", "7", "0000")
+
         return self._erreur("2")
 
 

@@ -12,7 +12,7 @@ Faits confirmés sur le robot réel (voir CLAUDE.md racine) :
 
 En mode sim=True : FauxJanomeEthernet, robot armé d'office.
 En mode matériel : JanomeEthernet(ip=...), l'opérateur arme explicitement (armer()).
-Les déplacements M1 par coordonnées (executer_chemin) ne sont PAS validés sur le robot réel.
+Mouvements par coordonnées : M1 (approche), M2 (lignes) et M3 (arcs) validés en petit sur le robot réel.
 """
 from __future__ import annotations
 
@@ -28,6 +28,8 @@ from banc.janome import JanomeError  # noqa: E402
 
 ETAT_STANDBY = "00000008"
 ETAT_ARRET_TEMPORAIRE = "00000028"
+POSITION_INITIALE = (0.0, 0.0, 0.0)   # X, Y, Z mm : position après R0, pièce dégagée
+VITESSE_MAX_MM_S = 100.0   # limite logicielle de prudence (validé seulement à 10 mm/s)
 
 
 class ServiceRobot:
@@ -178,11 +180,31 @@ class ServiceRobot:
             raise RuntimeError(f"robot pas en arrêt temporaire : {st.get('etat_nom', st.get('code_etat'))}")
         self._lancer_fond("annulation", st.get("programme"), self._robot.demarrer)
 
+    def retour_origine(self, vitesse_mm_s: float = 30.0) -> None:
+        """Ramène le robot en POSITION_INITIALE (0/0/0), y compris après un arrêt (R4) :
+        si le robot est en pause, R3 le fait d'abord sortir de la pause (il retourne à son point de
+        départ, pas de reprise de trajectoire), puis déplacement lent Z d'abord, puis XY. Le robot BOUGE.
+        Non bloquant."""
+        self._exiger_pret()
+        st = self._robot.statut()
+        self._dernier_statut = st
+        self._derniere_position = self._robot.position()
+        code = st.get("code_etat")
+        if code not in (ETAT_STANDBY, ETAT_ARRET_TEMPORAIRE):
+            raise RuntimeError(f"robot ni en standby ni en arrêt temporaire : {st.get('etat_nom', code)}")
+
+        def sequence() -> None:
+            if code == ETAT_ARRET_TEMPORAIRE:
+                self._robot.demarrer()
+            self.retour_position_initiale(vitesse_mm_s)
+
+        self._lancer_fond("retour_origine", None, sequence)
+
     def arreter(self) -> None:
         """R4 : arrêt temporaire. Toujours permis. Annule le cycle (le robot repart au départ)."""
         self._robot.arret_temporaire()
 
-    # ------------------------------------------------------------------ déplacements PTP
+    # ------------------------------------------------------------------ tracé de chemin
     def executer_chemin(
         self,
         points: list[tuple[float, float]],
@@ -190,13 +212,166 @@ class ServiceRobot:
         vitesse_mm_s: float,
         callback: Callable[[int, float, float], None],
         stop_event: threading.Event,
+        au_depart: Callable[[], None] | None = None,
+        tolerance_arc_mm: float = 0.3,
+        progression: Callable[[float, float], None] | None = None,
+        vitesse_approche_mm_s: float = 30.0,
+        continu: bool = True,
     ) -> None:
-        """Point par point en M1. ⚠ Encodage M1 non validé sur le robot réel."""
-        for i, (x, y) in enumerate(points):
+        """Trace le chemin : approche du 1er point en M1 (PTP, sans dosage), `au_depart()` (démarrage
+        du dosage), puis lignes M2 et arcs M3 à `vitesse_mm_s` (altitude Z constante = z_mm).
+
+        continu=True : M7 (aucun arrêt entre segments, trame à valider sur le robot) ; False : un M2/M3 par
+        segment (le robot s'arrête brièvement entre deux).
+        Validé sur le robot réel seulement en petit (10 mm/s, plan XY) : commencer lentement.
+        Un arrêt (stop_event ou R4) interrompt à la fin du segment en cours / immédiatement par R4.
+        `callback(i, x, y)` est appelé pour chaque point atteint (indice dans `points`)."""
+        from services.trajectoire import segmenter_chemin
+
+        if not 0 < vitesse_mm_s <= VITESSE_MAX_MM_S:
+            raise ValueError(f"vitesse {vitesse_mm_s} mm/s hors limite (0 < v <= {VITESSE_MAX_MM_S})")
+        if not points:
+            return
+        segments = segmenter_chemin(points, tolerance_mm=tolerance_arc_mm)
+
+        x0, y0 = points[0]
+        if stop_event.is_set():
+            return
+        self._deplacer_doucement(x0, y0, z_mm, vitesse_approche_mm_s, z_en_dernier=True)   # approche, sans dosage
+        callback(0, x0, y0)
+        if self._robot.derniere_action_interrompue or stop_event.is_set():
+            return
+        if au_depart is not None:
+            au_depart()
+
+        if continu:
+            self._tracer_continu(points, segments, z_mm, vitesse_mm_s, callback, stop_event, progression)
+        else:
+            self._tracer_segments(points, segments, z_mm, vitesse_mm_s, callback, stop_event, progression)
+
+    def _verifier_pas_interrompu(self) -> None:
+        if self._robot.derniere_action_interrompue:
+            raise RuntimeError("cordon interrompu par un arrêt : robot en pause, utiliser « Ramener au départ »")
+
+    def _tracer_segments(self, points, segments, z_mm, vitesse_mm_s, callback, stop_event, progression) -> None:
+        """Un M2/M3 par segment : le robot s'arrête brièvement entre deux segments."""
+        dernier = 0
+        debut_seg = points[0]
+        for seg in segments:
             if stop_event.is_set():
                 break
-            self._robot.aller_a(x, y, z_mm)
-            callback(i, x, y)
+            x, y = seg["fin"]
+            fin_suivi = self._suivre_position([(debut_seg, seg)], vitesse_mm_s, progression)
+            try:
+                if seg["type"] == "ligne":
+                    self._robot.ligne_a(x, y, z_mm, vitesse_mm_s)
+                else:
+                    mx, my = seg["milieu"]
+                    self._robot.arc_par((mx, my, z_mm), (x, y, z_mm), vitesse_mm_s)
+            finally:
+                fin_suivi.set()
+            if progression is not None:
+                progression(x, y)
+            debut_seg = seg["fin"]
+            self._verifier_pas_interrompu()
+            for k in range(dernier + 1, seg["i_fin"] + 1):      # points couverts par le segment
+                callback(k, points[k][0], points[k][1])
+            dernier = seg["i_fin"]
+
+    def _tracer_continu(self, points, segments, z_mm, vitesse_mm_s, callback, stop_event, progression) -> None:
+        """M7 : tout le chemin (ou des tronçons de 249 points max) sans arrêt entre segments.
+        Arrêt (stop_event) : R4 immédiat, car on ne peut pas s'arrêter « à la fin du segment »."""
+        from services.trajectoire import longueur_segment
+        R = self._robot
+        max_cibles = R.M7_POINTS_MAX - 1
+        i = 0
+        debut_seg = points[0]
+        dernier = 0
+        while i < len(segments):
+            if stop_event.is_set():
+                break
+            cibles, troncon, cout = [], [], 0
+            while i < len(segments):
+                seg = segments[i]
+                n = 2 if seg["type"] == "arc" else 1
+                if cout + n > max_cibles:
+                    break
+                if seg["type"] == "arc":
+                    cibles.append((*seg["milieu"], z_mm, R.M7_ARC))
+                cibles.append((*seg["fin"], z_mm, R.M7_PASSAGE))
+                troncon.append((debut_seg, seg))
+                debut_seg = seg["fin"]
+                cout += n
+                i += 1
+            x, y, z, _ = cibles[-1]
+            cibles[-1] = (x, y, z, R.M7_FIN)
+            duree_max = sum(longueur_segment(d, sg) for d, sg in troncon) / vitesse_mm_s
+            fin_suivi = self._suivre_position(troncon, vitesse_mm_s, progression)
+            try:
+                R.chemin_continu(cibles, vitesse_mm_s, timeout_s=duree_max * 2 + 30)
+            finally:
+                fin_suivi.set()
+            if progression is not None:
+                progression(x, y)
+            self._verifier_pas_interrompu()
+            for k in range(dernier + 1, troncon[-1][1]["i_fin"] + 1):
+                callback(k, points[k][0], points[k][1])
+            dernier = troncon[-1][1]["i_fin"]
+
+    def _deplacer_doucement(self, x: float, y: float, z: float, vitesse_mm_s: float,
+                            z_en_dernier: bool) -> None:
+        """Déplacement à vitesse maîtrisée (M2, alors que M1 va à la vitesse du robot, brutale).
+        z_en_dernier=True : XY à l'altitude courante puis descente ; sinon : montée en Z puis XY
+        (la pointe ne traîne jamais à l'horizontale dans le cordon / ne descend pas en diagonale)."""
+        v = min(max(vitesse_mm_s, 1.0), VITESSE_MAX_MM_S)
+        cur = self._robot.position()
+        cx, cy, cz = cur.get("x_mm", x), cur.get("y_mm", y), cur.get("z_mm", z)
+
+        def aller(px: float, py: float, pz: float, depuis: tuple) -> tuple:
+            if max(abs(px - depuis[0]), abs(py - depuis[1]), abs(pz - depuis[2])) > 0.01:
+                self._robot.ligne_a(px, py, pz, v)
+            return (px, py, pz)
+
+        pos = (cx, cy, cz)
+        if z_en_dernier:
+            pos = aller(x, y, cz, pos)
+            aller(x, y, z, pos)
+        else:
+            pos = aller(cx, cy, z, pos)
+            aller(x, y, z, pos)
+
+    def retour_position_initiale(self, vitesse_mm_s: float = 30.0) -> None:
+        """Après un tracé terminé : le robot dégage la pièce en revenant à la position initiale
+        (0, 0, 0 = position après initialisation), à vitesse maîtrisée : Z d'abord, puis XY."""
+        self._deplacer_doucement(*POSITION_INITIALE, vitesse_mm_s, z_en_dernier=False)
+
+    @staticmethod
+    def _suivre_position(troncon, vitesse_mm_s, progression) -> threading.Event:
+        """Pendant qu'un tronçon s'exécute (appel bloquant), publie une position ESTIMÉE
+        (temps écoulé x vitesse) toutes les 100 ms : la liaison est occupée, le robot ne peut pas
+        être lu. `troncon` = liste de (point de départ, segment). Retourne l'événement d'arrêt."""
+        fin = threading.Event()
+        if progression is None:
+            return fin
+        from services.trajectoire import longueur_segment, point_sur_segment
+        longueurs = [longueur_segment(d, sg) for d, sg in troncon]
+        total = sum(longueurs)
+        t0 = time.time()
+
+        def boucle() -> None:
+            while not fin.wait(0.1):
+                s = min((time.time() - t0) * vitesse_mm_s, 0.97 * total)   # jamais « arrivé » avant la réponse
+                for (d, sg), lg in zip(troncon, longueurs):
+                    if s <= lg or (d, sg) is troncon[-1]:
+                        break
+                    s -= lg
+                try:
+                    progression(*point_sur_segment(d, sg, s))
+                except Exception:
+                    pass
+
+        threading.Thread(target=boucle, daemon=True, name="suivi-position").start()
+        return fin
 
     def arret_urgence(self) -> None:
         try:

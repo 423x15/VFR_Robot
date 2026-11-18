@@ -36,10 +36,26 @@ class CycleParams(BaseModel):
     debit_v: float | None = Field(None, ge=0.0, le=10.0)
 
 
+@router.get("/ports")
+def ports():
+    """Ports série présents sur le PC (pour choisir celui de l'adaptateur RS485)."""
+    try:
+        from serial.tools import list_ports
+    except ImportError:
+        return {"ports": []}
+    return {"ports": [{"port": p.device, "description": p.description} for p in list_ports.comports()]}
+
+
 @router.post("/connecter")
 def connecter(params: ConnexionParams):
     global _doseur
     from services.doseur import ServiceDoseur
+    if _doseur is not None:                       # changement de config : libère l'ancien port d'abord
+        try:
+            _doseur.fermer()
+        except Exception:
+            pass
+        _doseur = None
     try:
         _doseur = ServiceDoseur(port=params.port, sim=params.sim)
     except Exception as e:

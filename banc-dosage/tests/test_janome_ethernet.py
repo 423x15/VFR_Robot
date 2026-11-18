@@ -322,3 +322,37 @@ def test_m2_m3_refuses_sans_armement(robot):
         robot.ligne_a(1, 1, 1, 10.0)
     with pytest.raises(JanomeError):
         robot.arc_par((1, 1, 0), (2, 0, 0), 10.0)
+
+
+# ------------------------------------------------------------------ M7 (chemin continu)
+def _robot_arme():
+    from banc.simulation import FauxJanomeEthernet
+    r = JanomeEthernet(sock=FauxJanomeEthernet())
+    r.mouvements_autorises = True
+    return r
+
+
+def test_m7_bloc_conforme_a_l_exemple_constructeur():
+    r = _robot_arme()
+    # bloc P2 de l'exemple du manuel : 50 mm/s, passage, X=100 Y=0 Z=10 R=10 deg
+    bloc = r._encoder_vitesse(50) + "0000" + r._encoder_position(100, 0, 10, 10)
+    assert bloc.startswith("01F40000" + "00000001" + "00030D40" + "00000000" + "00004E20" + "00004E20")
+    assert len(bloc) == 64
+
+
+def test_m7_chemin_continu_arrive_au_dernier_point():
+    r = _robot_arme()
+    r.chemin_continu([(100, 0, 10, 0), (100, 100, 20, 1), (0, 100, 15, 0), (0, 0, 0, 2)], 50)
+    p = r.position()
+    assert (p["x_mm"], p["y_mm"], p["z_mm"]) == (0.0, 0.0, 0.0)
+
+
+def test_m7_refuse_un_chemin_mal_forme():
+    import pytest
+    r = _robot_arme()
+    with pytest.raises(ValueError):
+        r.chemin_continu([(1, 1, 0, 0)], 50)                      # pas de point FIN
+    with pytest.raises(ValueError):
+        r.chemin_continu([(1, 1, 0, 1), (2, 2, 0, 1), (3, 3, 0, 2)], 50)   # arc suivi d'un arc
+    with pytest.raises(ValueError):
+        r.chemin_continu([(i, 0, 0, 0) for i in range(249)] + [(0, 0, 0, 2)], 50)   # > 250 points

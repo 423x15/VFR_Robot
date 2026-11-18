@@ -110,9 +110,12 @@
     <button class="btn btn-large" id="btn-lancer">▶ Lancer</button>
     <span id="status">Dessinez un cordon.</span>
     <button class="btn" id="btn-debit" title="Profil de débit">〜 Débit</button>
+    <label style="font-size:0.8rem;color:var(--muted);white-space:nowrap">Vitesse <input class="input" id="vitesse-rapide" type="number" min="1" max="100" step="1" style="width:64px;padding:4px"> mm/s</label>
+    <button class="btn" id="btn-origine" title="Ramène le robot en 0/0/0 (sort de la pause après un arrêt)">↩ 0/0/0</button>
     <button class="btn btn-danger" id="btn-arret">⬛ ARRÊT</button>
   </div>
 
+  <script src="bandeau-robot.js"></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>

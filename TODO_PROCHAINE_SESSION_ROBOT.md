@@ -35,13 +35,18 @@ sur l'arrêt d'urgence. On ne contourne jamais ça.
 6. Vitesse des déplacements M1 : pas de champ dans la trame — voir si elle se règle
    au pendant / par un autre moyen avant de faire des cordons.
 
-### B. Webapp — à tester sur le vrai matériel
-- `executer_chemin` (M1 point par point) sur le vrai robot : jamais lancé en réel.
-- Page `index.html` / démo / test / setup : jamais essayées avec le robot connecté.
-- Câblage doseur dans la webapp : `POST /doseur/connecter` avec le vrai port COM.
-- Un script de lancement `--sim` / `--ip` n'existe pas (connexion via les routes).
+### B. Webapp — à tester sur le vrai matériel (codée et testée en simulation le 2026-11-18)
+- Ouvrir `http://localhost:8000/demarrage.html` et dérouler la check-list avec le vrai robot
+  (réseau, ping, connexion, mode, R0, armer, doseur) jusqu'au bandeau vert.
+- Tracer un petit chemin réel depuis la page Test (rectangle, cercle) : lignes M2 / arcs M3,
+  **vitesse basse (10 mm/s)** d'abord ; vérifier Z de dépôt (« Lire Z » en setup) et les limites plateau.
+- Vérifier que le dosage ne démarre qu'à l'arrivée au 1er point, et que « ARRÊT » coupe doseur + robot
+  (puis `POST /robot/annuler` / bouton « Ramener au départ »).
+- Page démo (dessin main levée) avec le robot connecté ; doseur réel (`POST /doseur/connecter` : ports vus
+  COM3 / COM4 sur ce PC — lequel est le RS485 ?).
 - `pip install httpx` pour faire passer les 4 tests `test_trajectoire.py` (TestClient).
-- Synchronisation dosage ↔ mouvement du robot (latence, ordre des commandes).
+- Continuité : le robot s'arrête brièvement entre deux segments M2/M3 ; si ça marque trop le cordon,
+  voir M7 (jusqu'à 250 points, jamais vu).
 
 ### C. Robot — E/S DB37 (synchro robot ↔ doseur)
 1. Brochage DB37 réel (manuel « External Control I (I/O-SYS) ») : sorties « prêt/en position »,

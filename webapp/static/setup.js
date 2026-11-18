@@ -2,6 +2,7 @@ async function charger() {
   const cfg = await fetch('/api/config').then(r => r.json());
   document.getElementById('z_depot_mm').value = cfg.z_depot_mm ?? '';
   document.getElementById('vitesse_avance_mm_s').value = cfg.vitesse_avance_mm_s ?? '';
+  document.getElementById('vitesse_approche_mm_s').value = cfg.vitesse_approche_mm_s ?? '';
   const lim = cfg.limites || {};
   document.getElementById('x_min').value = lim.x_min ?? 0;
   document.getElementById('x_max').value = lim.x_max ?? 400;
@@ -24,6 +25,7 @@ document.getElementById('btn-save').addEventListener('click', async () => {
   const body = {
     z_depot_mm: valNum('z_depot_mm'),
     vitesse_avance_mm_s: valNum('vitesse_avance_mm_s'),
+    vitesse_approche_mm_s: valNum('vitesse_approche_mm_s'),
     simplification_tolerance_mm: valNum('simplification_tolerance_mm'),
     limites: {
       x_min: valNum('x_min'),

@@ -15,6 +15,7 @@ export class CanvasVFR {
 
     this._points = [];
     this._progressIndex = -1;
+    this._robotPos = null;
     this._drawing = false;
 
     this._debitTensions = null;
@@ -38,6 +39,7 @@ export class CanvasVFR {
     this._drawing = true;
     this._points = [];
     this._progressIndex = -1;
+    this._robotPos = null;
     this._debitTensions = null;
     this._debitNodes = null;
     this._debitSelectedNode = -1;
@@ -90,17 +92,33 @@ export class CanvasVFR {
   setPoints(pts) {
     this._points = pts.slice();
     this._progressIndex = -1;
+    this._robotPos = null;
     this._render();
   }
 
   clear() {
     this._points = [];
     this._progressIndex = -1;
+    this._robotPos = null;
     this._render();
   }
 
   markProgress(index) {
     this._progressIndex = index;
+    this._render();
+  }
+
+  // Position (mm) du robot estimée par le serveur : le tracé passe au vert jusqu'au point le plus
+  // proche (recherche vers l'avant seulement : le chemin ne revient pas en arrière).
+  markPosition(x, y) {
+    this._robotPos = [x, y];
+    let best = Math.max(this._progressIndex, 0), bd = Infinity;
+    const fin = Math.min(this._points.length, best + 400);
+    for (let k = best; k < fin; k++) {
+      const d = Math.hypot(this._points[k][0] - x, this._points[k][1] - y);
+      if (d < bd) { bd = d; best = k; }
+    }
+    this._progressIndex = best;
     this._render();
   }
 
@@ -262,7 +280,7 @@ export class CanvasVFR {
       }
 
       if (this._progressIndex >= 0 && this._progressIndex < this._points.length) {
-        const [px, py] = this._points[this._progressIndex];
+        const [px, py] = this._robotPos || this._points[this._progressIndex];
         ctx.fillStyle = '#2ecc71';
         ctx.beginPath();
         ctx.arc(px, py, 3 / this._scale, 0, 2 * Math.PI);

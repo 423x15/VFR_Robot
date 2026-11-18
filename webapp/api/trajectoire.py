@@ -83,6 +83,9 @@ def _lancer_en_fond(points: list[tuple[float, float]], tensions: list[float] | N
     def on_point(i, x, y):
         _put_event({"type": "point", "index": i, "x": x, "y": y})
 
+    def on_position(x, y):
+        _put_event({"type": "pos", "x": x, "y": y})
+
     def on_fin():
         global _en_cours
         _en_cours = False
@@ -97,7 +100,8 @@ def _lancer_en_fond(points: list[tuple[float, float]], tensions: list[float] | N
         on_erreur("services non initialisés (robot/doseur) — démarrer avec --sim ou --ip")
         return
 
-    executer_cordon(points, _robot, _doseur, cfg, on_point, on_fin, on_erreur, _stop_event, tensions)
+    executer_cordon(points, _robot, _doseur, cfg, on_point, on_fin, on_erreur, _stop_event, tensions,
+                    on_position=on_position)
 
 
 @router.post("/stop")
@@ -106,13 +110,13 @@ def stop():
     etait_en_cours = _en_cours
     _stop_event.set()
     _en_cours = False
-    if _robot is not None:
-        _robot.arret_urgence()
-    if _doseur is not None:
+    if _doseur is not None:                      # le dosage s'arrête tout de suite
         try:
             _doseur.arret_urgence()
         except Exception:
             pass
+    if _robot is not None:                       # R4 dans un thread : la requête HTTP ne l'attend pas
+        threading.Thread(target=_robot.arret_urgence, daemon=True, name="arret-r4").start()
     if etait_en_cours:
         _put_event({"type": "erreur", "msg": "arrêt d'urgence"})
     return {"ok": True}

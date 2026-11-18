@@ -28,8 +28,11 @@ class LimitesParams(BaseModel):
 
 
 class ConfigParams(BaseModel):
+    robot_ip: str | None = None
     z_depot_mm: float | None = None
     vitesse_avance_mm_s: float | None = None
+    vitesse_approche_mm_s: float | None = None
+    pre_dosage_s: float | None = None
     limites: LimitesParams | None = None
     simplification_tolerance_mm: float | None = None
     materiau: MateriauParams | None = None

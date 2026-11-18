@@ -371,6 +371,31 @@ class JanomeEthernet:
         donnees = self._encoder_vitesse(vitesse_mm_s) + self._encoder_position(x_mm, y_mm, z_mm, r_deg)
         self._action("M", "2", donnees, timeout_action=120.0)
 
+    # types de point de M7
+    M7_PASSAGE, M7_ARC, M7_FIN = 0, 1, 2
+    M7_POINTS_MAX = 250          # point de départ (position courante) compris
+
+    def chemin_continu(self, points: list[tuple[float, float, float, int]], vitesse_mm_s: float,
+                       timeout_s: float = 600.0) -> None:
+        """M7 : enchaîne lignes et arcs SANS arrêt entre les segments (source NotebookLM, trame à
+        valider sur le robot). `points` = points cibles (le point 1 est la position courante) :
+        (x, y, z, type) avec type M7_PASSAGE (ligne vers ce point, on continue), M7_ARC (point
+        intermédiaire d'un arc, vers le milieu de l'arc, suivi du point d'arrivée) ou M7_FIN (dernier).
+        Trame : nb de points N (4 hex, départ compris) + par point cible [vitesse(4) + type(4) + position(56)]."""
+        self._verif_arme()
+        if not 1 <= len(points) <= self.M7_POINTS_MAX - 1:
+            raise ValueError(f"M7 : 1 à {self.M7_POINTS_MAX - 1} points cibles (reçu {len(points)})")
+        types = [t for *_, t in points]
+        if types[-1] != self.M7_FIN or any(t == self.M7_FIN for t in types[:-1]):
+            raise ValueError("M7 : seul le dernier point doit être de type FIN")
+        if any(t not in (0, 1, 2) for t in types) or any(
+                a == self.M7_ARC and b != self.M7_PASSAGE and b != self.M7_FIN for a, b in zip(types, types[1:])):
+            raise ValueError("M7 : un point d'arc doit être suivi de son point d'arrivée")
+        donnees = f"{len(points) + 1:04X}"
+        for x, y, z, t in points:
+            donnees += self._encoder_vitesse(vitesse_mm_s) + f"{t:04X}" + self._encoder_position(x, y, z)
+        self._action("M", "7", donnees, timeout_action=timeout_s)
+
     def arc_par(self, milieu: tuple[float, float, float], fin: tuple[float, float, float],
                 vitesse_mm_s: float, vitesse_fin_mm_s: float | None = None) -> None:
         """M3 : arc CP depuis la position courante, par un point intermédiaire jusqu'à `fin`.

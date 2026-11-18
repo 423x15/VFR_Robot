@@ -42,10 +42,28 @@ webapp/
   au départ). Refus si non armé (403) ou occupé / pas en standby (409). Pendant une action,
   `statut`/`position` renvoient les dernières valeurs (`perime: true`).
 - Validé sur le robot réel : R0, R1 (intermittent), R3, R4, B1, N0. **Non validés** (routes en 501) :
-  R2 home, M1/M2/M3 déplacements par coordonnées (`executer_chemin` = M1 deviné, ne pas utiliser
-  sur le vrai robot sans test avec Alexis présent).
+  R2 home.
+- **Page de démarrage** `/demarrage.html` (lien en tête de l'accueil) : check-list dont chaque état est lu
+  sur la réalité (`GET /robot/preparation`) : réseau du PC, ping, connexion, mode External Run + canal
+  Ethernet, init R0, armement, doseur ; bandeau vert quand tout est OK. Les boutons qui font bouger le
+  robot (init, armer, ramener au départ) exigent la case « zone dégagée / main sur l'arrêt d'urgence ».
+  Case « Simulation » pour essayer sans matériel. Logique dans `services/preparation.py`.
+- **Tracé de chemin** : `executer_chemin` = approche du 1er point en M1 (sans dosage), puis le dosage
+  démarre (`au_depart`), puis lignes M2 / arcs M3 (`segmenter_chemin`, arcs ≤ 170°, tolérance 0,3 mm),
+  Z constant = `z_depot_mm`, vitesse ≤ 100 mm/s (validé seulement à 10 mm/s). Le robot s'arrête brièvement
+  entre deux segments. Après un arrêt (R4) le robot reste en pause : `POST /robot/annuler` le ramène au départ.
 - Câblage : `POST /robot/connecter` et `POST /doseur/connecter` appellent `init_services()` de
   `api/trajectoire.py`. Aucun script de lancement `--sim` n'existe : connecter via ces routes.
 - Tests : `TestClient` exige `httpx` (non installé) → 4 tests de `test_trajectoire.py` échouent ;
   les routes robot sont testées en appelant les fonctions directement.
 - Port par défaut : 8000. Le port série se passe en variable d'environnement ou config.
+
+## Tracé continu (M7), dosage et arrêt — état au 2026-11-18
+- `executer_chemin` utilise **M7** (`JanomeEthernet.chemin_continu`, ≤ 249 points cibles par commande, lignes = points de
+  passage, arcs = point d'arc + point d'arrivée) ; `trace_continu_m7: false` dans `config.json` = retour à un M2/M3 par segment.
+  Chemin : ré-échantillonné à 1 mm, lissé (`lisser`, coins conservés), segmenté (tolérance `simplification_tolerance_mm` 0,8).
+- Approche du 1er point et retour 0/0/0 en M2 lent (`vitesse_approche_mm_s`), pas en M1 (trop brutal). `POST /robot/retour-origine`
+  (bouton « ↩ 0/0/0 » des pages Test/Démo) sort de la pause par R3 puis retourne en 0/0/0.
+- Progression affichée = position ESTIMÉE par le serveur (événement SSE `pos`), recalée à chaque fin de tronçon.
+- Dosage : flashs courts (0,6 s) renouvelés toutes les 0,25 s ; premier flash immédiat + `pre_dosage_s` d'avance. Consigne de débit sur **AO1**.
+- `/api/stop` : doseur coupé en premier, R4 dans un thread. Le robot répond à R4 avec ~6 s de retard (non élucidé).

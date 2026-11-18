@@ -5,10 +5,13 @@ import json
 from pathlib import Path
 
 _DEFAUTS: dict = {
+    "robot_ip": "192.168.200.180",
     "z_depot_mm": 5.0,
     "vitesse_avance_mm_s": 50.0,
+    "vitesse_approche_mm_s": 30.0,
+    "pre_dosage_s": 0.2,
     "limites": {"x_min": 0, "x_max": 400, "y_min": 0, "y_max": 400},
-    "simplification_tolerance_mm": 0.5,
+    "simplification_tolerance_mm": 0.8,
     "materiau": {
         "nom": "materiau test",
         "viscosite_mPas": 1000,

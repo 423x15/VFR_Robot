@@ -1,11 +1,14 @@
 """Routes FastAPI pour le robot Janome (préfixe /robot).
 
+GET  /robot/preparation      check-list de démarrage (état réel de chaque étape)
+POST /robot/ping             ping du robot (étape de la check-list)
 POST /robot/connecter        ouvre la connexion (ip ou sim)
 GET  /robot/etat             connecté, armé, statut B1, position, action en cours
 POST /robot/armer|desarmer   autorise / interdit les actions (opérateur présent)
 POST /robot/initialiser      R0 (le robot bouge), non bloquant
 POST /robot/programme/lancer sélectionne puis démarre un programme, non bloquant
 POST /robot/arret            R4 : arrêt temporaire, toujours permis (robot en pause 00000028)
+POST /robot/retour-origine ramène en 0/0/0 (sort de la pause si besoin)
 POST /robot/annuler          sort de la pause : le robot retourne à son point de départ
 
 Non validés sur le robot réel (donc 501) : /home (R2), /aller et /chemin (M1).
@@ -24,6 +27,7 @@ from banc.janome import JanomeError  # noqa: E402
 router = APIRouter()
 
 _service = None
+_dernier_ping: dict | None = None
 
 
 class ConnexionRobot(BaseModel):
@@ -57,6 +61,8 @@ def _erreurs(fn):
 def connecter(params: ConnexionRobot):
     global _service
     from services.robot import ServiceRobot
+    if params.ip is None and not params.sim:
+        params = ConnexionRobot(ip=_ip_robot(None), sim=False)     # IP par défaut de la config
     if _service is not None:
         # Le robot n'accepte qu'une connexion TCP : fermer l'ancienne AVANT d'ouvrir la nouvelle.
         _service.close()
@@ -113,6 +119,15 @@ def annuler():
     return {"ok": True}
 
 
+@router.post("/retour-origine")
+def retour_origine():
+    """Ramène le robot en 0/0/0 (sort de la pause si besoin), lentement. Le robot bouge."""
+    from services.config import read_config
+    v = float(read_config().get("vitesse_approche_mm_s", 30.0))
+    _erreurs(lambda: get_service().retour_origine(v))
+    return {"ok": True}
+
+
 @router.post("/arret")
 def arret():
     _erreurs(get_service().arreter)
@@ -135,3 +150,31 @@ def aller_a():
 @router.post("/chemin")
 def executer_chemin():
     raise HTTPException(501, _NON_VALIDE.format("M1/M2/M3 pas encore validés."))
+
+
+# ------------------------------------------------------------------ check-list de démarrage
+def _ip_robot(ip: str | None) -> str:
+    from services.config import read_config
+    from services.preparation import verifier_ip
+    try:
+        return verifier_ip(ip or read_config().get("robot_ip", "192.168.200.180"))
+    except ValueError as e:
+        raise HTTPException(400, f"IP robot invalide : {e}")
+
+
+@router.get("/preparation")
+def preparation(ip: str | None = None, sim: bool = False):
+    """État réel de chaque étape de démarrage ; `pret` = tout est vert."""
+    from api import doseur as api_doseur
+    from services.preparation import construire_etapes, tout_pret
+    ip = _ip_robot(ip)
+    etapes = construire_etapes(ip, _dernier_ping, _service, api_doseur._doseur is not None, simulation=sim)
+    return {"ip": ip, "etapes": etapes, "pret": tout_pret(etapes)}
+
+
+@router.post("/ping")
+def ping_robot(ip: str | None = None):
+    global _dernier_ping
+    from services.preparation import ping
+    _dernier_ping = ping(_ip_robot(ip))
+    return _dernier_ping

@@ -1,13 +1,19 @@
 {
+  "robot_ip": "192.168.200.180",
   "z_depot_mm": 5.0,
-  "vitesse_avance_mm_s": 50.0,
-  "limites": {"x_min": 0, "x_max": 400, "y_min": 0, "y_max": 400},
-  "simplification_tolerance_mm": 0.5,
+  "vitesse_avance_mm_s": 30.0,
+  "limites": {
+    "x_min": 0.0,
+    "x_max": 400.0,
+    "y_min": 0.0,
+    "y_max": 400.0
+  },
+  "simplification_tolerance_mm": 0.8,
   "materiau": {
     "nom": "materiau test",
-    "viscosite_mPas": 1000,
+    "viscosite_mPas": 1000.0,
     "densite_g_cm3": 1.2,
-    "tension_debit_V": 5.0,
+    "tension_debit_V": 6.0,
     "duree_retrait_s": 0.07,
     "pause_avant_retrait_s": 0.07
   }

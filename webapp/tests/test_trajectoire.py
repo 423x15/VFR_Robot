@@ -147,7 +147,7 @@ def test_executer_cordon_stop_ne_appelle_pas_on_fin():
     from services.trajectoire import executer_cordon
 
     class RobotStop:
-        def executer_chemin(self, points, z_mm, vitesse_mm_s, callback, stop_event):
+        def executer_chemin(self, points, z_mm, vitesse_mm_s, callback, stop_event, au_depart=None, **kw):
             stop_event.set()
 
     stop = threading.Event()
@@ -170,7 +170,7 @@ def test_executer_cordon_completion_normale_appelle_on_fin():
     from services.trajectoire import executer_cordon
 
     class RobotOK:
-        def executer_chemin(self, points, z_mm, vitesse_mm_s, callback, stop_event):
+        def executer_chemin(self, points, z_mm, vitesse_mm_s, callback, stop_event, au_depart=None, **kw):
             for i, (x, y) in enumerate(points):
                 callback(i, x, y)
 
@@ -218,7 +218,7 @@ def test_executer_cordon_applique_tensions_via_regler_debit():
     from services.trajectoire import executer_cordon
 
     class RobotOK2:
-        def executer_chemin(self, points, z_mm, vitesse_mm_s, callback, stop_event):
+        def executer_chemin(self, points, z_mm, vitesse_mm_s, callback, stop_event, au_depart=None, **kw):
             for i, (x, y) in enumerate(points):
                 callback(i, x, y)
 
@@ -243,4 +243,5 @@ def test_executer_cordon_applique_tensions_via_regler_debit():
 
     assert len(debits) >= 2
     assert abs(debits[0] - 3.0) < 1e-9
-    assert abs(debits[1] - 7.0) < 1e-9
+    assert abs(debits[-2] - 7.0) < 1e-9   # chemin ré-échantillonné : dernier point = 7 V (le tout dernier = retour repos)
+    assert debits[:-1] == sorted(debits[:-1])
