@@ -21,7 +21,7 @@ USB : la page de démarrage liste les ports ; en cas de doute, débrancher/rebra
 | Relais CH4 | (cible) entrée robot DB37 « dosage terminé » — pas câblé |
 | Entrée DI2 | plug'n'dose **rose** : défaut (**clignote**, voir règle 6) |
 | Entrée DI3 | (cible) sortie robot DB37 — pas câblé |
-| **AO1** | plug'n'dose **vert** : consigne de débit 0-10 V ✅ (confirmé au banc le 2026-11-18 ; le code écrivait à tort sur AO5) |
+| **AO5** | plug'n'dose **vert** : consigne de débit 0-10 V ✅ (`AO_DEBIT = 5`, c'est cette voie qui fait tourner le doseur ; un passage à AO1 le 2026-11-18 était une erreur, annulé) |
 | AGND | plug'n'dose **gris** |
 
 ## Modbus — Relay (D)
@@ -38,7 +38,7 @@ Pilote : `RelayD.allumer/eteindre/flash_on/relais()/entrees()/tout_eteindre()`.
 
 ## Modbus — AO 8CH (B)
 Écriture d'une voie en FC06 à `0x0000 + (voie − 1)`, valeur en **mV** (0-10000) ; lecture FC03 des 8 voies. Pilote : `AoB.ecrire(voie, volts)`, `lire_tout()`, `tout_a_zero()`.
-Nous n'utilisons **que** AO1. Ne jamais modifier l'adresse Modbus ni la vitesse d'un module sans demande explicite.
+Nous n'utilisons **que** AO5 (voie du débit). Ne jamais modifier l'adresse Modbus ni la vitesse d'un module sans demande explicite.
 
 ## Règles de sécurité (non négociables, dans le code)
 1. Au démarrage et à la sortie (même exception/Ctrl+C) : relais ouverts, consigne à 0 V.
@@ -59,9 +59,9 @@ Nous n'utilisons **que** AO1. Ne jamais modifier l'adresse Modbus ni la vitesse 
 - `pre_dosage_s` (0,2 s) : le dosage démarre avant le départ du robot pour compenser la latence du doseur.
 
 ## Débit
-`ServiceDoseur.regler_debit(volts)` écrit AO1. Cordon à débit constant : tension du matériau (`materiau.tension_debit_V`, appliquée avant le premier flash).
+`ServiceDoseur.regler_debit(volts)` écrit AO5. Cordon à débit constant : tension du matériau (`materiau.tension_debit_V`, appliquée avant le premier flash).
 Cordon à débit variable : liste de tensions par point (éditeur de nœuds, rampe, sinus du canvas) interpolée par abscisse curviligne
 (`interpoler_tensions`) sur le chemin ré-échantillonné, puis appliquée **pendant le mouvement** : à chaque tick de position estimée (~10 Hz) on cherche le point
-le plus proche (vers l'avant) et on écrit sa tension sur AO1 si elle change de ≥ 0,02 V. *(Bug corrigé le 2026-11-18 : la tension n'était appliquée qu'à la fin
+le plus proche (vers l'avant) et on écrit sa tension sur AO5 si elle change de ≥ 0,02 V. *(Bug corrigé le 2026-11-18 : la tension n'était appliquée qu'à la fin
 d'un tronçon M7, donc tout d'un coup après le cordon → débit resté constant.)* La latence débit ↔ tension n'est pas compensée (voir [10](10-points-ouverts.md)).
 Étalonnage débit/tension/latence : **pas fait**.

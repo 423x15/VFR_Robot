@@ -76,4 +76,4 @@ R4 est envoyé **sans verrou** pendant qu'une action tient la connexion (voir `J
 - `webapp/services/trajectoire.py` : `clamp_points`, `reechantillonner`, `lisser`, `segmenter_chemin`, géométrie (`longueur_segment`,
   `point_sur_segment`), `interpoler_tensions`, `executer_cordon` (orchestration robot + doseur).
 - `webapp/services/preparation.py` : check-list de démarrage ([07](07-demarrage-exploitation.md)).
-- `webapp/services/doseur.py` : `ServiceDoseur` (relais CH1 dosage, CH2 retrait, AO1 débit) — voir [04](04-doseur.md).
+- `webapp/services/doseur.py` : `ServiceDoseur` (relais CH1 dosage, CH2 retrait, AO5 débit) — voir [04](04-doseur.md).

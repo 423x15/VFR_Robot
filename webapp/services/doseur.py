@@ -14,7 +14,7 @@ from banc.simulation import FauxRelayD, FauxAoB
 class ServiceDoseur:
     CH_DOSAGE = 1
     CH_RETRAIT = 2
-    AO_DEBIT = 1          # fil vert (consigne de débit) sur AO1 : confirmé au banc
+    AO_DEBIT = 5          # consigne de débit sur la voie AO5 : c'est elle qui fait tourner le doseur (confirmé au banc)
 
     def __init__(self, port: str | None = None, adresse_relay: int = 1,
                  adresse_ao: int = 2, sim: bool = False):

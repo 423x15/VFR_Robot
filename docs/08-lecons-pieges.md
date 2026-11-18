@@ -31,7 +31,7 @@
 | Doseur tourne dans le vide à l'arrivée | flashs de 5 s ; fin du dosage conditionnée à la réponse du robot (tardive) | flashs 0,6 s, arrêt à l'arrivée estimée, relecture du relais |
 | Courbes en dizaines de segments | tremblement de la main + simplification Douglas-Peucker puis ajustement d'arcs | ré-échantillonnage + lissage + tolérance 0,8 + comparaison arc/ligne |
 | Dessin en miroir | Y du canvas vers le bas, Y du robot inversé | `inverser_y` |
-| Consigne de débit sur la mauvaise voie | code sur AO5, fil vert sur AO1 | `AO_DEBIT = 1` |
+| Consigne de débit sur la mauvaise voie | on a cru le fil vert sur AO1 (doc), le doseur ne tournait plus | **le doseur tourne avec AO5** : `AO_DEBIT = 5` ; tester avec le code qui marchait avant de croire la doc |
 | `joindre` d'un thread jamais démarré | thread du flash non lancé si le robot n'atteint pas le départ | garde `is_alive()` |
 
 ## Ordre / ergonomie
