@@ -416,16 +416,34 @@ def executer_cordon(
     if tensions is not None and len(tensions) == len(points_bruts):
         tensions_interpolees = interpoler_tensions(tensions, points_bruts, points)
 
+    # Débit variable : appliqué PENDANT le mouvement, d'après la position estimée du robot (les callbacks
+    # par point n'arrivent qu'à la fin d'un tronçon M7, donc trop tard : le débit restait constant).
+    suivi_debit = {"k": 0, "v": None}
+
+    def _regler_debit(v: float) -> None:
+        if suivi_debit["v"] is not None and abs(v - suivi_debit["v"]) < 0.02:
+            return
+        suivi_debit["v"] = v
+        try:
+            doseur.regler_debit(v)
+        except Exception:
+            pass
+
+    def _debit_a_la_position(x: float, y: float) -> None:
+        if tensions_interpolees is None:
+            return
+        k0 = suivi_debit["k"]
+        fin = min(len(points), k0 + 400)               # le chemin ne revient pas en arrière
+        k = min(range(k0, fin), key=lambda j: math.hypot(points[j][0] - x, points[j][1] - y))
+        suivi_debit["k"] = k
+        _regler_debit(tensions_interpolees[k])
+
     def _on_position(x: float, y: float) -> None:
+        _debit_a_la_position(x, y)
         if on_position is not None:
             on_position(*vers_canvas(x, y))
 
-    def _on_point_avecdebit(i: int, x: float, y: float) -> None:
-        if tensions_interpolees is not None and i < len(tensions_interpolees):
-            try:
-                doseur.regler_debit(tensions_interpolees[i])
-            except Exception:
-                pass
+    def _on_point(i: int, x: float, y: float) -> None:
         on_point(i, *vers_canvas(x, y))
 
     _flash_stop = threading.Event()
@@ -443,11 +461,9 @@ def executer_cordon(
     def _demarrer_dosage() -> None:
         """Dosage immédiat (avant : premier flash seulement 4 s après le départ = cordon décalé),
         puis `pre_dosage_s` d'avance pour compenser la latence du doseur avant que le robot parte."""
-        if tensions_interpolees is None:           # débit constant : la tension du matériau
-            try:
-                doseur.regler_debit(mat.get("tension_debit_V", 0.0))
-            except Exception:
-                pass
+        # tension de départ : celle du 1er point du profil, sinon la tension du matériau (débit constant)
+        _regler_debit(tensions_interpolees[0] if tensions_interpolees is not None
+                      else mat.get("tension_debit_V", 0.0))
         try:
             doseur.relay.flash_on(doseur.CH_DOSAGE, DUREE_FLASH_S)
         except Exception:
@@ -478,7 +494,7 @@ def executer_cordon(
 
     try:
         # le dosage ne démarre qu'une fois le robot arrivé au premier point
-        robot.executer_chemin(points, z_mm, vitesse, _on_point_avecdebit, stop_event,
+        robot.executer_chemin(points, z_mm, vitesse, _on_point, stop_event,
                               au_depart=_demarrer_dosage, progression=_on_position,
                               vitesse_approche_mm_s=cfg.get("vitesse_approche_mm_s", 30.0),
                               continu=cfg.get("trace_continu_m7", True),

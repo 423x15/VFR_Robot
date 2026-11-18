@@ -35,7 +35,7 @@ Principe : **garder les pilotes et les règles établies** (`banc-dosage/banc/`,
 ## Fonctions à prévoir (au-delà de l'existant)
 - Enchaîner plusieurs cordons / passes, points isolés (dépose), recettes nommées.
 - Vitesse variable le long du tracé (M7 accepte une vitesse par segment) ; débit asservi à la vitesse.
-- Modulation du débit **pendant** un tronçon (aujourd'hui appliquée seulement entre tronçons).
+- Anticipation de la latence du débit ; modulation asservie à la vitesse réelle.
 - Gestion de plusieurs Z (profil de hauteur), calibration de hauteur, axe R si confirmé.
 - Import de tracés (DXF/SVG/CSV) → même pipeline.
 - Synchronisation DB37 (sortie robot → DI3, CH4 → entrée robot) si on veut déléguer des trajectoires au programme du robot.

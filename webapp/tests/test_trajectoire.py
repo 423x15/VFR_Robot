@@ -213,12 +213,20 @@ def test_interpoler_tensions_interpolation_lineaire():
     assert abs(result[2] - 8.0) < 1e-9
 
 
-def test_executer_cordon_applique_tensions_via_regler_debit():
+def test_executer_cordon_applique_tensions_pendant_le_mouvement():
+    """Le débit suit la POSITION du robot (progression), pas la fin du tronçon."""
     import threading
     from services.trajectoire import executer_cordon
 
+    debits_pendant = []
+
     class RobotOK2:
-        def executer_chemin(self, points, z_mm, vitesse_mm_s, callback, stop_event, au_depart=None, **kw):
+        def executer_chemin(self, points, z_mm, vitesse_mm_s, callback, stop_event, au_depart=None,
+                            progression=None, **kw):
+            au_depart()
+            for x in (0.0, 25.0, 50.0, 75.0, 100.0):          # positions estimées successives
+                progression(x, 0.0)
+                debits_pendant.append(debits[-1])
             for i, (x, y) in enumerate(points):
                 callback(i, x, y)
 
@@ -241,7 +249,7 @@ def test_executer_cordon_applique_tensions_via_regler_debit():
         tensions=[3.0, 7.0],
     )
 
-    assert len(debits) >= 2
-    assert abs(debits[0] - 3.0) < 1e-9
-    assert abs(debits[-2] - 7.0) < 1e-9   # chemin ré-échantillonné : dernier point = 7 V (le tout dernier = retour repos)
-    assert debits[:-1] == sorted(debits[:-1])
+    assert debits_pendant == sorted(debits_pendant)
+    assert abs(debits_pendant[0] - 3.0) < 0.1
+    assert abs(debits_pendant[2] - 5.0) < 0.1                 # mi-parcours : 5 V
+    assert abs(debits_pendant[-1] - 7.0) < 0.1

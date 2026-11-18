@@ -28,7 +28,7 @@
 | Port COM RS485 | COM5 (CH343) ; peut changer de prise | lister avant chaque session |
 
 ## Webapp
-- Modulation de débit pendant un tronçon M7 (appliquée aujourd'hui entre tronçons seulement).
+- Débit variable : appliqué d'après la position **estimée** (10 Hz) ; à valider au banc (variations marquées) ; latence tension → débit non compensée (idée : `avance_debit_s`).
 - Un seul client SSE supporté ; flux non permanent (voir [09](09-refonte-webapp.md)).
 - `trace_continu_m7` absent de `PUT /api/config` (à éditer dans `config.json`).
 - La position pendant un tracé est estimée (pas lue) ; accélérations non modélisées.
