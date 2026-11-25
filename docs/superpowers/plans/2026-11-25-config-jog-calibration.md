@@ -221,7 +221,7 @@
 **Files:** Modify `docs/03-janome-comportements.md`, `docs/06-webapp-api.md`, `docs/10-points-ouverts.md`, spec §3.
 
 Avec l'utilisateur, robot dégagé, main sur l'arrêt d'urgence :
-- [ ] **Step 1:** pilotage manuel réel par la page (Task 5) : continu niveau 0 puis pas à pas ; corriger les touches par défaut selon les directions physiques relevées en Task 2 (modifier `_DEFAUTS["touches"]`).
+- [x] **Step 1 (✅ 2026-11-25, robot réel : JOG continu et pas à pas OK, touches par défaut déjà bien orientées, aucune correction nécessaire) :** pilotage manuel réel par la page (Task 5) : continu niveau 0 puis pas à pas ; corriger les touches par défaut selon les directions physiques relevées en Task 2 (modifier `_DEFAUTS["touches"]`).
 - [ ] **Step 2:** calibration réelle des trois coins et du Z ; relever course réelle, taille et orientation du plateau ; comparer aux 300/320/100 supposés et aux champs de B1.
 - [ ] **Step 3:** essai en « L » à vitesse basse, Z haut ; puis un cordon de test sans matériau : le dessin du canvas doit coïncider avec la trajectoire réelle ; un tracé dépassant le plateau doit être refusé.
 - [ ] **Step 4:** consigner résultats, limites réelles et décisions (valeurs corrigées dans `_DEFAUTS`) dans les docs ; mettre à jour la liste « ce qui est prouvé » destinée à la phase B.

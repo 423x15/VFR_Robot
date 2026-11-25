@@ -51,7 +51,7 @@ Voir [02](02-janome-protocole.md). Résumé des observations :
   L'axe X n'est pas inversé. Axes non permutés (pas de rotation de 90° constatée).
 - Z : 0 après initialisation ; Z de dépôt réglé dans Setup (`z_depot_mm`, bouton « Lire Z » qui relit N0).
 - **Sens physiques observés en JOG (2026-11-25)** : **X+ = le plateau recule** (l'outil, relativement au plateau, avance vers l'opérateur : un trait dosé en X+ avance vers soi) ;
-  **Y+ = vers la droite** (vu de l'opérateur) ; **Z+ = descend** (vers le plateau). X−, Y−, Z− : sens opposés. Les touches par défaut (`services/config.py`) doivent être alignées sur ça.
+  **Y+ = vers la droite** (vu de l'opérateur) ; **Z+ = descend** (vers le plateau). X−, Y−, Z− : sens opposés. Les touches par défaut (`services/config.py`) sont **validées au banc** via la page Pilotage manuel (2026-11-25) : flèches ↑↓ = X−/X+, ←→ = Y−/Y+, Page ↑↓ = Z−/Z+, sans correction.
 - Position après essais JOG du 2026-11-25 : X = 8,87 mm, Y ≈ 0, Z = 0 (le robot n'avait pas été ramené à 0/0/0).
 
 ## JOG (M4/M5/M6) — constaté
