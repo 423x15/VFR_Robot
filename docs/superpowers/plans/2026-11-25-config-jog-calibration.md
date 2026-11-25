@@ -100,12 +100,12 @@
 - Test: `webapp/tests/test_diagnostic.py`
 
 **Interfaces:**
-- Produces: `tester_robot(service: ServiceRobot) -> list[dict]` (ids `b0`, `b1`, `n0`) ; `tester_doseur(doseur: ServiceDoseur) -> list[dict]` (ids `relais`, `entrees`, `defaut_di2`, `ao`). Chaque élément : `{"id": str, "titre": str, "etat": "ok" | "echec", "detail": str, "aide": str}` (`aide` non vide si `echec`, en français, tirée de la table de dépannage du guide). Routes : `POST /api/diagnostic/robot`, `POST /api/diagnostic/doseur` → `{"resultats": [...], "ok": bool}` ; 503 si non connecté.
+- Produces: `diagnostiquer_robot(service: ServiceRobot) -> list[dict]` (ids `b0`, `b1`, `n0`) ; `diagnostiquer_doseur(doseur: ServiceDoseur) -> list[dict]` (ids `relais`, `entrees`, `defaut_di2`, `ao`). Chaque élément : `{"id": str, "titre": str, "etat": "ok" | "echec", "detail": str, "aide": str}` (`aide` non vide si `echec`, en français, tirée de la table de dépannage du guide). Routes : `POST /api/diagnostic/robot`, `POST /api/diagnostic/doseur` → `{"resultats": [...], "ok": bool}` ; 503 si non connecté.
 
 - [ ] **Step 1: Tests (échec attendu)** :
-  - `test_tester_robot_sim_tout_ok` : `ServiceRobot(sim=True)` → 3 résultats, tous `ok`.
-  - `test_tester_robot_echec_donne_aide` : `service.position` remplacé par une fonction qui lève → l'élément `n0` est `echec` et `aide` non vide ; les autres tests sont quand même exécutés.
-  - `test_tester_doseur_sim_tout_ok` : `ServiceDoseur(sim=True)` → 4 résultats `ok` ; l'AO5 est relue à 0.0 V.
+  - `test_diagnostiquer_robot_sim_tout_ok` : `ServiceRobot(sim=True)` → 3 résultats, tous `ok`.
+  - `test_diagnostiquer_robot_echec_donne_aide` : `service.position` remplacé par une fonction qui lève → l'élément `n0` est `echec` et `aide` non vide ; les autres tests sont quand même exécutés.
+  - `test_diagnostiquer_doseur_sim_tout_ok` : `ServiceDoseur(sim=True)` → 4 résultats `ok` ; l'AO5 est relue à 0.0 V.
   - `test_defaut_di2_detecte_clignotement` : `doseur.relay.entrees` remplacée par une suite qui alterne l'entrée DI2 (index 1) à chaque lecture → `defaut_di2` = `echec`.
   - `test_route_diagnostic_503_sans_connexion` : `TestClient`, `api.robot._service = None` → 503.
 - [ ] **Step 2: Lancer** `cd webapp && python -m pytest tests/test_diagnostic.py -q` — échecs attendus.
