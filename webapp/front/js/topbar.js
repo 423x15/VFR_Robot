@@ -1,13 +1,13 @@
 // Barre du haut : logo, navigation, états robot/doseur, position, thème, ARRÊT (toujours visible).
 import { PAGES, hashPour } from "./router.js";
 import { badgesDepuis } from "./etat.js";
+import { decimale } from "./format.js";
 
 const LIBELLES = { atelier: "Atelier", manuel: "Manuel", recettes: "Recettes", banc: "Banc" };
 
 export function formaterPosition(pos) {
-  const f = (v) => v.toFixed(1).replace(".", ",");
   if (!pos) return "X —  Y —  Z —";
-  return `X ${f(pos.x_mm)}  Y ${f(pos.y_mm)}  Z ${f(pos.z_mm)}`;
+  return `X ${decimale(pos.x_mm)}  Y ${decimale(pos.y_mm)}  Z ${decimale(pos.z_mm)}`;
 }
 
 function el(tag, classe, texte) {

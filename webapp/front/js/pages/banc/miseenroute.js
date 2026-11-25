@@ -1,4 +1,6 @@
 // Banc › Mise en route : check-list de 7 étapes lue sur le serveur (GET /robot/preparation).
+import { el } from "../../dom.js";
+
 const BADGES = {
   ok: { texte: "OK", classe: "b-ok" },
   attente: { texte: "À faire", classe: "b-warn" },
@@ -18,13 +20,6 @@ export function vueEtape(etape) {
       ? { libelle: etape.libelle || "Lancer", appel: etape.action, exigeConfirmation: ACTIONS_MOUVEMENT.has(etape.action) }
       : null,
   };
-}
-
-function el(tag, classe, texte) {
-  const e = document.createElement(tag);
-  if (classe) e.className = classe;
-  if (texte !== undefined) e.textContent = texte;
-  return e;
 }
 
 export function monter(conteneur, { appeler }) {

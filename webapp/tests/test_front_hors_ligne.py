@@ -20,7 +20,8 @@ def test_aucune_ressource_externe():
     motif = re.compile(r"https?://|googleapis|cdn\.", re.I)
     for f in _fichiers_du_front():
         for n, ligne in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
-            if motif.search(ligne) and "SIL Open Font License" not in ligne:
+            # Exceptions : la mention de licence des polices, et l'identifiant d'espace de noms SVG (jamais téléchargé).
+            if motif.search(ligne) and "SIL Open Font License" not in ligne and "www.w3.org/2000/svg" not in ligne:
                 raise AssertionError(f"ressource externe dans {f.relative_to(FRONT)}:{n} : {ligne.strip()}")
 
 
