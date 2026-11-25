@@ -1,6 +1,41 @@
+// Écran Banc : sous-navigation à gauche, une sous-page à la fois (route #/banc/<sous-page>).
+import { SOUS_PAGES, hashPour } from "../../router.js";
 import { monterBientot } from "../bientot.js";
 
-// Provisoire : remplacé par l'écran Banc (tâche 10).
-export function monter(conteneur) {
-  return monterBientot(conteneur, "Banc");
+const LIBELLES = {
+  miseenroute: "Mise en route", calibration: "Calibration", zone: "Zone de travail",
+  hauteurs: "Hauteurs Z", reseau: "Réseau et câblage", acces: "Accès",
+};
+// Sous-pages construites ; les autres affichent le gabarit « bientôt » (tâches 11 et 12).
+const MODULES = {
+  miseenroute: () => import("./miseenroute.js"),
+};
+
+export function monter(conteneur, contexte) {
+  const courante = contexte.sous || "miseenroute";
+  const racine = document.createElement("div");
+  racine.className = "banc";
+  const sub = document.createElement("nav");
+  sub.className = "sub";
+  SOUS_PAGES.banc.forEach((s, i) => {
+    const a = document.createElement("a");
+    a.href = hashPour("banc", s);
+    a.className = s === courante ? "on" : "";
+    const n = document.createElement("i"); n.textContent = String(i + 1);
+    a.append(n, LIBELLES[s]);
+    sub.append(a);
+  });
+  const contenu = document.createElement("div");
+  contenu.className = "contenu";
+  racine.append(sub, contenu);
+  conteneur.replaceChildren(racine);
+
+  let demonter = () => {};
+  let actif = true;
+  (async () => {
+    if (!MODULES[courante]) { demonter = monterBientot(contenu, LIBELLES[courante]); return; }
+    const module = await MODULES[courante]();
+    if (actif) demonter = module.monter(contenu, contexte) || (() => {});
+  })();
+  return () => { actif = false; demonter(); conteneur.replaceChildren(); };
 }
