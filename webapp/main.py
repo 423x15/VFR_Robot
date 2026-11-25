@@ -31,9 +31,9 @@ else:
 async def exiger_pin(request: Request, call_next):
     """Sans session valide : pages -> redirection vers /login.html, API -> 401 (voir api/auth.py)."""
     chemin = request.url.path
-    if auth.actif() and chemin not in auth.PUBLIC and not auth.session_valide(request.cookies.get(auth.COOKIE)):
-        if chemin == "/" or chemin.endswith(".html"):
-            return RedirectResponse("/login.html", status_code=303)
+    if auth.actif() and not auth.est_public(chemin) and not auth.session_valide(request.cookies.get(auth.COOKIE)):
+        if chemin in ("/", "/app") or chemin.endswith(("/", ".html")):
+            return RedirectResponse(auth.page_login(chemin), status_code=303)
         return JSONResponse({"detail": "code PIN requis : se connecter sur /login.html"}, status_code=401)
     return await call_next(request)
 
@@ -58,4 +58,6 @@ app.include_router(diagnostic_router, prefix="/api", tags=["diagnostic"])
 app.include_router(manuel_router, tags=["manuel"])
 app.include_router(calibration_router, prefix="/api", tags=["calibration"])
 
+# Nouveau front (JS natif, sans build). Monté avant « / » ; les anciennes pages de static/ restent en service.
+app.mount("/app", StaticFiles(directory=str(Path(__file__).parent / "front"), html=True), name="front")
 app.mount("/", StaticFiles(directory=str(Path(__file__).parent / "static"), html=True), name="static")

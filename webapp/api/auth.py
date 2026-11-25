@@ -20,6 +20,10 @@ COOKIE = "vfr_session"
 MAX_ECHECS = 5
 FENETRE_ECHECS_S = 15 * 60
 PUBLIC = {"/login.html", "/api/login", "/style.css", "/favicon.ico"}
+# Nouveau front : seul /app/public/ (page de code d'accès, styles, polices) est accessible sans session.
+PUBLIC_PREFIXES = ("/app/public/",)
+LOGIN_ANCIEN = "/login.html"
+LOGIN_NOUVEAU = "/app/public/login.html"
 
 PIN: str | None = None                      # None = désactivé
 SESSIONS: set[str] = set()
@@ -45,6 +49,15 @@ def initialiser(valeur_env: str | None) -> None:
     PIN = choisir_pin(valeur_env)
     SESSIONS.clear()
     ECHECS.clear()
+
+
+def est_public(chemin: str) -> bool:
+    return chemin in PUBLIC or chemin.startswith(PUBLIC_PREFIXES)
+
+
+def page_login(chemin: str) -> str:
+    """Page de code d'accès vers laquelle renvoyer une page protégée (selon l'ancien ou le nouveau front)."""
+    return LOGIN_NOUVEAU if chemin == "/app" or chemin.startswith("/app/") else LOGIN_ANCIEN
 
 
 def actif() -> bool:
