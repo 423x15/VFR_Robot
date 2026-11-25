@@ -1,0 +1,43 @@
+/* Coquille : barre du haut (bleu ViscoTec foncé dans les deux thèmes) + zone de page */
+body.coquille { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 56px auto 1fr; overflow: hidden; }
+header.barre { display: flex; align-items: center; gap: 20px; padding: 0 16px; background: var(--ch-bg); color: var(--ch-tx);
+  border-bottom: 1px solid var(--ch-line); }
+header.barre > * { white-space: nowrap; }
+.logo { background: #fff; border-radius: 6px; width: 36px; height: 36px; display: grid; place-items: center; overflow: hidden; }
+.logo img { width: 36px; height: 36px; display: block; }
+.titre { font: 600 14px var(--sans); letter-spacing: .02em; }
+.titre small { display: block; font-weight: 400; font-size: 11px; color: var(--ch-mut); }
+nav.principale { display: flex; height: 100%; gap: 2px; margin-left: 12px; }
+nav.principale a { display: flex; align-items: center; padding: 0 18px; color: var(--ch-mut); font-weight: 500;
+  text-decoration: none; border-bottom: 3px solid transparent; }
+nav.principale a:hover { color: var(--ch-tx); background: var(--ch-hover); }
+nav.principale a.on { color: #fff; border-bottom-color: var(--blue-400); }
+.espace { flex: 1; }
+header.barre .badge.b-ok { background: rgba(48, 166, 113, .22); color: #7FDDB0; }
+.position { font: 500 13px var(--mono); color: var(--ch-tx); }
+.btn-theme { background: none; border: 1px solid var(--ch-line); color: var(--ch-mut); border-radius: var(--r-sm);
+  height: 32px; padding: 0 12px; font-size: 12px; font-weight: 500; }
+.btn-theme:hover { color: var(--ch-tx); background: var(--ch-hover); }
+.arret { background: #B3262D; color: #fff; border: 0; border-radius: var(--r-md); height: 40px; padding: 0 26px;
+  font-weight: 700; letter-spacing: .06em; }
+.arret:hover { background: #8B2328; }
+#bandeau-erreur { display: none; padding: 8px 16px; background: var(--err-bg); color: var(--err-tx); font-weight: 500; }
+#bandeau-erreur.visible { display: block; }
+main#page { min-height: 0; overflow: auto; }
+.bientot { max-width: 520px; margin: 64px auto; padding: 32px; text-align: center; }
+
+/* ARRÊT reste TOUJOURS visible : il ne rétrécit jamais, c'est le reste de la barre qui se compacte. */
+.arret, header.barre .logo { flex-shrink: 0; }
+header.barre { min-width: 0; }
+nav.principale { min-width: 0; overflow: hidden; }
+@media (max-width: 1400px) { .titre small, .position { display: none; } }
+@media (max-width: 1180px) {
+  header.barre { gap: 10px; padding: 0 10px; }
+  .titre { display: none; }
+  nav.principale { margin-left: 0; }
+  nav.principale a { padding: 0 10px; }
+  header.barre .badge { padding: 2px 8px; font-size: 11px; }
+  .btn-theme { padding: 0 8px; }
+  .arret { padding: 0 16px; }
+}
+@media (max-width: 860px) { header.barre .badge::before { display: none; } .logo { display: none; } }

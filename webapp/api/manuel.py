@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent / "banc-dosage"))
 
 from api import doseur as api_doseur
 from api import robot as api_robot
+from api import auth
 from api.securite import origine_autorisee
 from services.manuel import ServiceManuel
 
@@ -48,6 +49,9 @@ def _executer(manuel: ServiceManuel, msg: dict) -> None:
 async def ws_manuel(ws: WebSocket) -> None:
     if not origine_autorisee(ws.headers.get("origin"), ws.headers.get("host")):
         await ws.close(code=1008)                  # une autre page web ne doit pas piloter le robot
+        return
+    if auth.actif() and not auth.session_valide(ws.cookies.get(auth.COOKIE)):
+        await ws.close(code=1008)                  # pas de session : pas de pilotage
         return
     await ws.accept()
     robot = api_robot._service

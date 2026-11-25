@@ -95,3 +95,49 @@ def test_route_touches_par_defaut():
     from api.config import touches_defaut
     touches = {t["touche"] for t in touches_defaut()["touches"]}
     assert "Space" in touches and "Escape" not in touches
+
+
+# ---------------------------------------------------------------- Z de déplacement et zone de travail (PUT /api/config)
+import pytest
+
+
+@pytest.fixture
+def client_config(tmp_path, monkeypatch):
+    """Client sur une config isolée : le vrai config.json n'est jamais touché."""
+    from fastapi.testclient import TestClient
+    import services.config as sc
+    monkeypatch.setattr(sc, "_CHEMIN_DEFAUT", tmp_path / "config.json")
+    from api import auth
+    monkeypatch.setattr(auth, "PIN", None)
+    sys.path.insert(0, str(Path(__file__).parent.parent.parent / "banc-dosage"))
+    from main import app
+    return TestClient(app)
+
+
+def test_defaut_z_deplacement(tmp_path):
+    from services.config import read_config
+    assert read_config(tmp_path / "absent.json")["z_deplacement_mm"] == 0.0
+
+
+def test_put_z_deplacement_valide(client_config):
+    r = client_config.put("/api/config", json={"z_depot_mm": 56.6, "z_deplacement_mm": 46.6})
+    assert r.status_code == 200
+    cfg = client_config.get("/api/config").json()
+    assert cfg["z_depot_mm"] == 56.6 and cfg["z_deplacement_mm"] == 46.6
+
+
+def test_put_z_deplacement_superieur_au_depot_refuse(client_config):
+    r = client_config.put("/api/config", json={"z_depot_mm": 56.6, "z_deplacement_mm": 66.6})
+    assert r.status_code == 422
+    assert "plus petit" in r.text
+    assert client_config.get("/api/config").json()["z_deplacement_mm"] == 0.0    # rien d'écrit
+
+
+def test_put_limites_min_ge_max_refuse(client_config):
+    r = client_config.put("/api/config", json={"limites": {"x_min": 100, "x_max": 50}})
+    assert r.status_code == 422
+
+
+def test_put_limites_partielles_validees_apres_fusion(client_config):
+    r = client_config.put("/api/config", json={"limites": {"x_min": 500}})     # x_max vaut 400 par défaut
+    assert r.status_code == 422

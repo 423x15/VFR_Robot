@@ -1,0 +1,33 @@
+/* Composants communs (cf. docs/maquette/maquette.html) */
+.btn { white-space: nowrap; height: 40px; padding: 0 20px; border-radius: var(--r-md); font-weight: 600;
+  border: 1.5px solid var(--border-strong); background: var(--surface); }
+.btn:hover { background: var(--surface-alt); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; padding: 0 32px; }
+.btn.pri:hover:not(:disabled) { background: var(--accent-hover); }
+[data-theme=dark] .btn.pri { color: #021824; }
+.btn.sm { height: 32px; padding: 0 12px; font-size: 13px; }
+.badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: var(--r-full);
+  font-size: 12px; font-weight: 600; white-space: nowrap; }
+.badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.b-ok { background: var(--ok-bg); color: var(--ok-tx); }
+.b-warn { background: var(--warn-bg); color: var(--warn-tx); }
+.b-err { background: var(--err-bg); color: var(--err-tx); }
+.b-idle { background: var(--n200); color: var(--n600); }
+[data-theme=dark] .b-idle { background: var(--n800); color: var(--n300); }
+.carte { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--sh); }
+.carte h3 { font: 600 18px/26px var(--sans); margin-bottom: 12px; }
+.pad24 { padding: 20px 24px; }
+.champ { display: grid; grid-template-columns: 1fr 120px; align-items: center; gap: 8px; margin-bottom: 8px; }
+.champ label { color: var(--text-2); }
+.val, input.val { display: flex; align-items: center; border: 1.5px solid var(--border-strong); border-radius: var(--r-sm);
+  height: 32px; padding: 0 8px; font: 400 13px var(--mono); background: var(--surface); width: 100%; }
+.unite { color: var(--text-muted); font-size: 12px; margin-left: 6px; }
+.seg { display: flex; border: 1.5px solid var(--border-strong); border-radius: var(--r-sm); overflow: hidden; margin-bottom: 12px; }
+.seg button { flex: 1; border: 0; height: 30px; background: var(--surface); color: var(--text-2); font-size: 13px; }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button.on { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+.alerte { padding: 10px 12px; border-radius: var(--r-md); font-size: 13px; }
+.alerte.ok { background: var(--ok-bg); color: var(--ok-tx); }
+.alerte.err { background: var(--err-bg); color: var(--err-tx); }
+.alerte.warn { background: var(--warn-bg); color: var(--warn-tx); }

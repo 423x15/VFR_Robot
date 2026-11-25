@@ -48,6 +48,8 @@ class ServiceDoseur:
                  suckback_t_r_s: float = SUCKBACK_T_R_DEFAUT_S,
                  horloge: Callable[[], float] = time.monotonic,
                  dormir: Callable[[float], None] = time.sleep):
+        self.simule = bool(sim)
+        self.debit_v: float | None = None          # dernière consigne écrite (lue par /api/etat sans toucher au bus)
         self._t_r_s = float(suckback_t_r_s)
         self._horloge = horloge
         self._dormir = dormir
@@ -80,6 +82,7 @@ class ServiceDoseur:
 
     def regler_debit(self, tension_v: float) -> None:
         self.ao.ecrire(self.AO_DEBIT, tension_v)
+        self.debit_v = float(tension_v)
 
     # ------------------------------------------------------------------ dosage et suck-back
     @property

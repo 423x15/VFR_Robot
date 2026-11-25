@@ -1,0 +1,37 @@
+/* Tokens du design system ViscoTec. Les rôles basculent entre thème clair et sombre (attribut data-theme sur <html>).
+   Valeurs issues du design system « ViscoTec Design System » ; les teintes ok/warn/err du thème sombre sont des
+   teintes translucides (non définies par le design system) choisies pour garder un contraste de texte ≥ 4,5:1. */
+:root {
+  --blue-50: #E7F6FE; --blue-100: #CEEDFD; --blue-300: #63C6F8; --blue-400: #33B4F5; --blue-500: #0B9DE7;
+  --blue-600: #047DBB; --blue-700: #035C89; --blue-800: #023A57; --blue-900: #01202F;
+  --n25: #FBFBFC; --n50: #F6F8F8; --n100: #EEF0F2; --n200: #DDE2E4; --n300: #C0C9CE; --n400: #98A7AE;
+  --n500: #70858F; --n600: #55656D; --n700: #3F4A50; --n800: #283033; --n900: #191D1F; --n950: #0D1011;
+  --sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --r-sm: 4px; --r-md: 8px; --r-full: 999px;
+  --ch-bg: var(--blue-900); --ch-bg2: var(--blue-800); --ch-tx: #EAF6FD; --ch-mut: #8FB9D1;
+  --ch-line: #0E3550; --ch-hover: rgba(255, 255, 255, .07);
+}
+[data-theme=light] {
+  --bg: var(--n100); --surface: #fff; --surface-alt: var(--n50); --border: var(--n200); --border-strong: var(--n300);
+  --text: var(--n900); --text-2: var(--n600); --text-muted: var(--n500);
+  --accent: var(--blue-600); --accent-hover: var(--blue-700); --accent-text: var(--blue-700);
+  --accent-soft: var(--blue-50); --focus: var(--blue-300);
+  --ok-bg: #D7F4E7; --ok-tx: #1E6746; --warn-bg: #FBEBD0; --warn-tx: #7B510A; --err-bg: #F5D6D8; --err-tx: #6A1B1E;
+  --ch-bg: var(--blue-900); --ch-bg2: var(--blue-800); --ch-tx: #EAF6FD; --ch-mut: #8FB9D1;
+  --ch-line: #0E3550; --ch-hover: rgba(255, 255, 255, .07);
+  --zone: var(--n100); --grid1: #E6EAEC; --grid2: #D2D9DD; --axis: var(--n600);
+  --sh: 0 1px 2px rgba(9, 20, 26, .08);
+}
+[data-theme=dark] {
+  --bg: var(--n950); --surface: var(--n900); --surface-alt: var(--n800); --border: var(--n700); --border-strong: var(--n600);
+  --text: var(--n50); --text-2: var(--n300); --text-muted: var(--n500);
+  --accent: var(--blue-500); --accent-hover: var(--blue-400); --accent-text: var(--blue-300);
+  --accent-soft: rgba(11, 157, 231, .14); --focus: var(--blue-400);
+  --ok-bg: rgba(48, 166, 113, .18); --ok-tx: #5CC796; --warn-bg: rgba(198, 131, 16, .2); --warn-tx: #E3A53A;
+  --err-bg: rgba(171, 43, 49, .25); --err-tx: #F08A8F;
+  --ch-bg: #021824; --ch-bg2: #032A3F; --ch-tx: #EAF6FD; --ch-mut: #8FB9D1;
+  --ch-line: #0A3048; --ch-hover: rgba(255, 255, 255, .07);
+  --zone: #0A0D0E; --grid1: #1B2124; --grid2: #2B3438; --axis: var(--n300);
+  --sh: 0 1px 2px rgba(0, 0, 0, .3);
+}

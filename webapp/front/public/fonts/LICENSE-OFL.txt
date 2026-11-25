@@ -1,0 +1,5 @@
+IBM Plex Sans et IBM Plex Mono — Copyright © 2017 IBM Corp., avec le nom réservé « Plex ».
+Distribuées sous la SIL Open Font License, Version 1.1 (https://openfontlicense.org).
+Fichiers : sous-ensemble « latin » au format woff2 du paquet npm @fontsource/ibm-plex-sans et @fontsource/ibm-plex-mono
+(version 5.1.0), téléchargés le 2026-11-25. Utilisation, copie et redistribution libres ; ne pas vendre les polices seules.
+Texte complet de la licence : fichier OFL.txt du dépôt IBM/plex.

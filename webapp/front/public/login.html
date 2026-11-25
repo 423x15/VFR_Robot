@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Code d'accès — Banc de dosage</title>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/composants.css">
+  <style>
+    body { display: grid; place-items: center; min-height: 100%; }
+    .acces { width: min(380px, 92vw); }
+    .acces .logo { margin-bottom: 16px; }
+    .acces input { height: 44px; font-size: 18px; margin: 6px 0 12px; }
+    .acces .btn { width: 100%; }
+    #message { min-height: 20px; margin-top: 10px; color: var(--err-tx); font-weight: 500; }
+  </style>
+  <script type="module" src="login.js"></script>
+</head>
+<body>
+  <main class="carte pad24 acces">
+    <div style="background:#fff;border-radius:6px;width:44px;height:44px;margin-bottom:16px;overflow:hidden">
+      <img src="logo-viscotec.png" alt="ViscoTec" width="44" height="44">
+    </div>
+    <h3>Banc de dosage</h3>
+    <label for="pin" class="hint">Code d'accès</label>
+    <input class="val" id="pin" type="password" inputmode="numeric" autocomplete="off" autofocus
+           placeholder="Code affiché dans la console du serveur">
+    <button class="btn pri" id="entrer" type="button">Entrer</button>
+    <div id="message" role="alert"></div>
+  </main>
+</body>
+</html>

@@ -34,6 +34,7 @@ VITESSE_MAX_MM_S = 100.0   # limite logicielle de prudence (validé seulement à
 
 class ServiceRobot:
     def __init__(self, ip: str | None = None, sim: bool = False):
+        self.simule = bool(sim)
         from banc.janome_ethernet import JanomeEthernet
 
         if sim:
