@@ -54,6 +54,7 @@ class ConfigParams(BaseModel):
     simplification_tolerance_mm: float | None = None
     materiau: MateriauParams | None = None
     touches: list[ToucheParams] | None = None
+    limites_robot: dict[str, list[float]] | None = None
 
 
 @router.get("/config")

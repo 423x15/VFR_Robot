@@ -384,22 +384,43 @@ def executer_cordon(
 ) -> None:
     """Exécute un cordon : simplification → approche du 1er point (sans dosage) → flash glissant
     → lignes M2 / arcs M3 → retrait."""
-    limites = cfg.get("limites", {"x_min": 0, "x_max": 400, "y_min": 0, "y_max": 400})
-    points = clamp_points(
-        points_bruts,
-        limites["x_min"], limites["x_max"],
-        limites["y_min"], limites["y_max"],
-    )
-    # repère canvas -> repère robot : miroir autour du centre des limites (le tracé reste dans le plateau)
-    inv_x, inv_y = bool(cfg.get("inverser_x", False)), bool(cfg.get("inverser_y", False))
-    somme_x = limites["x_min"] + limites["x_max"]
-    somme_y = limites["y_min"] + limites["y_max"]
+    calib = cfg.get("calibration")
+    if calib:
+        # plateau calibré : le canvas est en mm du plateau ; tout point hors plateau ou hors course est REFUSÉ
+        # (jamais écrêté en silence), avant le moindre mouvement
+        from services.calibration import canvas_vers_robot, points_hors_limites, robot_vers_canvas
+        course = cfg.get("limites_robot") or {"x": [0, 300], "y": [0, 320], "z": [0, 100]}
+        hors = points_hors_limites(calib, points_bruts, course)
+        if hors:
+            liste = ", ".join(str(i + 1) for i in hors[:10]) + (" …" if len(hors) > 10 else "")
+            on_erreur(f"tracé hors plateau ou hors course du robot : points n° {liste} "
+                      f"(plateau {calib['largeur_mm']:.0f} × {calib['profondeur_mm']:.0f} mm)")
+            return
 
-    def vers_robot(x: float, y: float) -> tuple[float, float]:
-        return (somme_x - x if inv_x else x, somme_y - y if inv_y else y)
+        def vers_robot(x: float, y: float) -> tuple[float, float]:
+            return canvas_vers_robot(calib, x, y)
 
-    vers_canvas = vers_robot                      # un miroir est son propre inverse
-    points = [vers_robot(x, y) for x, y in points]
+        def vers_canvas(x: float, y: float) -> tuple[float, float]:
+            return robot_vers_canvas(calib, x, y)
+
+        points = [vers_robot(x, y) for x, y in points_bruts]
+    else:
+        limites = cfg.get("limites", {"x_min": 0, "x_max": 400, "y_min": 0, "y_max": 400})
+        points = clamp_points(
+            points_bruts,
+            limites["x_min"], limites["x_max"],
+            limites["y_min"], limites["y_max"],
+        )
+        # repère canvas -> repère robot : miroir autour du centre des limites (le tracé reste dans le plateau)
+        inv_x, inv_y = bool(cfg.get("inverser_x", False)), bool(cfg.get("inverser_y", False))
+        somme_x = limites["x_min"] + limites["x_max"]
+        somme_y = limites["y_min"] + limites["y_max"]
+
+        def vers_robot(x: float, y: float) -> tuple[float, float]:
+            return (somme_x - x if inv_x else x, somme_y - y if inv_y else y)
+
+        vers_canvas = vers_robot                      # un miroir est son propre inverse
+        points = [vers_robot(x, y) for x, y in points]
     # courbe dense (1 mm) : la segmentation en lignes/arcs fait elle-même la simplification
     points = lisser(reechantillonner(points, 1.0))
     if not points:
