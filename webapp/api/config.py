@@ -1,10 +1,10 @@
 """Routes FastAPI pour la configuration : GET/PUT /api/config."""
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 from services.config import read_config, write_config
 
@@ -27,6 +27,20 @@ class LimitesParams(BaseModel):
     y_max: float | None = None
 
 
+class ToucheParams(BaseModel):
+    touche: str
+    action: Literal["robot_continu", "robot_pas", "doseur_maintenu", "doseur_retrait",
+                    "niveau_suivant", "pas_suivant"]
+    params: dict[str, Any] = {}
+
+    @field_validator("touche")
+    @classmethod
+    def _pas_escape(cls, v: str) -> str:
+        if v == "Escape":
+            raise ValueError("la touche Échap est réservée à l'arrêt d'urgence")
+        return v
+
+
 class ConfigParams(BaseModel):
     robot_ip: str | None = None
     z_depot_mm: float | None = None
@@ -39,6 +53,7 @@ class ConfigParams(BaseModel):
     limites: LimitesParams | None = None
     simplification_tolerance_mm: float | None = None
     materiau: MateriauParams | None = None
+    touches: list[ToucheParams] | None = None
 
 
 @router.get("/config")
