@@ -1,12 +1,12 @@
 /* Écran Manuel (cf. maquette #manuel) */
 .manuel { display: grid; grid-template-columns: minmax(0, 1fr) 380px; height: 100%; overflow: hidden; }
-.manuel .zone { position: relative; padding: 24px; overflow: hidden; display: flex; }
-.manuel .plateau { flex: 1; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); }
+.manuel .zone { padding: 24px; overflow: hidden; display: flex; flex-direction: column; gap: 12px; }
+.manuel .plateau { flex: 1; min-width: 0; min-height: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); }
 .manuel .plateau svg { width: 100%; height: 100%; display: block; }
 .manuel .plateau .course { fill: var(--surface-alt); stroke: var(--border-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .manuel .plateau .calib { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .manuel .plateau .pointe { fill: #D4373F; stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; }
-.pos-big { position: absolute; left: 40px; top: 40px; background: var(--surface); border: 1px solid var(--border);
+.pos-big { align-self: flex-start; background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--r-md); padding: 12px 16px; box-shadow: var(--sh); display: flex; gap: 20px; }
 .pos-big div { display: flex; flex-direction: column; }
 .pos-big span { font-size: 11px; color: var(--text-2); letter-spacing: .06em; }

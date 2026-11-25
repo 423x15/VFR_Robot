@@ -2,11 +2,12 @@
 // Aucun accès au navigateur. Règles de sécurité : un seul axe à la fois, deux sens opposés = arrêt,
 // tout s'arrête sur toutArreter() (perte de focus, onglet masqué, liaison tombée, case de sécurité décochée).
 export function creerPilote({ envoyer, getNiveau, getPasMm, getModePas, getDebit, onDebit,
-  onNiveauSuivant, onPasSuivant, onChange }) {
+  onNiveauSuivant, onPasSuivant, onChange, horloge = Date.now }) {
   const tenues = new Map();      // id -> liaison, pour tout appui en cours (même ignoré)
   const actifs = new Set();      // ids dont l'appui a réellement démarré un JOG ou un dosage maintenu
   let actif = false;
   let verrouille = false;        // dosage lancé par Start : continue sans touche tenue
+  let debutVerrou = 0;
   let conflit = false;           // sens opposés demandés : plus aucun JOG tant que tout n'est pas relâché
 
   const signaler = () => onChange && onChange({ tenues: [...tenues.keys()], verrouille });
@@ -33,7 +34,7 @@ export function creerPilote({ envoyer, getNiveau, getPasMm, getModePas, getDebit
       if (!verrouille && !dosageTenu()) { envoyer({ type: "doseur", tension_v: getDebit() }); actifs.add(id); }
     } else if (action === "dosage_start") {
       tenues.set(id, liaison);
-      if (!verrouille && !dosageTenu()) { envoyer({ type: "doseur", tension_v: getDebit() }); verrouille = true; }
+      if (!verrouille && !dosageTenu()) { envoyer({ type: "doseur", tension_v: getDebit() }); verrouille = true; debutVerrou = horloge(); }
     } else if (action === "dosage_stop") {
       tenues.set(id, liaison);
       if (verrouille) { verrouille = false; envoyer({ type: "doseur_stop" }); }
@@ -74,7 +75,17 @@ export function creerPilote({ envoyer, getNiveau, getPasMm, getModePas, getDebit
   }
 
   return {
-    activer(v) { actif = !!v; if (!actif) toutArreter(); },
+    activer(v) {
+      const nouveau = !!v;
+      if (nouveau === actif) return;               // sans changement : rien (et pas de boucle via onChange)
+      actif = nouveau;
+      if (!actif) toutArreter();
+    },
+    // Le serveur peut couper seul un dosage verrouillé (durée maximale, défaut) : on le suit, avec une seconde
+    // de grâce après Start pour ne pas prendre un état périmé pour un arrêt.
+    synchroniser(doseurActif) {
+      if (verrouille && !doseurActif && horloge() - debutVerrou > 1000) { verrouille = false; signaler(); }
+    },
     presser, relacher, toutArreter,
     battementNecessaire: () => actifs.size > 0 || verrouille,
   };

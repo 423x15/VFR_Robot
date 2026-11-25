@@ -126,3 +126,34 @@ test("activer(false) équivaut à toutArreter", () => {
   p.presser("b", X(1));
   assert.deepEqual(msgs, [{ type: "stop" }]);
 });
+test("activer(false) répété ou rappelé depuis onChange ne boucle pas et ne signale pas sans changement", () => {
+  let appels = 0, p;
+  p = creerPilote({
+    envoyer: () => {}, getNiveau: () => 0, getPasMm: () => 1, getModePas: () => false, getDebit: () => 3, onDebit: () => {},
+    onChange: () => { appels++; p.activer(false); },
+  });
+  p.activer(false); p.activer(false);
+  assert.equal(appels, 0);
+  p.activer(true);
+  p.activer(false);
+  assert.ok(appels <= 2);
+});
+
+test("synchroniser : le serveur a coupé le dosage verrouillé (durée maximale) → déverrouillage après 1 s de grâce", () => {
+  let t = 0;
+  const msgs = [], changes = [];
+  const p = creerPilote({
+    envoyer: (m) => msgs.push(m), getNiveau: () => 0, getPasMm: () => 1, getModePas: () => false, getDebit: () => 3,
+    onDebit: () => {}, onChange: (e) => changes.push(e), horloge: () => t,
+  });
+  p.activer(true);
+  p.presser("a", { action: "dosage_start", params: {} }); p.relacher("a");
+  t = 500; p.synchroniser(false);
+  assert.equal(p.battementNecessaire(), true);                 // état périmé possible : on attend
+  t = 1500; p.synchroniser(true);
+  assert.equal(p.battementNecessaire(), true);                 // le serveur dose bien
+  p.synchroniser(false);
+  assert.equal(p.battementNecessaire(), false);
+  assert.equal(changes.at(-1).verrouille, false);
+  assert.equal(msgs.filter((m) => m.type === "stop").length, 0);   // le serveur est déjà arrêté : rien à envoyer
+});

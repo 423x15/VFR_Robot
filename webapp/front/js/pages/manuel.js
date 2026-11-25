@@ -40,7 +40,7 @@ export function monter(conteneur, { store, appeler }) {
   const posGrande = el("div", "pos-big");
   const valeurs = {};
   for (const a of ["X", "Y", "Z"]) { const d = el("div"); d.append(el("span", "", a)); valeurs[a] = el("b", "", "—"); d.append(valeurs[a]); posGrande.append(d); }
-  zone.append(plateau, posGrande);
+  zone.append(posGrande, plateau);
 
   const panneau = el("aside", "panneau");
   const bloc = (titre) => { const b = el("div", "bloc"); b.append(el("h4", "", titre)); panneau.append(b); return b; };
@@ -186,6 +186,7 @@ export function monter(conteneur, { store, appeler }) {
       onErreur: (t) => erreur(t),
       onEtat: (m) => {
         majPosition(m.position);
+        pilote.synchroniser(m.doseur !== null && m.doseur !== undefined);
         defautDoseur = m.defaut_doseur || null;
         if (m.erreur) erreur(m.erreur);
         majEtatCommandes();
