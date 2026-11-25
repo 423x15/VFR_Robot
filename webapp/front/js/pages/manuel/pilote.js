@@ -22,7 +22,7 @@ export function creerPilote({ envoyer, getNiveau, getPasMm, getModePas, getDebit
       if (action === "robot_pas" || pasAPas || getModePas()) { envoyerPas(params); tenues.set(id, liaison); signaler(); return; }
       const jogs = jogsTenus();
       if (jogs.some((l) => l.params.axe === params.axe && l.params.sens === -params.sens)) {
-        conflit = true; envoyer({ type: "stop" });
+        conflit = true; envoyer({ type: "jog_stop" });
         tenues.set(id, liaison); actifs.add(id); signaler(); return;
       }
       tenues.set(id, liaison);
@@ -43,7 +43,7 @@ export function creerPilote({ envoyer, getNiveau, getPasMm, getModePas, getDebit
       if (!verrouille && !dosageTenu()) envoyer({ type: "retrait" });
     } else if (action === "debit_plus" || action === "debit_moins") {
       tenues.set(id, liaison);
-      onDebit && onDebit(action === "debit_plus" ? 1 : -1);
+      if (!verrouille && !dosageTenu()) onDebit && onDebit(action === "debit_plus" ? 1 : -1);   // sans effet pendant un dosage
     } else {
       tenues.set(id, liaison);
       if (action === "niveau_suivant") onNiveauSuivant && onNiveauSuivant();
@@ -58,7 +58,7 @@ export function creerPilote({ envoyer, getNiveau, getPasMm, getModePas, getDebit
     const demarre = actifs.delete(id);
     tenues.delete(id);
     if (liaison.action === "robot_continu" && (demarre || conflit)) {
-      envoyer({ type: "stop" });
+      envoyer({ type: "jog_stop" });                  // seulement le robot : un dosage verrouillé continue
       if (!jogsTenus().length) conflit = false;
     } else if (liaison.action === "doseur_maintenu" && demarre) {
       envoyer({ type: "doseur_stop" });
@@ -88,5 +88,6 @@ export function creerPilote({ envoyer, getNiveau, getPasMm, getModePas, getDebit
     },
     presser, relacher, toutArreter,
     battementNecessaire: () => actifs.size > 0 || verrouille,
+    dosageEnCours: () => verrouille || dosageTenu(),
   };
 }

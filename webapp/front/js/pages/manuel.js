@@ -161,6 +161,7 @@ export function monter(conteneur, { store, appeler }) {
     const doseurOk = ok && !defaut && !!(e && e.doseur.connecte);
     pilote.activer(ok);
     for (const b of touchesPave) b.disabled = !ok;
+    moins.disabled = plus.disabled = pilote.dosageEnCours();
     btnStart.disabled = !doseurOk || verrouille; btnMaintenir.disabled = !doseurOk || verrouille;
     btnRetrait.disabled = !doseurOk || verrouille; btnStop.disabled = !(liaison && liaison.ouverte());
     infoSec.style.display = "";

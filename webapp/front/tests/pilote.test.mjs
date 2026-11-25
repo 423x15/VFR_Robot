@@ -32,7 +32,7 @@ test("relâcher : un stop", () => {
   const { p, msgs } = banc();
   p.presser("a", X(1)); msgs.length = 0;
   p.relacher("a");
-  assert.deepEqual(msgs, [{ type: "stop" }]);
+  assert.deepEqual(msgs, [{ type: "jog_stop" }]);
   assert.equal(p.battementNecessaire(), false);
 });
 test("mode pas à pas : un pas, aucun jog", () => {
@@ -46,7 +46,7 @@ test("deux sens opposés : un stop, aucun jog, plus rien tant que tout n'est pas
   const { p, msgs } = banc();
   p.presser("a", X(1)); msgs.length = 0;
   p.presser("b", X(-1));
-  assert.deepEqual(msgs, [{ type: "stop" }]);
+  assert.deepEqual(msgs, [{ type: "jog_stop" }]);
   msgs.length = 0;
   p.relacher("a");
   p.presser("c", Y(1));
@@ -156,4 +156,31 @@ test("synchroniser : le serveur a coupé le dosage verrouillé (durée maximale)
   assert.equal(p.battementNecessaire(), false);
   assert.equal(changes.at(-1).verrouille, false);
   assert.equal(msgs.filter((m) => m.type === "stop").length, 0);   // le serveur est déjà arrêté : rien à envoyer
+});
+
+test("relâcher un JOG pendant un dosage verrouillé n'envoie que jog_stop (le dosage continue)", () => {
+  const { p, msgs } = banc();
+  p.presser("s", L("dosage_start")); p.relacher("s");
+  p.presser("a", X(1)); msgs.length = 0;
+  p.relacher("a");
+  assert.deepEqual(msgs, [{ type: "jog_stop" }]);
+  assert.equal(p.battementNecessaire(), true);
+});
+test("débit + / − ignoré pendant un dosage verrouillé ou maintenu", () => {
+  const { p, debits } = banc();
+  p.presser("s", L("dosage_start")); p.relacher("s");
+  p.presser("a", L("debit_plus")); p.relacher("a");
+  p.presser("b", L("dosage_stop")); p.relacher("b");
+  p.presser("m", L("doseur_maintenu"));
+  p.presser("c", L("debit_moins")); p.relacher("c");
+  assert.deepEqual(debits, []);
+  p.relacher("m");
+  p.presser("d", L("debit_plus"));
+  assert.deepEqual(debits, [1]);
+});
+test("dosageEnCours reflète verrouillé ou maintenu", () => {
+  const { p } = banc();
+  assert.equal(p.dosageEnCours(), false);
+  p.presser("m", L("doseur_maintenu"));
+  assert.equal(p.dosageEnCours(), true);
 });

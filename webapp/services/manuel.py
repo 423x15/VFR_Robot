@@ -134,6 +134,16 @@ class ServiceManuel:
                     except Exception as exc:                               # noqa: BLE001
                         self.derniere_erreur = f"M6 : {exc}"
 
+    def arreter_jog(self) -> None:
+        """Arrête seulement le JOG (M6) : un dosage verrouillé ou maintenu continue."""
+        with self._verrou:
+            if self._jog is not None or self._robot.jog_actif:
+                self._jog = None
+                try:
+                    self._robot.jog_arreter()
+                except Exception as exc:                                   # noqa: BLE001
+                    self.derniere_erreur = f"M6 : {exc}"
+
     def etat(self) -> dict:
         with self._verrou:
             jog = dict(self._jog) if self._jog else None
