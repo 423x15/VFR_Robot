@@ -1,9 +1,10 @@
 """Point d'entrée FastAPI — VFR Robot webapp."""
+import os
 import sys
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "banc-dosage"))
@@ -15,9 +16,27 @@ from api.trajectoire import router as trajectoire_router
 from api.diagnostic import router as diagnostic_router
 from api.manuel import router as manuel_router
 from api.securite import origine_autorisee
+from api import auth
 from api.calibration import router as calibration_router
 
 app = FastAPI(title="VFR Robot", version="0.1.0")
+
+auth.initialiser(os.environ.get("VFR_PIN"))
+if auth.actif():
+    print(f"\n=== Code PIN d'accès à la webapp : {auth.PIN} ===\n", flush=True)
+else:
+    print("\n!!! VFR_PIN=aucun : AUCUN code d'accès (usage local uniquement) !!!\n", flush=True)
+
+@app.middleware("http")
+async def exiger_pin(request: Request, call_next):
+    """Sans session valide : pages -> redirection vers /login.html, API -> 401 (voir api/auth.py)."""
+    chemin = request.url.path
+    if auth.actif() and chemin not in auth.PUBLIC and not auth.session_valide(request.cookies.get(auth.COOKIE)):
+        if chemin == "/" or chemin.endswith(".html"):
+            return RedirectResponse("/login.html", status_code=303)
+        return JSONResponse({"detail": "code PIN requis : se connecter sur /login.html"}, status_code=401)
+    return await call_next(request)
+
 
 @app.middleware("http")
 async def refuser_ecritures_inter_sites(request: Request, call_next):
@@ -28,6 +47,7 @@ async def refuser_ecritures_inter_sites(request: Request, call_next):
     return await call_next(request)
 
 
+app.include_router(auth.router, prefix="/api", tags=["auth"])
 app.include_router(doseur_router, prefix="/doseur", tags=["doseur"])
 app.include_router(robot_router, prefix="/robot", tags=["robot"])
 app.include_router(config_router, prefix="/api", tags=["config"])
