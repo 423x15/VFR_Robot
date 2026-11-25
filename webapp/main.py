@@ -12,6 +12,7 @@ from api.robot import router as robot_router
 from api.config import router as config_router
 from api.trajectoire import router as trajectoire_router
 from api.diagnostic import router as diagnostic_router
+from api.manuel import router as manuel_router
 
 app = FastAPI(title="VFR Robot", version="0.1.0")
 
@@ -21,5 +22,7 @@ app.include_router(config_router, prefix="/api", tags=["config"])
 app.include_router(trajectoire_router, prefix="/api", tags=["trajectoire"])
 
 app.include_router(diagnostic_router, prefix="/api", tags=["diagnostic"])
+
+app.include_router(manuel_router, tags=["manuel"])
 
 app.mount("/", StaticFiles(directory=str(Path(__file__).parent / "static"), html=True), name="static")

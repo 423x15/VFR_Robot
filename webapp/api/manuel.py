@@ -1,0 +1,78 @@
+"""WebSocket /ws/manuel : pilotage manuel (JOG, pas à pas, doseur maintenu) avec chien de garde.
+
+Messages entrants : {"type": "jog", "axe", "sens", "niveau"} · {"type": "pas", "axe", "sens", "pas_mm"} ·
+{"type": "doseur", "tension_v"} · {"type": "doseur_stop"} · {"type": "retrait"} · {"type": "battement"} ·
+{"type": "stop"}. Sortants : {"type": "etat", ...} (≈ 5 Hz) et {"type": "erreur", "msg"}.
+Toute fermeture de la socket arrête le robot et le doseur.
+"""
+from __future__ import annotations
+
+import asyncio
+import sys
+from pathlib import Path
+
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+
+sys.path.insert(0, str(Path(__file__).parent.parent.parent / "banc-dosage"))
+
+from api import doseur as api_doseur
+from api import robot as api_robot
+from services.manuel import ServiceManuel
+
+router = APIRouter()
+PERIODE_ETAT_S = 0.2
+
+
+def _executer(manuel: ServiceManuel, msg: dict) -> None:
+    t = msg.get("type")
+    if t == "jog":
+        manuel.jog(str(msg["axe"]), int(msg["sens"]), int(msg.get("niveau", 0)))
+    elif t == "pas":
+        manuel.pas(str(msg["axe"]), int(msg["sens"]), float(msg["pas_mm"]))
+    elif t == "doseur":
+        manuel.doseur_maintenu(float(msg["tension_v"]))
+    elif t == "doseur_stop":
+        manuel.doseur_relache()
+    elif t == "retrait":
+        manuel.retrait()
+    elif t == "battement":
+        manuel.battement()
+    elif t == "stop":
+        manuel.arreter()
+    else:
+        raise ValueError(f"message inconnu : {t!r}")
+
+
+@router.websocket("/ws/manuel")
+async def ws_manuel(ws: WebSocket) -> None:
+    await ws.accept()
+    robot = api_robot._service
+    if robot is None:
+        await ws.send_json({"type": "erreur", "msg": "robot non connecté — voir la page Configuration"})
+        await ws.close()
+        return
+    manuel = ServiceManuel(robot, api_doseur._doseur)
+
+    async def envoyer_etat() -> None:
+        while True:
+            etat = await asyncio.to_thread(manuel.etat)
+            await ws.send_json({"type": "etat", **etat})
+            await asyncio.sleep(PERIODE_ETAT_S)
+
+    tache = asyncio.create_task(envoyer_etat())
+    try:
+        while True:
+            msg = await ws.receive_json()
+            try:
+                await asyncio.to_thread(_executer, manuel, msg)
+            except (KeyError, ValueError, TypeError) as exc:
+                await ws.send_json({"type": "erreur", "msg": f"commande invalide : {exc}"})
+            except (RuntimeError, PermissionError) as exc:
+                await ws.send_json({"type": "erreur", "msg": str(exc)})
+            except Exception as exc:                                       # noqa: BLE001  (JanomeError, liaison…)
+                await ws.send_json({"type": "erreur", "msg": f"robot : {exc}"})
+    except WebSocketDisconnect:
+        pass
+    finally:
+        tache.cancel()
+        await asyncio.to_thread(manuel.arreter)
