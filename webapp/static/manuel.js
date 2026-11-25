@@ -1,5 +1,6 @@
 // Page Pilotage manuel : WebSocket /ws/manuel + clavier (touches.js). Les touches viennent de /api/config.
 import { creerClavier } from './touches.js';
+import { initEditeur } from './editeur-touches.js';
 
 const el = (id) => document.getElementById(id);
 let ws = null;
@@ -98,6 +99,7 @@ async function initialiser() {
   const cfg = await fetch('/api/config').then((r) => r.json());
   touches = cfg.touches || [];
   afficherTouches();
+  initEditeur({ getTouches: () => touches, setTouches: (t) => { touches = t; afficherTouches(); } });
   boutonsSouris();
   await lireArmement();
   connecterWs();

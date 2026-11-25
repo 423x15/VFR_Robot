@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any, Literal
 
 from fastapi import APIRouter
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, field_validator, model_validator
 
 from services.config import read_config, write_config
 
@@ -40,8 +40,34 @@ class ToucheParams(BaseModel):
             raise ValueError("la touche Échap est réservée à l'arrêt d'urgence")
         return v
 
+    @model_validator(mode="after")
+    def _params_valides(self) -> "ToucheParams":
+        p = self.params
+        if self.action in ("robot_continu", "robot_pas"):
+            if p.get("axe") not in ("X", "Y", "Z"):
+                raise ValueError("axe invalide : X, Y ou Z (ce robot n'a pas d'axe R)")
+            if p.get("sens") not in (1, -1):
+                raise ValueError("sens invalide : 1 ou -1")
+        elif self.action == "doseur_maintenu":
+            v = p.get("tension_v")
+            if not isinstance(v, (int, float)) or isinstance(v, bool) or not 0.0 <= v <= 10.0:
+                raise ValueError("tension_v invalide : nombre entre 0 et 10 (V)")
+        return self
+
 
 class ConfigParams(BaseModel):
+    @field_validator("touches")
+    @classmethod
+    def _touches_uniques(cls, v):
+        if v is None:
+            return v
+        vues: set[str] = set()
+        for t in v:
+            if t.touche in vues:
+                raise ValueError(f"la touche {t.touche} est déjà utilisée par une autre action")
+            vues.add(t.touche)
+        return v
+
     robot_ip: str | None = None
     z_depot_mm: float | None = None
     vitesse_avance_mm_s: float | None = None
@@ -73,3 +99,10 @@ def put_config(params: ConfigParams) -> dict[str, Any]:
     cfg.update(update)
     write_config(cfg)
     return cfg
+
+
+@router.get("/touches/defaut")
+def touches_defaut() -> dict[str, Any]:
+    """Touches d'origine du pilotage manuel (pour « Rétablir les défauts »)."""
+    from services.config import _DEFAUTS
+    return {"touches": _DEFAUTS["touches"]}

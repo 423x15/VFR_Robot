@@ -55,6 +55,15 @@
 
       <div class="section-title">Touches actives</div>
       <table class="t" id="touches"></table>
+      <details id="editeur" style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">Modifier les touches</summary>
+        <table class="t" id="editeur-table" style="margin-top:8px"></table>
+        <div class="row">
+          <button class="btn" id="btn-ajouter-touche">Ajouter une touche</button>
+          <button class="btn" id="btn-enregistrer-touches">Enregistrer</button>
+          <button class="btn" id="btn-defaut-touches">Rétablir les défauts</button>
+        </div>
+        <div id="msg-touches" style="font-size:0.9rem;min-height:1.2em"></div>
+      </details>
       <p style="font-size:0.8rem;color:var(--muted)"><kbd>Échap</kbd> = arrêt de tout (non réassignable). Les touches sont ignorées pendant la saisie dans un champ.
         Les directions (X, Y, Z) sont celles du robot : les sens physiques seront précisés après le premier essai au banc.</p>
     </div>

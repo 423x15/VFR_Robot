@@ -63,3 +63,35 @@ def test_put_config_touches_persistent_et_escape_refuse(tmp_path, monkeypatch):
 
     with pytest.raises(ValidationError):
         api_config.ConfigParams(touches=[{"touche": "Escape", "action": "doseur_retrait", "params": {}}])
+
+
+def _touche(touche, action, **params):
+    return {"touche": touche, "action": action, "params": params}
+
+
+def test_touches_refusent_doublon_tension_hors_plage_et_axe_r():
+    import pytest
+    from pydantic import ValidationError
+    from api.config import ConfigParams
+    with pytest.raises(ValidationError, match="déjà utilisée"):
+        ConfigParams(touches=[_touche("KeyA", "doseur_retrait"), _touche("KeyA", "niveau_suivant")])
+    with pytest.raises(ValidationError, match="tension"):
+        ConfigParams(touches=[_touche("KeyA", "doseur_maintenu", tension_v=11)])
+    with pytest.raises(ValidationError, match="axe"):
+        ConfigParams(touches=[_touche("KeyA", "robot_continu", axe="R", sens=1)])
+    with pytest.raises(ValidationError, match="sens"):
+        ConfigParams(touches=[_touche("KeyA", "robot_continu", axe="X", sens=2)])
+
+
+def test_touches_acceptent_les_actions_valides():
+    from api.config import ConfigParams
+    p = ConfigParams(touches=[_touche("KeyA", "robot_continu", axe="Z", sens=-1),
+                              _touche("KeyB", "robot_pas", axe="Y", sens=1),
+                              _touche("KeyC", "doseur_maintenu", tension_v=3.0)])
+    assert len(p.touches) == 3
+
+
+def test_route_touches_par_defaut():
+    from api.config import touches_defaut
+    touches = {t["touche"] for t in touches_defaut()["touches"]}
+    assert "Space" in touches and "Escape" not in touches
