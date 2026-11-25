@@ -108,7 +108,9 @@ class ServiceManuel:
             pos = self._robot.position()
         except Exception as exc:                                           # noqa: BLE001
             pos = {"erreur": str(exc)}
-        return {"jog": jog, "doseur": doseur, "position": pos, "erreur": self.derniere_erreur}
+        defaut = getattr(self._doseur, "defaut_detail", None)
+        return {"jog": jog, "doseur": doseur, "position": pos, "erreur": self.derniere_erreur,
+                "defaut_doseur": defaut}
 
     # ------------------------------------------------------------------ interne
     def _couper_doseur(self) -> None:

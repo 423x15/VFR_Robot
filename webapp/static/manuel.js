@@ -41,7 +41,8 @@ function connecterWs() {
       el('px').firstChild.textContent = p.x_mm ?? '—';
       el('py').firstChild.textContent = p.y_mm ?? '—';
       el('pz').firstChild.textContent = p.z_mm ?? '—';
-      if (m.erreur) message(m.erreur);
+      if (m.defaut_doseur) message('⚠ ' + m.defaut_doseur + ' (bouton « Acquitter le défaut doseur »)');
+      else if (m.erreur) message(m.erreur);
     }
   };
 }
@@ -118,6 +119,11 @@ el('btn-connecter-sim').addEventListener('click', async () => {
   await lireArmement();
   if (ws) ws.close();
   connecterWs();
+});
+el('btn-acquitter').addEventListener('click', async () => {
+  const r = await fetch('/doseur/acquitter', { method: 'POST' });
+  let c = null; try { c = await r.json(); } catch (e) { /* pas de JSON */ }
+  message(r.ok ? 'Défaut acquitté.' : ((c && c.detail) || 'Acquittement impossible'), !r.ok);
 });
 el('btn-arret').addEventListener('click', async () => {
   envoyer({ type: 'stop' }); clavier.toutArreter();

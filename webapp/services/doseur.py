@@ -30,9 +30,14 @@ class SuckbackEnCours(RuntimeError):
         super().__init__(f"suck-back en cours : attendre encore {reste_s:.2f} s avant de relancer un dosage")
 
 
+class DefautDoseur(RuntimeError):
+    """Le plug'n'dose signale un défaut (DI2 clignote) : tout dosage est verrouillé jusqu'à l'acquittement."""
+
+
 class ServiceDoseur:
     CH_DOSAGE = 1
     CH_RETRAIT = 2
+    DI_DEFAUT = 2         # DI2 : sortie défaut du plug'n'dose (fil rose), clignote à 0,5 s
     AO_DEBIT = 5          # consigne de débit sur la voie AO5 : c'est elle qui fait tourner le doseur (confirmé au banc)
 
     def __init__(self, port: str | None = None, adresse_relay: int = 1,
@@ -44,6 +49,8 @@ class ServiceDoseur:
         self._horloge = horloge
         self._dormir = dormir
         self._dosage_jusqua: float | None = None   # instant où le dernier flash de dosage prend fin
+        self.surveillance = None                   # SurveillanceDefaut (voir demarrer_surveillance)
+        self._on_defaut: Callable[[str], None] | None = None
         if sim:
             bus_relay = ModbusRTU(ser=FauxRelayD(adresse_relay))
             bus_ao   = ModbusRTU(ser=FauxAoB(adresse_ao))
@@ -62,6 +69,8 @@ class ServiceDoseur:
             "relais": self.relay.relais(),
             "entrees": self.relay.entrees(),
             "ao_debit_v": self.ao.lire(self.AO_DEBIT),
+            "defaut": self.defaut_actif,
+            "defaut_detail": self.defaut_detail,
         }
 
     def regler_debit(self, tension_v: float) -> None:
@@ -83,9 +92,46 @@ class ServiceDoseur:
             return 0.0
         return max(0.0, self._dosage_jusqua + self.delai_suckback_s - maintenant)
 
+    # ------------------------------------------------------------------ défaut (DI2)
+    def demarrer_surveillance(self, on_defaut: Callable[[str], None] | None = None,
+                              periode_s: float = 0.15, thread: bool = True) -> None:
+        """Surveille DI2 (clignotement = défaut) : à la détection, tout est coupé (`arret_urgence`), le dosage est
+        verrouillé jusqu'à `acquitter_defaut()` et `on_defaut(detail)` est appelé (ex. pour arrêter le robot)."""
+        from services.defaut import SurveillanceDefaut
+        if self.surveillance is not None:
+            self.surveillance.arreter()
+        self._on_defaut = on_defaut
+        self.surveillance = SurveillanceDefaut(
+            lire=lambda: self.relay.entrees()[self.DI_DEFAUT - 1], horloge=self._horloge,
+            on_defaut=self._sur_defaut, periode_s=periode_s)
+        if thread:
+            self.surveillance.demarrer()
+
+    def _sur_defaut(self, detail: str) -> None:
+        try:
+            self.arret_urgence()
+        finally:
+            if self._on_defaut is not None:
+                self._on_defaut(detail)
+
+    @property
+    def defaut_actif(self) -> bool:
+        return self.surveillance is not None and self.surveillance.defaut_actif
+
+    @property
+    def defaut_detail(self) -> str | None:
+        return self.surveillance.detail if self.surveillance is not None else None
+
+    def acquitter_defaut(self) -> None:
+        """Lève le verrou de défaut ; `RuntimeError` si DI2 clignote encore."""
+        if self.surveillance is not None:
+            self.surveillance.acquitter()
+
     def verifier_pret_a_doser(self) -> None:
-        """`SuckbackEnCours` si le suck-back du dosage précédent n'est pas fini. À appeler AVANT de toucher à
-        la consigne de débit."""
+        """`DefautDoseur` si un défaut est verrouillé ; `SuckbackEnCours` si le suck-back du dosage précédent n'est
+        pas fini. À appeler AVANT de toucher à la consigne de débit."""
+        if self.defaut_actif:
+            raise DefautDoseur(self.defaut_detail)
         reste = self._reste_suckback_s()
         if reste > 0:
             raise SuckbackEnCours(reste)
@@ -122,6 +168,8 @@ class ServiceDoseur:
         self.ao.tout_a_zero()
 
     def fermer(self) -> None:
+        if self.surveillance is not None:
+            self.surveillance.arreter()
         self.arret_urgence()
         self._bus_relay.close()
         if self._bus_ao is not self._bus_relay:

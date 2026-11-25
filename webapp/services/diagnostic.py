@@ -12,9 +12,9 @@ from services.doseur import ServiceDoseur
 from services.robot import ServiceRobot
 
 DI_DEFAUT = 1                 # DI2 (index 1) : défaut du plug'n'dose, clignote à 0,5 s
-LECTURES_DI2 = 6
+LECTURES_DI2 = 11             # 10 intervalles de 150 ms = 1,5 s : au moins un cycle de clignotement à 0,5 s
 PAUSE_DI2_S = 0.15
-CHANGEMENTS_DEFAUT = 2        # plus de 2 changements d'état = défaut clignotant
+CHANGEMENTS_DEFAUT = 2        # 2 changements d'état ou plus en 1,5 s = défaut clignotant
 
 
 def _resultat(id_: str, titre: str, fn: Callable[[], str], aide_echec: str) -> dict:
@@ -73,7 +73,7 @@ def diagnostiquer_doseur(doseur: ServiceDoseur) -> list[dict]:
             if i < LECTURES_DI2 - 1:
                 time.sleep(PAUSE_DI2_S)
         changements = sum(1 for a, b in zip(valeurs, valeurs[1:]) if a != b)
-        if changements > CHANGEMENTS_DEFAUT:
+        if changements >= CHANGEMENTS_DEFAUT:
             raise RuntimeError(f"DI2 clignote ({changements} changements en {LECTURES_DI2} lectures) : "
                                "le plug'n'dose signale un défaut")
         return "DI2 stable (pas de défaut)"

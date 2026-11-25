@@ -67,6 +67,27 @@ def connecter(params: ConnexionParams):
         raise HTTPException(400, str(e))
     from api.trajectoire import init_services
     init_services(doseur=_doseur)
+    _doseur.demarrer_surveillance(on_defaut=_arreter_tout)        # DI2 lue toutes les 150 ms
+    return {"ok": True}
+
+
+def _arreter_tout(detail: str) -> None:
+    """Défaut du doseur : le doseur est déjà coupé ; on arrête aussi le tracé et le robot (R4 / M6)."""
+    print(f"DÉFAUT DOSEUR : {detail}")
+    try:
+        from api import trajectoire
+        trajectoire.stop()
+    except Exception as exc:                                      # noqa: BLE001
+        print(f"arrêt du robot impossible : {exc}")
+
+
+@router.post("/acquitter")
+def acquitter():
+    """Acquitte le défaut du doseur ; refusé (409) tant que DI2 clignote."""
+    try:
+        get_doseur().acquitter_defaut()
+    except RuntimeError as e:
+        raise HTTPException(409, str(e))
     return {"ok": True}
 
 

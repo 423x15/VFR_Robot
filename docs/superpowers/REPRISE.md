@@ -49,3 +49,6 @@ Ledger d'exécution local (non versionné) : `.superpowers/sdd/2026-11-25-config
 
 ### Règle suck-back (2026-11-25, poussée)
 Aucun dosage n'est relancé avant 150 ms + t_R après la fin du précédent (en dur dans `ServiceDoseur`, config `suckback_t_r_s`, défaut 0,25 s). Détails et limites (manuel EC200 2.0, pas l'ancien modèle) : `docs/04-doseur.md`. **À faire au banc** : régler `suckback_t_r_s` d'après le contrôleur réel et vérifier qu'un dosage refoulé tôt ne provoque pas de défaut DI2. Restent côté doseur : verrouillage CH1/CH2 et détection du défaut DI2 (surveillance en arrière-plan).
+
+### Défaut DI2 (2026-11-25, poussé, simulation seulement)
+Surveillance de DI2 toutes les 150 ms, clignotement (≥ 2 changements en 1,5 s) = coupure du doseur + arrêt du tracé et du robot + verrouillage jusqu'à acquittement (`POST /doseur/acquitter`, bouton dans Pilotage manuel). Détails : `docs/04-doseur.md`. **À faire au banc** : provoquer un vrai défaut et vérifier. Reste côté doseur : verrouillage CH1/CH2 dans `ServiceDoseur` (le retrait CH2 n'est pas encore interdit pendant un dosage au niveau du service) ; étalonnage débit/balance.
