@@ -6,7 +6,7 @@ import { creerPilote } from "./manuel/pilote.js";
 import { creerLiaison } from "./manuel/liaison.js";
 import { ajuster, borner, formater, debitInitial } from "./manuel/debit.js";
 import { libelleLiaison, monterEditeur, nomTouche } from "./manuel/touches.js";
-import { vuePlateau } from "./manuel/geometrie.js";
+import { vuePlateau, graduations } from "./manuel/geometrie.js";
 
 const NIVEAUX = [["Lente", 5], ["Moyenne", 7], ["Rapide", 47]];
 const NS = "http://www.w3.org/2000/svg";
@@ -29,7 +29,7 @@ export function monter(conteneur, { store, appeler }) {
     onDebit: (d) => { debit = ajuster(debit, d); afficherDebit(); },
     onNiveauSuivant: () => { niveau = (niveau + 1) % 3; afficherSegments(); },
     onPasSuivant: () => { modePas = !modePas; afficherSegments(); },
-    onChange: (e) => { verrouille = e.verrouille; majEtatCommandes(); },
+    onChange: (e) => { verrouille = e.verrouille; allumerPave(e.liaisons); majEtatCommandes(); },
   });
 
   // ---------------------------------------------------------------- DOM
@@ -40,7 +40,10 @@ export function monter(conteneur, { store, appeler }) {
   const posGrande = el("div", "pos-big");
   const valeurs = {};
   for (const a of ["X", "Y", "Z"]) { const d = el("div"); d.append(el("span", "", a)); valeurs[a] = el("b", "", "—"); d.append(valeurs[a]); posGrande.append(d); }
-  zone.append(posGrande, plateau);
+  const infos = el("div", "info"); const puceTaille = el("span", "chip"), puceSource = el("span", "chip");
+  infos.append(puceTaille, puceSource);
+  const cadre = el("div", "cadre"); cadre.append(plateau);
+  zone.append(cadre, posGrande, infos);
 
   const panneau = el("aside", "panneau");
   const bloc = (titre) => { const b = el("div", "bloc"); b.append(el("h4", "", titre)); panneau.append(b); return b; };
@@ -53,25 +56,26 @@ export function monter(conteneur, { store, appeler }) {
 
   const bDep = bloc("Déplacement");
   const touchesPave = [];
-  function toucheEcran(texte, sous, liaisonAction, classe = "touche") {
+  function toucheEcran(grand, petit, liaisonAction, classe = "touche") {
     const b = el("button", classe); b.type = "button";
-    b.append(texte, el("small", "", sous));
-    const id = "pave:" + texte;
-    b.addEventListener("pointerdown", (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add("on"); pilote.presser(id, liaisonAction); });
-    for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(ev, () => { b.classList.remove("on"); pilote.relacher(id); });
+    b.append(grand); if (petit) b.append(el("small", "", petit));
+    b.liaison = liaisonAction;
+    const id = "pave:" + (petit || grand);
+    b.addEventListener("pointerdown", (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); pilote.presser(id, liaisonAction); });
+    for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(ev, () => pilote.relacher(id));
     b.addEventListener("contextmenu", (e) => e.preventDefault());
     touchesPave.push(b);
     return b;
   }
   const pave = el("div", "pad");
-  pave.append(el("div"), toucheEcran("X−", "haut", robot("X", -1)), el("div"),
-    toucheEcran("Y−", "gauche", robot("Y", -1)), toucheEcran("X+", "bas", robot("X", 1)), toucheEcran("Y+", "droite", robot("Y", 1)));
+  pave.append(el("div"), toucheEcran("↑", "X−", robot("X", -1)), el("div"),
+    toucheEcran("←", "Y−", robot("Y", -1)), toucheEcran("↓", "X+", robot("X", 1)), toucheEcran("→", "Y+", robot("Y", 1)));
   const paveZ = el("div", "pad-z");
-  paveZ.append(toucheEcran("Z+", "descendre", robot("Z", 1)), toucheEcran("Z−", "monter", robot("Z", -1)));
+  paveZ.append(toucheEcran("Z + (descendre)", "", robot("Z", 1)), toucheEcran("Z − (monter)", "", robot("Z", -1)));
   const segVitesse = el("div", "seg"), segMode = el("div", "seg");
   const champPas = el("input", "val"); champPas.type = "number"; champPas.min = "0.1"; champPas.max = "50"; champPas.step = "0.1"; champPas.value = "1";
   champPas.style.cssText = "width:90px;min-height:44px";
-  const lignePas = el("div", "champ"); lignePas.append(el("label", "", "Pas (mode pas à pas)"));
+  const lignePas = el("div", "champ"); lignePas.append(el("label", "", "Pas"));
   const droite = el("div"); droite.style.cssText = "display:flex;align-items:center"; droite.append(champPas, el("span", "unite", "mm")); lignePas.append(droite);
   bDep.append(pave, paveZ, el("div", "hint", "Vitesse"), segVitesse, el("div", "hint", "Mode"), segMode, lignePas);
 
@@ -92,6 +96,14 @@ export function monter(conteneur, { store, appeler }) {
   const alerteTexte = el("span"); alerteDoseur.append(alerteTexte);
   const msgErreur = el("div", "alerte err"); msgErreur.style.display = "none";
   bDos.append(ligneDebit, dos, alerteDoseur, btnAcquitter, msgErreur);
+
+  function allumerPave(liaisons) {
+    const tenues = liaisons || [];
+    for (const b of touchesPave) {
+      const l = b.liaison.params;
+      b.classList.toggle("on", tenues.some((t) => t.action === "robot_continu" && t.params.axe === l.axe && t.params.sens === l.sens));
+    }
+  }
 
   const bTch = bloc("Touches");
   bTch.style.borderBottom = "0";
@@ -115,30 +127,54 @@ export function monter(conteneur, { store, appeler }) {
       b.addEventListener("click", () => { niveau = i; afficherSegments(); }); return b;
     }));
     segMode.replaceChildren(...[["Continu", false], ["Pas à pas", true]].map(([nom, pas]) => {
-      const b = el("button", modePas === pas ? "on" : "", nom); b.type = "button";
+      const b = el("button", modePas === pas ? "on" : "", pas ? `${nom} · ${decimale(pasMm).replace(",0", "")} mm` : nom); b.type = "button";
       b.addEventListener("click", () => { modePas = pas; afficherSegments(); }); return b;
     }));
+    lignePas.style.display = modePas ? "" : "none";
   }
   function afficherTouches() {
     table.replaceChildren();
-    for (const l of touches) {
-      const tr = el("tr"); const c1 = el("td", "", libelleLiaison(l)); const c2 = el("td"); c2.append(el("kbd", "", nomTouche(l.touche)));
-      tr.append(c1, c2); table.append(tr);
+    const tete = el("tr"); tete.append(el("th", "", "Action"), el("th", "", "Touche")); table.append(tete);
+    const code = (a) => (touches.find((x) => x.action === a) || {}).touche;
+    const lignes = [["Start dosage", ["dosage_start"]], ["Stop dosage", ["dosage_stop"]], ["Maintenir le dosage", ["doseur_maintenu"]],
+      ["Débit + / −", ["debit_plus", "debit_moins"]], ["Retrait", ["doseur_retrait"]]];
+    for (const [nom, actions] of lignes) {
+      const tr = el("tr"); const c2 = el("td");
+      c2.append(...actions.flatMap((a, i) => [...(i ? [" "] : []), el("kbd", "", code(a) ? nomTouche(code(a)) : "—")]));
+      tr.append(el("td", "", nom), c2); table.append(tr);
     }
     for (const k of [kStart, kStop, kRetrait]) {
       const t = touches.find((x) => x.action === k.dataset.action);
       k.textContent = t ? nomTouche(t.touche) : "—";
     }
   }
+  function noeud(nom, attrs, texte) {
+    const n = document.createElementNS(NS, nom);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    if (texte !== undefined) n.textContent = texte;
+    return n;
+  }
   function dessinerPlateau(calibration) {
     const { vue, polygone, point } = vuePlateau({ limites, calibration, position });
-    svg.setAttribute("viewBox", `${vue.x - 10} ${vue.y - 10} ${vue.w + 20} ${vue.h + 20}`);
+    plateau.style.aspectRatio = `${vue.w} / ${vue.h}`;
+    svg.setAttribute("viewBox", `${vue.x} ${vue.y} ${vue.w} ${vue.h}`);
     svg.replaceChildren();
-    const r = document.createElementNS(NS, "rect");
-    for (const [k, v] of Object.entries({ x: vue.x, y: vue.y, width: vue.w, height: vue.h, class: "course" })) r.setAttribute(k, v);
-    svg.append(r);
-    if (polygone) { const p = document.createElementNS(NS, "polygon"); p.setAttribute("class", "calib"); p.setAttribute("points", polygone.map((c) => c.join(",")).join(" ")); svg.append(p); }
-    if (point) { const c = document.createElementNS(NS, "circle"); c.setAttribute("class", "pointe"); c.setAttribute("cx", point[0]); c.setAttribute("cy", point[1]); c.setAttribute("r", 6); svg.append(c); }
+    svg.append(noeud("rect", { x: vue.x, y: vue.y, width: vue.w, height: vue.h, class: "fond" }));
+    for (let v = vue.x; v <= vue.x + vue.w; v += 20) svg.append(noeud("line", { x1: v, y1: vue.y, x2: v, y2: vue.y + vue.h, class: v % 100 === 0 ? "g2" : "g1" }));
+    for (let v = vue.y; v <= vue.y + vue.h; v += 20) svg.append(noeud("line", { x1: vue.x, y1: v, x2: vue.x + vue.w, y2: v, class: v % 100 === 0 ? "g2" : "g1" }));
+    const g = graduations(limites, 50);
+    for (const v of g.horizontales) svg.append(noeud("text", { x: v + 2, y: vue.y + vue.h - 3, class: "ax" }, String(v)));
+    for (const v of g.verticales) svg.append(noeud("text", { x: vue.x + 2, y: v - 2, class: "ax" }, String(v)));
+    if (polygone) svg.append(noeud("polygon", { class: "calib", points: polygone.map((c) => c.join(",")).join(" ") }));
+    if (point) {
+      const [cx, cy] = point;
+      svg.append(noeud("g", { class: "rob" }));
+      const rob = svg.lastChild;
+      rob.append(noeud("circle", { cx, cy, r: 7 }), noeud("path", { d: `M${cx - 16} ${cy}h32M${cx} ${cy - 16}v32` }));
+    }
+    const taille = calibration ? `${decimale(calibration.largeur_mm)} × ${decimale(calibration.profondeur_mm)}` : `${decimale(vue.w)} × ${decimale(vue.h)}`;
+    puceTaille.textContent = (calibration ? "Plateau " : "Course ") + taille + " mm";
+    puceSource.textContent = point ? "Position lue sur le robot" : "Position indisponible";
   }
   let calibrationCourante = null;
   function majPosition(p) {
@@ -214,7 +250,7 @@ export function monter(conteneur, { store, appeler }) {
   btnAcquitter.addEventListener("click", async () => {
     try { await appeler("/doseur/acquitter", { methode: "POST" }); erreur(""); } catch (e) { erreur(e.message); }
   });
-  champPas.addEventListener("change", () => { const v = parseFloat(champPas.value); pasMm = Number.isFinite(v) && v >= 0.1 && v <= 50 ? v : 1; champPas.value = String(pasMm); });
+  champPas.addEventListener("change", () => { const v = parseFloat(champPas.value); pasMm = Number.isFinite(v) && v >= 0.1 && v <= 50 ? v : 1; champPas.value = String(pasMm); afficherSegments(); });
 
   let editeur = null;
   btnEditer.addEventListener("click", () => {

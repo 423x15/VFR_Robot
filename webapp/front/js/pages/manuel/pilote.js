@@ -10,7 +10,7 @@ export function creerPilote({ envoyer, getNiveau, getPasMm, getModePas, getDebit
   let debutVerrou = 0;
   let conflit = false;           // sens opposés demandés : plus aucun JOG tant que tout n'est pas relâché
 
-  const signaler = () => onChange && onChange({ tenues: [...tenues.keys()], verrouille });
+  const signaler = () => onChange && onChange({ tenues: [...tenues.keys()], liaisons: [...tenues.values()], verrouille });
   const jogsTenus = () => [...actifs].map((i) => tenues.get(i)).filter((l) => l.action === "robot_continu");
   const dosageTenu = () => [...actifs].some((i) => tenues.get(i).action === "doseur_maintenu");
   const envoyerPas = (p) => envoyer({ type: "pas", axe: p.axe, sens: p.sens, pas_mm: getPasMm() });

@@ -184,3 +184,11 @@ test("dosageEnCours reflète verrouillé ou maintenu", () => {
   p.presser("m", L("doseur_maintenu"));
   assert.equal(p.dosageEnCours(), true);
 });
+
+test("onChange donne aussi les liaisons tenues (pour allumer le pavé au clavier)", () => {
+  const { p, changes } = banc();
+  p.presser("ArrowDown", X(1));
+  assert.deepEqual(changes.at(-1).liaisons, [X(1)]);
+  p.relacher("ArrowDown");
+  assert.deepEqual(changes.at(-1).liaisons, []);
+});

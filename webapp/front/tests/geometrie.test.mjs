@@ -22,3 +22,13 @@ test("position illisible ou en erreur : pas de point", () => {
 });
 test("limites absentes : course par défaut du JR3303N-BC", () =>
   assert.deepEqual(vuePlateau({}).vue, { x: 0, y: 0, w: 320, h: 300 }));
+
+import { graduations } from "../js/pages/manuel/geometrie.js";
+
+test("graduations : multiples de 50 mm strictement dans la course, horizontal = Y, vertical = X", () => {
+  const g = graduations({ x: [0, 300], y: [0, 320] }, 50);
+  assert.deepEqual(g.horizontales, [50, 100, 150, 200, 250, 300]);
+  assert.deepEqual(g.verticales, [50, 100, 150, 200, 250]);
+});
+test("graduations : course par défaut", () =>
+  assert.deepEqual(graduations(undefined, 100).verticales, [100, 200]));

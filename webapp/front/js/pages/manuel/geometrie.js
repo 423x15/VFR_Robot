@@ -13,3 +13,10 @@ export function vuePlateau({ limites, calibration, position } = {}) {
   const ok = position && Number.isFinite(position.x_mm) && Number.isFinite(position.y_mm);
   return { vue: { x: y0, y: x0, w: y1 - y0, h: x1 - x0 }, polygone, point: ok ? [position.y_mm, position.x_mm] : null };
 }
+
+// Graduations (en mm) à afficher sur les axes : multiples de `pas` strictement dans la course.
+export function graduations(limites, pas = 50) {
+  const { x: [x0, x1], y: [y0, y1] } = { ...COURSE, ...(limites || {}) };
+  const entre = (a, b) => { const r = []; for (let v = Math.ceil((a + 1) / pas) * pas; v < b; v += pas) r.push(v); return r; };
+  return { horizontales: entre(y0, y1), verticales: entre(x0, x1) };
+}
