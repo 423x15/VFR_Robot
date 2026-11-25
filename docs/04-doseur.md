@@ -65,3 +65,11 @@ Cordon à débit variable ✅ (validé au banc) : liste de tensions par point (�
 le plus proche (vers l'avant) et on écrit sa tension sur AO5 si elle change de ≥ 0,02 V. *(Bug corrigé le 2026-11-18 : la tension n'était appliquée qu'à la fin
 d'un tronçon M7, donc tout d'un coup après le cordon → débit resté constant.)* La latence débit ↔ tension n'est pas compensée (voir [10](10-points-ouverts.md)).
 Étalonnage débit/tension/latence : **pas fait**.
+
+## Suck-back natif du contrôleur (précisé par l'utilisateur, 2026-11-25) et tests du Relay en direct
+- Le **contrôleur plug'n'dose fait lui-même le suck-back** (retrait) **à chaque fin de dosage, pendant ≈ 250 ms**. Il ne faut donc **pas relancer un dosage pendant ce temps** :
+  respecter un délai ≥ 250 ms (marge à valider) après la fin d'un flash CH1 avant le suivant. Cela vaut aussi pour les flashs courts enchaînés du cordon synchronisé.
+  Le retrait par CH2 n'est plus nécessaire pour l'anti-goutte (à confirmer avec le manuel).
+- Test au banc du 2026-11-25 (stator non installé) : le Relay (D) sur **COM5** (adaptateur CH343), adresse 1, flashs CH1 de 0,3 / 0,5 / 1 s, cycle dosage → pause 70 ms →
+  retrait CH2 : relais conformes, DI à 0 (pas de défaut). Le module AO 8CH n'était **pas** sur le bus ce jour-là (adresses 2 à 10 muettes).
+- Le pilote `RelayD` n'a **pas** de verrouillage CH1/CH2 (règle n° 2) : à ajouter dans la classe `Doseur`.
