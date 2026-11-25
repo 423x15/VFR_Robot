@@ -1,0 +1,16 @@
+// Routeur par hash : « #/page » ou « #/page/sous-page ». Logique pure, sans accès au navigateur.
+export const PAGES = ["atelier", "manuel", "recettes", "banc"];
+export const SOUS_PAGES = {
+  banc: ["miseenroute", "calibration", "zone", "hauteurs", "reseau", "acces"],
+};
+
+export function routeDepuisHash(hash) {
+  const morceaux = String(hash || "").replace(/^#\/?/, "").split("/");
+  const page = PAGES.includes(morceaux[0]) ? morceaux[0] : "atelier";
+  const sous = page === morceaux[0] && (SOUS_PAGES[page] || []).includes(morceaux[1]) ? morceaux[1] : null;
+  return { page, sous };
+}
+
+export function hashPour(page, sous) {
+  return "#/" + page + (sous ? "/" + sous : "");
+}
