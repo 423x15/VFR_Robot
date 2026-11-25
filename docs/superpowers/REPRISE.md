@@ -52,3 +52,6 @@ Aucun dosage n'est relancé avant 150 ms + t_R après la fin du précédent (en 
 
 ### Défaut DI2 (2026-11-25, poussé, simulation seulement)
 Surveillance de DI2 toutes les 150 ms, clignotement (≥ 2 changements en 1,5 s) = coupure du doseur + arrêt du tracé et du robot + verrouillage jusqu'à acquittement (`POST /doseur/acquitter`, bouton dans Pilotage manuel). Détails : `docs/04-doseur.md`. **À faire au banc** : provoquer un vrai défaut et vérifier. Reste côté doseur : verrouillage CH1/CH2 dans `ServiceDoseur` (le retrait CH2 n'est pas encore interdit pendant un dosage au niveau du service) ; étalonnage débit/balance.
+
+### Verrouillage CH1/CH2 (2026-11-25, poussé, simulation seulement)
+Dosage et retrait ne peuvent plus être fermés ensemble (`RelayD(..., exclusifs=((1, 2),))`, état réel lu avant chaque fermeture) ; pause minimale 70 ms avant le retrait. Détails : `docs/04-doseur.md`. Restent côté doseur : étalonnage tension ↔ débit (balance, stator monté) ; essais au banc des trois sécurités (suck-back, DI2, CH1/CH2) ; ergonomie de la webapp (différée par l'utilisateur) ; revue finale indépendante, fusion, phase B.

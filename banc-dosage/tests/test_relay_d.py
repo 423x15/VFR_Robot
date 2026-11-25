@@ -81,3 +81,58 @@ def test_mauvaise_adresse_pas_de_reponse(faux):
     autre = RelayD(ModbusRTU(ser=faux), adresse=2)
     with pytest.raises(ModbusError, match="pas de réponse"):
         autre.relais()
+
+
+# ------------------------------------------------------------------ verrouillage dosage / retrait (CH1 / CH2)
+from banc.relay_d import InterlockRelais
+
+
+@pytest.fixture
+def relay_verrouille(faux):
+    return RelayD(ModbusRTU(ser=faux), adresse=1, exclusifs=((1, 2),))
+
+
+def test_interlock_refuse_de_fermer_ch2_si_ch1_ferme(relay_verrouille, faux):
+    relay_verrouille.allumer(1)
+    with pytest.raises(InterlockRelais, match="voie 1"):
+        relay_verrouille.allumer(2)
+    assert faux.relais[1] is False
+    relay_verrouille.eteindre(1)
+    relay_verrouille.allumer(2)                       # CH1 ouvert : permis
+    assert faux.relais[1] is True
+
+
+def test_interlock_vaut_dans_les_deux_sens_et_pour_les_flashs(relay_verrouille, faux):
+    relay_verrouille.flash_on(2, 1.0)
+    with pytest.raises(InterlockRelais):
+        relay_verrouille.flash_on(1, 0.5)
+    assert faux.relais[0] is False
+    relay_verrouille.eteindre(2)
+    relay_verrouille.flash_on(1, 0.5)
+    with pytest.raises(InterlockRelais):
+        relay_verrouille.allumer(2)
+
+
+def test_interlock_refuse_tout_allumer_bascule_et_flash_off_sur_une_paire(relay_verrouille, faux):
+    with pytest.raises(InterlockRelais):
+        relay_verrouille.tout_allumer()
+    relay_verrouille.allumer(1)
+    with pytest.raises(InterlockRelais):
+        relay_verrouille.basculer(2)
+    with pytest.raises(InterlockRelais):
+        relay_verrouille.flash_off(1, 0.5)            # il refermerait CH1 plus tard, sans contrôle
+    assert faux.relais[1] is False
+
+
+def test_interlock_laisse_libres_les_autres_voies_et_les_ouvertures(relay_verrouille, faux):
+    relay_verrouille.allumer(1)
+    relay_verrouille.allumer(5)                       # hors paire
+    relay_verrouille.eteindre(2)                      # ouvrir est toujours permis
+    relay_verrouille.tout_eteindre()
+    assert not any(faux.relais)
+
+
+def test_sans_exclusifs_le_pilote_reste_generique(relay, faux):
+    relay.allumer(1)
+    relay.allumer(2)
+    assert faux.relais[0] and faux.relais[1]

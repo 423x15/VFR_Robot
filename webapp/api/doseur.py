@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from services.config import read_config
 
+from banc.relay_d import InterlockRelais
 from services.doseur import SuckbackEnCours
 
 router = APIRouter()
@@ -117,7 +118,10 @@ def doser(params: DosageParams):
 
 @router.post("/retraire")
 def retraire(params: DosageParams):
-    get_doseur().retraire(params.duree_s)
+    try:
+        get_doseur().retraire(params.duree_s)
+    except InterlockRelais as e:
+        raise HTTPException(409, str(e))
     return {"ok": True}
 
 
@@ -135,7 +139,10 @@ def cycle(params: CycleParams):
         d.regler_debit(params.debit_v)
     d.doser(params.duree_dosage_s)
     time.sleep(params.duree_dosage_s + 0.07)
-    d.retraire(params.duree_retrait_s)
+    try:
+        d.retraire(params.duree_retrait_s)
+    except InterlockRelais as e:
+        raise HTTPException(409, str(e))
     return {"ok": True}
 
 

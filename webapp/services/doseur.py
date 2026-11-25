@@ -9,7 +9,7 @@ import time
 from typing import Callable
 
 from banc.modbus_rtu import ModbusRTU
-from banc.relay_d import RelayD
+from banc.relay_d import InterlockRelais, RelayD
 from banc.ao_b import AoB
 from banc.simulation import FauxRelayD, FauxAoB
 
@@ -20,6 +20,9 @@ from banc.simulation import FauxRelayD, FauxAoB
 # donné par la config (`suckback_t_r_s`) ; la marge de 150 ms est en dur.
 MARGE_SUCKBACK_S = 0.150
 SUCKBACK_T_R_DEFAUT_S = 0.25
+# Pause minimale entre la fin du dosage et le retrait : 20 ms (eco-PEN XS 180), 30 ms (300/330/450), 70 ms (600/700).
+# La taille n'étant pas connue du service, on prend la plus grande.
+PAUSE_MIN_RETRAIT_S = 0.070
 
 
 class SuckbackEnCours(RuntimeError):
@@ -61,7 +64,9 @@ class ServiceDoseur:
 
         self._bus_relay = bus_relay
         self._bus_ao    = bus_ao
-        self.relay = RelayD(bus_relay, adresse=adresse_relay)
+        # dosage (CH1) et retrait (CH2) ne sont JAMAIS fermés en même temps : verrou dans le pilote du relais
+        self.relay = RelayD(bus_relay, adresse=adresse_relay,
+                            exclusifs=((self.CH_DOSAGE, self.CH_RETRAIT),))
         self.ao    = AoB(bus_ao,   adresse=adresse_ao)
 
     def etat(self) -> dict:
@@ -160,6 +165,13 @@ class ServiceDoseur:
         self._marquer_fin_dosage()
 
     def retraire(self, duree_s: float) -> None:
+        """Retrait : refusé (`InterlockRelais`) si le dosage est fermé ; attend la pause minimale après la fin
+        d'un dosage."""
+        if self._dosage_jusqua is not None:
+            maintenant = self._horloge()
+            reste = self._dosage_jusqua + PAUSE_MIN_RETRAIT_S - maintenant
+            if self._dosage_jusqua <= maintenant and reste > 0:
+                self._dormir(reste)
         self.relay.flash_on(self.CH_RETRAIT, duree_s)
 
     def arret_urgence(self) -> None:
