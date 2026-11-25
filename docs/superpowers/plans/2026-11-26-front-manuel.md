@@ -56,7 +56,7 @@
 
 ---
 
-### Tâche 1 : Serveur — durée maximale du dosage et nouvelles actions de touches
+### Task 1 : Serveur — durée maximale du dosage et nouvelles actions de touches
 
 **Fichiers** : modifier `webapp/services/manuel.py`, `webapp/api/config.py`, `webapp/services/config.py` ; tests `webapp/tests/test_manuel.py`, `webapp/tests/test_config.py`.
 
@@ -72,7 +72,7 @@
 
 ---
 
-### Tâche 2 : Logique pure du pilotage (`pilote.js`)
+### Task 2 : Logique pure du pilotage (`pilote.js`)
 
 **Fichiers** : créer `webapp/front/js/pages/manuel/pilote.js` ; test `webapp/front/tests/pilote.test.mjs`.
 
@@ -95,7 +95,7 @@
 
 ---
 
-### Tâche 3 : Débit (`debit.js`)
+### Task 3 : Débit (`debit.js`)
 
 **Fichiers** : créer `webapp/front/js/pages/manuel/debit.js` ; test `webapp/front/tests/debit.test.mjs`.
 
@@ -110,7 +110,7 @@
 
 ---
 
-### Tâche 4 : Liaison WebSocket et page Manuel
+### Task 4 : Liaison WebSocket et page Manuel
 
 **Fichiers** : créer `front/js/pages/manuel/liaison.js`, `front/public/css/manuel.css` ; remplacer `front/js/pages/manuel.js` ; modifier `front/index.html` (ajouter `<link … manuel.css>`) ; test `front/tests/liaison.test.mjs`.
 
@@ -138,7 +138,7 @@
 
 ---
 
-### Tâche 5 : Touches réglables (`touches.js`)
+### Task 5 : Touches réglables (`touches.js`)
 
 **Fichiers** : créer `front/js/pages/manuel/touches.js` ; test `front/tests/touches.test.mjs` ; intégrer dans la page (tâche 4).
 
@@ -154,7 +154,7 @@
 
 ---
 
-### Tâche 6 : Échap = ARRÊT, accusé d'ARRÊT, cibles tactiles, lien de calibration
+### Task 6 : Échap = ARRÊT, accusé d'ARRÊT, cibles tactiles, lien de calibration
 
 **Fichiers** : modifier `front/js/topbar.js`, `front/js/main.js`, `front/public/css/shell.css` ou `composants.css`, `front/js/pages/banc/calibration.js` ; tests `front/tests/topbar.test.mjs` (existant, ajouter), `webapp/tests/test_front_app.py` si le texte est vérifié.
 
@@ -170,7 +170,7 @@
 
 ---
 
-### Tâche 7 : Vérification en simulation, documentation
+### Task 7 : Vérification en simulation, documentation
 
 **Fichiers** : modifier `docs/superpowers/REPRISE.md`, `CLAUDE.md` (ligne d'état) ; supprimer `docs/superpowers/specs/.Rhistory`.
 
@@ -182,7 +182,7 @@
 
 ---
 
-### Tâche 8 : Porte banc (avec l'utilisateur, robot dégagé, main sur l'arrêt d'urgence)
+### Task 8 : Porte banc (avec l'utilisateur, robot dégagé, main sur l'arrêt d'urgence)
 
 À faire par l'utilisateur sur le PC Windows ; ne **jamais** lancer seul.
 - [ ] JOG lent sur X, Y puis Z avec le pavé à la souris et au clavier ; vérifier les sens (X+ plateau recule, Y+ droite, Z+ descend) et qu'un JOG s'arrête au relâchement.
