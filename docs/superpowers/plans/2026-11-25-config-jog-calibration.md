@@ -54,8 +54,8 @@
 
 **Interfaces:**
 - Produces (`JanomeEthernet`) :
-  - `JOG_AXES: dict[str, int] = {"X": 0, "Y": 1, "Z": 2}` ; `JOG_RESERVES: tuple[str, str, str] = ("00", "0", "0")` (valeurs de l'exemple du manuel ; variante du tableau §7.4 : `("05", "1", "1")`).
-  - `jog_demarrer(axe: str, sens: int, niveau: int = 0) -> None` : exige l'armement ; `ValueError` si axe ∉ JOG_AXES, sens ∉ {1, −1} ou niveau ∉ {0,1,2} ; envoie M4 ; `JanomeError` si la réponse est `FFFF`.
+  - `JOG_AXES: dict[str, int] = {"X": 0, "Y": 1, "Z": 2}` ; trame M4 = `00` + axe(2) + sens(2) + niveau(2) + 56 zéros (`JOG_RESERVES` supprimé après validation au banc).
+  - `jog_demarrer(axe: str, sens: int, niveau: int = 0) -> None` : exige l'armement ; `ValueError` si axe ∉ JOG_AXES, sens ∉ {1, −1} ou niveau ∉ {0,1,2} ; envoie M4 ; `JanomeError` si la réponse est différente de `0000`.
   - `jog_entretenir() -> None` : envoie M5 (`02`) sous verrou, **sans lire de réponse**.
   - `jog_arreter() -> bool` : toujours permis ; envoie M6 ; True si `0000`, False si `FFFF` (pas de JOG).
 - Produces (`FauxJanome`) : attributs `horloge` (callable, défaut `time.monotonic`), `COURSE = {"x": 300.0, "y": 320.0, "z": 100.0}`, `DELAI_GARDE_S = 0.15`, `PAS_JOG_MM = 1.0`, `_jog: dict | None`.
@@ -79,17 +79,21 @@
 
 ---
 
-### Task 2: Validation du JOG sur le robot réel (porte, pas de code)
+### Task 2: Validation du JOG sur le robot réel (porte, pas de code) — ✅ FAIT le 2026-11-25
 **Files:** Modify `docs/02-janome-protocole.md`, `docs/03-janome-comportements.md`, `docs/10-points-ouverts.md`, spec §3 (colonne « Statut »).
 
 À faire avec l'utilisateur, sous Windows, robot dégagé, main sur l'arrêt d'urgence, `python robot_console.py --ip 192.168.200.180 --debug`, robot armé et initialisé. Un essai à la fois, **niveau 0, Z haut, loin des bords** :
-- [ ] **Step 1:** `statut`, `position` ; relever R (attendu 0) ; `brut B1` : noter le texte complet (les limites de course y sont, champs 100-171).
-- [ ] **Step 2:** M6 sans M4 → attendu `m6 FFFF` (sans danger).
-- [ ] **Step 3:** `jog X+ 0 1` avec `JOG_RESERVES = ("00","0","0")`. Si `m4 FFFF` : essayer `("05","1","1")` (variable `JanomeEthernet.JOG_RESERVES`). Noter celle qui marche. Comparer N0 avant/après.
-- [ ] **Step 4:** chien de garde : M4, 3 M5, ne plus rien envoyer → le robot s'arrête en ≈150 ms (observer, éventuellement vidéo).
-- [ ] **Step 5:** chaque axe et sens ; noter la direction physique de X+, Y+, Z+ et si les 3 valeurs de N0 évoluent comme prévu.
-- [ ] **Step 6:** butée à vitesse basse : réponse `m6` non sollicitée ? N0 pendant un JOG autorisé ? Mesurer la vitesse réelle (mm/s) des niveaux 0/1.
-- [ ] **Step 7:** Reporter résultats et décisions (réserves retenues, axes, course mesurée, lecture N0 possible ou non) dans les docs listées ; si M4/M5 s'avère inutilisable, noter le repli (M2 courts) et **s'arrêter pour réviser le plan** avant la Task 4.
+- [x] **Step 1:** `statut`, `position` ; relever R (attendu 0) ; `brut B1` : noter le texte complet (les limites de course y sont, champs 100-171).
+- [x] **Step 2:** M6 sans M4 → attendu `m6 FFFF` (sans danger).
+- [x] **Step 3:** `jog X+ 0 1` avec `JOG_RESERVES = ("00","0","0")`. Si `m4 FFFF` : essayer `("05","1","1")` (variable `JanomeEthernet.JOG_RESERVES`). Noter celle qui marche. Comparer N0 avant/après.
+- [x] **Step 4:** chien de garde : M4, 3 M5, ne plus rien envoyer → le robot s'arrête en ≈150 ms (observer, éventuellement vidéo).
+- [x] **Step 5:** chaque axe et sens ; noter la direction physique de X+, Y+, Z+ et si les 3 valeurs de N0 évoluent comme prévu.
+- [x] **Step 6:** butée à vitesse basse : réponse `m6` non sollicitée ? N0 pendant un JOG autorisé ? Mesurer la vitesse réelle (mm/s) des niveaux 0/1.
+- [x] **Step 7:** Reporter résultats et décisions (réserves retenues, axes, course mesurée, lecture N0 possible ou non) dans les docs listées ; si M4/M5 s'avère inutilisable, noter le repli (M2 courts) et **s'arrêter pour réviser le plan** avant la Task 4.
+
+---
+
+**Résultat :** M4/M5/M6 utilisables sur X, Y, Z ; format à 2 car. par champ (l'ancien format donnait `FFFE` pour Y/Z) ; réserves `05/1/1` sans objet ; N0 lisible pendant un JOG ; M6 sans JOG répond `0000` ; vitesses niveau 0/1/2 ≈ 5-6 / 7 / 47 mm/s ; pas de repli M2 nécessaire. Détails : `docs/02`, `03`, `10`. Non fait : butée, course réelle (Task 8).
 
 ---
 
