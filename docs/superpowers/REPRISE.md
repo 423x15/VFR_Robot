@@ -2,6 +2,13 @@
 
 Ce fichier permet de reprendre le travail sur un autre ordinateur sans le contexte de la conversation d'origine.
 
+## Nouveau front (2026-11-25, branche `feature/front-socle-banc`, créée depuis `feature/pin-acces`)
+- **Spécification** : `docs/superpowers/specs/2026-11-25-refonte-frontend-design.md` (validée) · **maquette** : `docs/maquette/maquette.html` (4 écrans, thèmes clair/sombre, mode démo) · **plan 1** : `docs/superpowers/plans/2026-11-25-front-socle-banc.md`.
+- **Fait (plan 1, testé en simulation, vérifié dans le navigateur)** : nouveau front dans `webapp/front/` servi sous `/app/` (JS natif, sans build, polices IBM Plex embarquées), coquille (barre du haut, badges robot/doseur, position, ARRÊT, thème clair/sombre), login par PIN, `GET /api/etat`, config `z_deplacement_mm` (doit être **plus petit** que `z_depot_mm` : Z+ descend) et validation de la zone, écran **Banc** complet (mise en route, calibration, zone de travail, hauteurs Z, réseau, accès). Les **anciennes pages (`webapp/static/`) restent en service** ; la racine `/` n'est pas encore basculée vers `/app/`.
+- **Tests** : `cd webapp && python3 -m pytest -q` et `cd webapp && node --test "front/tests/*.test.mjs"` (Node ≥ 22, développement seulement ; la forme « node --test front/tests » du plan ne marche pas sur Node 22).
+- **Pas encore testé au banc** : tout le nouveau front a été essayé en simulation uniquement (robot et doseur simulés), jamais avec le robot réel ni sur iPad.
+- **Suite** : plan 2 Manuel (JOG clavier + pavé à l'écran, doseur S/T/+/−), plan 3 Atelier (modèle d'éléments, modes Naviguer/Dessiner au stylet), plan 4 exécution multi-éléments (backend à étudier avec l'utilisateur au banc), plan 5 Recettes, plan 6 Mode démo, plan 7 finitions iPad + liste des appareils connectés + bascule de `/`.
+
 ## Objectif de l'utilisateur
 Une interface pour les salons / démos ViscoTec : (1) mode **Configuration** (schéma de câblage, réseau, tests de connexion robot + doseur), (2) **pilotage manuel** du robot (JOG continu à vitesse prédéfinie + pas à pas) et du doseur **au clavier, touches paramétrables**, (3) **calibration du plateau** (orientation, limites réelles) pour que le dessin du canvas corresponde à la réalité. Les dessins sortaient parfois de la course du robot ou étaient mal orientés.
 

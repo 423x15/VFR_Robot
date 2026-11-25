@@ -85,3 +85,13 @@ Aucun framework, aucun build ; `localStorage` seulement pour des conforts (jamai
 | `calibration.html` | relevé de Z et de 3 coins ; `GET/POST/DELETE /api/calibration` (config `calibration`, `limites_robot`) ; si calibré : canvas aux dimensions du plateau, tracé hors plateau/course **refusé**, miroirs ignorés |
 | `POST /api/trajectoire` | nouveaux champs optionnels `sans_dosage` (essai à blanc, pas de dosage ni retrait) et `vitesse_mm_s` |
 Tests : `cd webapp && python -m pytest -q` (97) ; `cd banc-dosage && python -m pytest -q` (85).
+
+
+## Nouveau front (`webapp/front/`, servi sous `/app/`) — 2026-11-25
+| Élément | Rôle |
+|---|---|
+| `GET /api/etat` | état global en lecture seule, **toujours 200** : `{robot:{connecte, arme, position:{x_mm,y_mm,z_mm}\|null, execution}, doseur:{connecte, defaut, debit_v}, cordon_en_cours, pin_actif}` (consommé par la barre du haut, sondage 1 s) |
+| `z_deplacement_mm` (config) | hauteur de déplacement entre deux éléments ; `PUT /api/config` refuse (422) `z_deplacement_mm >= z_depot_mm` (Z+ descend) et `x_min >= x_max` / `y_min >= y_max` |
+| `/app/` | coquille ; seul `/app/public/` (login, CSS, polices, `theme.js`) est accessible sans session PIN ; un module importé par une page publique doit être public (test `test_les_modules_du_login_sont_tous_publics`) |
+| Écrans | `#/banc/{miseenroute,calibration,zone,hauteurs,reseau,acces}` construits ; `#/atelier`, `#/manuel`, `#/recettes` : gabarit « bientôt » |
+Tests JS : `cd webapp && node --test "front/tests/*.test.mjs"` (Node ≥ 22, développement seulement).
