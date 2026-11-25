@@ -1,6 +1,6 @@
 // Banc › Zone de travail : limites X/Y du plateau utilisé (réductibles) ; la calibration reste la référence.
 import { el, champNombre } from "../../dom.js";
-import { decimale } from "../../format.js";
+import { resumeCalibration } from "./calibration.js";
 
 export function validerZone(l) {
   const v = [l.x_min, l.x_max, l.y_min, l.y_max];
@@ -59,7 +59,7 @@ export function monter(conteneur, { appeler }) {
     if (cal) {
       plateau = { largeur: cal.largeur_mm, profondeur: cal.profondeur_mm };
       bandeau.className = "alerte ok";
-      bandeau.textContent = `Plateau calibré · ${decimale(cal.largeur_mm)} × ${decimale(cal.profondeur_mm)} mm`;
+      bandeau.textContent = resumeCalibration(cal);
     }
     redessiner();
   }).catch((e) => montrer(e.message));

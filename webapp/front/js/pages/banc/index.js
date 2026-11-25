@@ -6,11 +6,14 @@ const LIBELLES = {
   miseenroute: "Mise en route", calibration: "Calibration", zone: "Zone de travail",
   hauteurs: "Hauteurs Z", reseau: "Réseau et câblage", acces: "Accès",
 };
-// Sous-pages construites ; les autres affichent le gabarit « bientôt » (tâche 12).
+// Sous-pages ; une sous-page absente de cette liste affiche le gabarit « bientôt ».
 const MODULES = {
   miseenroute: () => import("./miseenroute.js"),
+  calibration: () => import("./calibration.js"),
   zone: () => import("./zone.js"),
   hauteurs: () => import("./hauteurs.js"),
+  reseau: () => import("./reseau.js"),
+  acces: () => import("./acces.js"),
 };
 
 export function monter(conteneur, contexte) {
