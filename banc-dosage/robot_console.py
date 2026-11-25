@@ -40,7 +40,6 @@ Actions (exigent « armer » d'abord) :
   aller X Y Z R     M1 : idem avec rotation R en degrés
   jog X+ [niv] [s]  JOG (Ethernet seulement) : axe X/Y/Z et sens +/-, niveau 0 basse (défaut) à 2 haute,
                     durée en secondes (défaut 1, max 3). M4, M5 toutes les 100 ms, M6
-  jogres A B C      champs réservés de M4, ex. « jogres 05 1 1 » (défaut « 00 0 0 », exemple du manuel)
 
 Toujours disponible :
   stop              R4 : arrêt temporaire
@@ -183,12 +182,6 @@ def executer(robot: Janome, mots: list[str]) -> bool:
         robot.aller_a(x, y, z, r)
         print("  Position atteinte.")
         afficher_position(robot.position())
-
-    elif cmd == "jogres":
-        if not hasattr(robot, "JOG_RESERVES"):
-            raise ValueError("JOG : Ethernet seulement (--ip ou --sim-eth)")
-        robot.JOG_RESERVES = (args[0], args[1], args[2])
-        print(f"  Champs réservés de M4 : {robot.JOG_RESERVES}")
 
     elif cmd == "jog":
         if not hasattr(robot, "jog_demarrer"):

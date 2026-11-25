@@ -337,29 +337,28 @@ class JanomeEthernet:
     # M4 démarre, M5 (sans réponse) doit arriver toutes les 100 ms sinon le robot s'arrête seul au
     # bout de 150 ms, M6 arrête. JR3303N-BC : 3 axes seulement (pas de R).
     JOG_AXES = {"X": 0, "Y": 1, "Z": 2}
-    # champs « réservés » de M4 : valeurs de l'exemple du manuel (le tableau §7.4 dit ("05", "1", "1") :
-    # contradiction à trancher au banc)
-    JOG_RESERVES = ("00", "0", "0")
+    # Format M4 (confirmé au banc le 2026-11-25 : Y et Z refusés avec l'ancien format) :
+    # réservé "00"(2) + axe(2) + sens(2) + niveau(2) + outil(56 zéros) = 64 car.
+    # axe 00 X, 01 Y, 02 Z ; sens 00 +, 01 − ; niveau 00 basse, 01 moyenne, 02 haute.
 
     @classmethod
     def _donnees_m4(cls, axe: str, sens: int, niveau: int) -> str:
-        """Données de M4 : réservé(2) + axe(1) + réservé(1) + sens(2) + niveau(1) + réservé(1) + outil(56 zéros)."""
+        """Données de M4 : réservé(2) + axe(2) + sens(2) + niveau(2) + outil(56 zéros)."""
         if axe not in cls.JOG_AXES:
             raise ValueError(f"axe JOG inconnu : {axe!r} (X, Y ou Z ; ce robot n'a pas d'axe R)")
         if sens not in (1, -1):
             raise ValueError(f"sens JOG invalide : {sens!r} (1 ou -1)")
         if niveau not in (0, 1, 2):
             raise ValueError(f"niveau de vitesse JOG invalide : {niveau!r} (0 basse, 1 moyenne, 2 haute)")
-        r1, r2, r3 = cls.JOG_RESERVES
-        return r1 + str(cls.JOG_AXES[axe]) + r2 + ("00" if sens == 1 else "01") + str(niveau) + r3 + "0" * 56
+        return "00" + f"{cls.JOG_AXES[axe]:02d}" + ("00" if sens == 1 else "01") + f"{niveau:02d}" + "0" * 56
 
     def jog_demarrer(self, axe: str, sens: int, niveau: int = 0) -> None:
         """M4 : démarre un déplacement manuel (niveau 0 = vitesse basse). Il faut ensuite appeler
         `jog_entretenir()` toutes les 100 ms, puis `jog_arreter()`."""
         self._verif_arme()
         rep = self._requete("M", "4", self._donnees_m4(axe, sens, niveau))
-        if rep.donnees.upper().startswith("FFFF"):
-            raise JanomeError("M4 refusé (FFFF) : vérifier mode External Run, Start Channel=Ethernet, "
+        if not rep.donnees.upper().startswith("0000"):
+            raise JanomeError(f"M4 refusé ({rep.donnees}) : vérifier mode External Run, Start Channel=Ethernet, "
                               "robot en attente (standby), servos activés (R0 fait ?)")
 
     def jog_entretenir(self) -> None:
@@ -368,7 +367,8 @@ class JanomeEthernet:
             self._envoyer("M", "5", "02")
 
     def jog_arreter(self) -> bool:
-        """M6 : arrête le JOG. Toujours permis. True si le robot confirme (0000), False s'il n'y avait pas de JOG."""
+        """M6 : arrête le JOG. Toujours permis. True si le robot confirme (0000). Constaté au banc : M6 sans JOG
+        actif répond aussi 0000 (inoffensif), pas FFFF."""
         rep = self._requete("M", "6")
         return rep.donnees.upper().startswith("0000")
 

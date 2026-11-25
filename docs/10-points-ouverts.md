@@ -41,7 +41,7 @@
 
 
 ## À valider au banc (ajout 2026-11-25) — voir `docs/superpowers/REPRISE.md`
-- **JOG M4/M5/M6** : jamais essayé sur le robot (champs réservés `00/0/0` vs `05/1/1`, chien de garde 150 ms, N0 pendant un JOG, vitesses réelles des 3 niveaux).
+- **JOG M4/M5/M6** : ✅ validé le 2026-11-25 (format, chien de garde, N0 pendant JOG, vitesses ; voir `docs/02`). Reste : comportement à la butée (`m6` non sollicité ?), course réelle des axes.
 - **Course et axes** annoncés par le manuel : X 300, Y 320, Z 100 mm, pas d'axe R, Z+ vers le bas, X = avant/arrière, Y = gauche/droite → non vérifié ; les limites réelles sont lisibles dans `B1` (champs 100-171) ou `SI`/`SH-5` (non décodé).
 - **Calibration** : tout est testé en simulation seulement ; faire la calibration réelle et l'essai en « L ».
 - Branchement du fil vert : AO5 (code) vs AO1 (guide d'origine) → confirmer physiquement.

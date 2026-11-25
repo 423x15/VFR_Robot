@@ -102,11 +102,14 @@ Toute action exige `mouvements_autorises = True` (« armer »). `arret_temporair
 jamais de boucle qui renvoie R3 automatiquement.
 
 
-## JOG (M4 / M5 / M6) — implémenté, **NON VALIDÉ sur le robot** (2026-11-25)
-Source : manuel « Communication Control » §7.4 via NotebookLM (pas une preuve). Code : `JanomeEthernet.jog_demarrer/entretenir/arreter`, simulateur `FauxJanome`.
-- `M4` démarre : données = `00` + axe (0 X, 1 Y, 2 Z ; **pas d'axe R** sur le JR3303N-BC) + `0` + sens (`00` +, `01` −) + niveau (0 basse, 1 moyenne, 2 haute) + `0` + 56 zéros ; réponse `m4` `0000` ou `FFFF` (mauvais mode, pas en standby).
-  Exemple du manuel §14 : réservés `00/0/0`, X+, vitesse haute, SUM COM1 = `83` (recalculée). Le tableau §7.4 dit « réservés `05/1/1` » : **contradiction à trancher par essai** (`JanomeEthernet.JOG_RESERVES`, commande console `jogres`).
-- `M5` (données `02`, **sans réponse**) toutes les 100 ms ; sans M5 pendant 150 ms le robot s'arrête seul. `M5` sans `M4` → `m5 FFFF`.
-- `M6` arrête → `m6 0000` (`FFFF` si pas de JOG). À la butée le robot s'arrête et envoie `m6` non sollicité.
-- Vitesses : 3 niveaux (valeurs réglées sur le pendant, inconnues). Niveau 0 + M5 répétés accélère vers « moyenne ».
-- **À faire au banc** : protocole du plan (Task 2) dans `docs/superpowers/plans/2026-11-25-config-jog-calibration.md`.
+## JOG (M4 / M5 / M6) — ✅ validé sur le robot réel (2026-11-25)
+Source du format : manuel « Communication Control » §7.4 via NotebookLM, **confirmé par essai**. Code : `JanomeEthernet.jog_demarrer/entretenir/arreter`, simulateur `FauxJanome`.
+- `M4` démarre : données (64 car.) = `00` (réservé) + **axe sur 2 car.** (`00` X, `01` Y, `02` Z ; pas d'axe R sur le JR3303N-BC) + **sens sur 2 car.** (`00` +, `01` −)
+  + **niveau sur 2 car.** (`00` basse, `01` moyenne, `02` haute) + 56 zéros (outil). Réponse `m4` + `0000` = OK.
+  **Piège (corrigé)** : l'ancien format du pilote (axe sur 1 car. + réservé + niveau sur 1 car.) fonctionnait pour X seulement (octets identiques) ; Y et Z répondaient `m4FFFE`
+  (axe `10` invalide). Le doute « réservés `05/1/1` » est **sans objet**, `JOG_RESERVES` et la commande `jogres` sont supprimés. Le pilote lève maintenant une erreur pour toute réponse `m4` ≠ `0000`.
+- `M5` (données `02`, **sans réponse**) toutes les 100 ms ; sans M5 le robot s'arrête seul (mesuré : arrêt complet 260-360 ms après le dernier M5, ≈ 0,5 mm de plus en niveau 0). `M5` sans `M4` → `m5 FFFF` (non retesté).
+- `M6` arrête → `m6 0000`. **Constaté : M6 sans JOG actif répond aussi `0000`** (inoffensif), pas `FFFF`.
+- **N0 est lisible pendant un JOG** (lectures toutes les 100 ms sans problème) : la position en direct est possible.
+- Vitesses mesurées (arrêt compris) : niveau 0 ≈ 5-6 mm/s sur 1 s (il accélère vers « moyenne » si les M5 continuent : 7,5 mm/s moyens sur 2 s), niveau 1 ≈ 7 mm/s sur 1 s, **niveau 2 ≈ 47 mm/s** (24 mm en 0,5 s) : ne jamais l'utiliser sans zone dégagée.
+- Axes (essais 2026-11-25, 1 s niveau 0, N0 avant/après, ±5,3 à 5,4 mm) : les 6 sens fonctionnent, pas de dérive sur les autres axes, R reste à 0.

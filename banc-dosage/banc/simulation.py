@@ -323,11 +323,11 @@ class FauxJanome:
             return self._rep("M", "7") + self._rep("m", "7", "0000")
 
         if cmd == "M" and sous_cmd == "4":
-            if len(donnees) != 64 or donnees[2] not in "012":
-                return self._erreur("2")
+            if len(donnees) != 64 or donnees[2:4] not in ("00", "01", "02") or donnees[4:6] not in ("00", "01"):
+                return self._rep("m", "4", "FFFE")
             if self.refuser_jog:
                 return self._rep("m", "4", "FFFF")
-            self._jog = {"axe": "xyz"[int(donnees[2])], "sens": -1 if donnees[5:7] == "01" else 1,
+            self._jog = {"axe": "xyz"[int(donnees[2:4])], "sens": -1 if donnees[4:6] == "01" else 1,
                          "dernier": self.horloge()}
             return self._rep("m", "4", "0000")
 

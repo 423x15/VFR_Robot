@@ -363,14 +363,19 @@ from banc.janome import construire_trame
 
 
 def _donnees_m4_manuel() -> str:
-    # exemple du manuel (§14) : réservés 00 / 0 / 0, axe X (0), sens + (00), vitesse haute (2), outil = 56 zéros
-    return "00" + "0" + "0" + "00" + "2" + "0" + "0" * 56
+    # format confirmé au banc : réservé 00, axe X (00), sens + (00), vitesse haute (02), outil = 56 zéros
+    return "00" + "00" + "00" + "02" + "0" * 56
 
 
 def test_trame_m4_exemple_manuel():
     donnees = _donnees_m4_manuel()
     assert construire_trame("M", "4", donnees) == b"$M4" + donnees.encode() + b"83\r"
     assert JanomeEthernet._donnees_m4("X", 1, 2) == donnees
+
+
+def test_donnees_m4_axes_et_sens():
+    assert JanomeEthernet._donnees_m4("Y", 1, 0) == "00" + "01" + "00" + "00" + "0" * 56
+    assert JanomeEthernet._donnees_m4("Z", -1, 1) == "00" + "02" + "01" + "01" + "0" * 56
 
 
 def test_trames_m5_m6_manuel():
@@ -395,6 +400,15 @@ def test_jog_deplace_puis_arrete(robot_arme):
         robot_arme.jog_entretenir()
     assert robot_arme.position()["x_mm"] == 5.0
     assert robot_arme.jog_arreter() is True
+
+
+def test_jog_y_z_et_sens_negatif(robot_arme):
+    for axe, sens, cle in (("Y", 1, "y_mm"), ("Z", -1, "z_mm"), ("X", -1, "x_mm")):
+        robot_arme.aller_a(10, 10, 10)
+        robot_arme.jog_demarrer(axe, sens, 0)
+        robot_arme.jog_entretenir()
+        assert robot_arme.position()[cle] == 10 + sens * 1.0
+        robot_arme.jog_arreter()
 
 
 def test_m5_sans_m4_tolere(robot_arme):
