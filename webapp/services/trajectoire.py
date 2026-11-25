@@ -381,6 +381,7 @@ def executer_cordon(
     stop_event: threading.Event,
     tensions: list[float] | None = None,
     on_position: Callable[[float, float], None] | None = None,
+    dosage: bool = True,
 ) -> None:
     """Exécute un cordon : simplification → approche du 1er point (sans dosage) → flash glissant
     → lignes M2 / arcs M3 → retrait."""
@@ -516,7 +517,7 @@ def executer_cordon(
     try:
         # le dosage ne démarre qu'une fois le robot arrivé au premier point
         robot.executer_chemin(points, z_mm, vitesse, _on_point, stop_event,
-                              au_depart=_demarrer_dosage, progression=_on_position,
+                              au_depart=_demarrer_dosage if dosage else None, progression=_on_position,
                               vitesse_approche_mm_s=cfg.get("vitesse_approche_mm_s", 30.0),
                               continu=cfg.get("trace_continu_m7", True),
                               arret_dosage=_arreter_dosage,
@@ -539,12 +540,13 @@ def executer_cordon(
         on_erreur("arrêt demandé")
         return
 
-    try:
-        doseur.relay.eteindre(doseur.CH_DOSAGE)
-        time.sleep(pause_retrait)
-        doseur.retraire(duree_retrait)
-    except Exception:
-        pass
+    if dosage:                                # essai à blanc : rien n'a été dosé, donc pas de retrait
+        try:
+            doseur.relay.eteindre(doseur.CH_DOSAGE)
+            time.sleep(pause_retrait)
+            doseur.retraire(duree_retrait)
+        except Exception:
+            pass
     if tensions_interpolees is not None:
         try:
             doseur.regler_debit(mat.get("tension_debit_V", 0.0))

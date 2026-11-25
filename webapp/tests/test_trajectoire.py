@@ -320,3 +320,46 @@ def test_executer_cordon_sans_calibration_garde_le_comportement_actuel():
                     on_point=lambda *a: None, on_fin=lambda: None, on_erreur=lambda m: None,
                     stop_event=threading.Event())
     assert robot.appels[0][0] == pytest.approx((10.0, 390.0), abs=0.5)   # miroir Y autour du centre 0-400
+
+
+def test_executer_cordon_sans_dosage_ne_donne_pas_de_depart_au_dosage():
+    import threading
+    from services.trajectoire import executer_cordon
+
+    class RobotAuDepart:
+        def __init__(self):
+            self.au_depart = "pas appelé"
+
+        def executer_chemin(self, points, z_mm, vitesse_mm_s, callback, stop_event, au_depart=None, **kw):
+            self.au_depart = au_depart
+
+    robot = RobotAuDepart()
+    executer_cordon([(0.0, 0.0), (50.0, 0.0)], robot, _DoseurCompteur(), _CFG_TEST,
+                    on_point=lambda *a: None, on_fin=lambda: None, on_erreur=lambda m: None,
+                    stop_event=threading.Event(), dosage=False)
+    assert robot.au_depart is None                          # aucun dosage : essai à blanc
+
+
+def test_trajectoire_body_accepte_essai_a_blanc():
+    from api.trajectoire import TrajectoireBody
+    b = TrajectoireBody(points=[(0, 0), (1, 1)], sans_dosage=True, vitesse_mm_s=10)
+    assert b.sans_dosage is True and b.vitesse_mm_s == 10
+
+
+def test_executer_cordon_sans_dosage_ne_fait_pas_de_retrait():
+    import threading
+    from services.trajectoire import executer_cordon
+
+    class DoseurRetraits(_DoseurCompteur):
+        def __init__(self):
+            super().__init__()
+            self.retraits = 0
+
+        def retraire(self, duree):
+            self.retraits += 1
+
+    doseur, fins = DoseurRetraits(), []
+    executer_cordon([(0.0, 0.0), (50.0, 0.0)], _RobotCapture(), doseur, _CFG_TEST,
+                    on_point=lambda *a: None, on_fin=lambda: fins.append(1), on_erreur=lambda m: None,
+                    stop_event=threading.Event(), dosage=False)
+    assert fins == [1] and doseur.retraits == 0
