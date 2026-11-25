@@ -4,6 +4,10 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+from services.config import read_config
+
+from services.doseur import SuckbackEnCours
+
 router = APIRouter()
 
 _doseur = None
@@ -57,7 +61,8 @@ def connecter(params: ConnexionParams):
             pass
         _doseur = None
     try:
-        _doseur = ServiceDoseur(port=params.port, sim=params.sim)
+        _doseur = ServiceDoseur(port=params.port, sim=params.sim,
+                                suckback_t_r_s=float(read_config().get("suckback_t_r_s", 0.25)))
     except Exception as e:
         raise HTTPException(400, str(e))
     from api.trajectoire import init_services
@@ -79,6 +84,10 @@ def regler_debit(params: DebitParams):
 @router.post("/doser")
 def doser(params: DosageParams):
     d = get_doseur()
+    try:
+        d.verifier_pret_a_doser()                    # suck-back en cours : refus AVANT de toucher au débit
+    except SuckbackEnCours as e:
+        raise HTTPException(409, str(e))
     if params.debit_v is not None:
         d.regler_debit(params.debit_v)
     d.doser(params.duree_s)
@@ -97,6 +106,10 @@ def cycle(params: CycleParams):
     d = get_doseur()
     if params.duree_retrait_s >= params.duree_dosage_s:
         raise HTTPException(400, "retrait doit être plus court que le dosage")
+    try:
+        d.verifier_pret_a_doser()
+    except SuckbackEnCours as e:
+        raise HTTPException(409, str(e))
     if params.debit_v is not None:
         d.regler_debit(params.debit_v)
     d.doser(params.duree_dosage_s)

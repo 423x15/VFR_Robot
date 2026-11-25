@@ -474,7 +474,7 @@ def executer_cordon(
         # le premier flash est lancé par _demarrer_dosage() ; ici on le renouvelle avant qu'il expire
         while not _flash_stop.wait(timeout=RENOUVELLEMENT_FLASH_S):
             try:
-                doseur.relay.flash_on(doseur.CH_DOSAGE, DUREE_FLASH_S)
+                doseur.doser(DUREE_FLASH_S)
             except Exception:
                 pass
 
@@ -484,12 +484,10 @@ def executer_cordon(
         """Dosage immédiat (avant : premier flash seulement 4 s après le départ = cordon décalé),
         puis `pre_dosage_s` d'avance pour compenser la latence du doseur avant que le robot parte."""
         # tension de départ : celle du 1er point du profil, sinon la tension du matériau (débit constant)
+        doseur.attendre_suckback()            # jamais de dosage pendant le suck-back du cordon précédent
         _regler_debit(tensions_interpolees[0] if tensions_interpolees is not None
                       else mat.get("tension_debit_V", 0.0))
-        try:
-            doseur.relay.flash_on(doseur.CH_DOSAGE, DUREE_FLASH_S)
-        except Exception:
-            pass
+        doseur.doser(DUREE_FLASH_S)
         flash_thread.start()
         time.sleep(max(0.0, float(cfg.get("pre_dosage_s", 0.2))))
 
@@ -504,7 +502,7 @@ def executer_cordon(
         _flash_stop.set()
         for _ in range(3):
             try:
-                doseur.relay.eteindre(doseur.CH_DOSAGE)
+                doseur.couper_dosage()
                 if not doseur.relay.relais()[doseur.CH_DOSAGE - 1]:
                     return
             except Exception:
@@ -542,7 +540,7 @@ def executer_cordon(
 
     if dosage:                                # essai à blanc : rien n'a été dosé, donc pas de retrait
         try:
-            doseur.relay.eteindre(doseur.CH_DOSAGE)
+            doseur.couper_dosage()
             time.sleep(pause_retrait)
             doseur.retraire(duree_retrait)
         except Exception:

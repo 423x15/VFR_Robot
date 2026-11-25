@@ -46,3 +46,6 @@ Fait et poussé, **testé en simulation uniquement** (webapp 97 tests, banc-dosa
 - Ensuite : revue finale indépendante, puis fusion (`superpowers:finishing-a-development-branch`) ; puis phase B (refonte de zéro).
 **Points mineurs connus (non corrigés)** : (a) à la fermeture d'un second client WebSocket, `arreter()` peut arrêter le JOG du premier (côté sûr) ; (b) après le bouton ARRÊT global (`/api/stop`) le thread manuel peut envoyer encore quelques M5 inoffensifs jusqu'au chien de garde ; (c) le simulateur suppose 1 mm par M5 et 150 ms de chien de garde ; (d) `limites_robot` est une valeur de config, pas lue sur le robot.
 Ledger d'exécution local (non versionné) : `.superpowers/sdd/2026-11-25-config-jog-calibration/progress.md`.
+
+### Règle suck-back (2026-11-25, poussée)
+Aucun dosage n'est relancé avant 150 ms + t_R après la fin du précédent (en dur dans `ServiceDoseur`, config `suckback_t_r_s`, défaut 0,25 s). Détails et limites (manuel EC200 2.0, pas l'ancien modèle) : `docs/04-doseur.md`. **À faire au banc** : régler `suckback_t_r_s` d'après le contrôleur réel et vérifier qu'un dosage refoulé tôt ne provoque pas de défaut DI2. Restent côté doseur : verrouillage CH1/CH2 et détection du défaut DI2 (surveillance en arrière-plan).

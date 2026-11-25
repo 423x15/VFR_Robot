@@ -66,6 +66,7 @@ class ServiceManuel:
         if not 0.0 <= tension_v <= 10.0:
             raise ValueError(f"tension hors plage : {tension_v} V (0 à 10)")
         with self._verrou:
+            self._doseur.verifier_pret_a_doser()          # suck-back en cours : refus AVANT de toucher au débit
             self._doseur.regler_debit(tension_v)
             self._doseur.doser(DUREE_FLASH_S)
             self._dosage_tension = tension_v

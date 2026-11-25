@@ -15,6 +15,9 @@ _DEFAUTS: dict = {
     "decalage_arret_dosage_s": 0.0,
     "limites": {"x_min": 0, "x_max": 400, "y_min": 0, "y_max": 400},
     "simplification_tolerance_mm": 0.8,
+    # t_R du suck-back du contrôleur (s) = quantité de retour / vitesse de retour x 60 (réglage « SUCK-BACK » du
+    # contrôleur). Aucun dosage n'est relancé avant 150 ms + t_R après la fin du précédent (services/doseur.py).
+    "suckback_t_r_s": 0.25,
     # Course du JR3303N-BC annoncée par le manuel (à vérifier au banc) ; limites d'un déplacement manuel ou d'un tracé.
     "limites_robot": {"x": [0, 300], "y": [0, 320], "z": [0, 100]},
     # Calibration du plateau (services/calibration.py) ; None = ancien comportement (miroirs inverser_x/y).

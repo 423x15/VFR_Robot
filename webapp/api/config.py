@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any, Literal
 
 from fastapi import APIRouter
-from pydantic import BaseModel, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from services.config import read_config, write_config
 
@@ -81,6 +81,7 @@ class ConfigParams(BaseModel):
     materiau: MateriauParams | None = None
     touches: list[ToucheParams] | None = None
     limites_robot: dict[str, list[float]] | None = None
+    suckback_t_r_s: float | None = Field(None, ge=0.0, le=10.0)
 
 
 @router.get("/config")

@@ -133,6 +133,9 @@ class _FauxDoseur:
     relay = _FauxRelay()
     def arret_urgence(self): pass
     def retraire(self, duree): pass
+    def attendre_suckback(self, plafond_s=5.0): pass
+    def doser(self, duree): pass
+    def couper_dosage(self): pass
 
 _CFG_TEST = {
     "z_depot_mm": 5.0,
@@ -238,6 +241,9 @@ def test_executer_cordon_applique_tensions_pendant_le_mouvement():
         relay = _FauxRelay()
         def arret_urgence(self): pass
         def retraire(self, duree): pass
+        def attendre_suckback(self, plafond_s=5.0): pass
+        def doser(self, duree): pass
+        def couper_dosage(self): pass
         def regler_debit(self, v): debits.append(v)
 
     executer_cordon(
