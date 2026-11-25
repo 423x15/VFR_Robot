@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import struct
 import threading
+import time
 
 from .modbus_rtu import crc16, with_crc
 
@@ -153,6 +154,9 @@ class FauxJanome:
 
     Décode les vraies trames RS232 Janome et répond comme le robot.
     """
+    COURSE = {"x": 300.0, "y": 320.0, "z": 100.0}   # course annoncée par le manuel (à vérifier au banc)
+    DELAI_GARDE_S = 0.15
+    PAS_JOG_MM = 1.0
 
     def __init__(self):
         self.timeout = 2.0
@@ -161,6 +165,10 @@ class FauxJanome:
         self._programme = 0
         self._servos_init = False
         self._en_marche = False
+        # JOG (M4/M5/M6), hypothèses du simulateur : 1 mm par M5, course du JR3303N-BC, chien de garde 150 ms
+        self.horloge = time.monotonic
+        self.refuser_jog = False
+        self._jog: dict | None = None
 
     # ---------------------------------------------------------- API pyserial
     def write(self, trame: bytes) -> int:
@@ -313,6 +321,36 @@ class FauxJanome:
                 return round((v - (1 << 32 if v >= 0x80000000 else 0)) * 0.0005, 4)
             self._position.update(x=dec(pos[8:16]), y=dec(pos[16:24]), z=dec(pos[24:32]), r=dec(pos[32:40]))
             return self._rep("M", "7") + self._rep("m", "7", "0000")
+
+        if cmd == "M" and sous_cmd == "4":
+            if len(donnees) != 64 or donnees[2] not in "012":
+                return self._erreur("2")
+            if self.refuser_jog:
+                return self._rep("m", "4", "FFFF")
+            self._jog = {"axe": "xyz"[int(donnees[2])], "sens": -1 if donnees[5:7] == "01" else 1,
+                         "dernier": self.horloge()}
+            return self._rep("m", "4", "0000")
+
+        if cmd == "M" and sous_cmd == "5":
+            if self._jog is None:
+                return self._rep("m", "5", "FFFF")
+            if self.horloge() - self._jog["dernier"] > self.DELAI_GARDE_S:
+                self._jog = None                      # le robot s'est arrêté tout seul
+                return self._rep("m", "5", "FFFF")
+            axe = self._jog["axe"]
+            cible = self._position[axe] + self._jog["sens"] * self.PAS_JOG_MM
+            borne = min(max(cible, 0.0), self.COURSE[axe])
+            self._position[axe] = round(borne, 4)
+            self._jog["dernier"] = self.horloge()
+            if borne != cible:                        # butée : arrêt, m6 non sollicité
+                self._jog = None
+                return self._rep("m", "6", "0000")
+            return b""
+
+        if cmd == "M" and sous_cmd == "6":
+            etait_actif = self._jog is not None
+            self._jog = None
+            return self._rep("m", "6", "0000" if etait_actif else "FFFF")
 
         return self._erreur("2")
 
