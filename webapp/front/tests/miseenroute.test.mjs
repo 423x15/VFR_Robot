@@ -28,3 +28,9 @@ test("les actions qui bougent le robot exigent la confirmation", () => {
 });
 test("libellé par défaut si le serveur n'en donne pas", () =>
   assert.equal(vueEtape(etape({ etat: "attente", action: "ping" })).action.libelle, "Lancer"));
+
+import { portInitial } from "../js/pages/banc/miseenroute.js";
+test("port initial : le premier port réel, jamais la simulation quand un port existe", () => {
+  assert.equal(portInitial([{ port: "COM5" }, { port: "COM3" }]), "COM5");
+});
+test("port initial : aucun port réel -> simulation (chaîne vide)", () => assert.equal(portInitial([]), ""));

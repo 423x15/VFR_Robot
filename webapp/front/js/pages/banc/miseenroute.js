@@ -10,6 +10,12 @@ const BADGES = {
 // Actions qui font bouger le robot : bloquées tant que la case de sécurité n'est pas cochée.
 const ACTIONS_MOUVEMENT = new Set(["initialiser", "armer", "annuler"]);
 
+// Port doseur proposé au départ : le premier port réel ; la simulation seulement s'il n'y en a aucun (un doseur
+// simulé ne dépose rien : il ne doit jamais être choisi sans que l'opérateur le veuille).
+export function portInitial(ports) {
+  return ports.length ? ports[0].port : "";
+}
+
 // Logique pure : ce qu'on affiche pour une étape renvoyée par le serveur.
 export function vueEtape(etape) {
   return {
@@ -38,7 +44,7 @@ export function monter(conteneur, { appeler }) {
   carte.append(options, bandeau, liste, message);
   conteneur.replaceChildren(carte);
 
-  let occupe = false, signature = "", portDoseur = "";
+  let occupe = false, enVol = false, signature = "", portDoseur = "", portChoisi = false;
 
   const parametres = () => {
     const q = new URLSearchParams();
@@ -71,6 +77,7 @@ export function monter(conteneur, { appeler }) {
       const { ports } = await appeler("/doseur/ports");
       select.replaceChildren(new Option("Simulation (sans doseur)", ""));
       for (const p of ports) select.append(new Option(p.port + (p.description ? " — " + p.description : ""), p.port));
+      if (!portChoisi) { portDoseur = portInitial(ports); portChoisi = true; }
       select.value = portDoseur;
     } catch (e) { /* liste indisponible : reste sur la simulation */ }
   }
@@ -85,7 +92,7 @@ export function monter(conteneur, { appeler }) {
       const actions = el("div", "actions");
       if (v.action.appel === "doseur") {
         const sel = el("select", "val"); sel.style.width = "220px";
-        sel.addEventListener("change", () => { portDoseur = sel.value; });
+        sel.addEventListener("change", () => { portDoseur = sel.value; portChoisi = true; });
         remplirPorts(sel);
         actions.append(sel);
       }
@@ -112,7 +119,10 @@ export function monter(conteneur, { appeler }) {
   }
 
   async function rafraichir() {
-    try { afficher(await appeler("/robot/preparation?" + parametres())); } catch (e) { montrer(e.message); }
+    if (enVol) return;                         // pas de chevauchement si le serveur est lent
+    enVol = true;
+    try { afficher(await appeler("/robot/preparation?" + parametres(), { delaiMs: 8000 })); } catch (e) { montrer(e.message); }
+    enVol = false;
   }
 
   caseSim.addEventListener("change", () => { signature = ""; rafraichir(); });

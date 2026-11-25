@@ -90,27 +90,38 @@ def get_config() -> dict[str, Any]:
     return read_config()
 
 
-def _valider_coherence(cfg: dict) -> None:
-    """Valide la configuration FUSIONNÉE (pas seulement le morceau reçu) ; 422 sans rien écrire."""
-    if cfg["z_deplacement_mm"] >= cfg["z_depot_mm"]:
-        raise HTTPException(422, "Le Z de déplacement doit être plus petit que le Z de dépôt "
-                                 "(Z+ fait descendre la pointe).")
-    lim = cfg["limites"]
-    for axe in ("x", "y"):
-        if lim[f"{axe}_min"] >= lim[f"{axe}_max"]:
-            raise HTTPException(422, f"Zone de travail invalide : {axe.upper()} min doit être plus petit que {axe.upper()} max.")
+def _nombre(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _valider_coherence(cfg: dict, update: dict) -> None:
+    """Valide ce que la requête touche (pas tout le fichier : un config.json déjà incohérent ne doit pas bloquer
+    les autres réglages). 422 sans rien écrire."""
+    zd, zp = cfg.get("z_depot_mm"), cfg.get("z_deplacement_mm")
+    if "z_deplacement_mm" in update and _nombre(zd) and _nombre(zp) and zp >= zd:
+        raise HTTPException(422, "Le Z de déplacement doit être plus petit que le Z de dépôt (Z+ fait descendre la pointe).")
+    if "z_deplacement_mm" not in update and "z_depot_mm" in update and _nombre(zd) and _nombre(zp) and zp > zd:
+        raise HTTPException(422, "Le Z de dépôt ne peut pas passer sous le Z de déplacement : le Z de déplacement doit être "
+                                 "plus petit que le Z de dépôt (Z+ fait descendre la pointe). Régler d'abord le Z de déplacement.")
+    if "limites" in update:
+        lim = cfg.get("limites", {})
+        for axe in ("x", "y"):
+            lo, hi = lim.get(f"{axe}_min"), lim.get(f"{axe}_max")
+            if not (_nombre(lo) and _nombre(hi)) or lo >= hi:
+                raise HTTPException(422, f"Zone de travail invalide : {axe.upper()} min doit être plus petit que {axe.upper()} max.")
 
 
 @router.put("/config")
 def put_config(params: ConfigParams) -> dict[str, Any]:
     cfg = read_config()
     update = params.model_dump(exclude_none=True)
+    update_brut = dict(update)                   # clés réellement reçues (avant la fusion de limites/matériau)
     if "limites" in update and isinstance(update["limites"], dict):
         cfg["limites"] = {**cfg.get("limites", {}), **update.pop("limites")}
     if "materiau" in update and isinstance(update["materiau"], dict):
         cfg["materiau"] = {**cfg.get("materiau", {}), **update.pop("materiau")}
     cfg.update(update)
-    _valider_coherence(cfg)
+    _valider_coherence(cfg, update_brut)
     write_config(cfg)
     return cfg
 

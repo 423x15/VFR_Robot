@@ -45,3 +45,13 @@ test("réponse sans JSON : message par défaut avec le statut", async () => {
   const sansJson = async () => ({ ok: false, status: 500, json: async () => { throw new Error("pas de json"); } });
   await assert.rejects(appeler("/x", {}, sansJson), (e) => /500/.test(e.message));
 });
+
+test("délai dépassé : code reseau, la requête est annulée", async () => {
+  let signalVu;
+  const jamais = (url, opt) => new Promise((_, rejeter) => {
+    signalVu = opt.signal;
+    opt.signal.addEventListener("abort", () => rejeter(new DOMException("annulé", "AbortError")));
+  });
+  await assert.rejects(appeler("/x", { delaiMs: 20 }, jamais), (e) => e.code === "reseau");
+  assert.equal(signalVu.aborted, true);
+});

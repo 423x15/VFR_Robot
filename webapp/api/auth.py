@@ -52,7 +52,14 @@ def initialiser(valeur_env: str | None) -> None:
 
 
 def est_public(chemin: str) -> bool:
-    return chemin in PUBLIC or chemin.startswith(PUBLIC_PREFIXES)
+    if chemin in PUBLIC:
+        return True
+    # Un préfixe public ne s'applique qu'à un chemin « propre » : « /app/public/../js/x.js » serait normalisé plus
+    # loin par le serveur de fichiers et contournerait le PIN.
+    segments = chemin.split("/")[1:]
+    if any(s in ("", ".", "..") for s in segments[:-1]) or segments[-1:] in ([".."], ["."]):
+        return False
+    return chemin.startswith(PUBLIC_PREFIXES)
 
 
 def page_login(chemin: str) -> str:

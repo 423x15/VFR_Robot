@@ -68,3 +68,23 @@ test("deux demarrer ne créent qu'un minuteur", () => {
   s.demarrer();
   assert.equal(m.creations, 1);
 });
+
+test("pas de chevauchement : un appel en cours bloque les suivants", async () => {
+  let resoudre, appels = 0;
+  const lent = () => { appels++; return new Promise((r) => { resoudre = r; }); };
+  const s = creerStore(lent, 1000, faux());
+  const p1 = s.rafraichir();
+  await s.rafraichir();
+  assert.equal(appels, 1);
+  resoudre({ ok: 3 });
+  await p1;
+  const p3 = s.rafraichir();
+  assert.equal(appels, 2);
+  resoudre({ ok: 4 });
+  await p3;
+});
+test("badges : robot et doseur simulés sont signalés", () => {
+  const b = badgesDepuis(etat({ connecte: true, arme: true, simule: true }, { connecte: true, simule: true }));
+  assert.deepEqual(b.robot, { texte: "Robot simulé", classe: "b-warn" });
+  assert.deepEqual(b.doseur, { texte: "Doseur simulé", classe: "b-warn" });
+});

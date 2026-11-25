@@ -1,5 +1,5 @@
 /* Coquille : barre du haut (bleu ViscoTec foncé dans les deux thèmes) + zone de page */
-body.coquille { display: grid; grid-template-rows: 56px auto 1fr; overflow: hidden; }
+body.coquille { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 56px auto 1fr; overflow: hidden; }
 header.barre { display: flex; align-items: center; gap: 20px; padding: 0 16px; background: var(--ch-bg); color: var(--ch-tx);
   border-bottom: 1px solid var(--ch-line); }
 header.barre > * { white-space: nowrap; }
@@ -25,3 +25,19 @@ header.barre .badge.b-ok { background: rgba(48, 166, 113, .22); color: #7FDDB0; 
 #bandeau-erreur.visible { display: block; }
 main#page { min-height: 0; overflow: auto; }
 .bientot { max-width: 520px; margin: 64px auto; padding: 32px; text-align: center; }
+
+/* ARRÊT reste TOUJOURS visible : il ne rétrécit jamais, c'est le reste de la barre qui se compacte. */
+.arret, header.barre .logo { flex-shrink: 0; }
+header.barre { min-width: 0; }
+nav.principale { min-width: 0; overflow: hidden; }
+@media (max-width: 1400px) { .titre small, .position { display: none; } }
+@media (max-width: 1180px) {
+  header.barre { gap: 10px; padding: 0 10px; }
+  .titre { display: none; }
+  nav.principale { margin-left: 0; }
+  nav.principale a { padding: 0 10px; }
+  header.barre .badge { padding: 2px 8px; font-size: 11px; }
+  .btn-theme { padding: 0 8px; }
+  .arret { padding: 0 16px; }
+}
+@media (max-width: 860px) { header.barre .badge::before { display: none; } .logo { display: none; } }
