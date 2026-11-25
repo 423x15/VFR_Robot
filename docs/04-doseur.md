@@ -73,3 +73,9 @@ d'un tronçon M7, donc tout d'un coup après le cordon → débit resté constan
 - Test au banc du 2026-11-25 (stator non installé) : le Relay (D) sur **COM5** (adaptateur CH343), adresse 1, flashs CH1 de 0,3 / 0,5 / 1 s, cycle dosage → pause 70 ms →
   retrait CH2 : relais conformes, DI à 0 (pas de défaut). Le module AO 8CH n'était **pas** sur le bus ce jour-là (adresses 2 à 10 muettes).
 - Le pilote `RelayD` n'a **pas** de verrouillage CH1/CH2 (règle n° 2) : à ajouter dans la classe `Doseur`.
+
+## Modulation 0-10 V sur AO5 avec le contrôleur branché directement ✅ (2026-11-25)
+- Il faut **mettre le contrôleur en mode « Analog input Voltage »** : au premier essai ce mode n'était pas activé, la consigne n'avait aucun effet ; au second, activé, la modulation fonctionne.
+- Test : dosage CH1 de 3 s (flash), AO5 à 2 V puis 5 V puis 8 V (1 s par palier), valeurs relues exactes, vitesse du moteur modulée (constaté par l'utilisateur), DI2 à 0, relais rouvert seul, tout à zéro à la fin.
+- Module AO 8CH : adresse 2, V2.10, sur le même bus RS485 que le Relay (COM5). Si l'AO ne répond pas : vérifier son **alimentation 24 V** (c'était la cause le 2026-11-25).
+- Stator non installé pour ces essais ; étalonnage tension/débit toujours à faire.
