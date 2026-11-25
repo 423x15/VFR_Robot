@@ -30,7 +30,8 @@ class LimitesParams(BaseModel):
 class ToucheParams(BaseModel):
     touche: str
     action: Literal["robot_continu", "robot_pas", "doseur_maintenu", "doseur_retrait",
-                    "niveau_suivant", "pas_suivant"]
+                    "niveau_suivant", "pas_suivant", "dosage_start", "dosage_stop",
+                    "debit_plus", "debit_moins"]
     params: dict[str, Any] = {}
 
     @field_validator("touche")

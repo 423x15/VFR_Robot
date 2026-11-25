@@ -17,6 +17,14 @@ function el(tag, classe, texte) {
   return e;
 }
 
+export const estToucheArret = (e) => e.code === "Escape";
+
+// Message du bandeau après un ARRÊT : accusé en cas de succès, rappel de l'arrêt matériel en cas d'échec.
+export function messageArret(erreur) {
+  return erreur ? "ARRÊT non confirmé par le serveur : " + erreur.message + " — utiliser l'arrêt d'urgence matériel."
+    : "Arrêt envoyé";
+}
+
 export function monterBarre(conteneur, { store, appeler, theme }) {
   const logo = el("div", "logo");
   const img = el("img"); img.src = "public/logo-viscotec.png"; img.alt = "ViscoTec"; logo.append(img);
@@ -31,9 +39,13 @@ export function monterBarre(conteneur, { store, appeler, theme }) {
   conteneur.replaceChildren(logo, titre, nav, el("div", "espace"), badgeRobot, badgeDoseur, position, btnTheme, arret);
 
   const bandeau = document.getElementById("bandeau-erreur");
-  function afficherErreur(message) {
+  let minuteurInfo = null;
+  function afficherErreur(message, info = false) {
+    clearTimeout(minuteurInfo);
     bandeau.textContent = message || "";
     bandeau.classList.toggle("visible", !!message);
+    bandeau.classList.toggle("info", !!message && info);
+    if (message && info) minuteurInfo = setTimeout(() => afficherErreur(""), 3000);
   }
 
   store.abonner((etat) => {
@@ -48,14 +60,15 @@ export function monterBarre(conteneur, { store, appeler, theme }) {
   btnTheme.addEventListener("click", () => { theme.basculer(); btnTheme.textContent = libelleTheme(); });
 
   // ARRÊT : l'appel part tout de suite, sans attendre ni mettre quoi que ce soit en file.
-  arret.addEventListener("click", () => {
-    appeler("/api/stop", { methode: "POST" }).then(() => afficherErreur(""))
-      .catch((e) => afficherErreur("ARRÊT non confirmé par le serveur : " + e.message +
-        " — utiliser l'arrêt d'urgence matériel." ));
-  });
+  function declencherArret() {
+    appeler("/api/stop", { methode: "POST" }).then(() => afficherErreur(messageArret(null), true))
+      .catch((e) => afficherErreur(messageArret(e)));
+  }
+  arret.addEventListener("click", declencherArret);
 
   return {
     marquerPage(page) { for (const p of PAGES) liens[p].classList.toggle("on", p === page); },
     afficherErreur,
+    declencherArret,
   };
 }

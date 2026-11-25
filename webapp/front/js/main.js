@@ -3,7 +3,7 @@ import { themeInitial, appliquerTheme, basculer } from "../public/theme.js";
 import { routeDepuisHash } from "./router.js";
 import { appeler as appelerBrut, ErreurApi } from "./api.js";
 import { creerStore } from "./etat.js";
-import { monterBarre } from "./topbar.js";
+import { monterBarre, estToucheArret } from "./topbar.js";
 
 const PAGES = {
   atelier: () => import("./pages/atelier.js"),
@@ -26,6 +26,9 @@ appliquerTheme(themeInitial());
 const theme = { basculer: () => appliquerTheme(basculer(document.documentElement.dataset.theme)) };
 const store = creerStore(appeler);
 const barre = monterBarre(document.getElementById("barre"), { store, appeler, theme });
+
+// Échap = ARRÊT sur toutes les pages, quel que soit l'élément qui a le focus.
+window.addEventListener("keydown", (e) => { if (estToucheArret(e) && !e.repeat) barre.declencherArret(); });
 
 const conteneur = document.getElementById("page");
 let demonter = () => {};

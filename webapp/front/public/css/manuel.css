@@ -1,0 +1,51 @@
+/* Écran Manuel (cf. maquette #manuel) */
+.manuel { display: grid; grid-template-columns: minmax(0, 1fr) 380px; height: 100%; overflow: hidden; }
+.manuel .zone { padding: 24px; overflow: hidden; display: flex; flex-direction: column; gap: 12px; }
+.manuel .plateau { flex: 1; min-width: 0; min-height: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); }
+.manuel .plateau svg { width: 100%; height: 100%; display: block; }
+.manuel .plateau .course { fill: var(--surface-alt); stroke: var(--border-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.manuel .plateau .calib { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.manuel .plateau .pointe { fill: #D4373F; stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.pos-big { align-self: flex-start; background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--r-md); padding: 12px 16px; box-shadow: var(--sh); display: flex; gap: 20px; }
+.pos-big div { display: flex; flex-direction: column; }
+.pos-big span { font-size: 11px; color: var(--text-2); letter-spacing: .06em; }
+.pos-big b { font: 500 22px/28px var(--mono); }
+.manuel .panneau { background: var(--surface); border-left: 1px solid var(--border); overflow: auto; }
+.manuel .bloc { padding: 16px 20px; border-bottom: 1px solid var(--border); }
+.manuel .bloc h4 { font: 600 11px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); margin-bottom: 12px; }
+.securite { display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 500; }
+.securite input { width: 28px; height: 28px; flex-shrink: 0; }
+.pad { display: grid; grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(2, 64px); gap: 6px; justify-content: center; margin: 4px 0 8px; }
+.touche { display: grid; place-items: center; min-height: 44px; border: 1.5px solid var(--border-strong); border-bottom-width: 3px;
+  border-radius: var(--r-md); background: var(--surface); font: 500 16px var(--mono); touch-action: none; user-select: none;
+  -webkit-user-select: none; cursor: pointer; }
+.touche small { display: block; font: 11px var(--sans); color: var(--text-2); text-align: center; }
+.touche.on, .touche:active:not(:disabled) { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+.touche:disabled { opacity: .45; cursor: not-allowed; }
+.pad-z { display: flex; gap: 8px; justify-content: center; margin-bottom: 12px; }
+.pad-z .touche { width: 140px; height: 48px; font-size: 13px; }
+.manuel .seg button { min-height: 44px; }
+.debit { display: flex; align-items: center; gap: 8px; margin: 8px 0 12px; }
+.debit .gros { flex: 1; text-align: center; font: 500 30px/36px var(--mono); border: 1.5px solid var(--border-strong);
+  border-radius: var(--r-md); min-height: 56px; display: grid; place-items: center; background: var(--surface); }
+.debit .gros small { font-size: 12px; color: var(--text-2); }
+.debit button { width: 56px; height: 56px; border-radius: var(--r-md); border: 1.5px solid var(--border-strong);
+  background: var(--surface); font: 500 22px var(--mono); cursor: pointer; }
+.debit button:disabled { opacity: .45; cursor: not-allowed; }
+.dos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.dos .btn { height: 48px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.dos .btn.go { background: var(--accent); border-color: var(--accent); color: #fff; }
+[data-theme=dark] .dos .btn.go { color: #021824; }
+.dos .large { grid-column: 1 / -1; }
+.manuel table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.manuel td { padding: 6px 4px; border-bottom: 1px solid var(--border); }
+.manuel td:last-child { text-align: right; }
+.manuel kbd { font: 500 12px var(--mono); border: 1px solid var(--border-strong); border-radius: var(--r-sm); padding: 1px 6px; }
+.manuel .alerte { margin-top: 8px; }
+.editeur-ligne { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
+.editeur-ligne select.val { width: auto; min-height: 44px; }
+.editeur-ligne .btn { min-height: 44px; }
+.editeur-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.editeur-actions .btn { min-height: 44px; }
+@media (max-width: 900px) { .manuel { grid-template-columns: 1fr; overflow: auto; } .manuel .zone { min-height: 280px; } }

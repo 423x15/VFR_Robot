@@ -2,7 +2,7 @@
 
 Messages entrants : {"type": "jog", "axe", "sens", "niveau"} · {"type": "pas", "axe", "sens", "pas_mm"} ·
 {"type": "doseur", "tension_v"} · {"type": "doseur_stop"} · {"type": "retrait"} · {"type": "battement"} ·
-{"type": "stop"}. Sortants : {"type": "etat", ...} (≈ 5 Hz) et {"type": "erreur", "msg"}.
+{"type": "jog_stop"} (JOG seul) · {"type": "stop"} (tout). Sortants : {"type": "etat", ...} (≈ 5 Hz) et {"type": "erreur", "msg"}.
 Toute fermeture de la socket arrête le robot et le doseur.
 """
 from __future__ import annotations
@@ -39,6 +39,8 @@ def _executer(manuel: ServiceManuel, msg: dict) -> None:
         manuel.retrait()
     elif t == "battement":
         manuel.battement()
+    elif t == "jog_stop":
+        manuel.arreter_jog()
     elif t == "stop":
         manuel.arreter()
     else:

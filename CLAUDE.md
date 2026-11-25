@@ -15,6 +15,7 @@ Langue du projet : **français** (interface, messages, commentaires, noms métie
 leçons, recommandations de refonte, points ouverts). Ce fichier garde l'historique chronologique des essais robot.
 
 ## État d'avancement
+- ✅ **Nouveau front, plan 2 (écran Manuel) livré en simulation (2026-11-26)** ; à tester au banc et sur iPad. Voir `docs/superpowers/REPRISE.md`.
 - ✅ **Webapp complète validée au banc (2026-11-18)** : tracé continu **M7** fluide, approche/retour 0/0/0 lents, arrêt d'urgence + retour 0/0/0, dosage synchronisé
   (flashs courts, arrêt à l'arrivée estimée), Y inversé (`inverser_y`), page de démarrage. Détails : `docs/`.
 - ✅ **Validé sur le matériel réel** : Relay (D) (adresse 1), AO 8CH (B) (adresse 2), plug'n'dose + eco-PEN : dosage, retrait, modulation du débit 0-10 V.

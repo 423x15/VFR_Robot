@@ -129,6 +129,29 @@ def test_retrait_refuse_pendant_le_dosage(manuel):
         manuel.retrait()
 
 
+def test_dosage_coupe_apres_duree_maximale(robot, doseur):
+    m = ServiceManuel(robot, doseur, delai_garde_s=0.3, duree_max_dosage_s=0.3)
+    try:
+        m.doseur_maintenu(5.0)
+        assert attendre(lambda: (m.battement() or True) and m.etat()["doseur"] is None, 2.0)
+        assert "durée maximale" in (m.etat()["erreur"] or "")
+        assert doseur.relay.relais()[0] is False
+    finally:
+        m.arreter()
+
+
+def test_dosage_sous_la_limite_continue(robot, doseur):
+    m = ServiceManuel(robot, doseur, delai_garde_s=0.3, duree_max_dosage_s=30.0)
+    try:
+        m.doseur_maintenu(5.0)
+        for _ in range(6):
+            m.battement()
+            time.sleep(0.05)
+        assert m.etat()["doseur"] == 5.0
+    finally:
+        m.arreter()
+
+
 # ------------------------------------------------------------------ WebSocket
 def _client(robot, doseur):
     from fastapi.testclient import TestClient
@@ -148,6 +171,31 @@ def test_ws_fermeture_arrete_tout(robot, doseur):
         ws.send_json({"type": "doseur", "tension_v": 5.0})
         assert attendre(lambda: doseur.relay.relais()[0])
     assert attendre(lambda: not robot.jog_actif and not doseur.relay.relais()[0])
+
+
+def test_arreter_jog_ne_coupe_pas_le_dosage(manuel, robot, doseur):
+    manuel.jog("X", 1, 0)
+    manuel.doseur_maintenu(5.0)
+    manuel.arreter_jog()
+    assert manuel.etat()["jog"] is None and not robot.jog_actif
+    assert manuel.etat()["doseur"] == 5.0
+    manuel.battement()
+    assert doseur.relay.relais()[0] is True
+
+
+def test_ws_jog_stop_ne_coupe_que_le_robot(robot, doseur):
+    client = _client(robot, doseur)
+    with client.websocket_connect("/ws/manuel") as ws:
+        ws.send_json({"type": "doseur", "tension_v": 5.0})
+        assert attendre(lambda: doseur.relay.relais()[0])
+        ws.send_json({"type": "jog", "axe": "X", "sens": 1, "niveau": 0})
+        assert attendre(lambda: robot.jog_actif)
+        ws.send_json({"type": "jog_stop"})
+        assert attendre(lambda: not robot.jog_actif)
+        for _ in range(4):
+            ws.send_json({"type": "battement"})
+            time.sleep(0.05)
+        assert doseur.relay.relais()[0] is True
 
 
 def test_ws_message_invalide_ne_ferme_pas(robot, doseur):
