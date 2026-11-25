@@ -141,3 +141,25 @@ def test_put_limites_min_ge_max_refuse(client_config):
 def test_put_limites_partielles_validees_apres_fusion(client_config):
     r = client_config.put("/api/config", json={"limites": {"x_min": 500}})     # x_max vaut 400 par défaut
     assert r.status_code == 422
+
+
+def test_nouvelles_actions_de_touches_acceptees():
+    from api.config import ConfigParams
+    for i, a in enumerate(["dosage_start", "dosage_stop", "debit_plus", "debit_moins"]):
+        ConfigParams(touches=[_touche(f"Key{chr(65 + i)}", a)])
+
+
+def test_action_de_touche_inconnue_refusee():
+    import pytest
+    from pydantic import ValidationError
+    from api.config import ConfigParams
+    with pytest.raises(ValidationError):
+        ConfigParams(touches=[_touche("KeyA", "n_importe_quoi")])
+
+
+def test_defauts_contiennent_s_t_plus_moins(tmp_path):
+    from services.config import read_config
+    t = {x["touche"]: x["action"] for x in read_config(tmp_path / "config.json")["touches"]}
+    assert t["KeyS"] == "dosage_start" and t["KeyT"] == "dosage_stop"
+    assert t["Equal"] == "debit_plus" and t["Minus"] == "debit_moins"
+    assert t["Space"] == "doseur_maintenu"

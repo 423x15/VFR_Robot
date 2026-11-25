@@ -38,6 +38,10 @@ _DEFAUTS: dict = {
         {"touche": "BracketLeft", "action": "pas_suivant", "params": {}},
         {"touche": "Space", "action": "doseur_maintenu", "params": {"tension_v": 6.0}},
         {"touche": "KeyR", "action": "doseur_retrait", "params": {}},
+        {"touche": "KeyS", "action": "dosage_start", "params": {}},
+        {"touche": "KeyT", "action": "dosage_stop", "params": {}},
+        {"touche": "Equal", "action": "debit_plus", "params": {}},
+        {"touche": "Minus", "action": "debit_moins", "params": {}},
     ],
     "materiau": {
         "nom": "materiau test",

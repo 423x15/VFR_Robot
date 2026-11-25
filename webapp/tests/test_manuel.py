@@ -129,6 +129,29 @@ def test_retrait_refuse_pendant_le_dosage(manuel):
         manuel.retrait()
 
 
+def test_dosage_coupe_apres_duree_maximale(robot, doseur):
+    m = ServiceManuel(robot, doseur, delai_garde_s=0.3, duree_max_dosage_s=0.3)
+    try:
+        m.doseur_maintenu(5.0)
+        assert attendre(lambda: (m.battement() or True) and m.etat()["doseur"] is None, 2.0)
+        assert "durée maximale" in (m.etat()["erreur"] or "")
+        assert doseur.relay.relais()[0] is False
+    finally:
+        m.arreter()
+
+
+def test_dosage_sous_la_limite_continue(robot, doseur):
+    m = ServiceManuel(robot, doseur, delai_garde_s=0.3, duree_max_dosage_s=30.0)
+    try:
+        m.doseur_maintenu(5.0)
+        for _ in range(6):
+            m.battement()
+            time.sleep(0.05)
+        assert m.etat()["doseur"] == 5.0
+    finally:
+        m.arreter()
+
+
 # ------------------------------------------------------------------ WebSocket
 def _client(robot, doseur):
     from fastapi.testclient import TestClient

@@ -23,6 +23,8 @@ DUREE_RETRAIT_S = 0.07
 # Un JOG continu est coupé après cette durée même si les battements continuent (filet contre une touche relâchée
 # dont le keyup serait perdu par le navigateur) ; il suffit de réappuyer pour continuer.
 DUREE_MAX_JOG_S = 10.0
+# Même filet pour un dosage maintenu ou verrouillé (Start) : coupé après cette durée, il suffit de relancer.
+DUREE_MAX_DOSAGE_S = 30.0
 COURSE_DEFAUT = {"x": (0.0, 300.0), "y": (0.0, 320.0), "z": (0.0, 100.0)}
 
 
@@ -41,13 +43,16 @@ def arreter_tous() -> None:
 class ServiceManuel:
     def __init__(self, robot: ServiceRobot, doseur: ServiceDoseur | None = None,
                  horloge: Callable[[], float] = time.monotonic, delai_garde_s: float = 0.25,
-                 config: Callable[[], dict] = read_config, duree_max_jog_s: float = DUREE_MAX_JOG_S):
+                 config: Callable[[], dict] = read_config, duree_max_jog_s: float = DUREE_MAX_JOG_S,
+                 duree_max_dosage_s: float = DUREE_MAX_DOSAGE_S):
         self._robot = robot
         self._doseur = doseur
         self._horloge = horloge
         self._delai_garde_s = delai_garde_s
         self._config = config
         self._duree_max_jog_s = duree_max_jog_s
+        self._duree_max_dosage_s = duree_max_dosage_s
+        self._dosage_debut = 0.0
         self._jog_debut = 0.0
         self._verrou = threading.RLock()
         self._jog: dict | None = None
@@ -90,6 +95,7 @@ class ServiceManuel:
             self._doseur.regler_debit(tension_v)
             self._doseur.doser(DUREE_FLASH_S)
             self._dosage_tension = tension_v
+            self._dosage_debut = self._horloge()
             self._dernier_flash = self._horloge()
             self.battement()
             self._demarrer_boucle()
@@ -163,6 +169,12 @@ class ServiceManuel:
                 if self._jog is not None and self._horloge() - self._jog_debut > self._duree_max_jog_s:
                     self.derniere_erreur = (f"JOG arrêté : durée maximale ({self._duree_max_jog_s:.0f} s) atteinte "
                                             "— relâcher puis réappuyer pour continuer")
+                    self.arreter()
+                    return
+                if self._dosage_tension is not None and \
+                        self._horloge() - self._dosage_debut > self._duree_max_dosage_s:
+                    self.derniere_erreur = (f"Dosage arrêté : durée maximale ({self._duree_max_dosage_s:.0f} s) "
+                                            "atteinte — relancer pour continuer")
                     self.arreter()
                     return
                 try:
