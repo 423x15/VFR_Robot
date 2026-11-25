@@ -1,0 +1,36 @@
+# Reprise de travail — lire en premier (écrit le 2026-11-25)
+
+Ce fichier permet de reprendre le travail sur un autre ordinateur sans le contexte de la conversation d'origine.
+
+## Objectif de l'utilisateur
+Une interface pour les salons / démos ViscoTec : (1) mode **Configuration** (schéma de câblage, réseau, tests de connexion robot + doseur), (2) **pilotage manuel** du robot (JOG continu à vitesse prédéfinie + pas à pas) et du doseur **au clavier, touches paramétrables**, (3) **calibration du plateau** (orientation, limites réelles) pour que le dessin du canvas corresponde à la réalité. Les dessins sortaient parfois de la course du robot ou étaient mal orientés.
+
+## Décisions prises
+- **Phase A** (en cours) : prototype sur la webapp existante, FastAPI + JavaScript vanilla (modules ES, sans build, sans CDN). **Pas d'Astro, pas de framework.**
+- **Phase B** (plus tard, après validation de A au banc) : refonte **de zéro** avec de bonnes fondations (doc `docs/09-refonte-webapp.md`), à partir de ce qui aura été prouvé. Le choix du front de B est reporté. D'où : on documente ce qu'on apprend dans `docs/02`, `03`, `06`, `10`.
+- Langue du projet : français.
+
+## Où est tout
+- Conception : `docs/superpowers/specs/2026-11-25-config-jog-calibration-design.md`
+- Plan d'implémentation (9 tâches) : `docs/superpowers/plans/2026-11-25-config-jog-calibration.md`
+- Avancement exact : cases des tâches dans le plan, `git log` de la branche `feature/config-jog-calibration`, et la section « Avancement » ci-dessous (mise à jour à chaque push).
+- Anciens docs `docs/superpowers/{specs,plans}/2026-11-08*` et `2026-11-09*` : direction antérieure (auth, produit), **non retenue**, gardés pour mémoire. L'ancien code de l'auth/PIN est dans la branche locale `backup-mac-avant-sync` du Mac d'origine (non poussée).
+- `docs/11-branchements.md` : guide de câblage (Task 3).
+
+## Faits importants (non évidents)
+- JOG robot : M4 (démarrer) → M5 toutes les 100 ms → M6. Sans M5 pendant 150 ms le robot s'arrête seul. Trame M4 (ASCII) = `M4` + `00`+axe(0 X,1 Y,2 Z)+`0`+sens(`00`+/`01`−)+niveau(0 basse,1 moyenne,2 haute)+`0`+56 zéros ; checksum de l'exemple du manuel = 83 (vérifié). Le tableau du manuel dit « réservés 05/1/1 » : contradiction avec l'exemple, **à trancher au banc**. Source : NotebookLM sur les manuels — **pas une preuve** tant que non testé sur le robot.
+- En Ethernet la trame est `longueur(4)+0x0303+ASCII` (pas de `$`/SUM/CR).
+- Course JR3303N-BC annoncée : X 300, Y 320, Z 100 mm, **pas d'axe R**, Z+ descend vers le plateau (à vérifier). La config actuelle suppose 0-400.
+- Le doseur : consigne de débit sur **AO5** dans le code (le guide de branchements dit AO1 : à confirmer physiquement).
+- Mouvements robot : toujours avec l'utilisateur présent, zone dégagée, main sur l'arrêt d'urgence ; vitesse basse d'abord. Jamais de JOG niveau haute au premier essai.
+- Les « portes banc » (Tasks 2 et 8 du plan) exigent l'utilisateur et le matériel (Windows, robot 192.168.200.180:10031) : s'arrêter et le demander.
+
+## Lancer / tester
+```bash
+cd banc-dosage && python -m pytest -q
+cd webapp && python -m pytest -q
+cd webapp && python -m uvicorn main:app --port 8000   # puis POST /robot/connecter {"sim":true} et /doseur/connecter {"sim":true}
+```
+
+## Avancement
+(voir la fin de ce fichier, mis à jour par Claude à chaque push)

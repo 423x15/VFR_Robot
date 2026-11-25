@@ -1,3 +1,5 @@
+> **Reprise de travail / contexte récent : lire `docs/superpowers/REPRISE.md` en premier** (objectif, décisions, plan en cours, faits non évidents).
+
 # Banc de dosage plug'n'dose — contexte pour Claude Code
 
 ## Projet
