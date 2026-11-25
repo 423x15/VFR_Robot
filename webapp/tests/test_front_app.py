@@ -52,3 +52,11 @@ def test_anciennes_pages_inchangees(client):
     r = client.get("/index.html")
     assert r.status_code == 303
     assert r.headers["location"] == "/login.html"
+
+
+def test_coquille_reference_les_modules(client):
+    _connecter(client)
+    html = client.get("/app/").text
+    assert 'type="module"' in html
+    assert "js/main.js" in html
+    assert "public/css/tokens.css" in html
