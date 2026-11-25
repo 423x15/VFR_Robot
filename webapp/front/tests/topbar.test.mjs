@@ -7,3 +7,15 @@ test("position formatée avec virgule décimale et une décimale", () =>
 test("position inconnue", () => assert.equal(formaterPosition(null), "X —  Y —  Z —"));
 test("arrondi à une décimale", () =>
   assert.equal(formaterPosition({ x_mm: 0.04, y_mm: -3.26, z_mm: 100 }), "X 0,0  Y -3,3  Z 100,0"));
+
+import { estToucheArret, messageArret } from "../js/topbar.js";
+
+test("Échap déclenche l'arrêt, aucune autre touche", () => {
+  assert.equal(estToucheArret({ code: "Escape" }), true);
+  assert.equal(estToucheArret({ code: "KeyS" }), false);
+  assert.equal(estToucheArret({ code: "Space" }), false);
+});
+test("accusé d'arrêt : succès et échec", () => {
+  assert.equal(messageArret(null), "Arrêt envoyé");
+  assert.match(messageArret(new Error("réseau")), /non confirmé.*réseau.*arrêt d'urgence matériel/);
+});

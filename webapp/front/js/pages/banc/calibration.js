@@ -21,7 +21,7 @@ export function monter(conteneur, { appeler }) {
   const aide = el("p", "hint");
   aide.append("Amener la pointe sur chaque coin avec l'écran ");
   const lienManuel = el("a", "", "Manuel"); lienManuel.href = "#/manuel"; aide.append(lienManuel,
-    " (écran en construction : en attendant, utiliser l'ancienne page de calibration ci-dessous), puis relever le coin ici.");
+    " (vitesse lente, pas à pas), puis relever le coin ici.");
   const coins = {};
   const lignes = NOMS_COINS.map((nom) => {
     const ligne = el("div", "champ");
