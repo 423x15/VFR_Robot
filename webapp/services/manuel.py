@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import threading
 import time
+import weakref
 from typing import Callable
 
 from services.config import read_config
@@ -19,18 +20,35 @@ PERIODE_JOG_S = 0.1            # M5 toutes les 100 ms (le robot s'arrête sans M
 PAUSE_AVANT_RETRAIT_S = 0.07
 DUREE_RETRAIT_S = 0.07
 # course supposée du JR3303N-BC (manuel, à vérifier au banc) ; remplacée par `limites_robot` de la config
+# Un JOG continu est coupé après cette durée même si les battements continuent (filet contre une touche relâchée
+# dont le keyup serait perdu par le navigateur) ; il suffit de réappuyer pour continuer.
+DUREE_MAX_JOG_S = 10.0
 COURSE_DEFAUT = {"x": (0.0, 300.0), "y": (0.0, 320.0), "z": (0.0, 100.0)}
+
+
+_ACTIFS: "weakref.WeakSet[ServiceManuel]" = weakref.WeakSet()
+
+
+def arreter_tous() -> None:
+    """Arrête tous les pilotages manuels (robot M6, doseur) : appelé par /api/stop et par le défaut du doseur."""
+    for manuel in list(_ACTIFS):
+        try:
+            manuel.arreter()
+        except Exception:                                                  # noqa: BLE001
+            pass
 
 
 class ServiceManuel:
     def __init__(self, robot: ServiceRobot, doseur: ServiceDoseur | None = None,
                  horloge: Callable[[], float] = time.monotonic, delai_garde_s: float = 0.25,
-                 config: Callable[[], dict] = read_config):
+                 config: Callable[[], dict] = read_config, duree_max_jog_s: float = DUREE_MAX_JOG_S):
         self._robot = robot
         self._doseur = doseur
         self._horloge = horloge
         self._delai_garde_s = delai_garde_s
         self._config = config
+        self._duree_max_jog_s = duree_max_jog_s
+        self._jog_debut = 0.0
         self._verrou = threading.RLock()
         self._jog: dict | None = None
         self._dosage_tension: float | None = None
@@ -38,6 +56,7 @@ class ServiceManuel:
         self._dernier_flash = 0.0
         self._thread: threading.Thread | None = None
         self.derniere_erreur: str | None = None
+        _ACTIFS.add(self)
 
     # ------------------------------------------------------------------ commandes
     def jog(self, axe: str, sens: int, niveau: int = 0) -> None:
@@ -46,6 +65,7 @@ class ServiceManuel:
                 raise RuntimeError("un déplacement manuel est déjà en cours")
             self._robot.jog_demarrer(axe, sens, niveau)
             self._jog = {"axe": axe, "sens": sens, "niveau": niveau}
+            self._jog_debut = self._horloge()
             self.battement()
             self._demarrer_boucle()
 
@@ -88,17 +108,25 @@ class ServiceManuel:
             self._doseur.retraire(DUREE_RETRAIT_S)
 
     def arreter(self) -> None:
-        """Arrête tout (idempotent) : doseur d'abord, puis M6."""
+        """Arrête tout (idempotent) : doseur d'abord, puis M6. Le M6 part TOUJOURS, même si la coupure du doseur
+        échoue (bus RS485 tombé) ; l'échec est consigné dans `derniere_erreur`."""
         with self._verrou:
-            self._couper_doseur()
-            if self._jog is not None:
-                self._jog = None
-                try:
-                    self._robot.jog_arreter()
-                except Exception as exc:                                   # noqa: BLE001
-                    self.derniere_erreur = f"M6 : {exc}"
-            elif self._robot.jog_actif:
-                self._robot.jog_arreter()
+            try:
+                self._couper_doseur()
+            except Exception as exc:                                       # noqa: BLE001
+                self.derniere_erreur = f"doseur : coupure impossible ({exc})"
+            finally:
+                if self._jog is not None:
+                    self._jog = None
+                    try:
+                        self._robot.jog_arreter()
+                    except Exception as exc:                               # noqa: BLE001
+                        self.derniere_erreur = f"M6 : {exc}"
+                elif self._robot.jog_actif:
+                    try:
+                        self._robot.jog_arreter()
+                    except Exception as exc:                               # noqa: BLE001
+                        self.derniere_erreur = f"M6 : {exc}"
 
     def etat(self) -> dict:
         with self._verrou:
@@ -131,6 +159,11 @@ class ServiceManuel:
                     return
                 if self._horloge() - self._dernier_battement > self._delai_garde_s:
                     self.arreter()                                         # chien de garde
+                    return
+                if self._jog is not None and self._horloge() - self._jog_debut > self._duree_max_jog_s:
+                    self.derniere_erreur = (f"JOG arrêté : durée maximale ({self._duree_max_jog_s:.0f} s) atteinte "
+                                            "— relâcher puis réappuyer pour continuer")
+                    self.arreter()
                     return
                 try:
                     if self._jog is not None:

@@ -44,7 +44,7 @@ Fait et poussé, **testé en simulation uniquement** (webapp 97 tests, banc-dosa
 - ~~Task 8 — porte banc~~ ✅ **faite le 2026-11-25** (selon l'utilisateur : « tout est parfait ») : pilotage manuel réel OK, touches par défaut correctes sans modification, calibration des 3 coins faite (plateau 320 × 300 mm, `limites_robot` confirmées, Z dépôt 56,56 mm). L'essai en « L » et le cordon à blanc ne sont pas consignés ici.
 - **Prochaine étape décidée par l'utilisateur : améliorer la webapp** (ergonomie : « pas intuitive »), les commandes fonctionnant. Puis revue finale, fusion, phase B. Côté doseur restent : délai de suck-back (≥ 150 ms + t_R) entre dosages, verrouillage CH1/CH2, détection du défaut DI2, AO au cœur de la modulation (voir `docs/04`).
 - Ensuite : revue finale indépendante, puis fusion (`superpowers:finishing-a-development-branch`) ; puis phase B (refonte de zéro).
-**Points mineurs connus (non corrigés)** : (a) à la fermeture d'un second client WebSocket, `arreter()` peut arrêter le JOG du premier (côté sûr) ; (b) après le bouton ARRÊT global (`/api/stop`) le thread manuel peut envoyer encore quelques M5 inoffensifs jusqu'au chien de garde ; (c) le simulateur suppose 1 mm par M5 et 150 ms de chien de garde ; (d) `limites_robot` est une valeur de config, pas lue sur le robot.
+**Points mineurs connus (non corrigés)** : (a) à la fermeture d'un second client WebSocket, `arreter()` peut arrêter le JOG du premier (côté sûr) ; (b) ~~après /api/stop le thread manuel continuait~~ corrigé par la revue finale (`arreter_tous()`) ; (c) le simulateur suppose 1 mm par M5 et 150 ms de chien de garde ; (d) `limites_robot` est une valeur de config, pas lue sur le robot.
 Ledger d'exécution local (non versionné) : `.superpowers/sdd/2026-11-25-config-jog-calibration/progress.md`.
 
 ### Règle suck-back (2026-11-25, poussée)
@@ -55,3 +55,13 @@ Surveillance de DI2 toutes les 150 ms, clignotement (≥ 2 changements en 1,5 s)
 
 ### Verrouillage CH1/CH2 (2026-11-25, poussé, simulation seulement)
 Dosage et retrait ne peuvent plus être fermés ensemble (`RelayD(..., exclusifs=((1, 2),))`, état réel lu avant chaque fermeture) ; pause minimale 70 ms avant le retrait. Détails : `docs/04-doseur.md`. Restent côté doseur : étalonnage tension ↔ débit (balance, stator monté) ; essais au banc des trois sécurités (suck-back, DI2, CH1/CH2) ; ergonomie de la webapp (différée par l'utilisateur) ; revue finale indépendante, fusion, phase B.
+
+### Revue finale indépendante (2026-11-25, sous-agent Opus, branche entière) — corrigée et poussée
+**Corrigé (constats importants, chacun avec un test d'abord en échec, `webapp/tests/test_revue_finale.py`)** :
+1. `ServiceManuel.arreter()` envoie le M6 même si la coupure du doseur échoue (bus RS485 tombé).
+2. Un JOG continu est coupé après **10 s** (`DUREE_MAX_JOG_S`) même si les battements continuent (filet contre un `keyup` perdu, ex. Cmd+flèche sur macOS) ; réappuyer pour continuer.
+3. WebSocket `/ws/manuel` **et** toutes les requêtes d'écriture (POST/PUT/DELETE) d'une autre origine web sont refusées (`api/securite.py`, middleware) ; les clients sans en-tête Origin (curl, scripts, tests) passent. Ce n'est PAS une authentification.
+4. `/api/stop` (et donc le défaut DI2) arrête aussi tous les pilotages manuels actifs (`services.manuel.arreter_tous`).
+**Mineurs différés (non corrigés)** : (5) deux clients WebSocket simultanés peuvent empiler deux M4 (pas de verrou autour de `jog_demarrer`) ; (6) fenêtre de quelques µs entre le contrôle du défaut et `flash_on` : le relais peut rester fermé ≤ 0,6 s après un défaut DI2 ; (7) si un renouvellement de flash échoue > 0,6 s le cordon continue à sec sans message (refus suck-back avalé) ; (8) le diagnostic doseur écrit AO5 à 0 V même pendant un dosage ; (9) `doseur_maintenu` n'est pas refusé pendant un cordon (autre onglet) ; (10) `limites_robot` non validée (clés, longueur, min<max) ; (11) réponses non sollicitées de M5/M6 : `_requete` n'en écarte que 4 (risque de « liaison désynchronisée » sur un robot réel très bavard).
+**Non jugé par le relecteur** : comportement réel du robot à un M5 après M6 ou M4 pendant un JOG ; si un arc M3 peut dépasser le plateau après lissage (seuls les points bruts sont contrôlés) ; `CHANGEMENTS_MIN = 2` (une impulsion isolée de DI2 = 2 changements déclenche un défaut : côté sûr, peut donner de faux arrêts, constante réglable dans `services/defaut.py`).
+**Non corrigé aussi** : un `keyup` perdu n'est pas détecté côté navigateur (pas de preuve de vie par `keydown` répété) ; la sécurité repose sur la limite de 10 s.

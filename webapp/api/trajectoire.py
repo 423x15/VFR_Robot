@@ -113,6 +113,8 @@ def _lancer_en_fond(points: list[tuple[float, float]], tensions: list[float] | N
 def stop():
     global _en_cours
     etait_en_cours = _en_cours
+    from services.manuel import arreter_tous
+    arreter_tous()                               # pilotage manuel (JOG, dosage maintenu) : M6 + doseur coupé
     _stop_event.set()
     _en_cours = False
     if _doseur is not None:                      # le dosage s'arrête tout de suite

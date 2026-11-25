@@ -2,7 +2,8 @@
 import sys
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "banc-dosage"))
@@ -13,9 +14,19 @@ from api.config import router as config_router
 from api.trajectoire import router as trajectoire_router
 from api.diagnostic import router as diagnostic_router
 from api.manuel import router as manuel_router
+from api.securite import origine_autorisee
 from api.calibration import router as calibration_router
 
 app = FastAPI(title="VFR Robot", version="0.1.0")
+
+@app.middleware("http")
+async def refuser_ecritures_inter_sites(request: Request, call_next):
+    """Les requêtes d'écriture venant d'une autre origine web sont refusées (voir api/securite.py)."""
+    if request.method not in ("GET", "HEAD", "OPTIONS") and not origine_autorisee(
+            request.headers.get("origin"), request.headers.get("host")):
+        return JSONResponse({"detail": "origine refusée : requête d'une autre page web"}, status_code=403)
+    return await call_next(request)
+
 
 app.include_router(doseur_router, prefix="/doseur", tags=["doseur"])
 app.include_router(robot_router, prefix="/robot", tags=["robot"])
