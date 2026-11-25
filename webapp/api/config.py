@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from services.config import read_config, write_config
@@ -70,6 +70,7 @@ class ConfigParams(BaseModel):
 
     robot_ip: str | None = None
     z_depot_mm: float | None = None
+    z_deplacement_mm: float | None = None
     vitesse_avance_mm_s: float | None = None
     vitesse_approche_mm_s: float | None = None
     pre_dosage_s: float | None = None
@@ -89,6 +90,17 @@ def get_config() -> dict[str, Any]:
     return read_config()
 
 
+def _valider_coherence(cfg: dict) -> None:
+    """Valide la configuration FUSIONNÉE (pas seulement le morceau reçu) ; 422 sans rien écrire."""
+    if cfg["z_deplacement_mm"] >= cfg["z_depot_mm"]:
+        raise HTTPException(422, "Le Z de déplacement doit être plus petit que le Z de dépôt "
+                                 "(Z+ fait descendre la pointe).")
+    lim = cfg["limites"]
+    for axe in ("x", "y"):
+        if lim[f"{axe}_min"] >= lim[f"{axe}_max"]:
+            raise HTTPException(422, f"Zone de travail invalide : {axe.upper()} min doit être plus petit que {axe.upper()} max.")
+
+
 @router.put("/config")
 def put_config(params: ConfigParams) -> dict[str, Any]:
     cfg = read_config()
@@ -98,6 +110,7 @@ def put_config(params: ConfigParams) -> dict[str, Any]:
     if "materiau" in update and isinstance(update["materiau"], dict):
         cfg["materiau"] = {**cfg.get("materiau", {}), **update.pop("materiau")}
     cfg.update(update)
+    _valider_coherence(cfg)
     write_config(cfg)
     return cfg
 
