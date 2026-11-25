@@ -100,3 +100,13 @@ Robot en **mode Run externe**, **canal de départ = Ethernet**, départ non inhi
 ## Garde-fous du pilote
 Toute action exige `mouvements_autorises = True` (« armer »). `arret_temporaire` (R4) est toujours permis. Jamais d'action au démarrage ;
 jamais de boucle qui renvoie R3 automatiquement.
+
+
+## JOG (M4 / M5 / M6) — implémenté, **NON VALIDÉ sur le robot** (2026-11-25)
+Source : manuel « Communication Control » §7.4 via NotebookLM (pas une preuve). Code : `JanomeEthernet.jog_demarrer/entretenir/arreter`, simulateur `FauxJanome`.
+- `M4` démarre : données = `00` + axe (0 X, 1 Y, 2 Z ; **pas d'axe R** sur le JR3303N-BC) + `0` + sens (`00` +, `01` −) + niveau (0 basse, 1 moyenne, 2 haute) + `0` + 56 zéros ; réponse `m4` `0000` ou `FFFF` (mauvais mode, pas en standby).
+  Exemple du manuel §14 : réservés `00/0/0`, X+, vitesse haute, SUM COM1 = `83` (recalculée). Le tableau §7.4 dit « réservés `05/1/1` » : **contradiction à trancher par essai** (`JanomeEthernet.JOG_RESERVES`, commande console `jogres`).
+- `M5` (données `02`, **sans réponse**) toutes les 100 ms ; sans M5 pendant 150 ms le robot s'arrête seul. `M5` sans `M4` → `m5 FFFF`.
+- `M6` arrête → `m6 0000` (`FFFF` si pas de JOG). À la butée le robot s'arrête et envoie `m6` non sollicité.
+- Vitesses : 3 niveaux (valeurs réglées sur le pendant, inconnues). Niveau 0 + M5 répétés accélère vers « moyenne ».
+- **À faire au banc** : protocole du plan (Task 2) dans `docs/superpowers/plans/2026-11-25-config-jog-calibration.md`.

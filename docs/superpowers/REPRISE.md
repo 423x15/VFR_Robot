@@ -33,4 +33,16 @@ cd webapp && python -m uvicorn main:app --port 8000   # puis POST /robot/connect
 ```
 
 ## Avancement
-(voir la fin de ce fichier, mis à jour par Claude à chaque push)
+
+### État au 2026-11-25 (dernier push de la branche `feature/config-jog-calibration`)
+Fait et poussé, **testé en simulation uniquement** (webapp 97 tests, banc-dosage 85 tests, pages vérifiées dans le navigateur en sim) :
+- Task 1 JOG dans le pilote, le simulateur et la console (`jog`, `jogres`, option `--sim-eth`) ; Task 3 page Configuration + diagnostics + `docs/11-branchements.md` ;
+  Task 4 `ServiceManuel` + WebSocket ; Task 5 page Pilotage manuel + touches par défaut ; Task 6 calibration (calcul, routes, application dans `executer_cordon`) ;
+  Task 7 page Calibration + canvas aux dimensions du plateau + essai en L à blanc ; Task 9 éditeur de touches.
+**Reste (exige l'utilisateur et le robot, Windows) :**
+- **Task 2 — porte banc JOG** (plan, Task 2) : à faire EN PREMIER avant de se fier au JOG. `python robot_console.py --ip 192.168.200.180 --debug`, `armer`, puis `jog X+ 0 1` ; essayer `jogres 05 1 1` si M4 répond FFFF. Noter les résultats dans `docs/02`, `03`, `10`.
+  Si M4/M5 est inutilisable : repli = M2 courts enchaînés (le pas à pas M2 existe déjà) → réviser `services/manuel.py`.
+- **Task 8 — porte banc** : pilotage manuel réel, calibration réelle, essai en « L », corriger les sens des touches par défaut (`services/config.py`) et la course (`limites_robot`).
+- Ensuite : revue finale indépendante, puis fusion (`superpowers:finishing-a-development-branch`) ; puis phase B (refonte de zéro).
+**Points mineurs connus (non corrigés)** : (a) à la fermeture d'un second client WebSocket, `arreter()` peut arrêter le JOG du premier (côté sûr) ; (b) après le bouton ARRÊT global (`/api/stop`) le thread manuel peut envoyer encore quelques M5 inoffensifs jusqu'au chien de garde ; (c) le simulateur suppose 1 mm par M5 et 150 ms de chien de garde ; (d) `limites_robot` est une valeur de config, pas lue sur le robot.
+Ledger d'exécution local (non versionné) : `.superpowers/sdd/2026-11-25-config-jog-calibration/progress.md`.
