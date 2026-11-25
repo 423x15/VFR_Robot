@@ -1,6 +1,6 @@
 {
   "robot_ip": "192.168.200.180",
-  "z_depot_mm": 94.2,
+  "z_depot_mm": 56.56,
   "vitesse_avance_mm_s": 50.0,
   "vitesse_approche_mm_s": 50.0,
   "pre_dosage_s": 0.2,
@@ -14,6 +14,123 @@
     "y_max": 400.0
   },
   "simplification_tolerance_mm": 0.8,
+  "limites_robot": {
+    "x": [
+      0,
+      300
+    ],
+    "y": [
+      0,
+      320
+    ],
+    "z": [
+      0,
+      100
+    ]
+  },
+  "calibration": {
+    "origine": [
+      0.0,
+      0.0
+    ],
+    "eu": [
+      0.0,
+      1.0
+    ],
+    "ev": [
+      1.0,
+      0.0
+    ],
+    "largeur_mm": 320.0,
+    "profondeur_mm": 300.0,
+    "coins_robot": {
+      "arriere_gauche": [
+        0.0,
+        0.0
+      ],
+      "arriere_droit": [
+        0.0,
+        320.0
+      ],
+      "avant_gauche": [
+        300.0,
+        0.0
+      ]
+    },
+    "date": "2026-11-25T11:15:19+00:00"
+  },
+  "touches": [
+    {
+      "touche": "ArrowRight",
+      "action": "robot_continu",
+      "params": {
+        "axe": "Y",
+        "sens": 1
+      }
+    },
+    {
+      "touche": "ArrowLeft",
+      "action": "robot_continu",
+      "params": {
+        "axe": "Y",
+        "sens": -1
+      }
+    },
+    {
+      "touche": "ArrowUp",
+      "action": "robot_continu",
+      "params": {
+        "axe": "X",
+        "sens": -1
+      }
+    },
+    {
+      "touche": "ArrowDown",
+      "action": "robot_continu",
+      "params": {
+        "axe": "X",
+        "sens": 1
+      }
+    },
+    {
+      "touche": "PageUp",
+      "action": "robot_continu",
+      "params": {
+        "axe": "Z",
+        "sens": -1
+      }
+    },
+    {
+      "touche": "PageDown",
+      "action": "robot_continu",
+      "params": {
+        "axe": "Z",
+        "sens": 1
+      }
+    },
+    {
+      "touche": "BracketRight",
+      "action": "niveau_suivant",
+      "params": {}
+    },
+    {
+      "touche": "BracketLeft",
+      "action": "pas_suivant",
+      "params": {}
+    },
+    {
+      "touche": "Space",
+      "action": "doseur_maintenu",
+      "params": {
+        "tension_v": 6.0
+      }
+    },
+    {
+      "touche": "KeyR",
+      "action": "doseur_retrait",
+      "params": {}
+    }
+  ],
   "materiau": {
     "nom": "materiau test",
     "viscosite_mPas": 1000.0,

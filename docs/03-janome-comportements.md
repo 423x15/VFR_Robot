@@ -56,7 +56,12 @@ Voir [02](02-janome-protocole.md). Résumé des observations :
 
 ## JOG (M4/M5/M6) — constaté
 Détail des trames dans [02](02-janome-protocole.md). Niveau 0 ≈ 5-6 mm/s (accélère si l'appui dure), niveau 1 ≈ 7 mm/s, **niveau 2 ≈ 47 mm/s**. N0 lisible pendant le JOG. Arrêt par
-chien de garde 260-360 ms après le dernier M5 (≈ 0,5 mm de plus en niveau 0). M6 sans JOG actif répond `0000`. Course réelle et comportement à la butée : non mesurés.
+chien de garde 260-360 ms après le dernier M5 (≈ 0,5 mm de plus en niveau 0). M6 sans JOG actif répond `0000`. Comportement à la butée : non mesuré.
+
+## Calibration du plateau (2026-11-25, page Calibration de la webapp)
+Trois coins relevés par N0 : arrière-gauche (0, 0), arrière-droit (0, 320), avant-gauche (300, 0) → plateau **320 mm (Y) × 300 mm (X)**, origine (0, 0), axes du plateau : u = Y robot, v = X robot.
+Cela correspond à la course annoncée (X 300, Y 320, Z 100) : `limites_robot` de `config.json` confirmées. Z de dépôt (pointe au contact du plateau) = **56,56 mm** (ancienne valeur 94,2 mm).
+Le fichier `webapp/config.json` contient maintenant `calibration`, `limites_robot` et `touches`.
 
 ## Ce qui n'est pas connu
 Voir [10](10-points-ouverts.md) (axe R, R2, R1/programme 100, délai de R4, vitesse de M1, comportement aux coins en M7…).
