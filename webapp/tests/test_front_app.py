@@ -60,3 +60,22 @@ def test_coquille_reference_les_modules(client):
     assert 'type="module"' in html
     assert "js/main.js" in html
     assert "public/css/tokens.css" in html
+
+
+def test_login_v2_poste_vers_api_login(client):
+    html = client.get("/app/public/login.html").text
+    assert "login.js" in html and "tokens.css" in html
+    js = client.get("/app/public/login.js").text
+    assert "/api/login" in js and "/app/" in js
+
+
+def test_les_modules_du_login_sont_tous_publics():
+    """Un module importé par une page publique doit être public lui aussi, sinon la page de code d'accès casse (401)."""
+    import re
+    front = Path(__file__).parent.parent / "front"
+    public = (front / "public").resolve()
+    for js in (front / "public").glob("*.js"):
+        for ref in re.findall(r"""from\s+["'](\.[^"']+)["']""", js.read_text(encoding="utf-8")):
+            cible = (js.parent / ref).resolve()
+            assert cible.is_relative_to(public), f"{js.name} importe {ref}, hors de public/ (inaccessible sans session)"
+            assert cible.exists(), f"{js.name} importe {ref}, introuvable"

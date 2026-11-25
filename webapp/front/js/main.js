@@ -1,5 +1,5 @@
 // Démarrage : thème, store d'état, barre du haut, routeur.
-import { themeInitial, appliquerTheme, basculer } from "./theme.js";
+import { themeInitial, appliquerTheme, basculer } from "../public/theme.js";
 import { routeDepuisHash } from "./router.js";
 import { appeler as appelerBrut, ErreurApi } from "./api.js";
 import { creerStore } from "./etat.js";

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resoudreTheme, basculer, appliquerTheme, themeInitial } from "../js/theme.js";
+import { resoudreTheme, basculer, appliquerTheme, themeInitial } from "../public/theme.js";
 
 const faux = (valeur) => ({ getItem: () => valeur, setItem(k, v) { this.ecrit = [k, v]; } });
 const media = (sombre) => () => ({ matches: sombre });
