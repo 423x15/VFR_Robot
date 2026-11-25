@@ -50,6 +50,18 @@ Voir [02](02-janome-protocole.md). Résumé des observations :
 - L'axe **Y du robot est inversé** par rapport au canvas (origine haut-gauche, Y vers le bas) : `inverser_y = true` (confirmé au banc, 2026-11-18).
   L'axe X n'est pas inversé. Axes non permutés (pas de rotation de 90° constatée).
 - Z : 0 après initialisation ; Z de dépôt réglé dans Setup (`z_depot_mm`, bouton « Lire Z » qui relit N0).
+- **Sens physiques observés en JOG (2026-11-25)** : **X+ = le plateau recule** (l'outil, relativement au plateau, avance vers l'opérateur : un trait dosé en X+ avance vers soi) ;
+  **Y+ = vers la droite** (vu de l'opérateur) ; **Z+ = descend** (vers le plateau). X−, Y−, Z− : sens opposés. Les touches par défaut (`services/config.py`) sont **validées au banc** via la page Pilotage manuel (2026-11-25) : flèches ↑↓ = X−/X+, ←→ = Y−/Y+, Page ↑↓ = Z−/Z+, sans correction.
+- Position après essais JOG du 2026-11-25 : X = 8,87 mm, Y ≈ 0, Z = 0 (le robot n'avait pas été ramené à 0/0/0).
+
+## JOG (M4/M5/M6) — constaté
+Détail des trames dans [02](02-janome-protocole.md). Niveau 0 ≈ 5-6 mm/s (accélère si l'appui dure), niveau 1 ≈ 7 mm/s, **niveau 2 ≈ 47 mm/s**. N0 lisible pendant le JOG. Arrêt par
+chien de garde 260-360 ms après le dernier M5 (≈ 0,5 mm de plus en niveau 0). M6 sans JOG actif répond `0000`. Comportement à la butée : non mesuré.
+
+## Calibration du plateau (2026-11-25, page Calibration de la webapp)
+Trois coins relevés par N0 : arrière-gauche (0, 0), arrière-droit (0, 320), avant-gauche (300, 0) → plateau **320 mm (Y) × 300 mm (X)**, origine (0, 0), axes du plateau : u = Y robot, v = X robot.
+Cela correspond à la course annoncée (X 300, Y 320, Z 100) : `limites_robot` de `config.json` confirmées. Z de dépôt (pointe au contact du plateau) = **56,56 mm** (ancienne valeur 94,2 mm).
+Le fichier `webapp/config.json` contient maintenant `calibration`, `limites_robot` et `touches`.
 
 ## Ce qui n'est pas connu
 Voir [10](10-points-ouverts.md) (axe R, R2, R1/programme 100, délai de R4, vitesse de M1, comportement aux coins en M7…).

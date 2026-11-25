@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>Calibration — VFR Robot</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .section-title { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em;
+                     margin: 20px 0 8px; border-bottom: 1px solid var(--accent); padding-bottom: 4px; }
+    .pos { display: flex; gap: 20px; font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+    .pos span small { color: var(--muted); font-size: 0.7rem; display: block; }
+    .grille { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; max-width: 360px; }
+    .grille .btn { padding: 14px 8px; user-select: none; touch-action: none; }
+    .row { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin: 8px 0; font-size: 0.9rem; }
+    table.t { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    table.t th, table.t td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--accent); }
+    kbd { background: var(--bg); border: 1px solid var(--accent); border-radius: 4px; padding: 1px 6px; }
+    #msg { min-height: 1.2em; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="main-content">
+    <p class="page-title"><a href="/">← Accueil</a> &nbsp; Calibration du plateau</p>
+    <div class="card">
+      <p style="font-size:0.9rem;color:var(--muted);line-height:1.4">
+        1. Connecter, armer, cocher les sécurités. 2. Amener la pointe au contact du plateau puis « Enregistrer Z ».
+        3. Amener la pointe sur chaque coin de la zone utile, vu de face (côté opérateur), puis enregistrer le coin :
+        arrière-gauche, arrière-droit, avant-gauche. 4. « Appliquer ». Relâcher les touches avant d'enregistrer.</p>
+
+      <div class="section-title">Calibration</div>
+      <div class="row"><button class="btn" id="btn-z">Enregistrer Z</button><span id="val-z" style="color:var(--muted)">Z dépôt actuel : …</span></div>
+      <div class="row"><button class="btn" id="btn-coin-arriere-gauche">Coin arrière-gauche</button><span id="val-arriere_gauche" style="color:var(--muted)">non relevé</span></div>
+      <div class="row"><button class="btn" id="btn-coin-arriere-droit">Coin arrière-droit</button><span id="val-arriere_droit" style="color:var(--muted)">non relevé</span></div>
+      <div class="row"><button class="btn" id="btn-coin-avant-gauche">Coin avant-gauche</button><span id="val-avant_gauche" style="color:var(--muted)">non relevé</span></div>
+      <div class="row">
+        <button class="btn" id="btn-appliquer">Appliquer la calibration</button>
+        <button class="btn" id="btn-supprimer">Supprimer</button>
+        <button class="btn" id="btn-essai-l">Essai en « L » (à blanc, 10 mm/s)</button>
+      </div>
+      <div id="resultat" style="font-size:0.9rem;min-height:1.2em"></div>
+
+      <div class="section-title" style="margin-top:28px">Pilotage</div>
+      <div class="pos"><span id="px">—<small>X mm</small></span><span id="py">—<small>Y mm</small></span><span id="pz">—<small>Z mm</small></span></div>
+      <div id="etat-liaison" style="font-size:0.85rem;color:var(--muted);margin-top:6px">Liaison : …</div>
+
+      <div class="section-title">Sécurité</div>
+      <div class="row">
+        <button class="btn" id="btn-connecter-sim">Connecter en simulation</button>
+        <button class="btn" id="btn-armer">Armer le robot</button>
+        <span id="etat-arme" style="color:var(--muted)">non armé</span>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="zone"> Zone dégagée, main sur l'arrêt d'urgence</label>
+        <label><input type="checkbox" id="clavier"> Clavier actif</label>
+      </div>
+      <div id="msg"></div>
+
+      <div class="section-title">Réglages</div>
+      <div class="row">
+        <label>Vitesse JOG
+          <select class="input" id="niveau"><option value="0" selected>Basse</option><option value="1">Moyenne</option><option value="2">Haute</option></select>
+        </label>
+        <label>Pas (mm)
+          <select class="input" id="pas"><option>0.1</option><option selected>1</option><option>5</option><option>10</option></select>
+        </label>
+        <span style="color:var(--muted)">Maj + flèche = un pas</span>
+      </div>
+
+      <div class="section-title">Boutons (appui maintenu = déplacement continu)</div>
+      <div class="grille" id="grille"></div>
+
+      <div class="section-title">Touches actives</div>
+      <table class="t" id="touches"></table>
+      <p style="font-size:0.8rem;color:var(--muted)"><kbd>Échap</kbd> = arrêt de tout (non réassignable). Les touches sont ignorées pendant la saisie dans un champ.
+        Les directions (X, Y, Z) sont celles du robot : les sens physiques seront précisés après le premier essai au banc.</p>
+    </div>
+  </div>
+  <div class="footer-arret">
+    <span id="status">Prêt.</span>
+    <button class="btn btn-danger" id="btn-arret">⬛ ARRÊT</button>
+  </div>
+  <script type="module" src="manuel.js"></script>
+  <script type="module" src="calibration.js"></script>
+</body>
+</html>

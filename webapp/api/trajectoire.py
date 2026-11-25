@@ -16,7 +16,7 @@ from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / "banc-dosage"))
 
@@ -48,6 +48,8 @@ def init_services(robot=None, doseur=None) -> None:
 class TrajectoireBody(BaseModel):
     points: list[tuple[float, float]]
     tensions: list[float] | None = None
+    sans_dosage: bool = False          # essai à blanc (ex. essai en « L » de la calibration) : le doseur ne dose pas
+    vitesse_mm_s: float | None = Field(None, gt=0, le=100)   # remplace la vitesse de tracé de la config
 
 
 # ------------------------------------------------------------------ routes
@@ -61,7 +63,7 @@ def lancer_trajectoire(body: TrajectoireBody, background_tasks: BackgroundTasks)
     _queue = asyncio.Queue()
     _en_cours = True
     pts = [(float(p[0]), float(p[1])) for p in body.points]
-    background_tasks.add_task(_lancer_en_fond, pts, body.tensions)
+    background_tasks.add_task(_lancer_en_fond, pts, body.tensions, body.sans_dosage, body.vitesse_mm_s)
     return {"ok": True}
 
 
@@ -73,12 +75,15 @@ def _put_event(evt: dict) -> None:
             pass
 
 
-def _lancer_en_fond(points: list[tuple[float, float]], tensions: list[float] | None = None) -> None:
+def _lancer_en_fond(points: list[tuple[float, float]], tensions: list[float] | None = None,
+                    sans_dosage: bool = False, vitesse_mm_s: float | None = None) -> None:
     global _en_cours
     from services.config import read_config
     from services.trajectoire import executer_cordon
 
     cfg = read_config()
+    if vitesse_mm_s is not None:
+        cfg = {**cfg, "vitesse_avance_mm_s": vitesse_mm_s}
 
     def on_point(i, x, y):
         _put_event({"type": "point", "index": i, "x": x, "y": y})
@@ -101,13 +106,15 @@ def _lancer_en_fond(points: list[tuple[float, float]], tensions: list[float] | N
         return
 
     executer_cordon(points, _robot, _doseur, cfg, on_point, on_fin, on_erreur, _stop_event, tensions,
-                    on_position=on_position)
+                    on_position=on_position, dosage=not sans_dosage)
 
 
 @router.post("/stop")
 def stop():
     global _en_cours
     etait_en_cours = _en_cours
+    from services.manuel import arreter_tous
+    arreter_tous()                               # pilotage manuel (JOG, dosage maintenu) : M6 + doseur coupé
     _stop_event.set()
     _en_cours = False
     if _doseur is not None:                      # le dosage s'arrête tout de suite

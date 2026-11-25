@@ -75,3 +75,13 @@ Aucun framework, aucun build ; `localStorage` seulement pour des conforts (jamai
 
 ## Tests
 `cd webapp && python -m pytest -q` (58 tests, `httpx` requis pour `TestClient`) ; `cd banc-dosage && python -m pytest -q` (76 tests). Tout en simulation.
+
+
+## Ajouts de la branche `feature/config-jog-calibration` (2026-11-25)
+| Page / route | Rôle |
+|---|---|
+| `configuration.html` | câblage, réseau, tests de connexion ; `POST /api/diagnostic/robot` et `/doseur` (lectures, AO5 → 0 V) |
+| `manuel.html` + `touches.js` + `editeur-touches.js` | pilotage manuel au clavier/souris ; **WebSocket `/ws/manuel`** (messages `jog`, `pas`, `doseur`, `doseur_stop`, `retrait`, `battement`, `stop`) ; chien de garde 250 ms ; touches dans `config.json` (`touches`), `GET /api/touches/defaut` |
+| `calibration.html` | relevé de Z et de 3 coins ; `GET/POST/DELETE /api/calibration` (config `calibration`, `limites_robot`) ; si calibré : canvas aux dimensions du plateau, tracé hors plateau/course **refusé**, miroirs ignorés |
+| `POST /api/trajectoire` | nouveaux champs optionnels `sans_dosage` (essai à blanc, pas de dosage ni retrait) et `vitesse_mm_s` |
+Tests : `cd webapp && python -m pytest -q` (97) ; `cd banc-dosage && python -m pytest -q` (85).

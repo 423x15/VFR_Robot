@@ -22,12 +22,37 @@ MODES = {0: "normal", 1: "liaison", 2: "bascule", 3: "front"}
 MODES_PAR_NOM = {v: k for k, v in MODES.items()}
 
 
+class InterlockRelais(RuntimeError):
+    """Fermeture refusée : la voie exclusive (ex. retrait pour le dosage) est fermée."""
+
+
 class RelayD:
     NB_VOIES = 8
 
-    def __init__(self, bus: ModbusRTU, adresse: int = 1):
+    def __init__(self, bus: ModbusRTU, adresse: int = 1,
+                 exclusifs: tuple[tuple[int, int], ...] = ()):
+        """`exclusifs` : paires de voies qui ne doivent JAMAIS être fermées en même temps, ex. ((1, 2),)
+        (dosage CH1 / retrait CH2, règle de sécurité n°2). Le verrou lit l'état réel des relais avant
+        toute fermeture ; ouvrir est toujours permis."""
         self.bus = bus
         self.adresse = adresse
+        self._exclusifs: dict[int, tuple[int, ...]] = {}
+        for a, b in exclusifs:
+            self._voie(a), self._voie(b)
+            self._exclusifs[a] = self._exclusifs.get(a, ()) + (b,)
+            self._exclusifs[b] = self._exclusifs.get(b, ()) + (a,)
+
+    def _verifier_exclusion(self, ch: int) -> None:
+        """Lève `InterlockRelais` si une voie exclusive de `ch` est fermée (état lu sur le module)."""
+        voisins = self._exclusifs.get(ch)
+        if not voisins:
+            return
+        etat = self.relais()
+        for v in voisins:
+            if etat[v - 1]:
+                raise InterlockRelais(
+                    f"voie {ch} refusée : la voie {v} est fermée (dosage et retrait ne doivent jamais être "
+                    "fermés en même temps)")
 
     # ------------------------------------------------------------------ outils
     def _voie(self, ch: int) -> int:
@@ -62,18 +87,23 @@ class RelayD:
 
     # ------------------------------------------------------------------ commande
     def allumer(self, ch: int) -> None:
+        self._verifier_exclusion(ch)
         self.bus.write_single_coil(self.adresse, self._voie(ch), ON)
 
     def eteindre(self, ch: int) -> None:
         self.bus.write_single_coil(self.adresse, self._voie(ch), OFF)
 
     def basculer(self, ch: int) -> None:
+        self._verifier_exclusion(ch)       # une bascule peut fermer la voie
         self.bus.write_single_coil(self.adresse, self._voie(ch), BASCULE)
 
     def tout_eteindre(self) -> None:
         self.bus.write_single_coil(self.adresse, 0x00FF, OFF)
 
     def tout_allumer(self) -> None:
+        if self._exclusifs:
+            raise InterlockRelais("tout_allumer refusé : il fermerait des voies exclusives "
+                                  f"({sorted(self._exclusifs)})")
         self.bus.write_single_coil(self.adresse, 0x00FF, ON)
 
     def flash_on(self, ch: int, duree_s: float) -> None:
@@ -82,11 +112,14 @@ class RelayD:
         La temporisation est gérée par le module : le relais se rouvre même si
         le PC plante. C'est la commande à utiliser pour le dosage.
         """
+        self._verifier_exclusion(ch)
         self.bus.write_single_coil(self.adresse, 0x0200 + self._voie(ch),
                                    self._duree_en_dixiemes(duree_s))
 
     def flash_off(self, ch: int, duree_s: float) -> None:
         """Ouvre le relais puis le referme seul après `duree_s`."""
+        if ch in self._exclusifs:          # il se refermerait plus tard sans qu'on puisse contrôler la voie exclusive
+            raise InterlockRelais(f"flash_off refusé sur la voie {ch} : voie verrouillée avec {self._exclusifs[ch]}")
         self.bus.write_single_coil(self.adresse, 0x0400 + self._voie(ch),
                                    self._duree_en_dixiemes(duree_s))
 

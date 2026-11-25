@@ -47,6 +47,7 @@ class ServiceRobot:
 
         self._verrou = threading.Lock()
         self._exec = self._exec_vide()
+        self._jog_actif = False
         self._dernier_statut: dict = {}
         self._derniere_position: dict = {}
 
@@ -64,6 +65,10 @@ class ServiceRobot:
         self._robot.mouvements_autorises = False
 
     # ------------------------------------------------------------------ lecture
+    @property
+    def jog_actif(self) -> bool:
+        return self._jog_actif
+
     @property
     def occupe(self) -> bool:
         return bool(self._robot._action_en_cours)
@@ -107,6 +112,8 @@ class ServiceRobot:
             raise PermissionError("robot non armé : armer d'abord (zone dégagée, main sur l'arrêt d'urgence)")
         if self.occupe or self._exec["en_cours"]:
             raise RuntimeError("une action robot est déjà en cours")
+        if self._jog_actif:
+            raise RuntimeError("un déplacement manuel (JOG) est en cours")
 
     def _lancer_fond(self, action: str, programme: int | None, fn: Callable[[], None]) -> None:
         with self._verrou:
@@ -203,6 +210,39 @@ class ServiceRobot:
     def arreter(self) -> None:
         """R4 : arrêt temporaire. Toujours permis. Annule le cycle (le robot repart au départ)."""
         self._robot.arret_temporaire()
+
+    # ------------------------------------------------------------------ déplacement manuel
+    def jog_demarrer(self, axe: str, sens: int, niveau: int = 0) -> None:
+        """M4 : démarre un JOG (il faut ensuite `jog_entretenir()` toutes les 100 ms). Exige l'armement."""
+        self._exiger_pret()
+        self._robot.jog_demarrer(axe, sens, niveau)
+        self._jog_actif = True
+
+    def jog_entretenir(self) -> None:
+        self._robot.jog_entretenir()
+
+    def jog_arreter(self) -> bool:
+        """M6 : toujours permis."""
+        try:
+            return self._robot.jog_arreter()
+        finally:
+            self._jog_actif = False
+
+    def deplacer_relatif(self, axe: str, delta_mm: float, vitesse_mm_s: float, limites: dict) -> None:
+        """Pas à pas : déplace d'un axe de `delta_mm` (M2), cible bornée à `limites` {"x": (min, max), ...}.
+        Non bloquant. `ValueError` si, après bornage, il n'y a plus de déplacement."""
+        self._exiger_pret()
+        cle = axe.lower()
+        if cle not in ("x", "y", "z"):
+            raise ValueError(f"axe inconnu : {axe!r}")
+        pos = self._robot.position()
+        courant = {"x": pos["x_mm"], "y": pos["y_mm"], "z": pos["z_mm"]}
+        bas, haut = limites[cle]
+        cible = min(max(courant[cle] + delta_mm, bas), haut)
+        if abs(cible - courant[cle]) < 0.001:
+            raise ValueError(f"déjà en butée sur {axe.upper()} ({courant[cle]} mm, limites {bas}-{haut})")
+        courant[cle] = cible
+        self._lancer_fond("pas", None, lambda: self._robot.ligne_a(courant["x"], courant["y"], courant["z"], vitesse_mm_s))
 
     # ------------------------------------------------------------------ tracé de chemin
     def executer_chemin(
@@ -402,6 +442,11 @@ class ServiceRobot:
         return fin
 
     def arret_urgence(self) -> None:
+        if self._jog_actif:
+            try:
+                self.jog_arreter()
+            except Exception:
+                pass
         try:
             self._robot.arret_temporaire()
         except Exception:

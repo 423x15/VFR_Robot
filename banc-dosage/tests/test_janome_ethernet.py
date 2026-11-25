@@ -356,3 +356,85 @@ def test_m7_refuse_un_chemin_mal_forme():
         r.chemin_continu([(1, 1, 0, 1), (2, 2, 0, 1), (3, 3, 0, 2)], 50)   # arc suivi d'un arc
     with pytest.raises(ValueError):
         r.chemin_continu([(i, 0, 0, 0) for i in range(249)] + [(0, 0, 0, 2)], 50)   # > 250 points
+
+
+# ------------------------------------------------------------------ JOG (M4/M5/M6)
+from banc.janome import construire_trame
+
+
+def _donnees_m4_manuel() -> str:
+    # format confirmé au banc : réservé 00, axe X (00), sens + (00), vitesse haute (02), outil = 56 zéros
+    return "00" + "00" + "00" + "02" + "0" * 56
+
+
+def test_trame_m4_exemple_manuel():
+    donnees = _donnees_m4_manuel()
+    assert construire_trame("M", "4", donnees) == b"$M4" + donnees.encode() + b"83\r"
+    assert JanomeEthernet._donnees_m4("X", 1, 2) == donnees
+
+
+def test_donnees_m4_axes_et_sens():
+    assert JanomeEthernet._donnees_m4("Y", 1, 0) == "00" + "01" + "00" + "00" + "0" * 56
+    assert JanomeEthernet._donnees_m4("Z", -1, 1) == "00" + "02" + "01" + "01" + "0" * 56
+
+
+def test_trames_m5_m6_manuel():
+    assert construire_trame("M", "5", "02") == b"$M502E4\r"
+    assert construire_trame("M", "6") == b"$M683\r"
+
+
+def test_jog_refuse_sans_armement(robot):
+    with pytest.raises(JanomeError):
+        robot.jog_demarrer("X", 1, 0)
+    assert robot.jog_arreter() is False       # toujours permis, rien à arrêter
+
+
+def test_jog_axe_r_refuse(robot_arme):
+    with pytest.raises(ValueError):
+        robot_arme.jog_demarrer("R", 1)
+
+
+def test_jog_deplace_puis_arrete(robot_arme):
+    robot_arme.jog_demarrer("X", 1, 0)
+    for _ in range(5):
+        robot_arme.jog_entretenir()
+    assert robot_arme.position()["x_mm"] == 5.0
+    assert robot_arme.jog_arreter() is True
+
+
+def test_jog_y_z_et_sens_negatif(robot_arme):
+    for axe, sens, cle in (("Y", 1, "y_mm"), ("Z", -1, "z_mm"), ("X", -1, "x_mm")):
+        robot_arme.aller_a(10, 10, 10)
+        robot_arme.jog_demarrer(axe, sens, 0)
+        robot_arme.jog_entretenir()
+        assert robot_arme.position()[cle] == 10 + sens * 1.0
+        robot_arme.jog_arreter()
+
+
+def test_m5_sans_m4_tolere(robot_arme):
+    robot_arme.jog_entretenir()                # le robot répond m5 FFFF, non sollicité
+    assert robot_arme.position()["x_mm"] == 0.0
+
+
+def test_limite_de_course_m6_non_sollicite(robot_arme, faux):
+    faux._interne._position["x"] = 299.5
+    robot_arme.jog_demarrer("X", 1, 0)
+    robot_arme.jog_entretenir()                # atteint la butée : m6 non sollicité
+    assert robot_arme.position()["x_mm"] == 300.0
+    robot_arme.jog_arreter()                   # ne lève pas
+
+
+def test_chien_de_garde_simule(robot_arme, faux):
+    horloge = [0.0]
+    faux._interne.horloge = lambda: horloge[0]
+    robot_arme.jog_demarrer("X", 1, 0)
+    horloge[0] = 0.2                           # plus de 150 ms sans M5
+    robot_arme.jog_entretenir()
+    assert robot_arme.position()["x_mm"] == 0.0
+    assert faux._interne._jog is None
+
+
+def test_m4_refuse_leve_erreur(robot_arme, faux):
+    faux._interne.refuser_jog = True
+    with pytest.raises(JanomeError, match="External Run"):
+        robot_arme.jog_demarrer("X", 1, 0)

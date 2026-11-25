@@ -1,3 +1,5 @@
+> **Reprise de travail / contexte récent : lire `docs/superpowers/REPRISE.md` en premier** (objectif, décisions, plan en cours, faits non évidents).
+
 # Banc de dosage plug'n'dose — contexte pour Claude Code
 
 ## Projet
@@ -56,7 +58,7 @@ Protocole tiré du manuel **« JR2000N External Control II (COM) »** (famille J
 | R4 | Arrêt temporaire | — | ✅ toujours permis |
 | R8 / R9 | Démarrer un programme désigné / point unique | | ❌ |
 | M1 / M2 / M3 | PTP / ligne CP (vitesse en 0,1 mm/s) / arc CP : position = 56 car. (Righty+XYZR+MT1+MT2, 0,0005 mm/compte) | | ✅ validés sur le robot réel via Ethernet (voir résultats), `aller_a`/`ligne_a`/`arc_par` |
-| M4 / M5 / M6 | JOG : M5 toutes les 100 ms, le robot annule le JOG sans M5 sous 150 ms | | ❌ |
+| M4 / M5 / M6 | JOG : M4 démarre (axe/sens/niveau sur 2 car.), M5 toutes les 100 ms, le robot annule le JOG sans M5 (~150 ms), M6 arrête | | ✅ validés sur le robot réel le 2026-11-25 (voir `docs/02`) |
 | N0-N2, I, Q, F, S, T | Positions, infos, niveaux de rapport, erreurs, données | | ❌ à documenter |
 Conditions pour **R2/R3/R8/R9 et M\*** : robot en mode **Run (externe)**, canal de départ = **COM1**, départ non inhibé, et sorties externes [Ready for Start] / [Robot Stopping] pilotées. Si le résultat est `FFFF`, vérifier d'abord ça avec `statut`.
 
@@ -197,6 +199,11 @@ pas encore vus sur le robot.
     `arc_par(milieu, fin, vitesse_mm_s)`.
   - Après un **redémarrage du robot** : le ping peut mettre un moment à revenir, B1 repasse en
     `00000002` (attente init) ; refaire `R0` après avoir remis External Run Mode + Start Channel.
+
+### JOG M4/M5/M6 ✅ validé (2026-11-25, branche `feature/config-jog-calibration`)
+Trame M4 : `M4` + `00` + axe(2: 00 X, 01 Y, 02 Z) + sens(2: 00 +, 01 −) + niveau(2: 00/01/02) + 56 zéros ; réponse `m40000`. Un ancien format (axe sur 1 car.) marchait pour X seulement
+(Y/Z → `m4FFFE`). Chien de garde : arrêt 260-360 ms après le dernier M5 ; N0 lisible pendant le JOG ; M6 sans JOG répond `0000`. Niveaux 0/1/2 ≈ 5-6 / 7 / 47 mm/s.
+Sens : X+ = plateau recule, Y+ = droite, Z+ = descend. Détails : `docs/02`, `docs/03`.
 
 ### Sources non fiables rencontrées pendant cette recherche (pour mémoire)
 Deux textes « trouvés en ligne » se sont révélés être des réponses d'IA généralistes (signes clairs :

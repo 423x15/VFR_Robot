@@ -38,3 +38,10 @@
 - Lire N0 entre les tronçons M7 (liaison libre) pour recaler la position réelle.
 - Reprise après arrêt : impossible par R3 (retour au départ) ; envisager de recalculer un M7 depuis le point d'arrêt estimé (nécessite de lire N0 en pause).
 - COM1 (RS232) : en pause (adaptateur non détecté) ; Ethernet suffit.
+
+
+## À valider au banc (ajout 2026-11-25) — voir `docs/superpowers/REPRISE.md`
+- **JOG M4/M5/M6** : ✅ validé le 2026-11-25 (format, chien de garde, N0 pendant JOG, vitesses ; voir `docs/02`). Reste : comportement à la butée (`m6` non sollicité ?), course réelle des axes.
+- **Course et axes** annoncés par le manuel : X 300, Y 320, Z 100 mm, pas d'axe R, Z+ vers le bas, X = avant/arrière, Y = gauche/droite → **course confirmée au banc le 2026-11-25** par la calibration des 3 coins (X 0-300, Y 0-320 ; plateau 320 × 300 mm), Z de dépôt 56,56 mm ; pas d'axe R (R reste à 0 en JOG), Z+ descend, X+ = plateau qui recule, Y+ = droite. Les limites ne sont **pas** dans `B1` (80 car., pas de champs 100-171) ; `SI`/`SH-5` non décodés.
+- **Calibration** : tout est testé en simulation seulement ; faire la calibration réelle et l'essai en « L ».
+- Branchement du fil vert : AO5 (code) vs AO1 (guide d'origine) → confirmer physiquement.

@@ -6,7 +6,10 @@ const wrap = document.getElementById('canvas-wrap');
 canvasEl.width  = wrap.clientWidth;
 canvasEl.height = wrap.clientHeight;
 
-const canvas = new CanvasVFR(canvasEl, 400, 400);
+// plateau calibré : le canvas prend les dimensions réelles (mm) du plateau, sinon 400 × 400
+const _cfgPlateau = await fetch('/api/config').then((r) => r.json()).catch(() => ({}));
+const _cal = _cfgPlateau.calibration;
+const canvas = new CanvasVFR(canvasEl, _cal ? _cal.largeur_mm : 400, _cal ? _cal.profondeur_mm : 400);
 canvas.startDraw();
 
 const _editeurDebit = new EditeurDebit(

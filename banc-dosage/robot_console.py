@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import sys
 import threading
+import time
 
 from banc.janome import Janome, JanomeError
 from banc.janome_ethernet import JanomeEthernet, PORT_CONTROLE
@@ -37,6 +38,8 @@ Actions (exigent « armer » d'abord) :
   demarrer          R3 : lancer le programme en cours
   aller X Y Z       M1 : mouvement PTP vers X Y Z en mm (r=0)
   aller X Y Z R     M1 : idem avec rotation R en degrés
+  jog X+ [niv] [s]  JOG (Ethernet seulement) : axe X/Y/Z et sens +/-, niveau 0 basse (défaut) à 2 haute,
+                    durée en secondes (défaut 1, max 3). M4, M5 toutes les 100 ms, M6
 
 Toujours disponible :
   stop              R4 : arrêt temporaire
@@ -180,6 +183,25 @@ def executer(robot: Janome, mots: list[str]) -> bool:
         print("  Position atteinte.")
         afficher_position(robot.position())
 
+    elif cmd == "jog":
+        if not hasattr(robot, "jog_demarrer"):
+            raise ValueError("JOG : Ethernet seulement (--ip ou --sim-eth)")
+        axe, sens = args[0][0].upper(), {"+": 1, "-": -1}[args[0][1]]
+        niveau = int(args[1]) if len(args) >= 2 else 0
+        duree = min(float(args[2]) if len(args) >= 3 else 1.0, 3.0)
+        afficher_position(robot.position())
+        print(f"  M4 : JOG {axe}{'+' if sens > 0 else '-'} niveau {niveau} pendant {duree} s…")
+        robot.jog_demarrer(axe, sens, niveau)
+        try:
+            fin = time.monotonic() + duree
+            while time.monotonic() < fin:
+                robot.jog_entretenir()
+                time.sleep(0.1)
+        finally:
+            confirme = robot.jog_arreter()
+            print(f"  M6 envoyé ({'confirmé' if confirme else 'réponse FFFF : pas de JOG actif'}).")
+        afficher_position(robot.position())
+
     else:
         print("  Commande inconnue. Tapez « aide ».")
     return True
@@ -199,7 +221,8 @@ def main() -> int:
     p.add_argument("--port-tcp", type=int, default=PORT_CONTROLE,
                    help=f"port TCP de contrôle (défaut {PORT_CONTROLE} ; jamais 10030, "
                         "réservé au logiciel officiel Janome)")
-    p.add_argument("--sim", action="store_true", help="simulation sans matériel")
+    p.add_argument("--sim", action="store_true", help="simulation sans matériel (liaison COM1)")
+    p.add_argument("--sim-eth", action="store_true", help="simulation sans matériel (liaison Ethernet, avec JOG)")
     p.add_argument("--debug", action="store_true", help="affiche les trames")
     p.add_argument("--lister", action="store_true", help="liste les ports série disponibles")
     a = p.parse_args()
@@ -210,13 +233,17 @@ def main() -> int:
             print(f"  {port.device:<12} {port.description}")
         return 0
 
-    if not a.sim and not a.port and not a.ip:
+    if not a.sim and not a.sim_eth and not a.port and not a.ip:
         p.error("indiquez --port (COM1), --ip (Ethernet), ou --sim pour la simulation")
 
     if a.sim:
         from banc.simulation import FauxJanome
         robot = Janome(ser=FauxJanome(), verbose=a.debug)
         print("Mode SIMULATION.")
+    elif a.sim_eth:
+        from banc.simulation import FauxJanomeEthernet
+        robot = JanomeEthernet(sock=FauxJanomeEthernet(), verbose=a.debug)
+        print("Mode SIMULATION (Ethernet).")
     elif a.ip:
         robot = JanomeEthernet(ip=a.ip, port=a.port_tcp, verbose=a.debug)
         print(f"Connecté en Ethernet à {a.ip}:{a.port_tcp}.")

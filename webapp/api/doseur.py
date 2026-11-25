@@ -4,6 +4,11 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+from services.config import read_config
+
+from banc.relay_d import InterlockRelais
+from services.doseur import SuckbackEnCours
+
 router = APIRouter()
 
 _doseur = None
@@ -57,11 +62,33 @@ def connecter(params: ConnexionParams):
             pass
         _doseur = None
     try:
-        _doseur = ServiceDoseur(port=params.port, sim=params.sim)
+        _doseur = ServiceDoseur(port=params.port, sim=params.sim,
+                                suckback_t_r_s=float(read_config().get("suckback_t_r_s", 0.25)))
     except Exception as e:
         raise HTTPException(400, str(e))
     from api.trajectoire import init_services
     init_services(doseur=_doseur)
+    _doseur.demarrer_surveillance(on_defaut=_arreter_tout)        # DI2 lue toutes les 150 ms
+    return {"ok": True}
+
+
+def _arreter_tout(detail: str) -> None:
+    """Défaut du doseur : le doseur est déjà coupé ; on arrête aussi le tracé et le robot (R4 / M6)."""
+    print(f"DÉFAUT DOSEUR : {detail}")
+    try:
+        from api import trajectoire
+        trajectoire.stop()
+    except Exception as exc:                                      # noqa: BLE001
+        print(f"arrêt du robot impossible : {exc}")
+
+
+@router.post("/acquitter")
+def acquitter():
+    """Acquitte le défaut du doseur ; refusé (409) tant que DI2 clignote."""
+    try:
+        get_doseur().acquitter_defaut()
+    except RuntimeError as e:
+        raise HTTPException(409, str(e))
     return {"ok": True}
 
 
@@ -79,6 +106,10 @@ def regler_debit(params: DebitParams):
 @router.post("/doser")
 def doser(params: DosageParams):
     d = get_doseur()
+    try:
+        d.verifier_pret_a_doser()                    # suck-back en cours : refus AVANT de toucher au débit
+    except SuckbackEnCours as e:
+        raise HTTPException(409, str(e))
     if params.debit_v is not None:
         d.regler_debit(params.debit_v)
     d.doser(params.duree_s)
@@ -87,7 +118,10 @@ def doser(params: DosageParams):
 
 @router.post("/retraire")
 def retraire(params: DosageParams):
-    get_doseur().retraire(params.duree_s)
+    try:
+        get_doseur().retraire(params.duree_s)
+    except InterlockRelais as e:
+        raise HTTPException(409, str(e))
     return {"ok": True}
 
 
@@ -97,11 +131,18 @@ def cycle(params: CycleParams):
     d = get_doseur()
     if params.duree_retrait_s >= params.duree_dosage_s:
         raise HTTPException(400, "retrait doit être plus court que le dosage")
+    try:
+        d.verifier_pret_a_doser()
+    except SuckbackEnCours as e:
+        raise HTTPException(409, str(e))
     if params.debit_v is not None:
         d.regler_debit(params.debit_v)
     d.doser(params.duree_dosage_s)
     time.sleep(params.duree_dosage_s + 0.07)
-    d.retraire(params.duree_retrait_s)
+    try:
+        d.retraire(params.duree_retrait_s)
+    except InterlockRelais as e:
+        raise HTTPException(409, str(e))
     return {"ok": True}
 
 

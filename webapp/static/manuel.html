@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>Pilotage manuel — VFR Robot</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .section-title { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em;
+                     margin: 20px 0 8px; border-bottom: 1px solid var(--accent); padding-bottom: 4px; }
+    .pos { display: flex; gap: 20px; font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+    .pos span small { color: var(--muted); font-size: 0.7rem; display: block; }
+    .grille { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; max-width: 360px; }
+    .grille .btn { padding: 14px 8px; user-select: none; touch-action: none; }
+    .row { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin: 8px 0; font-size: 0.9rem; }
+    table.t { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    table.t th, table.t td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--accent); }
+    kbd { background: var(--bg); border: 1px solid var(--accent); border-radius: 4px; padding: 1px 6px; }
+    #msg { min-height: 1.2em; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="main-content">
+    <p class="page-title"><a href="/">← Accueil</a> &nbsp; Pilotage manuel</p>
+    <div class="card">
+      <div class="section-title">Position (robot)</div>
+      <div class="pos"><span id="px">—<small>X mm</small></span><span id="py">—<small>Y mm</small></span><span id="pz">—<small>Z mm</small></span></div>
+      <div id="etat-liaison" style="font-size:0.85rem;color:var(--muted);margin-top:6px">Liaison : …</div>
+
+      <div class="section-title">Sécurité</div>
+      <div class="row">
+        <button class="btn" id="btn-connecter-sim">Connecter en simulation</button>
+        <button class="btn" id="btn-armer">Armer le robot</button>
+        <button class="btn" id="btn-acquitter">Acquitter le défaut doseur</button>
+        <span id="etat-arme" style="color:var(--muted)">non armé</span>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="zone"> Zone dégagée, main sur l'arrêt d'urgence</label>
+        <label><input type="checkbox" id="clavier"> Clavier actif</label>
+      </div>
+      <div id="msg"></div>
+
+      <div class="section-title">Réglages</div>
+      <div class="row">
+        <label>Vitesse JOG
+          <select class="input" id="niveau"><option value="0" selected>Basse</option><option value="1">Moyenne</option><option value="2">Haute</option></select>
+        </label>
+        <label>Pas (mm)
+          <select class="input" id="pas"><option>0.1</option><option selected>1</option><option>5</option><option>10</option></select>
+        </label>
+        <span style="color:var(--muted)">Maj + flèche = un pas</span>
+      </div>
+
+      <div class="section-title">Boutons (appui maintenu = déplacement continu)</div>
+      <div class="grille" id="grille"></div>
+
+      <div class="section-title">Touches actives</div>
+      <table class="t" id="touches"></table>
+      <details id="editeur" style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">Modifier les touches</summary>
+        <table class="t" id="editeur-table" style="margin-top:8px"></table>
+        <div class="row">
+          <button class="btn" id="btn-ajouter-touche">Ajouter une touche</button>
+          <button class="btn" id="btn-enregistrer-touches">Enregistrer</button>
+          <button class="btn" id="btn-defaut-touches">Rétablir les défauts</button>
+        </div>
+        <div id="msg-touches" style="font-size:0.9rem;min-height:1.2em"></div>
+      </details>
+      <p style="font-size:0.8rem;color:var(--muted)"><kbd>Échap</kbd> = arrêt de tout (non réassignable). Les touches sont ignorées pendant la saisie dans un champ.
+        Les directions (X, Y, Z) sont celles du robot : les sens physiques seront précisés après le premier essai au banc.</p>
+    </div>
+  </div>
+  <div class="footer-arret">
+    <span id="status">Prêt.</span>
+    <button class="btn btn-danger" id="btn-arret">⬛ ARRÊT</button>
+  </div>
+  <script type="module" src="manuel.js"></script>
+</body>
+</html>

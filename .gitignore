@@ -31,3 +31,7 @@ htmlcov/
 *.log
 *.csv
 *.db
+
+# Données locales / scratch
+webapp/data/
+.superpowers/

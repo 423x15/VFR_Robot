@@ -10,6 +10,9 @@
       champ.value = cfg.vitesse_avance_mm_s;
       document.getElementById('miroir-x').checked = !!cfg.inverser_x;
       document.getElementById('miroir-y').checked = !!cfg.inverser_y;
+      if (cfg.calibration) {   // plateau calibré : les miroirs ne servent plus
+        for (const id of ['miroir-x', 'miroir-y']) document.getElementById(id).parentElement.style.display = 'none';
+      }
     } catch (e) { /* config indisponible */ }
   }
 

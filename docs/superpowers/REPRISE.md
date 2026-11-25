@@ -1,0 +1,67 @@
+# Reprise de travail — lire en premier (écrit le 2026-11-25)
+
+Ce fichier permet de reprendre le travail sur un autre ordinateur sans le contexte de la conversation d'origine.
+
+## Objectif de l'utilisateur
+Une interface pour les salons / démos ViscoTec : (1) mode **Configuration** (schéma de câblage, réseau, tests de connexion robot + doseur), (2) **pilotage manuel** du robot (JOG continu à vitesse prédéfinie + pas à pas) et du doseur **au clavier, touches paramétrables**, (3) **calibration du plateau** (orientation, limites réelles) pour que le dessin du canvas corresponde à la réalité. Les dessins sortaient parfois de la course du robot ou étaient mal orientés.
+
+## Décisions prises
+- **Phase A** (en cours) : prototype sur la webapp existante, FastAPI + JavaScript vanilla (modules ES, sans build, sans CDN). **Pas d'Astro, pas de framework.**
+- **Phase B** (plus tard, après validation de A au banc) : refonte **de zéro** avec de bonnes fondations (doc `docs/09-refonte-webapp.md`), à partir de ce qui aura été prouvé. Le choix du front de B est reporté. D'où : on documente ce qu'on apprend dans `docs/02`, `03`, `06`, `10`.
+- Langue du projet : français.
+
+## Où est tout
+- Conception : `docs/superpowers/specs/2026-11-25-config-jog-calibration-design.md`
+- Plan d'implémentation (9 tâches) : `docs/superpowers/plans/2026-11-25-config-jog-calibration.md`
+- Avancement exact : cases des tâches dans le plan, `git log` de la branche `feature/config-jog-calibration`, et la section « Avancement » ci-dessous (mise à jour à chaque push).
+- Anciens docs `docs/superpowers/{specs,plans}/2026-11-08*` et `2026-11-09*` : direction antérieure (auth, produit), **non retenue**, gardés pour mémoire. L'ancien code de l'auth/PIN est dans la branche locale `backup-mac-avant-sync` du Mac d'origine (non poussée).
+- `docs/11-branchements.md` : guide de câblage (Task 3).
+
+## Faits importants (non évidents)
+- JOG robot : M4 (démarrer) → M5 toutes les 100 ms → M6. Sans M5 pendant 150 ms le robot s'arrête seul. Trame M4 (ASCII) = `M4` + `00`+axe(0 X,1 Y,2 Z)+`0`+sens(`00`+/`01`−)+niveau(0 basse,1 moyenne,2 haute)+`0`+56 zéros ; checksum de l'exemple du manuel = 83 (vérifié). Le tableau du manuel dit « réservés 05/1/1 » : contradiction avec l'exemple, **à trancher au banc**. Source : NotebookLM sur les manuels — **pas une preuve** tant que non testé sur le robot.
+- En Ethernet la trame est `longueur(4)+0x0303+ASCII` (pas de `$`/SUM/CR).
+- Course JR3303N-BC annoncée : X 300, Y 320, Z 100 mm, **pas d'axe R**, Z+ descend vers le plateau (à vérifier). La config actuelle suppose 0-400.
+- Le doseur : consigne de débit sur **AO5** dans le code (le guide de branchements dit AO1 : à confirmer physiquement).
+- Mouvements robot : toujours avec l'utilisateur présent, zone dégagée, main sur l'arrêt d'urgence ; vitesse basse d'abord. Jamais de JOG niveau haute au premier essai.
+- Les « portes banc » (Tasks 2 et 8 du plan) exigent l'utilisateur et le matériel (Windows, robot 192.168.200.180:10031) : s'arrêter et le demander.
+
+## Lancer / tester
+```bash
+cd banc-dosage && python -m pytest -q
+cd webapp && python -m pytest -q
+cd webapp && python -m uvicorn main:app --port 8000   # puis POST /robot/connecter {"sim":true} et /doseur/connecter {"sim":true}
+```
+
+## Avancement
+
+### État au 2026-11-25 (dernier push de la branche `feature/config-jog-calibration`)
+Fait et poussé, **testé en simulation uniquement** (webapp 97 tests, banc-dosage 85 tests, pages vérifiées dans le navigateur en sim) :
+- Task 1 JOG dans le pilote, le simulateur et la console (`jog`, `jogres`, option `--sim-eth`) ; Task 3 page Configuration + diagnostics + `docs/11-branchements.md` ;
+  Task 4 `ServiceManuel` + WebSocket ; Task 5 page Pilotage manuel + touches par défaut ; Task 6 calibration (calcul, routes, application dans `executer_cordon`) ;
+  Task 7 page Calibration + canvas aux dimensions du plateau + essai en L à blanc ; Task 9 éditeur de touches.
+**Reste (exige l'utilisateur et le robot, Windows) :**
+- ~~Task 2 — porte banc JOG~~ ✅ **faite le 2026-11-25** : M4/M5/M6 fonctionnent sur X, Y, Z (format à 2 car. par champ), résultats dans `docs/02`, `03`, `10`. Reste à vérifier au banc dans la Task 8 : butée et course réelle.
+- ~~Task 8 — porte banc~~ ✅ **faite le 2026-11-25** (selon l'utilisateur : « tout est parfait ») : pilotage manuel réel OK, touches par défaut correctes sans modification, calibration des 3 coins faite (plateau 320 × 300 mm, `limites_robot` confirmées, Z dépôt 56,56 mm). L'essai en « L » et le cordon à blanc ne sont pas consignés ici.
+- **Prochaine étape décidée par l'utilisateur : améliorer la webapp** (ergonomie : « pas intuitive »), les commandes fonctionnant. Puis revue finale, fusion, phase B. Côté doseur restent : délai de suck-back (≥ 150 ms + t_R) entre dosages, verrouillage CH1/CH2, détection du défaut DI2, AO au cœur de la modulation (voir `docs/04`).
+- Ensuite : revue finale indépendante, puis fusion (`superpowers:finishing-a-development-branch`) ; puis phase B (refonte de zéro).
+**Points mineurs connus (non corrigés)** : (a) à la fermeture d'un second client WebSocket, `arreter()` peut arrêter le JOG du premier (côté sûr) ; (b) ~~après /api/stop le thread manuel continuait~~ corrigé par la revue finale (`arreter_tous()`) ; (c) le simulateur suppose 1 mm par M5 et 150 ms de chien de garde ; (d) `limites_robot` est une valeur de config, pas lue sur le robot.
+Ledger d'exécution local (non versionné) : `.superpowers/sdd/2026-11-25-config-jog-calibration/progress.md`.
+
+### Règle suck-back (2026-11-25, poussée)
+Aucun dosage n'est relancé avant 150 ms + t_R après la fin du précédent (en dur dans `ServiceDoseur`, config `suckback_t_r_s`, défaut 0,25 s). Détails et limites (manuel EC200 2.0, pas l'ancien modèle) : `docs/04-doseur.md`. **À faire au banc** : régler `suckback_t_r_s` d'après le contrôleur réel et vérifier qu'un dosage refoulé tôt ne provoque pas de défaut DI2. Restent côté doseur : verrouillage CH1/CH2 et détection du défaut DI2 (surveillance en arrière-plan).
+
+### Défaut DI2 (2026-11-25, poussé, simulation seulement)
+Surveillance de DI2 toutes les 150 ms, clignotement (≥ 2 changements en 1,5 s) = coupure du doseur + arrêt du tracé et du robot + verrouillage jusqu'à acquittement (`POST /doseur/acquitter`, bouton dans Pilotage manuel). Détails : `docs/04-doseur.md`. **À faire au banc** : provoquer un vrai défaut et vérifier. Reste côté doseur : verrouillage CH1/CH2 dans `ServiceDoseur` (le retrait CH2 n'est pas encore interdit pendant un dosage au niveau du service) ; étalonnage débit/balance.
+
+### Verrouillage CH1/CH2 (2026-11-25, poussé, simulation seulement)
+Dosage et retrait ne peuvent plus être fermés ensemble (`RelayD(..., exclusifs=((1, 2),))`, état réel lu avant chaque fermeture) ; pause minimale 70 ms avant le retrait. Détails : `docs/04-doseur.md`. Restent côté doseur : étalonnage tension ↔ débit (balance, stator monté) ; essais au banc des trois sécurités (suck-back, DI2, CH1/CH2) ; ergonomie de la webapp (différée par l'utilisateur) ; revue finale indépendante, fusion, phase B.
+
+### Revue finale indépendante (2026-11-25, sous-agent Opus, branche entière) — corrigée et poussée
+**Corrigé (constats importants, chacun avec un test d'abord en échec, `webapp/tests/test_revue_finale.py`)** :
+1. `ServiceManuel.arreter()` envoie le M6 même si la coupure du doseur échoue (bus RS485 tombé).
+2. Un JOG continu est coupé après **10 s** (`DUREE_MAX_JOG_S`) même si les battements continuent (filet contre un `keyup` perdu, ex. Cmd+flèche sur macOS) ; réappuyer pour continuer.
+3. WebSocket `/ws/manuel` **et** toutes les requêtes d'écriture (POST/PUT/DELETE) d'une autre origine web sont refusées (`api/securite.py`, middleware) ; les clients sans en-tête Origin (curl, scripts, tests) passent. Ce n'est PAS une authentification.
+4. `/api/stop` (et donc le défaut DI2) arrête aussi tous les pilotages manuels actifs (`services.manuel.arreter_tous`).
+**Mineurs différés (non corrigés)** : (5) deux clients WebSocket simultanés peuvent empiler deux M4 (pas de verrou autour de `jog_demarrer`) ; (6) fenêtre de quelques µs entre le contrôle du défaut et `flash_on` : le relais peut rester fermé ≤ 0,6 s après un défaut DI2 ; (7) si un renouvellement de flash échoue > 0,6 s le cordon continue à sec sans message (refus suck-back avalé) ; (8) le diagnostic doseur écrit AO5 à 0 V même pendant un dosage ; (9) `doseur_maintenu` n'est pas refusé pendant un cordon (autre onglet) ; (10) `limites_robot` non validée (clés, longueur, min<max) ; (11) réponses non sollicitées de M5/M6 : `_requete` n'en écarte que 4 (risque de « liaison désynchronisée » sur un robot réel très bavard).
+**Non jugé par le relecteur** : comportement réel du robot à un M5 après M6 ou M4 pendant un JOG ; si un arc M3 peut dépasser le plateau après lissage (seuls les points bruts sont contrôlés) ; `CHANGEMENTS_MIN = 2` (une impulsion isolée de DI2 = 2 changements déclenche un défaut : côté sûr, peut donner de faux arrêts, constante réglable dans `services/defaut.py`).
+**Non corrigé aussi** : un `keyup` perdu n'est pas détecté côté navigateur (pas de preuve de vie par `keydown` répété) ; la sécurité repose sur la limite de 10 s.

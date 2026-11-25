@@ -100,3 +100,16 @@ Robot en **mode Run externe**, **canal de départ = Ethernet**, départ non inhi
 ## Garde-fous du pilote
 Toute action exige `mouvements_autorises = True` (« armer »). `arret_temporaire` (R4) est toujours permis. Jamais d'action au démarrage ;
 jamais de boucle qui renvoie R3 automatiquement.
+
+
+## JOG (M4 / M5 / M6) — ✅ validé sur le robot réel (2026-11-25)
+Source du format : manuel « Communication Control » §7.4 via NotebookLM, **confirmé par essai**. Code : `JanomeEthernet.jog_demarrer/entretenir/arreter`, simulateur `FauxJanome`.
+- `M4` démarre : données (64 car.) = `00` (réservé) + **axe sur 2 car.** (`00` X, `01` Y, `02` Z ; pas d'axe R sur le JR3303N-BC) + **sens sur 2 car.** (`00` +, `01` −)
+  + **niveau sur 2 car.** (`00` basse, `01` moyenne, `02` haute) + 56 zéros (outil). Réponse `m4` + `0000` = OK.
+  **Piège (corrigé)** : l'ancien format du pilote (axe sur 1 car. + réservé + niveau sur 1 car.) fonctionnait pour X seulement (octets identiques) ; Y et Z répondaient `m4FFFE`
+  (axe `10` invalide). Le doute « réservés `05/1/1` » est **sans objet**, `JOG_RESERVES` et la commande `jogres` sont supprimés. Le pilote lève maintenant une erreur pour toute réponse `m4` ≠ `0000`.
+- `M5` (données `02`, **sans réponse**) toutes les 100 ms ; sans M5 le robot s'arrête seul (mesuré : arrêt complet 260-360 ms après le dernier M5, ≈ 0,5 mm de plus en niveau 0). `M5` sans `M4` → `m5 FFFF` (non retesté).
+- `M6` arrête → `m6 0000`. **Constaté : M6 sans JOG actif répond aussi `0000`** (inoffensif), pas `FFFF`.
+- **N0 est lisible pendant un JOG** (lectures toutes les 100 ms sans problème) : la position en direct est possible.
+- Vitesses mesurées (arrêt compris) : niveau 0 ≈ 5-6 mm/s sur 1 s (il accélère vers « moyenne » si les M5 continuent : 7,5 mm/s moyens sur 2 s), niveau 1 ≈ 7 mm/s sur 1 s, **niveau 2 ≈ 47 mm/s** (24 mm en 0,5 s) : ne jamais l'utiliser sans zone dégagée.
+- Axes (essais 2026-11-25, 1 s niveau 0, N0 avant/après, ±5,3 à 5,4 mm) : les 6 sens fonctionnent, pas de dérive sur les autres axes, R reste à 0.

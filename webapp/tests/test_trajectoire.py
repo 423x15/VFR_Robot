@@ -1,5 +1,6 @@
 """Tests du service trajectoire : Douglas-Peucker + générateurs de formes + API."""
 import math
+import pytest
 import sys
 from pathlib import Path
 
@@ -132,6 +133,9 @@ class _FauxDoseur:
     relay = _FauxRelay()
     def arret_urgence(self): pass
     def retraire(self, duree): pass
+    def attendre_suckback(self, plafond_s=5.0): pass
+    def doser(self, duree): pass
+    def couper_dosage(self): pass
 
 _CFG_TEST = {
     "z_depot_mm": 5.0,
@@ -237,6 +241,9 @@ def test_executer_cordon_applique_tensions_pendant_le_mouvement():
         relay = _FauxRelay()
         def arret_urgence(self): pass
         def retraire(self, duree): pass
+        def attendre_suckback(self, plafond_s=5.0): pass
+        def doser(self, duree): pass
+        def couper_dosage(self): pass
         def regler_debit(self, v): debits.append(v)
 
     executer_cordon(
@@ -253,3 +260,112 @@ def test_executer_cordon_applique_tensions_pendant_le_mouvement():
     assert abs(debits_pendant[0] - 3.0) < 0.1
     assert abs(debits_pendant[2] - 5.0) < 0.1                 # mi-parcours : 5 V
     assert abs(debits_pendant[-1] - 7.0) < 0.1
+
+
+# ------------------------------------------------------------------ executer_cordon avec calibration
+def _cfg_calibre():
+    from services.calibration import calculer_calibration
+    cfg = dict(_CFG_TEST)
+    cfg["limites_robot"] = {"x": [0, 300], "y": [0, 320], "z": [0, 100]}
+    cfg["calibration"] = calculer_calibration(
+        {"arriere_gauche": (10, 20), "arriere_droit": (110, 20), "avant_gauche": (10, 70)})
+    return cfg
+
+
+class _RobotCapture:
+    def __init__(self):
+        self.appels = []
+
+    def executer_chemin(self, points, z_mm, vitesse_mm_s, callback, stop_event, au_depart=None, progression=None, **kw):
+        self.appels.append(list(points))
+        if progression is not None:
+            progression(100.0, 60.0)
+
+
+class _DoseurCompteur(_FauxDoseur):
+    def __init__(self):
+        self.touche = False
+
+    def regler_debit(self, v):
+        self.touche = True
+
+    def arret_urgence(self):
+        self.touche = True
+
+
+def test_executer_cordon_calibre_refuse_hors_plateau_sans_rien_toucher():
+    import threading
+    from services.trajectoire import executer_cordon
+    robot, doseur, erreurs = _RobotCapture(), _DoseurCompteur(), []
+    executer_cordon([(10.0, 10.0), (150.0, 10.0)], robot, doseur, _cfg_calibre(),
+                    on_point=lambda *a: None, on_fin=lambda: erreurs.append("fin"),
+                    on_erreur=erreurs.append, stop_event=threading.Event())
+    assert robot.appels == [] and doseur.touche is False
+    assert len(erreurs) == 1 and "hors plateau" in erreurs[0] and "2" in erreurs[0]
+
+
+def test_executer_cordon_calibre_envoie_les_points_robot_et_rend_des_coordonnees_canvas():
+    import threading
+    from services.trajectoire import executer_cordon
+    robot, positions = _RobotCapture(), []
+    executer_cordon([(10.0, 10.0), (90.0, 40.0)], robot, _DoseurCompteur(), _cfg_calibre(),
+                    on_point=lambda *a: None, on_fin=lambda: None, on_erreur=lambda m: None,
+                    stop_event=threading.Event(), on_position=lambda x, y: positions.append((x, y)))
+    envoyes = robot.appels[0]
+    assert envoyes[0] == pytest.approx((20.0, 30.0), abs=0.5)      # canvas (10,10) -> robot (10+10, 20+10)
+    assert envoyes[-1] == pytest.approx((100.0, 60.0), abs=0.5)    # canvas (90,40)
+    assert positions[0] == pytest.approx((90.0, 40.0), abs=0.01)   # robot (100,60) -> canvas (90,40)
+
+
+def test_executer_cordon_sans_calibration_garde_le_comportement_actuel():
+    import threading
+    from services.trajectoire import executer_cordon
+    cfg = dict(_CFG_TEST, inverser_y=True)
+    robot = _RobotCapture()
+    executer_cordon([(10.0, 10.0), (50.0, 10.0)], robot, _DoseurCompteur(), cfg,
+                    on_point=lambda *a: None, on_fin=lambda: None, on_erreur=lambda m: None,
+                    stop_event=threading.Event())
+    assert robot.appels[0][0] == pytest.approx((10.0, 390.0), abs=0.5)   # miroir Y autour du centre 0-400
+
+
+def test_executer_cordon_sans_dosage_ne_donne_pas_de_depart_au_dosage():
+    import threading
+    from services.trajectoire import executer_cordon
+
+    class RobotAuDepart:
+        def __init__(self):
+            self.au_depart = "pas appelé"
+
+        def executer_chemin(self, points, z_mm, vitesse_mm_s, callback, stop_event, au_depart=None, **kw):
+            self.au_depart = au_depart
+
+    robot = RobotAuDepart()
+    executer_cordon([(0.0, 0.0), (50.0, 0.0)], robot, _DoseurCompteur(), _CFG_TEST,
+                    on_point=lambda *a: None, on_fin=lambda: None, on_erreur=lambda m: None,
+                    stop_event=threading.Event(), dosage=False)
+    assert robot.au_depart is None                          # aucun dosage : essai à blanc
+
+
+def test_trajectoire_body_accepte_essai_a_blanc():
+    from api.trajectoire import TrajectoireBody
+    b = TrajectoireBody(points=[(0, 0), (1, 1)], sans_dosage=True, vitesse_mm_s=10)
+    assert b.sans_dosage is True and b.vitesse_mm_s == 10
+
+
+def test_executer_cordon_sans_dosage_ne_fait_pas_de_retrait():
+    import threading
+    from services.trajectoire import executer_cordon
+
+    class DoseurRetraits(_DoseurCompteur):
+        def __init__(self):
+            super().__init__()
+            self.retraits = 0
+
+        def retraire(self, duree):
+            self.retraits += 1
+
+    doseur, fins = DoseurRetraits(), []
+    executer_cordon([(0.0, 0.0), (50.0, 0.0)], _RobotCapture(), doseur, _CFG_TEST,
+                    on_point=lambda *a: None, on_fin=lambda: fins.append(1), on_erreur=lambda m: None,
+                    stop_event=threading.Event(), dosage=False)
+    assert fins == [1] and doseur.retraits == 0

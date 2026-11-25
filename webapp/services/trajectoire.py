@@ -381,25 +381,47 @@ def executer_cordon(
     stop_event: threading.Event,
     tensions: list[float] | None = None,
     on_position: Callable[[float, float], None] | None = None,
+    dosage: bool = True,
 ) -> None:
     """Exécute un cordon : simplification → approche du 1er point (sans dosage) → flash glissant
     → lignes M2 / arcs M3 → retrait."""
-    limites = cfg.get("limites", {"x_min": 0, "x_max": 400, "y_min": 0, "y_max": 400})
-    points = clamp_points(
-        points_bruts,
-        limites["x_min"], limites["x_max"],
-        limites["y_min"], limites["y_max"],
-    )
-    # repère canvas -> repère robot : miroir autour du centre des limites (le tracé reste dans le plateau)
-    inv_x, inv_y = bool(cfg.get("inverser_x", False)), bool(cfg.get("inverser_y", False))
-    somme_x = limites["x_min"] + limites["x_max"]
-    somme_y = limites["y_min"] + limites["y_max"]
+    calib = cfg.get("calibration")
+    if calib:
+        # plateau calibré : le canvas est en mm du plateau ; tout point hors plateau ou hors course est REFUSÉ
+        # (jamais écrêté en silence), avant le moindre mouvement
+        from services.calibration import canvas_vers_robot, points_hors_limites, robot_vers_canvas
+        course = cfg.get("limites_robot") or {"x": [0, 300], "y": [0, 320], "z": [0, 100]}
+        hors = points_hors_limites(calib, points_bruts, course)
+        if hors:
+            liste = ", ".join(str(i + 1) for i in hors[:10]) + (" …" if len(hors) > 10 else "")
+            on_erreur(f"tracé hors plateau ou hors course du robot : points n° {liste} "
+                      f"(plateau {calib['largeur_mm']:.0f} × {calib['profondeur_mm']:.0f} mm)")
+            return
 
-    def vers_robot(x: float, y: float) -> tuple[float, float]:
-        return (somme_x - x if inv_x else x, somme_y - y if inv_y else y)
+        def vers_robot(x: float, y: float) -> tuple[float, float]:
+            return canvas_vers_robot(calib, x, y)
 
-    vers_canvas = vers_robot                      # un miroir est son propre inverse
-    points = [vers_robot(x, y) for x, y in points]
+        def vers_canvas(x: float, y: float) -> tuple[float, float]:
+            return robot_vers_canvas(calib, x, y)
+
+        points = [vers_robot(x, y) for x, y in points_bruts]
+    else:
+        limites = cfg.get("limites", {"x_min": 0, "x_max": 400, "y_min": 0, "y_max": 400})
+        points = clamp_points(
+            points_bruts,
+            limites["x_min"], limites["x_max"],
+            limites["y_min"], limites["y_max"],
+        )
+        # repère canvas -> repère robot : miroir autour du centre des limites (le tracé reste dans le plateau)
+        inv_x, inv_y = bool(cfg.get("inverser_x", False)), bool(cfg.get("inverser_y", False))
+        somme_x = limites["x_min"] + limites["x_max"]
+        somme_y = limites["y_min"] + limites["y_max"]
+
+        def vers_robot(x: float, y: float) -> tuple[float, float]:
+            return (somme_x - x if inv_x else x, somme_y - y if inv_y else y)
+
+        vers_canvas = vers_robot                      # un miroir est son propre inverse
+        points = [vers_robot(x, y) for x, y in points]
     # courbe dense (1 mm) : la segmentation en lignes/arcs fait elle-même la simplification
     points = lisser(reechantillonner(points, 1.0))
     if not points:
@@ -452,7 +474,7 @@ def executer_cordon(
         # le premier flash est lancé par _demarrer_dosage() ; ici on le renouvelle avant qu'il expire
         while not _flash_stop.wait(timeout=RENOUVELLEMENT_FLASH_S):
             try:
-                doseur.relay.flash_on(doseur.CH_DOSAGE, DUREE_FLASH_S)
+                doseur.doser(DUREE_FLASH_S)
             except Exception:
                 pass
 
@@ -462,12 +484,10 @@ def executer_cordon(
         """Dosage immédiat (avant : premier flash seulement 4 s après le départ = cordon décalé),
         puis `pre_dosage_s` d'avance pour compenser la latence du doseur avant que le robot parte."""
         # tension de départ : celle du 1er point du profil, sinon la tension du matériau (débit constant)
+        doseur.attendre_suckback()            # jamais de dosage pendant le suck-back du cordon précédent
         _regler_debit(tensions_interpolees[0] if tensions_interpolees is not None
                       else mat.get("tension_debit_V", 0.0))
-        try:
-            doseur.relay.flash_on(doseur.CH_DOSAGE, DUREE_FLASH_S)
-        except Exception:
-            pass
+        doseur.doser(DUREE_FLASH_S)
         flash_thread.start()
         time.sleep(max(0.0, float(cfg.get("pre_dosage_s", 0.2))))
 
@@ -482,7 +502,7 @@ def executer_cordon(
         _flash_stop.set()
         for _ in range(3):
             try:
-                doseur.relay.eteindre(doseur.CH_DOSAGE)
+                doseur.couper_dosage()
                 if not doseur.relay.relais()[doseur.CH_DOSAGE - 1]:
                     return
             except Exception:
@@ -495,7 +515,7 @@ def executer_cordon(
     try:
         # le dosage ne démarre qu'une fois le robot arrivé au premier point
         robot.executer_chemin(points, z_mm, vitesse, _on_point, stop_event,
-                              au_depart=_demarrer_dosage, progression=_on_position,
+                              au_depart=_demarrer_dosage if dosage else None, progression=_on_position,
                               vitesse_approche_mm_s=cfg.get("vitesse_approche_mm_s", 30.0),
                               continu=cfg.get("trace_continu_m7", True),
                               arret_dosage=_arreter_dosage,
@@ -518,12 +538,13 @@ def executer_cordon(
         on_erreur("arrêt demandé")
         return
 
-    try:
-        doseur.relay.eteindre(doseur.CH_DOSAGE)
-        time.sleep(pause_retrait)
-        doseur.retraire(duree_retrait)
-    except Exception:
-        pass
+    if dosage:                                # essai à blanc : rien n'a été dosé, donc pas de retrait
+        try:
+            doseur.couper_dosage()
+            time.sleep(pause_retrait)
+            doseur.retraire(duree_retrait)
+        except Exception:
+            pass
     if tensions_interpolees is not None:
         try:
             doseur.regler_debit(mat.get("tension_debit_V", 0.0))

@@ -65,3 +65,37 @@ Cordon à débit variable ✅ (validé au banc) : liste de tensions par point (�
 le plus proche (vers l'avant) et on écrit sa tension sur AO5 si elle change de ≥ 0,02 V. *(Bug corrigé le 2026-11-18 : la tension n'était appliquée qu'à la fin
 d'un tronçon M7, donc tout d'un coup après le cordon → débit resté constant.)* La latence débit ↔ tension n'est pas compensée (voir [10](10-points-ouverts.md)).
 Étalonnage débit/tension/latence : **pas fait**.
+
+## Suck-back natif du contrôleur (précisé par l'utilisateur, 2026-11-25) et tests du Relay en direct
+- Le **contrôleur plug'n'dose fait lui-même le suck-back** (retrait) **à chaque fin de dosage, pendant ≈ 250 ms**. Il ne faut donc **pas relancer un dosage pendant ce temps** :
+  respecter un délai ≥ 250 ms (marge à valider) après la fin d'un flash CH1 avant le suivant. Cela vaut aussi pour les flashs courts enchaînés du cordon synchronisé.
+  Le retrait par CH2 n'est plus nécessaire pour l'anti-goutte (à confirmer avec le manuel).
+- Test au banc du 2026-11-25 (stator non installé) : le Relay (D) sur **COM5** (adaptateur CH343), adresse 1, flashs CH1 de 0,3 / 0,5 / 1 s, cycle dosage → pause 70 ms →
+  retrait CH2 : relais conformes, DI à 0 (pas de défaut). Le module AO 8CH n'était **pas** sur le bus ce jour-là (adresses 2 à 10 muettes).
+- Le pilote `RelayD` n'a **pas** de verrouillage CH1/CH2 (règle n° 2) : à ajouter dans la classe `Doseur`.
+
+## Modulation 0-10 V sur AO5 avec le contrôleur branché directement ✅ (2026-11-25)
+- Il faut **mettre le contrôleur en mode « Analog input Voltage »** : au premier essai ce mode n'était pas activé, la consigne n'avait aucun effet ; au second, activé, la modulation fonctionne.
+- Test : dosage CH1 de 3 s (flash), AO5 à 2 V puis 5 V puis 8 V (1 s par palier), valeurs relues exactes, vitesse du moteur modulée (constaté par l'utilisateur), DI2 à 0, relais rouvert seul, tout à zéro à la fin.
+- Module AO 8CH : adresse 2, V2.10, sur le même bus RS485 que le Relay (COM5). Si l'AO ne répond pas : vérifier son **alimentation 24 V** (c'était la cause le 2026-11-25).
+- Stator non installé pour ces essais ; étalonnage tension/débit toujours à faire.
+
+## Règle en dur : pas de dosage pendant le suck-back (2026-11-25)
+- **Où** : `webapp/services/doseur.py` (`ServiceDoseur.doser / couper_dosage / arret_urgence / verifier_pret_a_doser / attendre_suckback`, exception `SuckbackEnCours`). Tous les appelants passent par là : tracé (`executer_cordon`), pilotage manuel (WebSocket), routes `/doseur/doser` et `/doseur/cycle` (réponse **409** + message).
+- **Règle** : après la fin d'un dosage (flash expiré, `couper_dosage`, `arret_urgence`), aucun nouveau dosage avant **150 ms + t_R**. Renouveler un flash encore actif n'est pas un nouveau dosage. Pilotage manuel : refus avec message (la consigne de débit n'est pas touchée). Tracé : `attendre_suckback()` (plafond 5 s) avant le premier flash.
+- **t_R** : réglage du contrôleur, `t_R [ms] = quantité de retour / vitesse de retour x 60000` (écran du contrôleur : PROGRAMMES → Éditer programme → SUCK-BACK : Délai, Quantité, Vitesse). Dans `config.json` : `suckback_t_r_s` (défaut **0,25 s**, valeur indiquée par l'utilisateur ; à remplacer par la valeur calculée depuis les réglages réels).
+- **Source et limites** : manuel **eco-CONTROL EC200 2.0** §4.9.3 p. 30 et §8.3.2 p. 100, via NotebookLM. **Aucun document de l'ancien plug'n'dose** n'a été fourni : l'application de cette règle à l'ancien modèle n'est pas confirmée (on la garde par prudence). Le 2.0 signale un défaut si on relance pendant le suck-back (ex. erreur 39).
+- Non trouvé dans les documents : valeurs de t_R par taille d'eco-PEN, cadence maximale, fonction du fil marron de l'ancien modèle, signification du clignotement à 0,5 s de DI2. Largeur minimale du signal de démarrage externe du 2.0 : > 20 ms (> 90 ms si la sortie de confirmation n'est pas lue) — **non appliquée dans le code**.
+
+## Détection du défaut du plug'n'dose (DI2) — implémentée (2026-11-25, simulation seulement)
+- **Où** : `webapp/services/defaut.py` (`DetecteurClignotement`, `SurveillanceDefaut`), branchée dans `ServiceDoseur.demarrer_surveillance` (appelée à `POST /doseur/connecter`).
+- **Règle** : DI2 (fil rose) lue toutes les **150 ms** ; **2 changements d'état ou plus en 1,5 s** = défaut (un clignotement à 0,5 s en donne 3). Un seul changement ne déclenche rien. Une lecture Modbus en échec est ignorée.
+- **À la détection** : `arret_urgence()` du doseur (relais ouverts, AO à 0 V), arrêt du tracé et du robot (`/api/stop` : R4, M6), message dans le pilotage manuel. Le défaut est **verrouillé** : `DefautDoseur` à toute demande de dosage (manuel, routes, tracé) tant qu'il n'est pas acquitté.
+- **Acquittement** : `POST /doseur/acquitter` (bouton dans Pilotage manuel), **refusé (409)** tant que DI2 clignote encore. `GET /doseur/etat` expose `defaut` et `defaut_detail`.
+- **Limites** : valable pour l'**ancien** plug'n'dose (sortie qui clignote). Le contrôleur EC200 2.0 signale un défaut par un niveau, pas un clignotement. Un niveau fixe de DI2 n'est PAS traité comme un défaut. **Jamais essayé sur le matériel réel** : provoquer un défaut au banc (ex. dosage à sec stator retiré, selon le manuel) et vérifier la détection, l'arrêt du robot et l'acquittement.
+- **Correction** : le test « Défaut plug'n'dose » de la page Configuration lisait 0,75 s seulement (6 lectures) et n'aurait jamais vu un clignotement à 0,5 s ; il lit maintenant 1,5 s.
+
+## Verrouillage dosage / retrait (CH1 / CH2) — implémenté (2026-11-25, simulation seulement)
+- **Pilote** : `RelayD(bus, adresse, exclusifs=((1, 2),))` (`banc-dosage/banc/relay_d.py`) lit l'**état réel** des relais avant toute fermeture (`allumer`, `basculer`, `flash_on`) et lève `InterlockRelais` si la voie exclusive est fermée ; `tout_allumer` et `flash_off` sur une voie verrouillée sont refusés ; ouvrir est toujours permis. Sans `exclusifs` le pilote reste générique (les consoles `relay_console.py` / `dosage_console.py` n'ont **pas** le verrou).
+- **Service** : `ServiceDoseur` crée le relais avec le verrou CH1/CH2. `retraire()` attend en plus la **pause minimale de 70 ms** après la fin d'un dosage (`PAUSE_MIN_RETRAIT_S`, plus grande valeur des tailles eco-PEN car la taille n'est pas connue). Routes `/doseur/retraire` et `/doseur/cycle` : **409** sur verrou ; pilotage manuel : message d'erreur.
+- **Pas fait** : « retrait toujours plus court que le dosage » (règle n°5) n'est contrôlé que par `/doseur/cycle`. Les flashs du module ont une résolution de 100 ms (un retrait de 70 ms devient 100 ms).
