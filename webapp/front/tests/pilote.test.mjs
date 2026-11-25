@@ -1,0 +1,128 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { creerPilote } from "../js/pages/manuel/pilote.js";
+
+const X = (sens) => ({ action: "robot_continu", params: { axe: "X", sens } });
+const Y = (sens) => ({ action: "robot_continu", params: { axe: "Y", sens } });
+const L = (action, params = {}) => ({ action, params });
+
+function banc({ modePas = false, actif = true } = {}) {
+  const msgs = [], debits = [], changes = [];
+  const p = creerPilote({
+    envoyer: (m) => msgs.push(m), getNiveau: () => 1, getPasMm: () => 2.5, getModePas: () => modePas,
+    getDebit: () => 3.5, onDebit: (d) => debits.push(d), onChange: (e) => changes.push(e),
+  });
+  p.activer(actif);
+  msgs.length = 0;
+  return { p, msgs, debits, changes };
+}
+
+test("inactif : presser n'envoie rien", () => {
+  const { p, msgs } = banc({ actif: false });
+  p.presser("a", X(1));
+  assert.deepEqual(msgs, []);
+});
+test("jog continu : un jog avec axe, sens, niveau", () => {
+  const { p, msgs } = banc();
+  p.presser("a", X(1));
+  assert.deepEqual(msgs, [{ type: "jog", axe: "X", sens: 1, niveau: 1 }]);
+  assert.equal(p.battementNecessaire(), true);
+});
+test("relâcher : un stop", () => {
+  const { p, msgs } = banc();
+  p.presser("a", X(1)); msgs.length = 0;
+  p.relacher("a");
+  assert.deepEqual(msgs, [{ type: "stop" }]);
+  assert.equal(p.battementNecessaire(), false);
+});
+test("mode pas à pas : un pas, aucun jog", () => {
+  const { p, msgs } = banc({ modePas: true });
+  p.presser("a", Y(-1));
+  assert.deepEqual(msgs, [{ type: "pas", axe: "Y", sens: -1, pas_mm: 2.5 }]);
+  p.relacher("a");
+  assert.equal(msgs.length, 1);
+});
+test("deux sens opposés : un stop, aucun jog, plus rien tant que tout n'est pas relâché", () => {
+  const { p, msgs } = banc();
+  p.presser("a", X(1)); msgs.length = 0;
+  p.presser("b", X(-1));
+  assert.deepEqual(msgs, [{ type: "stop" }]);
+  msgs.length = 0;
+  p.relacher("a");
+  p.presser("c", Y(1));
+  assert.deepEqual(msgs.filter((m) => m.type === "jog"), []);
+  p.relacher("b"); p.relacher("c"); msgs.length = 0;
+  p.presser("d", X(1));
+  assert.deepEqual(msgs, [{ type: "jog", axe: "X", sens: 1, niveau: 1 }]);
+});
+test("un second axe pendant un JOG est ignoré, et le relâcher n'arrête pas le premier", () => {
+  const { p, msgs } = banc();
+  p.presser("a", X(1)); msgs.length = 0;
+  p.presser("b", Y(1));
+  p.relacher("b");
+  assert.deepEqual(msgs, []);
+  assert.equal(p.battementNecessaire(), true);
+});
+test("maintenir le dosage : message doseur avec le débit affiché", () => {
+  const { p, msgs } = banc();
+  p.presser("a", L("doseur_maintenu", { tension_v: 6 }));
+  assert.deepEqual(msgs, [{ type: "doseur", tension_v: 3.5 }]);
+});
+test("relâcher le dosage : doseur_stop", () => {
+  const { p, msgs } = banc();
+  p.presser("a", L("doseur_maintenu")); msgs.length = 0;
+  p.relacher("a");
+  assert.deepEqual(msgs, [{ type: "doseur_stop" }]);
+});
+test("dosage_start verrouille : battement nécessaire même touche relâchée", () => {
+  const { p, msgs, changes } = banc();
+  p.presser("a", L("dosage_start"));
+  p.relacher("a");
+  assert.deepEqual(msgs, [{ type: "doseur", tension_v: 3.5 }]);
+  assert.equal(p.battementNecessaire(), true);
+  assert.equal(changes.at(-1).verrouille, true);
+});
+test("dosage_stop : doseur_stop et déverrouille", () => {
+  const { p, msgs, changes } = banc();
+  p.presser("a", L("dosage_start")); p.relacher("a"); msgs.length = 0;
+  p.presser("b", L("dosage_stop"));
+  assert.deepEqual(msgs, [{ type: "doseur_stop" }]);
+  assert.equal(p.battementNecessaire(), false);
+  assert.equal(changes.at(-1).verrouille, false);
+});
+test("toutArreter : stop, déverrouille, vide les touches", () => {
+  const { p, msgs } = banc();
+  p.presser("a", L("dosage_start")); p.presser("b", X(1)); msgs.length = 0;
+  p.toutArreter();
+  assert.deepEqual(msgs, [{ type: "stop" }]);
+  assert.equal(p.battementNecessaire(), false);
+});
+test("toutArreter sans rien d'actif : n'envoie rien", () => {
+  const { p, msgs } = banc();
+  p.toutArreter();
+  assert.deepEqual(msgs, []);
+});
+test("retrait : envoyé, refusé pendant un dosage verrouillé", () => {
+  const { p, msgs } = banc();
+  p.presser("a", L("doseur_retrait"));
+  assert.deepEqual(msgs, [{ type: "retrait" }]);
+  p.relacher("a");
+  p.presser("b", L("dosage_start")); msgs.length = 0;
+  p.presser("c", L("doseur_retrait"));
+  assert.deepEqual(msgs, []);
+});
+test("débit + et − : onDebit(+1) et (−1)", () => {
+  const { p, debits, msgs } = banc();
+  p.presser("a", L("debit_plus")); p.relacher("a");
+  p.presser("b", L("debit_moins"));
+  assert.deepEqual(debits, [1, -1]);
+  assert.deepEqual(msgs, []);
+});
+test("activer(false) équivaut à toutArreter", () => {
+  const { p, msgs } = banc();
+  p.presser("a", X(1)); msgs.length = 0;
+  p.activer(false);
+  assert.deepEqual(msgs, [{ type: "stop" }]);
+  p.presser("b", X(1));
+  assert.deepEqual(msgs, [{ type: "stop" }]);
+});
