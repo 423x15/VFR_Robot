@@ -7,6 +7,8 @@ import { projetCourant, projetExiste } from "./atelier/projet.js";
 import { recetteInitiale } from "./atelier/modele.js";
 import { plateauDepuisConfig, positionVersPlateau, vueInitiale, boiteVue, zoomerAutour, deplacerVue } from "./atelier/plateau.js";
 import { creerSaisie } from "./atelier/saisie.js";
+import { monterPanneau } from "./atelier/panneau.js";
+import { monterBarre } from "./atelier/barre.js";
 
 // [outil, libellé, raccourci] par section, dans l'ordre de la maquette.
 const SECTIONS = [
@@ -78,6 +80,7 @@ export function monter(conteneur, { store, appeler }) {
   const barre = el("div", "barre-action");
   racine.append(outils, zone, panneau, barre);
   conteneur.replaceChildren(racine);
+  const panneauVue = monterPanneau(panneau, { projet }), barreVue = monterBarre(barre, { projet });
 
   // ---------------------------------------------------------------- affichage
   const position = () => {
@@ -106,6 +109,7 @@ export function monter(conteneur, { store, appeler }) {
     alerteZone.textContent = saisie.message;
     bPct.textContent = `${Math.round(boiteVue(plateau, vue).w ? (plateau.largeur / boiteVue(plateau, vue).w) * 100 : 100)} %`;
     saisie.selection = projet.etat().selection;
+    panneauVue.rendre(); barreVue.rendre();
     canvas.rendre();
   }
 

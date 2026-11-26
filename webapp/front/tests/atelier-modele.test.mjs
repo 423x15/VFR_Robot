@@ -66,3 +66,12 @@ test("recetteInitiale : valeurs par défaut et reprise de la config", () => {
   assert.equal(r.z_depot_mm, 56.56);
   assert.equal(r.z_deplacement_mm, 46.56);
 });
+
+import { indexDepuisY } from "../js/pages/atelier/modele.js";
+
+test("indexDepuisY : position d'insertion parmi les lignes restantes", () => {
+  assert.equal(indexDepuisY(5, [10, 30, 50]), 0);
+  assert.equal(indexDepuisY(35, [10, 30, 50]), 2);
+  assert.equal(indexDepuisY(500, [10, 30, 50]), 3);
+  assert.equal(indexDepuisY(5, []), 0);
+});

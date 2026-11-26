@@ -72,3 +72,9 @@ export function recetteInitiale(config) {
     duree_point_s: 0.3,
   };
 }
+
+// Réordonnancement par glisser dans la liste : position d'insertion = nombre de lignes (hors celle qu'on déplace)
+// dont le milieu est au-dessus du pointeur.
+export function indexDepuisY(y, milieux) {
+  return milieux.filter((m) => m < y).length;
+}

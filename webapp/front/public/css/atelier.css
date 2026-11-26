@@ -77,3 +77,7 @@
 .atelier .kv b { font: 500 14px var(--mono); }
 .atelier .kv span { font-size: 11px; color: var(--text-2); text-transform: uppercase; letter-spacing: .06em; }
 .atelier .espace { flex: 1; }
+.atelier .lien { background: none; border: 0; padding: 0 0 8px; color: var(--accent-text); font-size: 12px; text-decoration: underline; cursor: pointer; }
+.atelier .el.glisse { opacity: .5; }
+.atelier .bloc .champ { margin-bottom: 8px; }
+.atelier [hidden] { display: none !important; }
