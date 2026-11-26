@@ -370,6 +370,35 @@ DUREE_FLASH_S = 0.6
 RENOUVELLEMENT_FLASH_S = 0.25
 
 
+def _repere(cfg: dict, points_bruts: list[tuple[float, float]]):
+    """Conversion canvas (plateau) -> robot, identique pour un cordon seul et pour une liste d'éléments.
+    Renvoie `(points_robot, vers_canvas, erreur)` ; `erreur` est un message (rien ne doit bouger) ou None.
+    Plateau calibré : tout point hors plateau ou hors course est REFUSÉ (jamais écrêté en silence).
+    Sinon : bornage dans `limites` puis miroir `inverser_x/y` (ancien comportement)."""
+    calib = cfg.get("calibration")
+    if calib:
+        from services.calibration import canvas_vers_robot, points_hors_limites, robot_vers_canvas
+        course = cfg.get("limites_robot") or {"x": [0, 300], "y": [0, 320], "z": [0, 100]}
+        hors = points_hors_limites(calib, points_bruts, course)
+        if hors:
+            liste = ", ".join(str(i + 1) for i in hors[:10]) + (" …" if len(hors) > 10 else "")
+            return [], None, (f"tracé hors plateau ou hors course du robot : points n° {liste} "
+                              f"(plateau {calib['largeur_mm']:.0f} × {calib['profondeur_mm']:.0f} mm)")
+        return ([canvas_vers_robot(calib, x, y) for x, y in points_bruts],
+                lambda x, y: robot_vers_canvas(calib, x, y), None)
+    limites = cfg.get("limites", {"x_min": 0, "x_max": 400, "y_min": 0, "y_max": 400})
+    points = clamp_points(points_bruts, limites["x_min"], limites["x_max"], limites["y_min"], limites["y_max"])
+    # repère canvas -> repère robot : miroir autour du centre des limites (le tracé reste dans le plateau)
+    inv_x, inv_y = bool(cfg.get("inverser_x", False)), bool(cfg.get("inverser_y", False))
+    somme_x = limites["x_min"] + limites["x_max"]
+    somme_y = limites["y_min"] + limites["y_max"]
+
+    def vers_robot(x: float, y: float) -> tuple[float, float]:
+        return (somme_x - x if inv_x else x, somme_y - y if inv_y else y)
+
+    return [vers_robot(x, y) for x, y in points], vers_robot, None       # un miroir est son propre inverse
+
+
 def executer_cordon(
     points_bruts: list[tuple[float, float]],
     robot: "ServiceRobot",
@@ -382,46 +411,14 @@ def executer_cordon(
     tensions: list[float] | None = None,
     on_position: Callable[[float, float], None] | None = None,
     dosage: bool = True,
+    retour_origine: bool = True,
 ) -> None:
     """Exécute un cordon : simplification → approche du 1er point (sans dosage) → flash glissant
     → lignes M2 / arcs M3 → retrait."""
-    calib = cfg.get("calibration")
-    if calib:
-        # plateau calibré : le canvas est en mm du plateau ; tout point hors plateau ou hors course est REFUSÉ
-        # (jamais écrêté en silence), avant le moindre mouvement
-        from services.calibration import canvas_vers_robot, points_hors_limites, robot_vers_canvas
-        course = cfg.get("limites_robot") or {"x": [0, 300], "y": [0, 320], "z": [0, 100]}
-        hors = points_hors_limites(calib, points_bruts, course)
-        if hors:
-            liste = ", ".join(str(i + 1) for i in hors[:10]) + (" …" if len(hors) > 10 else "")
-            on_erreur(f"tracé hors plateau ou hors course du robot : points n° {liste} "
-                      f"(plateau {calib['largeur_mm']:.0f} × {calib['profondeur_mm']:.0f} mm)")
-            return
-
-        def vers_robot(x: float, y: float) -> tuple[float, float]:
-            return canvas_vers_robot(calib, x, y)
-
-        def vers_canvas(x: float, y: float) -> tuple[float, float]:
-            return robot_vers_canvas(calib, x, y)
-
-        points = [vers_robot(x, y) for x, y in points_bruts]
-    else:
-        limites = cfg.get("limites", {"x_min": 0, "x_max": 400, "y_min": 0, "y_max": 400})
-        points = clamp_points(
-            points_bruts,
-            limites["x_min"], limites["x_max"],
-            limites["y_min"], limites["y_max"],
-        )
-        # repère canvas -> repère robot : miroir autour du centre des limites (le tracé reste dans le plateau)
-        inv_x, inv_y = bool(cfg.get("inverser_x", False)), bool(cfg.get("inverser_y", False))
-        somme_x = limites["x_min"] + limites["x_max"]
-        somme_y = limites["y_min"] + limites["y_max"]
-
-        def vers_robot(x: float, y: float) -> tuple[float, float]:
-            return (somme_x - x if inv_x else x, somme_y - y if inv_y else y)
-
-        vers_canvas = vers_robot                      # un miroir est son propre inverse
-        points = [vers_robot(x, y) for x, y in points]
+    points, vers_canvas, erreur = _repere(cfg, points_bruts)
+    if erreur:
+        on_erreur(erreur)
+        return
     # courbe dense (1 mm) : la segmentation en lignes/arcs fait elle-même la simplification
     points = lisser(reechantillonner(points, 1.0))
     if not points:
@@ -550,6 +547,8 @@ def executer_cordon(
             doseur.regler_debit(mat.get("tension_debit_V", 0.0))
         except Exception:
             pass
+    if not retour_origine:                    # cordon d'une liste d'éléments : l'appelant gère le retour et la fin
+        return
     retour = getattr(robot, "retour_position_initiale", None)
     if retour is not None:                    # cordon fini : le robot revient d'où il est parti
         try:
@@ -590,3 +589,116 @@ def executer_point(x: float, y: float, duree_s: float, debit_v: float, z_depot: 
         doseur.retraire(float(mat.get("duree_retrait_s", 0.07)))
         doseur.regler_debit(float(mat.get("tension_debit_V", 0.0)))
     robot.deplacer_a(x, y, z_deplacement, v, z_en_dernier=False)
+
+
+# ------------------------------------------------------------------ liste d'éléments (Atelier)
+
+DUREE_POINT_MIN_S, DUREE_POINT_MAX_S = 0.05, 60.0
+
+
+def valider_projet(elements: list[dict], z_deplacement_mm, cfg: dict) -> str | None:
+    """Message d'erreur (rien ne doit bouger) ou None. Vérifie TOUS les éléments avant le premier mouvement."""
+    from services.robot import VITESSE_MAX_MM_S
+    if not elements:
+        return "aucun élément à exécuter"
+    calib = cfg.get("calibration")
+    if not calib:
+        return "plateau non calibré : faire la calibration (écran Banc) avant de lancer un dessin"
+    course = cfg.get("limites_robot") or {"x": [0, 300], "y": [0, 320], "z": [0, 100]}
+    zmin, zmax = course.get("z", [0, 100])
+    if not isinstance(z_deplacement_mm, (int, float)) or isinstance(z_deplacement_mm, bool) or not (zmin <= z_deplacement_mm <= zmax):
+        return f"Z de déplacement invalide ({z_deplacement_mm!r}) : doit être entre {zmin} et {zmax} mm"
+    for k, e in enumerate(elements, start=1):
+        pre = f"élément {k} : "
+        z = e.get("z_depot_mm")
+        if not isinstance(z, (int, float)) or not (zmin <= z <= zmax):
+            return pre + f"Z de dépôt {z!r} hors course ({zmin} à {zmax} mm)"
+        if z_deplacement_mm >= z:
+            return (pre + f"le Z de déplacement ({z_deplacement_mm:g} mm) doit être plus petit que le Z de dépôt ({z:g} mm) : "
+                    "Z+ fait descendre la pointe")
+        if e.get("type") == "point":
+            if not (DUREE_POINT_MIN_S <= e.get("duree_s", 0) <= DUREE_POINT_MAX_S):
+                return pre + f"durée du point hors limites ({DUREE_POINT_MIN_S} à {DUREE_POINT_MAX_S:g} s)"
+            if not (0.0 <= e.get("debit_v", -1) <= 10.0):
+                return pre + "débit hors limites (0 à 10 V)"
+            pts = [(e["x"], e["y"])]
+        elif e.get("type") == "cordon":
+            pts = [tuple(p) for p in e.get("points", [])]
+            if len(pts) < 2:
+                return pre + "un cordon doit avoir au moins 2 points"
+            tensions = e.get("tensions", [])
+            if len(tensions) != len(pts):
+                return pre + "les tensions de débit doivent être une par point"
+            if any(not (0.0 <= v <= 10.0) for v in tensions):
+                return pre + "tension de débit hors limites (0 à 10 V)"
+            if not (0 < e.get("vitesse_mm_s", 0) <= VITESSE_MAX_MM_S):
+                return pre + f"vitesse hors limites (0 à {VITESSE_MAX_MM_S:g} mm/s)"
+        else:
+            return pre + f"type d'élément inconnu : {e.get('type')!r}"
+        _, _, erreur = _repere(cfg, pts)
+        if erreur:
+            return pre + erreur
+    return None
+
+
+def executer_projet(
+    elements: list[dict],
+    z_deplacement_mm: float,
+    robot: "ServiceRobot",
+    doseur: "ServiceDoseur",
+    cfg: dict,
+    on_element: Callable[[int, int, str], None],
+    on_position: Callable[[float, float], None],
+    on_fin: Callable[[], None],
+    on_erreur: Callable[[str], None],
+    stop_event: threading.Event,
+    sans_dosage: bool = False,
+) -> None:
+    """Exécute la liste dans l'ordre : pour chaque élément, monter au Z de déplacement puis se déplacer à ce Z, puis
+    tracer le cordon (`executer_cordon`, sans retour intermédiaire) ou déposer le point. Retour à la position initiale
+    une seule fois, à la fin. Un arrêt ou une erreur interrompt tout (`on_erreur` une seule fois, jamais de `on_fin`)."""
+    msg = valider_projet(elements, z_deplacement_mm, cfg)
+    if msg:
+        on_erreur(msg)
+        return
+    v_approche = float(cfg.get("vitesse_approche_mm_s", 30.0))
+    total = len(elements)
+    for k, e in enumerate(elements):
+        if stop_event.is_set():
+            on_erreur("arrêt demandé")
+            return
+        on_element(k, total, e["type"])
+        try:
+            if e["type"] == "point":
+                (x, y), = _repere(cfg, [(e["x"], e["y"])])[0]
+                executer_point(x, y, e["duree_s"], e["debit_v"], e["z_depot_mm"], z_deplacement_mm,
+                               robot, doseur, cfg, stop_event, sans_dosage)
+            else:
+                pts = [tuple(p) for p in e["points"]]
+                x0, y0 = _repere(cfg, pts)[0][0]
+                robot.deplacer_a(x0, y0, z_deplacement_mm, v_approche, z_en_dernier=False)
+                erreurs: list[str] = []
+                cfg_e = {**cfg, "vitesse_avance_mm_s": e["vitesse_mm_s"], "z_depot_mm": e["z_depot_mm"]}
+                executer_cordon(pts, robot, doseur, cfg_e, lambda *a: None, lambda: None, erreurs.append, stop_event,
+                                tensions=None if sans_dosage else e["tensions"],      # à blanc : la consigne de débit n'est pas touchée
+                                on_position=on_position, dosage=not sans_dosage,
+                                retour_origine=False)
+                if erreurs:
+                    on_erreur(f"élément {k + 1} : {erreurs[0]}" if erreurs[0] != "arrêt demandé" else erreurs[0])
+                    return
+        except Exception as exc:                  # défaut doseur, liaison robot… : tout s'arrête, dosage coupé
+            try:
+                doseur.couper_dosage()
+            except Exception:
+                pass
+            on_erreur(f"élément {k + 1} : {exc}")
+            return
+    if stop_event.is_set():
+        on_erreur("arrêt demandé")
+        return
+    try:
+        robot.retour_position_initiale(v_approche)
+    except Exception as exc:
+        on_erreur(f"exécution terminée mais retour à la position initiale impossible : {exc}")
+        return
+    on_fin()
