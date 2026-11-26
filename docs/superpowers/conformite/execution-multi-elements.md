@@ -1,5 +1,7 @@
 # Exécution multi-éléments — conformité au design (plan 4, 2026-11-26)
 
+Design : `../specs/2026-11-26-execution-multi-elements-design.md` · essais robot réel : `../BANC-A-TESTER.md` · pipeline : `../../05-trace-cordon.md`.
+
 Méthode : tests automatiques (`pytest` 232, `node --test` 192) + essais dans Chrome contre le vrai serveur, **robot et doseur simulés** (calibration réelle du banc dans `config.json`). **Aucun essai avec le robot réel** : tout ce qui n'est vérifié qu'en simulation est dans `docs/superpowers/BANC-A-TESTER.md`.
 
 ## Contrat et déroulé (design § Contrat, § Déroulé serveur)
@@ -32,7 +34,14 @@ Méthode : tests automatiques (`pytest` 232, `node --test` 192) + essais dans Ch
 | Enregistrer dans Recettes | inactif (écran Recettes) | |
 
 ## Corrigé après la revue finale (Opus)
-Dosage/débit qui repartaient après ARRÊT (C1) ; mouvement XY ou descente envoyé après ARRÊT (C2) ; exécutions concurrentes et ancien fil qui écrase l'état (C3) ; exclusion avec JOG / retour / init (I1) ; lancement depuis un robot en pause (I2) ; durée de point < 0,1 s (I3). Chacun avec un test d'abord en échec. Mineurs reportés : M1–M7 (voir le ledger, résumé dans la PR).
+Dosage/débit qui repartaient après ARRÊT (C1) ; mouvement XY ou descente envoyé après ARRÊT (C2) ; exécutions concurrentes et ancien fil qui écrase l'état (C3) ; exclusion avec JOG / retour / init (I1) ; lancement depuis un robot en pause (I2) ; durée de point < 0,1 s (I3). Chacun avec un test d'abord en échec. Mineurs reportés (aucun ne bloque la simulation) :
+- **M1** `executer_projet` coupe seulement le dosage sur exception : AO5 garde la dernière consigne (utiliser `arret_urgence`).
+- **M2** ARRÊT pendant la pause avant retrait : `retraire` et le débit de repos peuvent encore partir (~0,15 s).
+- **M3** N0 en trame courte : aucun déplacement envoyé, le point est dosé à la position précédente (défaut antérieur au plan).
+- **M4** Le contrôle hors plateau ne teste que les sommets (lissage/arcs < 1 mm).
+- **M5** SSE : deux onglets se partagent les événements de la même file.
+- **M6** Verrou d'interface = `pointer-events` seulement (clavier/Tab) ; élément mis en avant par index si le projet local diffère après rechargement.
+- **M7** Un 409 tardif peut remplacer le message « lancé » (atténué par le verrou anti double-clic).
 
 ## Écarts / décisions (voir le ledger du plan)
 - Lancer exige un **plateau calibré** (sinon le repère de l'Atelier ne correspond pas au repère historique du tracé) ; l'essai à blanc exige aussi le doseur (le serveur le demande).

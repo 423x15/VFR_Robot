@@ -2,10 +2,11 @@
 
 Banc de dosage **preeflow eco-PEN (plug'n'dose)** monté sur un **robot de table Janome JR3303N-BC**, piloté depuis un PC Windows
 par une webapp (FastAPI + JS vanilla). Usage : démos clients ViscoTec France et essais de dosage (points, cordons, suivi de forme).
-Langue du projet : français. Dernière mise à jour : 2026-11-18 (tracé continu M7 validé sur le robot réel).
+Langue du projet : français. Dernière mise à jour : 2026-11-26 (nouveau front livré en simulation jusqu'à l'exécution multi-éléments ; tracé continu M7 validé sur le robot réel le 2026-11-18).
 
-Cette documentation sert de base pour **refaire une webapp propre** : elle décrit ce qui est établi (testé sur le matériel), ce qui
-ne l'est pas, et les pièges déjà rencontrés.
+Cette documentation décrit ce qui est établi (testé sur le matériel), ce qui ne l'est pas, et les pièges déjà rencontrés.
+La webapp est en cours de **refonte du front** : **où on en est, la feuille de route et comment reprendre → [`superpowers/REPRISE.md`](superpowers/REPRISE.md)** ;
+**ce qu'il reste à essayer avec le robot réel → [`superpowers/BANC-A-TESTER.md`](superpowers/BANC-A-TESTER.md)** (la seule liste d'essais).
 
 ## Sommaire
 
@@ -19,11 +20,21 @@ ne l'est pas, et les pièges déjà rencontrés.
 | [06-webapp-api.md](06-webapp-api.md) | Routes HTTP, événements SSE, `config.json`, pages |
 | [07-demarrage-exploitation.md](07-demarrage-exploitation.md) | Mise en route du banc, check-list de démarrage, dépannage |
 | [08-lecons-pieges.md](08-lecons-pieges.md) | Bugs et erreurs rencontrés, causes, corrections |
-| [09-refonte-webapp.md](09-refonte-webapp.md) | Recommandations pour la nouvelle webapp |
-| [10-points-ouverts.md](10-points-ouverts.md) | Ce qui reste à valider ou à faire |
+| [09-refonte-webapp.md](09-refonte-webapp.md) | Recommandations de refonte et ce qui en est déjà fait |
+| [10-points-ouverts.md](10-points-ouverts.md) | Questions techniques ouvertes (robot, doseur) |
+| [11-branchements.md](11-branchements.md) | Guide de câblage |
 
-Documents plus anciens, toujours valables : [`../CLAUDE.md`](../CLAUDE.md) (contexte projet + historique détaillé des essais robot),
-[`../banc-dosage/GUIDE.md`](../banc-dosage/GUIDE.md), [`../webapp/CLAUDE.md`](../webapp/CLAUDE.md), [`../TODO_PROCHAINE_SESSION_ROBOT.md`](../TODO_PROCHAINE_SESSION_ROBOT.md).
+### Refonte du front (`superpowers/`)
+| Fichier | Contenu |
+|---|---|
+| [superpowers/REPRISE.md](superpowers/REPRISE.md) | **Point d'entrée** : plan principal et avancement, comment reprendre, acquis, pièges, dette connue |
+| [superpowers/specs/2026-11-25-refonte-frontend-design.md](superpowers/specs/2026-11-25-refonte-frontend-design.md) | **Spécification du nouveau front** (le plan principal, § 12 = découpage) |
+| [superpowers/specs/2026-11-26-execution-multi-elements-design.md](superpowers/specs/2026-11-26-execution-multi-elements-design.md) · [2026-11-25-config-jog-calibration-design.md](superpowers/specs/2026-11-25-config-jog-calibration-design.md) | Designs des étapes déjà livrées |
+| [superpowers/conformite/](superpowers/conformite/) | Preuves : ce qui a été vérifié par rapport à la maquette/spec, écarts, mineurs reportés |
+| [superpowers/BANC-A-TESTER.md](superpowers/BANC-A-TESTER.md) | Liste unique des essais à faire avec le robot réel |
+| [maquette/maquette.html](maquette/maquette.html) | Maquette (4 écrans, thèmes clair/sombre, mode démo) |
+
+Documents de contexte : [`../CLAUDE.md`](../CLAUDE.md) (contexte projet + historique détaillé des essais robot), [`../banc-dosage/GUIDE.md`](../banc-dosage/GUIDE.md), [`../webapp/CLAUDE.md`](../webapp/CLAUDE.md).
 
 ## Niveaux de confiance utilisés dans les docs
 - ✅ **Validé sur le matériel** : essayé pour de vrai, résultat constaté.

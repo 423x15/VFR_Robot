@@ -2,6 +2,10 @@
 
 ← [Index](README.md) · précédent : [08 Leçons](08-lecons-pieges.md) · suite : [10 Points ouverts](10-points-ouverts.md)
 
+> **Statut (2026-11-26)** : la refonte est en cours, suivie dans [`superpowers/REPRISE.md`](superpowers/REPRISE.md). Ce document reste la liste des principes ; ce qui est déjà fait :
+> état unique `GET /api/etat` (reco 1, sans machine à états complète) ✅ · front en modules sans build avec store partagé (6) ✅ · calibration, Z, zone dans l'UI (7) ✅ · défaut DI2 surveillé en arrière-plan, ARRÊT toujours visible, verrou pendant une exécution (8) ✅ · tests en simulation (9) ✅ · enchaîner plusieurs éléments et points isolés ✅ (plan 4).
+> **Pas encore** : flux temps réel unique et permanent (2 : un seul client SSE, flux par exécution) · objet `Cordon` avec historique (3) · schéma de config + recettes (5 → plan Recettes) · logger (10) · profil de hauteur, import DXF/SVG.
+
 Principe : **garder les pilotes et les règles établies** (`banc-dosage/banc/`, [02](02-janome-protocole.md), [04](04-doseur.md)), refaire les couches du dessus.
 
 ## À conserver tel quel

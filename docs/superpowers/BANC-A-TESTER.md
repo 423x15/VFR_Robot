@@ -1,32 +1,51 @@
-# À tester au banc (liste unique)
+# À tester au banc — liste unique
 
-Tout ce qui est livré **en simulation seulement** et qu'il faudra dérouler avec le robot réel (robot dégagé, main sur l'arrêt d'urgence, commencer lentement). Cocher au fur et à mesure et noter les écarts dans `docs/03-janome-comportements.md`. Mis à jour à chaque plan.
+Tout ce qui est livré **en simulation seulement** et qu'il faudra dérouler avec le robot réel. C'est **la** liste d'essais : ne pas en tenir une autre
+(les questions techniques ouvertes sur le robot/doseur sont dans [`docs/10-points-ouverts.md`](../10-points-ouverts.md)). Cocher au fur et à mesure, noter les écarts
+dans `docs/03-janome-comportements.md` (robot) ou `docs/04-doseur.md` (doseur), et mettre à jour `docs/05` si le pipeline change.
 
-## Plan 4 — exécution multi-éléments (Lancer / Essai à blanc de l'Atelier)
-- [ ] **Essai à blanc d'abord** (aucun dosage) : 2 cordons + 2 points, vitesse basse (10–30 mm/s) : l'ordre est respecté, la pointe monte au Z de déplacement entre éléments, aucun frottement.
-- [ ] **Z de déplacement** : valeur réelle (`z_deplacement_mm`) assez haute pour dégager la matière/la pièce, assez proche pour ne pas perdre de temps ; vérifier que Z+ descend bien (déplacement < dépôt).
-- [ ] **Montée/descente en M2 pur Z** (`_deplacer_doucement`) : pas de diagonale, pas de rebond à l'arrivée en Z.
-- [ ] **Point de dosage** : placer → descendre → doser `duree_s` → retrait → remonter ; volume réel d'un point selon `duree_s` et le débit ; goutte au retrait ; délai suck-back respecté entre deux points rapprochés (pas de défaut DI2).
-- [ ] **Enchaînement cordon → point → cordon** : dosage bien coupé avant de remonter, pas de fil, retrait fait à chaque fin d'élément.
-- [ ] **Profil de débit le long du cordon** (rampe, sinus, perso) : le débit change **au bon endroit** du virage (nœuds du graphique ↔ position réelle) ; le décalage vient de la position **estimée** (voir `docs/05`) : mesurer l'écart en mm et le noter.
-- [ ] **Arrêt (ARRÊT / Échap) en plein milieu** d'un élément et entre deux éléments : doseur coupé tout de suite, R4 (réponse tardive ~6 s), plus aucun mouvement ; « ↩ 0/0/0 » ramène le robot.
-- [ ] **Refus** : Z de déplacement ≥ Z de dépôt, élément hors plateau, robot non armé : message clair, **rien ne bouge**.
-- [ ] **Retour final** : un seul retour en 0/0/0 à la fin (Z d'abord), pas entre les éléments.
-- [ ] **Durée estimée** de la barre du bas (hors déplacements à vide) comparée à la durée réelle : noter le rapport pour calibrer une vitesse à vide.
+**Règles à chaque essai** : opérateur présent, zone du robot dégagée, main sur l'arrêt d'urgence, **vitesse basse d'abord** (10–30 mm/s), **essai à blanc avant tout dosage**.
+**Avant de commencer** : PC en IP fixe `192.168.200.250/24`, robot `192.168.200.180` ; au pendant : `MODE` → External Run Mode, Start Channel = Ethernet ; le robot n'accepte
+qu'**une** connexion TCP (fermer `robot_console.py` avant la webapp) ; serveur : `cd webapp && python -m uvicorn main:app --port 8000`, page `http://localhost:8000/app/`,
+puis écran **Banc → Mise en route** jusqu'au bout (connexion, armement, R0, doseur).
 
-- [ ] **Premier lancement après démarrage du serveur** : la progression et le message « Terminé » arrivent bien (correctif SSE, vu en simulation seulement).
-- [ ] **ARRÊT puis nouveau Lancer tout de suite** : `/api/stop` rend la main avant que le fil d'exécution ait fini ; vérifier qu'un Lancer immédiat ne chevauche pas l'arrêt (R4 répond en ~6 s).
-- [ ] **Plateau calibré obligatoire** : sans calibration, Lancer est refusé avec un message clair.
-- [ ] **Débit de repos** après un point et après le dernier cordon (`tension_debit_V`) : bonne valeur sur AO5.
+## 1. Le nouveau front sur le vrai robot (plans 1 à 3)
+- [ ] **Banc** : Mise en route, calibration des 3 coins, zone de travail, hauteurs Z (dont Z de déplacement), réseau, accès (PIN).
+- [ ] **Manuel** : JOG continu et pas à pas, vitesses, doseur (Start/Stop/Maintenir/Retrait, débit ± ), Échap = ARRÊT, défaut doseur + Acquitter.
+- [ ] **Atelier** : le plateau affiché correspond à la réalité (un point dessiné à 50 mm de l'origine du plateau se trouve à 50 mm) ; le robot affiché suit le vrai robot.
 
-- [ ] **ARRÊT en plein cordon** : le doseur **ne se rouvre pas** (CH1) pendant les ~6 s où le robot met à répondre à R4 (corrigé après la revue ; observer le relais) ; même chose pour le débit AO5.
-- [ ] **ARRÊT pendant la montée / l'approche d'un point** : aucun mouvement XY ni descente ne part après l'arrêt (le robot s'arrête là où il est).
-- [ ] **Robot en pause après ARRÊT** : Lancer est refusé (« le ramener au départ ») ; après « Ramener au départ » (Banc, Mise en route) il repart. Vérifier aussi ce que fait réellement un M2 reçu en pause (non observé).
-- [ ] **Exclusion** : pendant une exécution, le JOG / pas à pas / retour à l'origine de l'écran Manuel (autre onglet, iPad) sont refusés ; Lancer est refusé pendant un retour au départ.
-- [ ] **Après ARRÊT, verrou ~8 s** : le bouton Lancer redevient actif seulement quand le robot a fini de s'arrêter (`cordon_actif`).
-- [ ] **Durée d'un point** : 0,1 s minimum ; le volume d'un point très court est reproductible (le relais travaille au dixième de seconde).
+## 2. Exécution multi-éléments (plan 4)
+**Essai à blanc d'abord (aucun dosage)**
+- [ ] 2 cordons + 2 points : l'ordre est respecté, la pointe monte au **Z de déplacement** entre éléments, aucun frottement ; Z+ descend bien (déplacement < dépôt).
+- [ ] Montée/descente en M2 pur Z : pas de diagonale, pas de rebond à l'arrivée en Z.
+- [ ] **Un seul** retour en 0/0/0 à la fin (Z d'abord), pas entre les éléments.
+- [ ] Durée réelle comparée à la « durée estimée » de la barre du bas (hors déplacements à vide) : noter le rapport (sert à calibrer une vitesse à vide).
 
-## Avant (livrés en simulation, jamais vus avec le robot réel)
-- [ ] Nouveau front : écrans Banc, Manuel, Atelier sur le vrai robot (plan 1, 2, 3).
-- [ ] Pavé tactile et stylet sur iPad (`setPointerCapture`, rejet de la paume, cibles 44 px), pincement au doigt.
-- [ ] Suck-back, défaut DI2 clignotant, verrouillage CH1/CH2 (voir `docs/04-doseur.md`), étalonnage débit/balance.
+**Avec dosage**
+- [ ] **Point** : placer → descendre → doser `duree_s` → retrait → remonter ; volume selon `duree_s` et débit ; goutte au retrait ; suck-back respecté entre deux points rapprochés (pas de défaut DI2). Durée minimale 0,1 s (le relais travaille au dixième de seconde).
+- [ ] **Cordon → point → cordon** : dosage coupé avant de remonter, pas de fil, retrait à chaque fin d'élément ; débit de repos (`tension_debit_V`) correct sur AO5 après un point et après le dernier cordon.
+- [ ] **Profil de débit** (rampe, sinus, perso) : le débit change **au bon endroit** du virage (nœuds du graphique ↔ position réelle). Le décalage vient de la position **estimée** (`docs/05`) : mesurer l'écart en mm.
+- [ ] Premier lancement après démarrage du serveur : progression et « Terminé » arrivent bien (correctif SSE).
+
+**Arrêts et sécurités**
+- [ ] **ARRÊT en plein cordon** : doseur coupé tout de suite, et il **ne se rouvre pas** (CH1) pendant les ~6 s où le robot met à répondre à R4 ; AO5 non réécrit.
+- [ ] **ARRÊT pendant la montée / l'approche d'un point** : aucun mouvement XY ni descente ne part après l'arrêt.
+- [ ] **ARRÊT entre deux éléments** et pendant un point : doseur coupé, plus aucun mouvement, « ↩ 0/0/0 » ramène le robot.
+- [ ] **Robot en pause après ARRÊT** : Lancer refusé (« le ramener au départ ») ; après « Ramener au départ » (Banc → Mise en route) il repart. Observer aussi ce que ferait un M2 reçu en pause (jamais vu).
+- [ ] **Après ARRÊT** : l'interface reste verrouillée ~8 s, Lancer redevient actif quand le robot a fini de s'arrêter (`cordon_actif`) ; un Lancer immédiat est refusé (409).
+- [ ] **Exclusion** : pendant une exécution, JOG / pas à pas / retour à l'origine d'un autre onglet (iPad) sont refusés ; Lancer est refusé pendant un retour au départ.
+- [ ] **Refus** (rien ne bouge, message clair) : Z de déplacement ≥ Z de dépôt, élément hors plateau, robot non armé, plateau non calibré.
+
+## 3. iPad et stylet
+- [ ] Stylet (Apple Pencil) : tracé continu, rejet de la paume, `setPointerCapture`, le doigt navigue et ne dessine pas ; pincement ; cibles 44 px ; pas de défilement de page pendant le geste.
+- [ ] Pavé tactile de l'écran Manuel au doigt ; liste réordonnée au doigt ; graphique de débit au doigt/stylet (ajout, glisser, retrait d'un nœud).
+
+## 4. Doseur (voir aussi `docs/04-doseur.md`)
+- [ ] Suck-back (`suckback_t_r_s`), défaut DI2 clignotant (provoquer un vrai défaut), verrouillage CH1/CH2.
+- [ ] Latence réelle entre `doser` et l'écoulement visible (règle `pre_dosage_s` et `decalage_arret_dosage_s` par matériau).
+- [ ] Étalonnage à la balance : débit mesuré pour 1, 2, 4, 6, 8, 10 V → table tension → débit ; essai qualitatif « dosage pendant un déplacement ».
+- [ ] Branchement du fil vert : AO5 (code) ou AO1 (guide d'origine) ? Confirmer physiquement.
+
+## 5. E/S DB37 — synchronisation robot ↔ doseur (optionnel)
+- [ ] Brochage réel (manuel « External Control I (I/O-SYS) ») : sorties « prêt/en position », entrées « dosage terminé » ; lire `es 0` / `es 3` pendant un programme.
+- [ ] Câbler sortie robot → `DI3` du Relay et `CH4` → entrée robot ; vérifier avec `relay_console.py`.

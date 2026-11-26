@@ -7,8 +7,7 @@
 ```
 VFR_Robot/
 ├── CLAUDE.md                  contexte projet + historique détaillé des essais robot
-├── TODO_PROCHAINE_SESSION_ROBOT.md
-├── docs/                      cette documentation
+├── docs/                      cette documentation (index : docs/README.md) ; docs/superpowers/ = refonte du front (spec, reprise, liste des essais au banc)
 ├── banc-dosage/               pilotes matériel (Python pur, sans web) + consoles + tests
 │   └── banc/
 │       ├── modbus_rtu.py      client Modbus RTU maison (pyserial) : CRC, FC01/02/03/05/06
@@ -17,12 +16,13 @@ VFR_Robot/
 │       ├── janome.py          robot par COM1 (RS232, trames $…SUM CR) + decoder_b1
 │       ├── janome_ethernet.py robot par Ethernet (TCP 10031) : lecture, R*, M1/M2/M3/M7
 │       └── simulation.py      FauxRelayD, FauxAoB, FauxJanome, FauxJanomeEthernet
-└── webapp/                    FastAPI + JS vanilla
+└── webapp/                    FastAPI + JS natif (sans build)
     ├── main.py                monte les routers et les fichiers statiques
-    ├── config.json            paramètres persistants (voir 06)
-    ├── api/                   routes HTTP (minces) : robot, doseur, trajectoire, config
-    ├── services/              logique : robot, doseur, trajectoire, preparation, config
-    ├── static/                pages HTML + JS (canvas de dessin, démarrage, setup…)
+    ├── config.json            paramètres persistants (voir 06) — c'est la VRAIE config du banc (calibration, Z)
+    ├── api/                   routes HTTP minces : robot, doseur, trajectoire (+ /api/execution), manuel (WebSocket JOG), calibration, config, etat, auth
+    ├── services/              logique : robot, doseur, trajectoire (cordon, point, liste d'éléments), manuel, calibration, défaut DI2, preparation, config
+    ├── front/                 NOUVEAU front servi sous /app/ : js/pages/{banc,manuel,atelier}, public/ (login, polices, CSS) ; tests node dans front/tests/
+    ├── static/                anciennes pages (encore servies à la racine /, à retirer à la bascule)
     └── tests/                 pytest (simulation uniquement)
 ```
 

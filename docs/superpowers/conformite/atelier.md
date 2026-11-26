@@ -1,5 +1,7 @@
 # Atelier — conformité à la maquette et à la spec (plan 3, 2026-11-26)
 
+Spec : `../specs/2026-11-25-refonte-frontend-design.md` (§ 5, 7.1, 8, 9) · maquette : `../../maquette/maquette.html`. Les profils de débit en graphique et le tracé coloré (retours utilisateur) sont décrits dans `../REPRISE.md`.
+
 Méthode : page `#/atelier` servie par le vrai serveur (robot et doseur simulés) comparée à `docs/maquette/maquette.html` (ouverte en `file://`), à 1280 × 800 (clair et sombre) et à 768 × 1024 ; chaque fonction ci-dessous a été **essayée dans le navigateur**, sauf mention contraire. Les tests unitaires (`node --test`, 168 verts) couvrent la logique pure.
 
 **Limite générale** : les gestes ont été faits à la **souris** (vrais événements) et par **événements pointer synthétiques de type stylet** ; le stylet réel, le doigt, le pincement, l'Apple Pencil et l'iPad ne sont **pas testés** (`setPointerCapture` n'est pas exercé par des événements synthétiques).
@@ -60,3 +62,12 @@ Méthode : page `#/atelier` servie par le vrai serveur (robot et doseur simulés
 - Stylet, doigt, pincement, Apple Pencil, iPad : à essayer par l'utilisateur.
 - Zone de dessin sous ~700 px de large (pas une cible : iPad ≥ 768 px).
 - Le projet est perdu au rechargement de la page (enregistrement = plan 5).
+
+## Décisions de conception du plan 3 (le plan d'exécution a été supprimé ; voir l'historique git)
+1. **Brouillon puis validation** : en mode Dessiner, tout geste produit un brouillon (pointillés) pris en compte par « Valider le tracé » ; « Annuler » le vide. Outil Point : plusieurs points dans un brouillon, une validation. Changer d'outil annule le brouillon.
+2. **Outils ↔ modes** : Sélectionner → Naviguer ; un outil de tracé → Dessiner (on peut repasser en Naviguer sans perdre l'outil). Souris : dessine en Dessiner, déplace en Naviguer (molette = zoom). Doigt : navigue toujours. Stylet : dessine en Dessiner, sélectionne en Naviguer.
+3. **Formes** par glisser p0 → p1 : ligne, rectangle (diagonale), cercle (centre p0, départ en haut), spirale (3 tours), sinusoïde (amplitude = longueur/10, 4 périodes) ; cordon libre échantillonné ≥ 1 mm.
+4. **Sélection / édition** : toucher sélectionne ; glisser translate (borné au plateau) ; poignées début/fin d'une **ligne** déplaçables ; Suppr / bouton Supprimer ; réordonner par glisser le numéro **et** boutons Monter/Descendre.
+5. **Héritage** : un réglage `null` sur un élément = hérité de la recette (pastille « recette »). Bornes : débit 0–10 V, vitesse 1–100 mm/s, durée de point 0,1–60 s.
+6. **Matériau** : texte libre (aucune liste officielle). **Durée estimée** : hors déplacements à vide. **Projet** : singleton de module, perdu au rechargement (l'enregistrement durable = plan Recettes).
+7. **Pendant un tracé au stylet** la vue est gelée (doigt et pincement ignorés).

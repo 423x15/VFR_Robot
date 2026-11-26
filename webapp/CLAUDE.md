@@ -3,37 +3,31 @@
 > Documentation complète et à jour : [`../docs/README.md`](../docs/README.md) (API : `docs/06-webapp-api.md`, tracé : `docs/05-trace-cordon.md`).
 
 ## Objectif
-Interface web pour piloter depuis un navigateur :
-- le doseur preeflow eco-PEN (via banc-dosage/)
-- le robot Janome JR3303N-BC (via robot-janome/, en attente manuels)
+Interface web (PC du banc, iPad) pour piloter le doseur preeflow eco-PEN (via `banc-dosage/`) et le robot Janome JR3303N-BC (Ethernet) : dessiner des éléments (points de
+dosage, cordons) sur un plateau calibré, les exécuter (essai à blanc ou dosage), piloter à la main, configurer et calibrer le banc.
 
-Cas d'usage principal : dessiner un chemin de dosage sur un canvas, convertir en
-instructions robot (coordonnées) + consigne doseur (débit, durée par point).
+## Où en est la refonte du front
+Nouveau front (JS natif, sans build) sous `/app/` ; anciennes pages sous `/` (à retirer à la bascule). **Avancement, feuille de route, acquis, pièges : [`../docs/superpowers/REPRISE.md`](../docs/superpowers/REPRISE.md).**
+Essais à faire avec le robot réel (tout est en simulation pour l'instant) : [`../docs/superpowers/BANC-A-TESTER.md`](../docs/superpowers/BANC-A-TESTER.md).
 
 ## Stack
-- Backend : FastAPI (Python 3.10+)
-- Frontend : HTML5 + JS vanilla, canvas pour le dessin des chemins
-- Pas de framework JS, pas de build step
+- Backend : FastAPI (Python 3.10+), pytest. Frontend : modules ES natifs, `node --test` (Node ≥ 22, développement seulement). Pas de framework JS, pas de build.
 
 ## Structure
 ```
 webapp/
-  main.py            point d'entrée FastAPI, monte les routers
-  api/
-    doseur.py        routes /doseur/* (pilotage doseur)
-    robot.py         routes /robot/*  (pilotage robot, stubs)
-  services/
-    doseur.py        logique doseur (utilise banc-dosage/banc/)
-    robot.py         logique robot  (stubs, attente manuels)
-  static/
-    index.html       UI canvas
-    app.js           logique dessin + appels API
-  requirements.txt
+  main.py          FastAPI : routers, PIN, protection inter-sites, Cache-Control no-cache sous /app/
+  api/             routes minces : robot, doseur, trajectoire (+ POST /api/execution, /api/stop, SSE /api/events), manuel (WebSocket JOG),
+                   calibration, config, etat (GET /api/etat), auth, securite
+  services/        logique : robot, doseur, trajectoire (executer_cordon / executer_point / executer_projet), manuel, calibration, defaut (DI2), preparation, config
+  front/           NOUVEAU front : index.html, js/ (pages banc, manuel, atelier ; store, routeur), public/ (login, polices, CSS), tests/ (node)
+  static/          anciennes pages (démarrage, test, démo, configuration…)
+  config.json      VRAIE config du banc (calibration, Z de dépôt) : ne pas la modifier pendant des essais
+  tests/           pytest, tout en simulation (≈ 232 tests ; TestClient / httpx installé)
 ```
 
 ## Dépendances externes
-- `banc-dosage/` : contient les pilotes doseur (RelayD, AoB, ModbusRTU)
-- `robot-janome/` : contient les pilotes robot (JanomeRS232, stub pour l'instant)
+- `banc-dosage/` : pilotes doseur et robot (`RelayD`, `AoB`, `ModbusRTU`, `JanomeEthernet`) et simulateurs.
 
 ## Règles
 - Les services doseur/robot sont indépendants : on doit pouvoir utiliser l'un sans l'autre.
@@ -56,8 +50,7 @@ webapp/
   entre deux segments. Après un arrêt (R4) le robot reste en pause : `POST /robot/annuler` le ramène au départ.
 - Câblage : `POST /robot/connecter` et `POST /doseur/connecter` appellent `init_services()` de
   `api/trajectoire.py`. Aucun script de lancement `--sim` n'existe : connecter via ces routes.
-- Tests : `TestClient` exige `httpx` (non installé) → 4 tests de `test_trajectoire.py` échouent ;
-  les routes robot sont testées en appelant les fonctions directement.
+- Tests : `cd webapp && python3 -m pytest -q` et `node --test "front/tests/*.test.mjs"` ; les routes sont testées avec `TestClient` et des robots/doseurs factices ou simulés.
 - Port par défaut : 8000. Le port série se passe en variable d'environnement ou config.
 
 ## Tracé continu (M7), dosage et arrêt — état au 2026-11-18

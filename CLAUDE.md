@@ -13,11 +13,10 @@ Langue du projet : **français** (interface, messages, commentaires, noms métie
 ## Documentation détaillée
 **Voir [`docs/README.md`](docs/README.md)** (architecture, protocole Janome incl. M7, comportements constatés, doseur, pipeline de tracé, API, démarrage,
 leçons, recommandations de refonte, points ouverts). Ce fichier garde l'historique chronologique des essais robot.
+**Refonte du front : avancement, feuille de route, comment reprendre → [`docs/superpowers/REPRISE.md`](docs/superpowers/REPRISE.md) ; essais à faire avec le robot réel → [`docs/superpowers/BANC-A-TESTER.md`](docs/superpowers/BANC-A-TESTER.md).**
 
 ## État d'avancement
-- ✅ **Plan 4 (exécution multi-éléments) livré en simulation (2026-11-26)** : Lancer / Essai à blanc de l'Atelier ; essais robot réel à faire : `docs/superpowers/BANC-A-TESTER.md`.
-- ✅ **Nouveau front, plan 3 (Atelier, dessin) livré en simulation (2026-11-26)** ; Lancer/Essai/Enregistrer inactifs (plans 4-5) ; stylet/iPad à tester. Voir `docs/superpowers/REPRISE.md`.
-- ✅ **Nouveau front, plan 2 (écran Manuel) livré en simulation (2026-11-26)** ; à tester au banc et sur iPad. Voir `docs/superpowers/REPRISE.md`.
+- ✅ **Nouveau front (plans 0 à 4) livré en simulation (2026-11-26)** : Banc, Manuel, Atelier (dessin, profils de débit en graphique, tracé coloré), **exécution multi-éléments** (Lancer / Essai à blanc). Reste : Recettes, **Mode démo salon**, finitions iPad. **Aucun essai avec le robot réel pour ce front** → `docs/superpowers/BANC-A-TESTER.md`.
 - ✅ **Webapp complète validée au banc (2026-11-18)** : tracé continu **M7** fluide, approche/retour 0/0/0 lents, arrêt d'urgence + retour 0/0/0, dosage synchronisé
   (flashs courts, arrêt à l'arrivée estimée), Y inversé (`inverser_y`), page de démarrage. Détails : `docs/`.
 - ✅ **Validé sur le matériel réel** : Relay (D) (adresse 1), AO 8CH (B) (adresse 2), plug'n'dose + eco-PEN : dosage, retrait, modulation du débit 0-10 V.
@@ -317,11 +316,9 @@ Trames de référence : `01 05 00 00 FF 00 8C 3A` (CH1 ON), `01 01 00 00 00 08 3
 ## Feuille de route
 1. ✅ Client Modbus + Relay (D) + simulateur + console + tests.
 2. ✅ Relay, AO 8CH, doseur et modulation du débit validés sur le matériel.
-3. ✅ **Robot Janome par Ethernet** : lecture confirmée, R0 confirmé. 🔶 reste à tester R1/R2/R3/R4/M1
-   avec Alexis présent, puis lancer des programmes à distance.
-4. Classe `Doseur` (Relay + AO) avec les règles de sécurité ; détection du défaut clignotant.
-5. Recettes (points, cordons) et séquenceur PC + robot ; synchronisation DB37.
-6. Interface (Tkinter ou web locale), journal, balance pour l'étalonnage débit/tension, caméra.
+3. ✅ Robot Janome par Ethernet : lecture, R0, R1, R3, R4, M1/M2/M3/M7, JOG validés.
+4. ✅ Webapp (tracé continu, arrêt, retour 0/0/0, dosage synchronisé, défaut DI2, suck-back, CH1/CH2) puis **refonte du front** en cours : étapes et état dans `docs/superpowers/REPRISE.md`.
+5. À venir : recettes, mode démo salon, finitions iPad ; essais robot réel (`docs/superpowers/BANC-A-TESTER.md`) ; synchronisation DB37 ; balance pour l'étalonnage débit/tension.
 
 ## Points ouverts
 - Robot (COM1, en pause) : le protocole vient du manuel JR2000N ; obtenir le manuel JR3000N « External Control II (COM) » (annexes A, B, C, formats N/M/F) et « External Control I (I/O-SYS) » (brochage DB37, NPN/PNP) si on reprend cette voie. Adaptateur USB-RS232 pas détecté par Windows pour l'instant.
