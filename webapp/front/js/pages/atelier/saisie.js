@@ -1,0 +1,160 @@
+// Saisie de l'Atelier : machine à états du pointeur (modes Naviguer/Dessiner, outils, brouillon). Logique pure.
+//
+// Événement pointeur : {phase: "down"|"move"|"up"|"cancel", id, type: "pen"|"touch"|"mouse",
+//   u, v (position sur le plateau, mm), du, dv (déplacement du pointeur depuis le dernier événement, converti en mm
+//   à partir des pixels : indépendant de la vue), px, py (pixels écran, pour le pincement),
+//   cible (identifiant d'élément touché, "id#i" pour la poignée i, ou null)}.
+import { formeDepuisGeste, echantillonner, pointsHorsPlateau } from "./formes.js";
+import { longueurChemin } from "./modele.js";
+
+export const OUTILS = ["selection", "point", "libre", "ligne", "rectangle", "cercle", "spirale", "sinusoide"];
+const NOMS = { libre: "Cordon libre", ligne: "Ligne", rectangle: "Rectangle", cercle: "Cercle", spirale: "Spirale", sinusoide: "Sinusoïde" };
+const FORMES = ["ligne", "rectangle", "cercle", "spirale", "sinusoide"];
+
+export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {}, onDeplacer = () => {}, onPoignee = () => {} }) {
+  const s = { plateau, outil: "selection", mode: "naviguer", brouillon: null, message: "", selection: null };
+  const actifs = new Map();
+  let distancePincement = null;
+
+  const touchesActives = () => [...actifs.entries()].filter(([, p]) => p.type === "touch");
+  const copie = (b) => (b ? { ...b, points: b.points.map((p) => [...p]) } : null);
+
+  function distanceDoigts() {
+    const t = touchesActives();
+    return t.length === 2 ? Math.hypot(t[0][1].px - t[1][1].px, t[0][1].py - t[1][1].py) : null;
+  }
+
+  function debutDessin(p, e) {
+    p.avant = copie(s.brouillon);
+    s.message = "";
+    const pt = [e.u, e.v];
+    if (s.outil === "point") {
+      const points = [...(s.brouillon ? s.brouillon.points : []), pt];
+      s.brouillon = { outil: "point", points, nb: points.length };
+    } else if (s.outil === "libre") {
+      s.brouillon = { outil: "libre", points: [pt], nb: 1 };
+    } else if (FORMES.includes(s.outil)) {
+      s.brouillon = { outil: s.outil, points: [pt], nb: 1, p0: pt, forme: null };
+    }
+  }
+
+  function majForme(e) {
+    const b = s.brouillon;
+    b.forme = formeDepuisGeste(b.outil, b.p0, [e.u, e.v]);
+    b.points = b.forme ? b.forme.chemin : [b.p0];
+    b.nb = b.points.length;
+  }
+
+  function down(e) {
+    const p = { type: e.type, px: e.px, py: e.py, u: e.u, v: e.v, bouge: false, role: "nav" };
+    actifs.set(e.id, p);
+    if (e.type === "touch" && touchesActives().length === 2) {
+      for (const [, t] of touchesActives()) t.role = "pinch";
+      distancePincement = distanceDoigts();
+      return;
+    }
+    const cible = e.cible || null;
+    if (e.type !== "touch" && s.mode === "dessiner") { p.role = "dessin"; debutDessin(p, e); return; }
+    if (e.type === "touch" && s.mode === "dessiner") return;          // le doigt ne dessine jamais : il navigue
+    if (cible && cible.includes("#")) { p.role = "poignee"; p.cible = cible; return; }
+    if (cible) { p.role = "elem"; p.cible = cible; s.selection = cible; onSelection(cible); }
+  }
+
+  function move(e) {
+    const p = actifs.get(e.id);
+    if (!p) return;
+    p.px = e.px; p.py = e.py; p.u = e.u; p.v = e.v;
+    if (e.du || e.dv) p.bouge = true;
+    if (p.role === "pinch") {
+      const d = distanceDoigts();
+      if (d && distancePincement) {
+        const t = touchesActives();
+        onVue({ pincement: { facteur: d / distancePincement, centre: [(t[0][1].u + t[1][1].u) / 2, (t[0][1].v + t[1][1].v) / 2] } });
+      }
+      if (d) distancePincement = d;
+    } else if (p.role === "dessin") {
+      if (s.outil === "libre") {
+        const b = s.brouillon;
+        b.points.push([e.u, e.v]); b.nb = b.points.length;
+      } else if (FORMES.includes(s.outil)) majForme(e);
+    } else if (p.role === "elem") {
+      onDeplacer(p.cible, e.du, e.dv);
+    } else if (p.role === "poignee") {
+      const [id, i] = p.cible.split("#");
+      onPoignee(id, Number(i), e.u, e.v);
+    } else if (p.role === "nav") {
+      onVue({ deplacement: [e.du, e.dv] });
+    }
+  }
+
+  function fin(e, annule) {
+    const p = actifs.get(e.id);
+    if (!p) return;
+    actifs.delete(e.id);
+    if (p.role === "pinch") {
+      distancePincement = null;
+      for (const [, t] of touchesActives()) t.role = "nav";
+    } else if (p.role === "dessin") {
+      if (annule) s.brouillon = p.avant;
+      else if (s.outil === "libre") { s.brouillon.points = echantillonner(s.brouillon.points, 1); s.brouillon.nb = s.brouillon.points.length; }
+      else if (FORMES.includes(s.outil)) majForme(e);
+    } else if (p.role === "nav" && !annule && !p.bouge && s.mode === "naviguer") {
+      s.selection = null; onSelection(null);
+    }
+  }
+
+  s.pointeur = (e) => {
+    if (e.phase === "down") down(e);
+    else if (e.phase === "move") move(e);
+    else if (e.phase === "up") fin(e, false);
+    else if (e.phase === "cancel") fin(e, true);
+  };
+
+  s.choisirOutil = (outil) => {
+    if (!OUTILS.includes(outil)) return;
+    s.message = s.brouillon ? "Tracé annulé" : "";
+    s.brouillon = null;
+    s.outil = outil;
+    s.mode = outil === "selection" ? "naviguer" : "dessiner";
+  };
+  s.choisirMode = (mode) => {
+    if (mode !== "naviguer" && mode !== "dessiner") return;
+    s.mode = s.outil === "selection" ? "naviguer" : mode;     // sans outil de tracé, il n'y a rien à dessiner
+  };
+
+  s.annulerBrouillon = () => { s.brouillon = null; };
+
+  s.validerBrouillon = () => {
+    const b = s.brouillon;
+    if (!b) return { ok: false, message: "Aucun tracé à valider" };
+    let points = b.points, elements;
+    if (b.outil === "point") {
+      elements = points.map(([x, y]) => ({ type: "point", x, y }));
+    } else if (b.outil === "libre") {
+      if (points.length < 2 || longueurChemin(points) < 1) return { ok: false, message: "Tracé trop court : tracer au moins 1 mm" };
+      elements = [{ type: "cordon", forme: "libre", chemin: points, params: {} }];
+    } else {
+      if (!b.forme) return { ok: false, message: "Tracé trop court : tracer au moins 1 mm" };
+      points = b.forme.chemin;
+      elements = [{ type: "cordon", forme: b.forme.forme, chemin: b.forme.chemin, params: b.forme.params }];
+    }
+    const hors = pointsHorsPlateau(points, s.plateau.largeur, s.plateau.profondeur);
+    if (hors.length) {
+      const liste = hors.slice(0, 10).map((i) => i + 1).join(", ") + (hors.length > 10 ? " …" : "");
+      return { ok: false, message: `tracé hors plateau : points n° ${liste} (plateau ${Math.round(s.plateau.largeur)} × ${Math.round(s.plateau.profondeur)} mm)` };
+    }
+    s.brouillon = null;
+    s.message = "";
+    return { ok: true, elements };
+  };
+
+  s.texteBandeau = () => {
+    const b = s.brouillon;
+    if (!b) return "";
+    if (b.outil === "point") return `Point · ${b.nb} point${b.nb > 1 ? "s" : ""}`;
+    if (b.outil === "libre") return `${NOMS.libre} en cours · ${b.nb} points`;
+    return `${NOMS[b.outil]} en cours`;
+  };
+
+  return s;
+}
