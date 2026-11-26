@@ -1,0 +1,105 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { creerProjet, projetCourant, oublierProjetCourant } from "../js/pages/atelier/projet.js";
+import { recetteInitiale, dureeTotale } from "../js/pages/atelier/modele.js";
+
+const plateau = { largeur: 320, profondeur: 300, calibre: true };
+const pt = (x, y) => ({ type: "point", x, y });
+const trois = () => { const p = creerProjet(recetteInitiale(null)); p.ajouter([pt(10, 10), pt(20, 20), pt(30, 30)]); return p; };
+const ids = (p) => p.etat().elements.map((e) => e.id);
+
+test("ajouter : identifiants e1..e3, numéros 1..3, jamais réutilisés", () => {
+  const p = trois();
+  assert.deepEqual(ids(p), ["e1", "e2", "e3"]);
+  assert.deepEqual(p.resumes().map((r) => r.numero), [1, 2, 3]);
+  p.supprimer("e2");
+  assert.deepEqual(p.ajouter([pt(1, 1)]), ["e4"]);
+  assert.deepEqual(ids(p), ["e1", "e3", "e4"]);
+});
+
+test("réordonner : la sélection suit l'élément", () => {
+  const p = trois();
+  p.selectionner("e3");
+  p.reordonner("e3", 0);
+  assert.deepEqual(ids(p), ["e3", "e1", "e2"]);
+  assert.equal(p.etat().selection, "e3");
+});
+
+test("monter / descendre bornés aux extrémités", () => {
+  const p = trois();
+  p.monter("e1"); assert.deepEqual(ids(p), ["e1", "e2", "e3"]);
+  p.descendre("e1"); assert.deepEqual(ids(p), ["e2", "e1", "e3"]);
+  p.descendre("e3"); assert.deepEqual(ids(p), ["e2", "e1", "e3"]);
+});
+
+test("supprimer l'élément sélectionné : plus de sélection ; autre élément : sélection gardée", () => {
+  const p = trois();
+  p.selectionner("e2"); p.supprimer("e1");
+  assert.equal(p.etat().selection, "e2");
+  p.supprimer("e2");
+  assert.equal(p.etat().selection, null);
+});
+
+test("déplacer : translation bornée au plateau, élément entier", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.ajouter([pt(319, 10)]);
+  p.deplacer("e1", 10, -50, plateau);
+  const e = p.etat().elements[0];
+  assert.equal(e.x, 320); assert.equal(e.y, 0);
+  p.ajouter([{ type: "cordon", forme: "ligne", chemin: [[100, 10], [200, 10]], params: { longueur: 100 } }]);
+  p.deplacer("e2", 500, 0, plateau);
+  assert.deepEqual(p.etat().elements[1].chemin, [[220, 10], [320, 10]]);
+});
+
+test("déplacer une poignée de ligne : extrémité bornée au plateau, longueur recalculée", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.ajouter([{ type: "cordon", forme: "ligne", chemin: [[0, 0], [100, 0]], params: { longueur: 100 } }]);
+  p.deplacerPoignee("e1", 1, 400, 0, plateau);
+  const e = p.etat().elements[0];
+  assert.deepEqual(e.chemin[1], [320, 0]);
+  assert.equal(e.params.longueur, 320);
+});
+
+test("modifierElement : bornes, null = retour à la recette", () => {
+  const p = trois();
+  p.modifierElement("e1", { debit_v: 99 });
+  assert.equal(p.etat().elements[0].debit_v, 10);
+  p.modifierElement("e1", { duree_s: 0 });
+  assert.equal(p.etat().elements[0].duree_s, 0.05);
+  p.modifierElement("e1", { duree_s: null });
+  assert.equal(p.etat().elements[0].duree_s, null);
+  p.modifierElement("e1", { debit_v: Number.NaN });
+  assert.equal(p.etat().elements[0].debit_v, 0);
+});
+
+test("modifierRecette : bornes et texte", () => {
+  const p = trois();
+  p.modifierRecette({ vitesse_mm_s: 5000, materiau: "Silicone A", z_deplacement_mm: -2 });
+  const r = p.etat().recette;
+  assert.equal(r.vitesse_mm_s, 100); assert.equal(r.materiau, "Silicone A"); assert.equal(r.z_deplacement_mm, 0);
+});
+
+test("abonner : notifié à chaque changement, plus après désabonnement", () => {
+  const p = trois();
+  let n = 0;
+  const off = p.abonner(() => n++);
+  p.selectionner("e1"); p.supprimer("e2");
+  assert.equal(n, 2);
+  off(); p.selectionner("e3");
+  assert.equal(n, 2);
+});
+
+test("totaux cohérents avec dureeTotale", () => {
+  const p = trois();
+  const t = p.totaux();
+  assert.equal(t.nb, 3);
+  assert.equal(t.duree_s, dureeTotale(p.etat().elements, p.etat().recette));
+});
+
+test("projetCourant : même objet d'un appel à l'autre, jusqu'à oubli", () => {
+  oublierProjetCourant();
+  const a = projetCourant(recetteInitiale(null));
+  assert.equal(projetCourant(recetteInitiale(null)), a);
+  oublierProjetCourant();
+  assert.notEqual(projetCourant(recetteInitiale(null)), a);
+});
