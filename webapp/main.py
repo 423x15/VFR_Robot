@@ -48,6 +48,16 @@ async def refuser_ecritures_inter_sites(request: Request, call_next):
     return await call_next(request)
 
 
+@app.middleware("http")
+async def revalider_le_front(request: Request, call_next):
+    """Le nouveau front (/app/) est des modules JS sans build ni nom versionné : sans en-tête de cache, le navigateur
+    garde d'anciens modules après une mise à jour (page blanche). `no-cache` = revalider à chaque chargement (304)."""
+    reponse = await call_next(request)
+    if request.url.path.startswith("/app/") or request.url.path == "/app":
+        reponse.headers["Cache-Control"] = "no-cache"
+    return reponse
+
+
 app.include_router(auth.router, prefix="/api", tags=["auth"])
 app.include_router(doseur_router, prefix="/doseur", tags=["doseur"])
 app.include_router(robot_router, prefix="/robot", tags=["robot"])
