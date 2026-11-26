@@ -1,0 +1,68 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  creerElementPoint, creerElementCordon, longueurChemin, reglagesEffectifs,
+  resumeElement, dureeElement, dureeTotale, recetteInitiale,
+} from "../js/pages/atelier/modele.js";
+
+const recette = { debit_v: 3, vitesse_mm_s: 50, z_depot_mm: 56.56, z_deplacement_mm: 46.56, duree_point_s: 0.3 };
+const ligne = (extra = {}) => creerElementCordon({ id: "e1", forme: "ligne", chemin: [[0, 0], [100, 0]], params: { longueur: 100 }, ...extra });
+
+test("longueurChemin : segment horizontal et 3-4-5", () => {
+  assert.equal(longueurChemin([[0, 0], [100, 0]]), 100);
+  assert.equal(longueurChemin([[0, 0], [3, 4]]), 5);
+  assert.equal(longueurChemin([[1, 1]]), 0);
+});
+
+test("créer un point et un cordon : réglages hérités à null", () => {
+  assert.deepEqual(creerElementPoint({ id: "e1", x: 5, y: 6 }), { id: "e1", type: "point", x: 5, y: 6, duree_s: null, debit_v: null });
+  const c = ligne();
+  assert.equal(c.type, "cordon");
+  assert.equal(c.profil, null);
+  assert.equal(c.vitesse_mm_s, null);
+  assert.equal(c.z_depot_mm, null);
+});
+
+test("résumé d'une ligne, d'un point, d'un cercle", () => {
+  assert.equal(resumeElement(ligne(), recette), "Ligne · 100 mm · 3,0 V");
+  const p = { ...creerElementPoint({ id: "e2", x: 0, y: 0 }), duree_s: 0.3 };
+  assert.equal(resumeElement(p, recette), "Point · 0,30 s · 3,0 V");
+  const c = creerElementCordon({ id: "e3", forme: "cercle", chemin: [[0, 0], [1, 1]], params: { rayon: 40 } });
+  assert.equal(resumeElement(c, recette), "Cercle · Ø 80 mm · 3,0 V");
+});
+
+test("résumé d'un cordon libre avec profil en rampe", () => {
+  const c = creerElementCordon({ id: "e4", forme: "libre", chemin: [[0, 0], [42, 0]], params: {} });
+  c.profil = { type: "rampe", debut_v: 2, fin_v: 6 };
+  assert.equal(resumeElement(c, recette), "Cordon libre · 42 mm · rampe 2→6 V");
+});
+
+test("durées : cordon = longueur / vitesse, point = durée, total = somme", () => {
+  const p = { ...creerElementPoint({ id: "e2", x: 0, y: 0 }), duree_s: 0.3 };
+  assert.equal(dureeElement(ligne(), recette), 2);
+  assert.equal(dureeElement(p, recette), 0.3);
+  assert.ok(Math.abs(dureeTotale([ligne(), p], recette) - 2.3) < 1e-9);
+});
+
+test("reglagesEffectifs : la valeur propre l'emporte, sinon la recette", () => {
+  assert.equal(reglagesEffectifs(ligne(), recette).vitesse_mm_s, 50);
+  assert.equal(reglagesEffectifs(ligne({}), recette).z_depot_mm, 56.56);
+  const c = ligne(); c.vitesse_mm_s = 30; c.z_depot_mm = 10;
+  const r = reglagesEffectifs(c, recette);
+  assert.equal(r.vitesse_mm_s, 30);
+  assert.equal(r.z_depot_mm, 10);
+  const p = creerElementPoint({ id: "e5", x: 0, y: 0 });
+  assert.equal(reglagesEffectifs(p, recette).duree_s, 0.3);
+});
+
+test("recetteInitiale : valeurs par défaut et reprise de la config", () => {
+  const d = recetteInitiale(null);
+  assert.equal(d.vitesse_mm_s, 50);
+  assert.equal(d.debit_v, 3);
+  assert.equal(d.z_depot_mm, 5);
+  assert.equal(d.z_deplacement_mm, 0);
+  const r = recetteInitiale({ vitesse_avance_mm_s: 30, z_depot_mm: 56.56, z_deplacement_mm: 46.56 });
+  assert.equal(r.vitesse_mm_s, 30);
+  assert.equal(r.z_depot_mm, 56.56);
+  assert.equal(r.z_deplacement_mm, 46.56);
+});
