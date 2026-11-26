@@ -16,6 +16,8 @@ export function outilDepuisTouche(e) {
   return TOUCHES[e.code] || null;
 }
 
+const SEUIL_PX = 5;      // en dessous, un appui qui tremble reste un appui (pas de translation ni de déplacement de vue)
+
 const NOMS = { libre: "Cordon libre", ligne: "Ligne", rectangle: "Rectangle", cercle: "Cercle", spirale: "Spirale", sinusoide: "Sinusoïde" };
 const FORMES = ["ligne", "rectangle", "cercle", "spirale", "sinusoide"];
 
@@ -24,6 +26,9 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
   const actifs = new Map();
   let distancePincement = null;
 
+  const dessinEnCours = () => [...actifs.values()].some((p) => p.role === "dessin");
+  // Le brouillon disparaît (autre outil, Annuler, Valider) : les gestes de tracé en cours sont terminés, ils ne le touchent plus.
+  const abandonnerDessins = () => { for (const p of actifs.values()) if (p.role === "dessin") p.role = "fini"; };
   const touchesActives = () => [...actifs.entries()].filter(([, p]) => p.type === "touch");
   const copie = (b) => (b ? { ...b, points: b.points.map((p) => [...p]) } : null);
 
@@ -54,7 +59,7 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
   }
 
   function down(e) {
-    const p = { type: e.type, px: e.px, py: e.py, u: e.u, v: e.v, bouge: false, role: "nav" };
+    const p = { type: e.type, px: e.px, py: e.py, x0: e.px, y0: e.py, u: e.u, v: e.v, depasse: false, role: "nav" };
     actifs.set(e.id, p);
     if (e.type === "touch" && touchesActives().length === 2) {
       for (const [, t] of touchesActives()) t.role = "pinch";
@@ -72,12 +77,15 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
     const p = actifs.get(e.id);
     if (!p) return;
     p.px = e.px; p.py = e.py; p.u = e.u; p.v = e.v;
-    if (e.du || e.dv) p.bouge = true;
+    if (!p.depasse && ["elem", "poignee", "nav"].includes(p.role)) {
+      if (Math.hypot(e.px - p.x0, e.py - p.y0) < SEUIL_PX) return;
+      p.depasse = true;
+    }
     if (p.role === "pinch") {
       const d = distanceDoigts();
       if (d && distancePincement) {
         const t = touchesActives();
-        onVue({ pincement: { facteur: d / distancePincement, centre: [(t[0][1].u + t[1][1].u) / 2, (t[0][1].v + t[1][1].v) / 2] } });
+        if (!dessinEnCours()) onVue({ pincement: { facteur: d / distancePincement, centre: [(t[0][1].u + t[1][1].u) / 2, (t[0][1].v + t[1][1].v) / 2] } });
       }
       if (d) distancePincement = d;
     } else if (p.role === "dessin") {
@@ -91,7 +99,7 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
       const [id, i] = p.cible.split("#");
       onPoignee(id, Number(i), e.u, e.v);
     } else if (p.role === "nav") {
-      onVue({ deplacement: [e.du, e.dv] });
+      if (!dessinEnCours()) onVue({ deplacement: [e.du, e.dv] });
     }
   }
 
@@ -106,7 +114,7 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
       if (annule) s.brouillon = p.avant;
       else if (s.outil === "libre") { s.brouillon.points = echantillonner(s.brouillon.points, 1); s.brouillon.nb = s.brouillon.points.length; }
       else if (FORMES.includes(s.outil)) majForme(e);
-    } else if (p.role === "nav" && !annule && !p.bouge && s.mode === "naviguer") {
+    } else if (p.role === "nav" && !annule && !p.depasse && s.mode === "naviguer") {
       s.selection = null; onSelection(null);
     }
   }
@@ -121,7 +129,7 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
   s.choisirOutil = (outil) => {
     if (!OUTILS.includes(outil)) return;
     s.message = s.brouillon ? "Tracé annulé" : "";
-    s.brouillon = null;
+    s.brouillon = null; abandonnerDessins();
     s.outil = outil;
     s.mode = outil === "selection" ? "naviguer" : "dessiner";
   };
@@ -130,7 +138,7 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
     s.mode = s.outil === "selection" ? "naviguer" : mode;     // sans outil de tracé, il n'y a rien à dessiner
   };
 
-  s.annulerBrouillon = () => { s.brouillon = null; };
+  s.annulerBrouillon = () => { s.brouillon = null; abandonnerDessins(); };
 
   s.validerBrouillon = () => {
     const b = s.brouillon;
@@ -151,7 +159,7 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
       const liste = hors.slice(0, 10).map((i) => i + 1).join(", ") + (hors.length > 10 ? " …" : "");
       return { ok: false, message: `tracé hors plateau : points n° ${liste} (plateau ${Math.round(s.plateau.largeur)} × ${Math.round(s.plateau.profondeur)} mm)` };
     }
-    s.brouillon = null;
+    s.brouillon = null; abandonnerDessins();
     s.message = "";
     return { ok: true, elements };
   };

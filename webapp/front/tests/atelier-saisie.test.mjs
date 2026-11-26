@@ -44,7 +44,7 @@ test("Dessiner + doigt : rien n'est dessiné, la vue se déplace (rejet de la pa
   assert.deepEqual(j.vues.at(-1), { deplacement: [5, 0] });
 });
 
-test("stylet en train de tracer + pincement à deux doigts : tracé intact, zoom émis", () => {
+test("stylet en train de tracer + pincement à deux doigts : tracé intact, vue gelée (pas de zoom ni de déplacement)", () => {
   const { s, j } = creer();
   s.choisirOutil("libre");
   s.pointeur(ev("down", 1, "pen", 10, 10));
@@ -53,8 +53,50 @@ test("stylet en train de tracer + pincement à deux doigts : tracé intact, zoom
   s.pointeur(ev("down", 3, "touch", 100, 0, { px: 100, py: 0 }));
   s.pointeur(ev("move", 3, "touch", 100, 0, { px: 200, py: 0 }));
   assert.equal(s.brouillon.points.length, 2);
-  const zoom = j.vues.find((v) => v.pincement);
-  assert.equal(zoom.pincement.facteur, 2);
+  assert.deepEqual(j.vues, []);
+});
+
+test("après le tracé, un pincement zoome de nouveau", () => {
+  const { s, j } = creer();
+  s.pointeur(ev("down", 2, "touch", 0, 0, { px: 0, py: 0 }));
+  s.pointeur(ev("down", 3, "touch", 100, 0, { px: 100, py: 0 }));
+  s.pointeur(ev("move", 3, "touch", 100, 0, { px: 200, py: 0 }));
+  assert.equal(j.vues.find((v) => v.pincement).pincement.facteur, 2);
+});
+
+test("le doigt ne déplace pas la vue pendant un tracé au stylet", () => {
+  const { s, j } = creer();
+  s.choisirOutil("libre");
+  s.pointeur(ev("down", 1, "pen", 10, 10));
+  s.pointeur(ev("down", 2, "touch", 100, 100, { px: 100, py: 100 }));
+  s.pointeur(ev("move", 2, "touch", 150, 100, { du: 20, px: 150, py: 100 }));
+  assert.deepEqual(j.vues, []);
+});
+
+test("brouillon supprimé pendant un geste (autre outil, Annuler, Valider) : le geste suivant ne plante pas", () => {
+  const actions = [(s) => s.choisirOutil("ligne"), (s) => s.annulerBrouillon(), (s) => s.validerBrouillon()];
+  for (const agir of actions) {
+    const { s } = creer();
+    s.choisirOutil("libre");
+    s.pointeur(ev("down", 1, "pen", 10, 10)); s.pointeur(ev("move", 1, "pen", 40, 10));
+    agir(s);
+    assert.doesNotThrow(() => { s.pointeur(ev("move", 1, "pen", 60, 10)); s.pointeur(ev("up", 1, "pen", 60, 10)); });
+    assert.equal(s.brouillon, null);
+  }
+});
+
+test("tremblote à l'appui (moins de 5 px) : pas de translation, et l'appui désélectionne toujours", () => {
+  const { s, j } = creer();
+  s.pointeur(ev("down", 1, "pen", 10, 10, { cible: "e2", px: 100, py: 100 }));
+  s.pointeur(ev("move", 1, "pen", 11, 10, { cible: "e2", du: 0.5, px: 102, py: 101 }));
+  assert.deepEqual(j.deplacements, []);
+  s.pointeur(ev("up", 1, "pen", 11, 10, { cible: "e2" }));
+  const b = creer();
+  b.s.pointeur(ev("down", 1, "pen", 50, 50, { px: 100, py: 100 }));
+  b.s.pointeur(ev("move", 1, "pen", 51, 50, { du: 0.5, px: 102, py: 100 }));
+  b.s.pointeur(ev("up", 1, "pen", 51, 50));
+  assert.deepEqual(b.j.selections, [null]);
+  assert.deepEqual(b.j.vues, []);
 });
 
 test("cancel en plein geste : le brouillon d'avant le geste est conservé", () => {
@@ -74,9 +116,9 @@ test("Naviguer + stylet sur un élément : sélection puis translation ; sur le 
   assert.deepEqual(j.selections, ["e2"]);
   assert.deepEqual(j.deplacements, [["e2", 5, 0]]);
   s.pointeur(ev("down", 1, "pen", 100, 100));
-  s.pointeur(ev("move", 1, "pen", 103, 100, { du: 3, dv: 0 }));
-  s.pointeur(ev("up", 1, "pen", 103, 100));
-  assert.deepEqual(j.vues.at(-1), { deplacement: [3, 0] });
+  s.pointeur(ev("move", 1, "pen", 108, 100, { du: 8, dv: 0 }));
+  s.pointeur(ev("up", 1, "pen", 108, 100));
+  assert.deepEqual(j.vues.at(-1), { deplacement: [8, 0] });
 });
 
 test("Naviguer : un appui bref sur le vide désélectionne", () => {

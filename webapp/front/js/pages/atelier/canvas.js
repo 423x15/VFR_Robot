@@ -70,7 +70,7 @@ export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrou
       const dernier = choisi.chemin.length - 1;
       for (const i of [0, dernier]) {
         const [u, v] = choisi.chemin[i], t = 12 * px;
-        svg.append(noeud("rect", { x: u - t / 2, y: v - t / 2, width: t, height: t, class: "hd", "data-id": `${choisi.id}#${i}` }));
+        svg.append(noeud("rect", { x: u - t / 2, y: v - t / 2, width: t, height: t, class: "hd", "data-id": choisi.forme === "ligne" ? `${choisi.id}#${i}` : choisi.id }));
       }
     }
 
