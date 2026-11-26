@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { creerProjet, projetCourant, oublierProjetCourant } from "../js/pages/atelier/projet.js";
+import { creerProjet, projetCourant, projetExiste, oublierProjetCourant } from "../js/pages/atelier/projet.js";
 import { recetteInitiale, dureeTotale } from "../js/pages/atelier/modele.js";
 
 const plateau = { largeur: 320, profondeur: 300, calibre: true };
@@ -98,8 +98,10 @@ test("totaux cohérents avec dureeTotale", () => {
 
 test("projetCourant : même objet d'un appel à l'autre, jusqu'à oubli", () => {
   oublierProjetCourant();
+  assert.equal(projetExiste(), false);
   const a = projetCourant(recetteInitiale(null));
   assert.equal(projetCourant(recetteInitiale(null)), a);
+  assert.equal(projetExiste(), true);
   oublierProjetCourant();
   assert.notEqual(projetCourant(recetteInitiale(null)), a);
 });

@@ -104,4 +104,5 @@ export function projetCourant(recette) {
   if (!courant) courant = creerProjet(recette);
   return courant;
 }
+export const projetExiste = () => courant !== null;
 export function oublierProjetCourant() { courant = null; }
