@@ -14,6 +14,11 @@ Tout ce qui est livré **en simulation seulement** et qu'il faudra dérouler ave
 - [ ] **Retour final** : un seul retour en 0/0/0 à la fin (Z d'abord), pas entre les éléments.
 - [ ] **Durée estimée** de la barre du bas (hors déplacements à vide) comparée à la durée réelle : noter le rapport pour calibrer une vitesse à vide.
 
+- [ ] **Premier lancement après démarrage du serveur** : la progression et le message « Terminé » arrivent bien (correctif SSE, vu en simulation seulement).
+- [ ] **ARRÊT puis nouveau Lancer tout de suite** : `/api/stop` rend la main avant que le fil d'exécution ait fini ; vérifier qu'un Lancer immédiat ne chevauche pas l'arrêt (R4 répond en ~6 s).
+- [ ] **Plateau calibré obligatoire** : sans calibration, Lancer est refusé avec un message clair.
+- [ ] **Débit de repos** après un point et après le dernier cordon (`tension_debit_V`) : bonne valeur sur AO5.
+
 ## Avant (livrés en simulation, jamais vus avec le robot réel)
 - [ ] Nouveau front : écrans Banc, Manuel, Atelier sur le vrai robot (plan 1, 2, 3).
 - [ ] Pavé tactile et stylet sur iPad (`setPointerCapture`, rejet de la paume, cibles 44 px), pincement au doigt.
