@@ -1,6 +1,7 @@
 // Modèle d'éléments de l'Atelier : logique pure. Repère du plateau : u vers la droite, v vers l'avant, en mm.
 // Un réglage à null sur un élément est hérité de la recette.
 import { decimale } from "../../format.js";
+import { libelleProfil } from "./profils.js";
 
 const NOMS_FORMES = {
   libre: "Cordon libre", ligne: "Ligne", rectangle: "Rectangle",
@@ -33,12 +34,8 @@ export function reglagesEffectifs(element, recette) {
   };
 }
 
-const nombre = (n) => (Number.isInteger(n) ? String(n) : decimale(n, 1));
-
 function libelleDebit(element, recette) {
-  const p = element.profil;
-  if (p && p.type === "rampe") return `rampe ${nombre(p.debut_v)}→${nombre(p.fin_v)} V`;
-  if (p && p.type === "constant") return `${decimale(p.debit_v, 1)} V`;
+  if (element.profil) return libelleProfil(element.profil);
   return `${decimale(reglagesEffectifs(element, recette).debit_v, 1)} V`;
 }
 
