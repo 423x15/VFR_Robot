@@ -558,3 +558,35 @@ def executer_cordon(
             on_erreur(f"cordon terminé mais retour à la position initiale impossible : {e}")
             return
     on_fin()
+
+
+def executer_point(x: float, y: float, duree_s: float, debit_v: float, z_depot: float, z_deplacement: float,
+                   robot, doseur, cfg: dict, stop_event: threading.Event, sans_dosage: bool = False) -> None:
+    """Un point de dosage (repère robot) : se placer au-dessus (Z de déplacement), descendre au Z de dépôt, doser
+    `duree_s`, retrait, remonter. Un arrêt coupe le dosage et ne remonte pas (le robot est arrêté par R4).
+    Les erreurs du doseur (défaut DI2, suck-back trop long) remontent à l'appelant, dosage coupé."""
+    v = float(cfg.get("vitesse_approche_mm_s", 30.0))
+    mat = cfg.get("materiau", {})
+    if stop_event.is_set():
+        return
+    robot.deplacer_a(x, y, z_deplacement, v, z_en_dernier=False)
+    if stop_event.is_set():
+        return
+    robot.deplacer_a(x, y, z_depot, v, z_en_dernier=True)
+    if stop_event.is_set():
+        return
+    if not sans_dosage:
+        doseur.attendre_suckback()
+        doseur.regler_debit(debit_v)
+        interrompu = False
+        try:
+            doseur.doser(duree_s)
+            interrompu = stop_event.wait(duree_s)          # se réveille tout de suite sur ARRÊT
+        finally:
+            doseur.couper_dosage()
+        if interrompu:
+            return
+        time.sleep(float(mat.get("pause_avant_retrait_s", 0.07)))
+        doseur.retraire(float(mat.get("duree_retrait_s", 0.07)))
+        doseur.regler_debit(float(mat.get("tension_debit_V", 0.0)))
+    robot.deplacer_a(x, y, z_deplacement, v, z_en_dernier=False)

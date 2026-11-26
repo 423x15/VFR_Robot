@@ -397,6 +397,11 @@ class ServiceRobot:
             pos = aller(cx, cy, z, pos)
             aller(x, y, z, pos)
 
+    def deplacer_a(self, x: float, y: float, z: float, vitesse_mm_s: float, z_en_dernier: bool) -> None:
+        """Déplacement à vitesse maîtrisée vers (x, y, z), repère robot : montée en Z puis XY (`z_en_dernier=False`,
+        pour dégager avant de se déplacer) ou XY puis descente (`z_en_dernier=True`, pour se poser sur un point)."""
+        self._deplacer_doucement(x, y, z, vitesse_mm_s, z_en_dernier)
+
     def retour_position_initiale(self, vitesse_mm_s: float = 30.0) -> None:
         """Après un tracé terminé : le robot dégage la pièce en revenant à la position initiale
         (0, 0, 0 = position après initialisation), à vitesse maîtrisée : Z d'abord, puis XY."""
