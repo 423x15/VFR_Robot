@@ -129,3 +129,21 @@
 .atelier svg .nd-txt.sel { fill: var(--surface); }
 .atelier .legende-debit { display: inline-flex; align-items: center; gap: 6px; }
 .atelier .legende-debit .degrade { width: 64px; height: 8px; border-radius: 4px; }
+
+/* Exécution : barre d'action, progression, verrou du plateau */
+.atelier .securite-barre { min-height: 40px; gap: 8px; font-weight: 400; }
+.atelier .securite-barre input { width: 24px; height: 24px; }
+.atelier .securite-barre span { display: flex; flex-direction: column; line-height: 15px; }
+.atelier .securite-barre small { font-size: 11px; color: var(--text-2); }
+.atelier .progression { display: flex; flex-direction: column; gap: 4px; min-width: 150px; max-width: 280px; font-size: 13px; font-weight: 500; }
+.atelier .progression.ok { color: var(--ok-tx); }
+.atelier .progression.err { color: var(--err-tx); }
+.atelier .jauge { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.atelier .jauge-pleine { height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+.atelier.verrou .outils, .atelier.verrou .panneau, .atelier.verrou .modes { pointer-events: none; opacity: .55; }
+.atelier.verrou .plateau svg { cursor: not-allowed; }
+@media (max-width: 1180px) {
+  .atelier .barre-action { gap: 8px; padding: 0 8px; }
+  .atelier .barre-action .btn { padding: 0 10px; font-size: 13px; }
+  .atelier .kv span { font-size: 10px; }
+}

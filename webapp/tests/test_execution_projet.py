@@ -317,3 +317,14 @@ def test_route_trajectoire_409_pendant_une_execution(route):
     client, mod, *_ = route
     mod._en_cours = True
     assert client.post("/api/trajectoire", json={"points": [[0, 0], [10, 0]]}).status_code == 409
+
+
+def test_evenements_emis_avant_toute_connexion_sse_sont_conserves(monkeypatch):
+    """Première exécution depuis le démarrage du serveur : aucun client SSE n'est encore connecté (`_loop` vide),
+    les événements (dont `fin`) ne doivent pas être perdus."""
+    import asyncio
+    import api.trajectoire as mod
+    monkeypatch.setattr(mod, "_loop", None)
+    monkeypatch.setattr(mod, "_queue", asyncio.Queue())
+    mod._put_event({"type": "fin"})
+    assert mod._queue.qsize() == 1

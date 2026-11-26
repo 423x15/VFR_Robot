@@ -143,11 +143,13 @@ def _executer_projet_en_fond(elements: list[dict], z_deplacement_mm: float, sans
 
 
 def _put_event(evt: dict) -> None:
-    if _loop is not None:
-        try:
+    try:
+        if _loop is not None:
             asyncio.run_coroutine_threadsafe(_queue.put(evt), _loop)
-        except Exception:
-            pass
+        else:                                  # aucun client SSE depuis le démarrage : on garde l'événement dans la file
+            _queue.put_nowait(evt)
+    except Exception:
+        pass
 
 
 def _lancer_en_fond(points: list[tuple[float, float]], tensions: list[float] | None = None,

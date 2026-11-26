@@ -145,6 +145,7 @@ export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrou
   }
 
   svg.addEventListener("pointerdown", (e) => {
+    if (plateauEl.closest(".verrou")) return;                   // exécution en cours : le plateau est verrouillé
     if (e.pointerType === "mouse" && e.button !== 0) return;
     e.preventDefault();
     try { svg.setPointerCapture(e.pointerId); } catch (_) { /* pointeur déjà relâché */ }

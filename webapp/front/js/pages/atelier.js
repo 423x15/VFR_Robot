@@ -19,6 +19,7 @@ const SECTIONS = [
 ];
 
 export function monter(conteneur, { store, appeler }) {
+  let positionDirecte = null;                         // position du robot reçue pendant une exécution (plateau, mm)
   let noeudProfil = -1, derniereSelection = null;     // nœud du profil de débit mis en avant (graphique ↔ plateau)
   let config = null, plateau = plateauDepuisConfig(null), vue = vueInitiale(), demonte = false;
   const nouveau = !projetExiste();       // une recette déjà modifiée n'est pas écrasée au retour sur la page
@@ -85,10 +86,15 @@ export function monter(conteneur, { store, appeler }) {
   const barre = el("div", "barre-action");
   racine.append(outils, zone, panneau, barre);
   conteneur.replaceChildren(racine);
-  const panneauVue = monterPanneau(panneau, { projet, onNoeud: (i) => { noeudProfil = i; canvas.rendre(); } }), barreVue = monterBarre(barre, { projet });
+  const panneauVue = monterPanneau(panneau, { projet, onNoeud: (i) => { noeudProfil = i; canvas.rendre(); } }), barreVue = monterBarre(barre, {
+    projet, store, appeler, getCalibre: () => plateau.calibre,
+    onVerrou: (v) => { racine.classList.toggle("verrou", v); if (v) saisie.annulerBrouillon(); majUI(); },
+    onPosition: (p) => { positionDirecte = p; canvas.rendre(); },
+  });
 
   // ---------------------------------------------------------------- affichage
   const position = () => {
+    if (positionDirecte) return positionDirecte;
     const e = store.courant();
     return positionVersPlateau(config && config.calibration, e && e.robot && e.robot.position);
   };
@@ -135,7 +141,7 @@ export function monter(conteneur, { store, appeler }) {
 
   // Raccourcis : V P C L R O S N choisissent l'outil, Suppr / Retour arrière supprime la sélection. Jamais Échap (= ARRÊT).
   function touche(e) {
-    if (e.repeat || e.defaultPrevented || saisieTexte(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (racine.classList.contains("verrou") || e.repeat || e.defaultPrevented || saisieTexte(e) || e.ctrlKey || e.metaKey || e.altKey) return;
     const outil = outilDepuisTouche(e);
     if (outil) { e.preventDefault(); saisie.choisirOutil(outil); majUI(); return; }
     if ((e.code === "Delete" || e.code === "Backspace") && projet.etat().selection) {
@@ -157,5 +163,5 @@ export function monter(conteneur, { store, appeler }) {
 
   if (location.search.includes("debug")) window.__atelier = { projet, saisie, plateau: () => plateau };
 
-  return () => { demonte = true; nettoyages.forEach((f) => f()); conteneur.replaceChildren(); };
+  return () => { demonte = true; barreVue.fermer(); nettoyages.forEach((f) => f()); conteneur.replaceChildren(); };
 }
