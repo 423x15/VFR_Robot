@@ -1,7 +1,9 @@
 // Canvas de l'Atelier : rendu SVG du plateau, des éléments, du brouillon et du robot.
 // Unités du SVG = mm du plateau ; les marqueurs gardent une taille écran constante grâce à aPixelMm().
 import { boiteVue, graduations } from "./plateau.js";
-import { rayonPoint, reglagesEffectifs } from "./modele.js";
+import { rayonPoint, reglagesEffectifs, longueurChemin } from "./modele.js";
+import { couleurTension, pointSurChemin, segmentsColores } from "./debit-trace.js";
+import { poigneesProfil } from "./profils.js";
 
 const NS = "http://www.w3.org/2000/svg";
 function noeud(tag, attrs = {}, texte) {
@@ -14,7 +16,7 @@ const dChemin = (chemin) => chemin.map(([u, v], i) => `${i ? "L" : "M"}${u.toFix
 const debutDe = (e) => (e.type === "point" ? [e.x, e.y] : e.chemin[0]);
 const finDe = (e) => (e.type === "point" ? [e.x, e.y] : e.chemin[e.chemin.length - 1]);
 
-export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrouillon, getPosition, saisie, onChange = () => {}, onCurseur = () => {}, onMolette = () => {} }) {
+export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrouillon, getPosition, getNoeud = () => -1, saisie, onChange = () => {}, onCurseur = () => {}, onMolette = () => {} }) {
   const svg = noeud("svg", { preserveAspectRatio: "xMidYMid meet", role: "img", "aria-label": "Plateau de dessin" });
   plateauEl.append(svg);
 
@@ -55,11 +57,15 @@ export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrou
       const choisi = e.id === selection;
       if (e.type === "point") {
         const r = rayonPoint(reglagesEffectifs(e, recette).duree_s) * px;
-        svg.append(noeud("circle", { cx: e.x, cy: e.y, r, class: "pt", "data-id": e.id }));
+        svg.append(noeud("circle", { cx: e.x, cy: e.y, r, class: "pt", "data-id": e.id, style: `fill:${couleurTension(reglagesEffectifs(e, recette).debit_v)}` }));
         if (choisi) svg.append(noeud("circle", { cx: e.x, cy: e.y, r: r + 5 * px, class: "pt-sel" }));
       } else {
         const d = dChemin(e.chemin);
-        svg.append(noeud("path", { d, class: choisi ? "tr-sel" : "tr", "data-id": e.id }));
+        if (choisi) svg.append(noeud("path", { d, class: "tr-sel", "data-id": e.id }));            // halo de sélection
+        const profil = e.profil || { type: "constant", debit_v: reglagesEffectifs(e, recette).debit_v };
+        for (const g of segmentsColores(e.chemin, profil, longueurChemin(e.chemin))) {
+          svg.append(noeud("path", { d: dChemin(g.points), class: "tr-col", style: `stroke:${couleurTension(g.v)}` }));
+        }
         svg.append(noeud("path", { d, class: "touche-zone", "data-id": e.id }));
       }
     }
@@ -71,6 +77,23 @@ export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrou
       for (const i of [0, dernier]) {
         const [u, v] = choisi.chemin[i], t = 12 * px;
         svg.append(noeud("rect", { x: u - t / 2, y: v - t / 2, width: t, height: t, class: "hd", "data-id": choisi.forme === "ligne" ? `${choisi.id}#${i}` : choisi.id }));
+      }
+    }
+
+    // repères du profil de débit sur le cordon sélectionné : mêmes numéros que dans le graphique, tension en couleur
+    if (choisi && choisi.type === "cordon") {
+      const profil = choisi.profil || { type: "constant", debit_v: reglagesEffectifs(choisi, recette).debit_v };
+      for (const [i, f, v] of poigneesProfil(profil)) {
+        const P = pointSurChemin(choisi.chemin, f), A = pointSurChemin(choisi.chemin, Math.max(0, f - 0.01)), B = pointSurChemin(choisi.chemin, Math.min(1, f + 0.01));
+        let tx = B[0] - A[0], ty = B[1] - A[1];
+        const n = Math.hypot(tx, ty) || 1; tx /= n; ty /= n;
+        let nx = -ty, ny = tx; if (ny < 0 || (ny === 0 && nx < 0)) { nx = -nx; ny = -ny; }
+        const actif = i === getNoeud(), d = (actif ? 26 : 22) * px, Q = [P[0] + nx * d, P[1] + ny * d];
+        const couleur = couleurTension(v);
+        svg.append(noeud("path", { d: dChemin([P, Q]), class: "nd-lien" }));
+        svg.append(noeud("circle", { cx: P[0], cy: P[1], r: 4 * px, class: "nd-pt", style: `fill:${couleur}` }));
+        svg.append(noeud("circle", { cx: Q[0], cy: Q[1], r: (actif ? 11 : 9) * px, class: actif ? "nd-badge sel" : "nd-badge", style: `stroke:${couleur}` }));
+        svg.append(noeud("text", { x: Q[0], y: Q[1] + 3.5 * px, class: actif ? "nd-txt sel" : "nd-txt", "font-size": 10 * px }, String(i + 1)));
       }
     }
 

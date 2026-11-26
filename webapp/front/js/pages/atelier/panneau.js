@@ -8,7 +8,7 @@ import { PROFILS, profilParDefaut, profilPersoDepuis } from "./profils.js";
 
 const NOMS_PROFILS = { constant: "Constant", rampe: "Rampe", sinus: "Sinus", perso: "Perso" };
 
-export function monterPanneau(racine, { projet }) {
+export function monterPanneau(racine, { projet, onNoeud = () => {} }) {
   const blocListe = el("div", "bloc"), blocElement = el("div", "bloc"), blocRecette = el("div", "bloc");
   blocRecette.style.borderBottom = "0";
   racine.replaceChildren(blocListe, blocElement, blocRecette);
@@ -129,6 +129,7 @@ export function monterPanneau(racine, { projet }) {
       const graphe = monterGraphe(zoneGraphe, {
         lire: () => ({ profil: profil(), longueurMm: longueurChemin(courant().chemin), debitHerite: eff().debit_v }),
         ecrire: (nouveau) => maj({ profil: nouveau }),
+        onChoix: onNoeud,
       });
       actualisations.push(graphe.rendre);
       const majProfil = (cle, v) => maj({ profil: { ...(profil() || { type: "constant" }), [cle]: v } });

@@ -103,3 +103,11 @@ export function retirerNoeudPerso(profil, i) {
   if (i <= 0 || i >= profil.noeuds.length - 1 || profil.noeuds.length <= 2) return profil;
   return { type: "perso", noeuds: profil.noeuds.filter((_, k) => k !== i) };
 }
+
+// Poignées éditables du profil : [indice, fraction du parcours, tension]. Le sinus se règle en champs (aucune poignée).
+export function poigneesProfil(profil) {
+  if (profil.type === "perso") return profil.noeuds.map(([f, v], i) => [i, f, v]);
+  if (profil.type === "rampe") return [[0, 0, profil.debut_v], [1, 1, profil.fin_v]];
+  if (profil.type === "constant") return [[0, 0.5, profil.debit_v]];
+  return [];
+}

@@ -3,7 +3,7 @@
 //  - Rampe : glisser les deux extrémités ; Constant : glisser la ligne. Sinus : courbe seule (réglages en champs).
 import { el } from "../../dom.js";
 import { decimale } from "../../format.js";
-import { courbe, ajouterNoeudPerso, deplacerNoeudPerso, retirerNoeudPerso, tensionA } from "./profils.js";
+import { courbe, ajouterNoeudPerso, deplacerNoeudPerso, retirerNoeudPerso, tensionA, poigneesProfil } from "./profils.js";
 import { borner } from "../manuel/debit.js";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -18,13 +18,14 @@ const noeud = (tag, attrs = {}, texte) => {
 };
 
 // lire() -> {profil (ou null = débit hérité), longueurMm, debitHerite} ; ecrire(profil) enregistre.
-export function monterGraphe(racine, { lire, ecrire }) {
+export function monterGraphe(racine, { lire, ecrire, onChoix = () => {} }) {
   const svg = noeud("svg", { viewBox: `0 0 ${L} ${H}`, class: "graphe", role: "img", "aria-label": "Débit en fonction du parcours" });
   const legende = el("div", "hint graphe-legende");
   const retirer = el("button", "btn sm", "Retirer le nœud"); retirer.type = "button";
   const rang = el("div", "graphe-rang"); rang.append(legende, retirer);
   racine.append(svg, rang);
   let choisi = -1, glisse = null;
+  const definirChoix = (i) => { if (i !== choisi) { choisi = i; onChoix(i); } };
 
   const etat = () => {
     const { profil, longueurMm, debitHerite } = lire();
@@ -34,13 +35,6 @@ export function monterGraphe(racine, { lire, ecrire }) {
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
     return [Math.min(1, Math.max(0, (p.x - MG) / W)), borner(10 * (1 - (p.y - MH) / HT))];
   };
-
-  function poignees(profil) {
-    if (profil.type === "perso") return profil.noeuds.map(([f, v], i) => [i, f, v]);
-    if (profil.type === "rampe") return [[0, 0, profil.debut_v], [1, 1, profil.fin_v]];
-    if (profil.type === "constant") return [[0, 0.5, profil.debit_v]];
-    return [];
-  }
 
   function rendre() {
     const { profil, longueurMm } = etat();
@@ -53,8 +47,8 @@ export function monterGraphe(racine, { lire, ecrire }) {
     svg.append(noeud("text", { x: 2, y: MH + 2, class: "gx" }, "V"));
     const points = courbe(profil, longueurMm, 120).map(([f, v]) => `${X(f).toFixed(1)},${Y(borner(v)).toFixed(1)}`);
     svg.append(noeud("polyline", { points: points.join(" "), class: "gc" }));
-    const hs = poignees(profil);
-    if (choisi >= hs.length) choisi = -1;
+    const hs = poigneesProfil(profil);
+    if (choisi >= hs.length) definirChoix(-1);
     for (const [i, f, v] of hs) {
       svg.append(noeud("circle", { cx: X(f), cy: Y(v), r: 18, class: "gzone", "data-i": i }));
       svg.append(noeud("circle", { cx: X(f), cy: Y(v), r: i === choisi ? 7 : 5, class: i === choisi ? "gn sel" : "gn" }));
@@ -88,7 +82,7 @@ export function monterGraphe(racine, { lire, ecrire }) {
       ecrire(nouveau);
     }
     if (i < 0) return;
-    choisi = i; glisse = i;
+    definirChoix(i); glisse = i;
     try { svg.setPointerCapture(e.pointerId); } catch (_) { /* pointeur déjà relâché */ }
     rendre();
   });
@@ -104,10 +98,10 @@ export function monterGraphe(racine, { lire, ecrire }) {
     const { profil } = etat();
     if (profil.type !== "perso" || choisi < 0) return;
     const apres = retirerNoeudPerso(profil, choisi);
-    if (apres !== profil) { choisi = -1; ecrire(apres); }
+    if (apres !== profil) { definirChoix(-1); ecrire(apres); }
   };
-  svg.addEventListener("dblclick", (e) => { const c = e.target.closest ? e.target.closest("[data-i]") : null; if (c) { choisi = Number(c.dataset.i); retirerChoisi(); } });
-  svg.addEventListener("contextmenu", (e) => { e.preventDefault(); const c = e.target.closest ? e.target.closest("[data-i]") : null; if (c) { choisi = Number(c.dataset.i); retirerChoisi(); } });
+  svg.addEventListener("dblclick", (e) => { const c = e.target.closest ? e.target.closest("[data-i]") : null; if (c) { definirChoix(Number(c.dataset.i)); retirerChoisi(); } });
+  svg.addEventListener("contextmenu", (e) => { e.preventDefault(); const c = e.target.closest ? e.target.closest("[data-i]") : null; if (c) { definirChoix(Number(c.dataset.i)); retirerChoisi(); } });
   retirer.addEventListener("click", retirerChoisi);
 
   rendre();

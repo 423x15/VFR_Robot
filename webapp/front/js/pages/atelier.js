@@ -9,6 +9,7 @@ import { plateauDepuisConfig, positionVersPlateau, vueInitiale, boiteVue, zoomer
 import { creerSaisie, outilDepuisTouche } from "./atelier/saisie.js";
 import { monterPanneau } from "./atelier/panneau.js";
 import { monterBarre } from "./atelier/barre.js";
+import { couleurTension } from "./atelier/debit-trace.js";
 
 // [outil, libellé, raccourci] par section, dans l'ordre de la maquette.
 const SECTIONS = [
@@ -18,6 +19,7 @@ const SECTIONS = [
 ];
 
 export function monter(conteneur, { store, appeler }) {
+  let noeudProfil = -1, derniereSelection = null;     // nœud du profil de débit mis en avant (graphique ↔ plateau)
   let config = null, plateau = plateauDepuisConfig(null), vue = vueInitiale(), demonte = false;
   const nouveau = !projetExiste();       // une recette déjà modifiée n'est pas écrasée au retour sur la page
   const projet = projetCourant(recetteInitiale(null));
@@ -68,7 +70,10 @@ export function monter(conteneur, { store, appeler }) {
   zone.append(modes, alerteZone);
 
   const infos = el("div", "info"), puceTaille = el("span", "chip"), puceCurseur = el("span", "chip", "Curseur —");
-  infos.append(puceTaille, puceCurseur); zone.append(infos);
+  const legende = el("span", "chip legende-debit"), degrade = el("span", "degrade");
+  degrade.style.background = `linear-gradient(90deg, ${[0, 2.5, 5, 7.5, 10].map(couleurTension).join(", ")})`;
+  legende.append(document.createTextNode("Débit 0 V"), degrade, document.createTextNode("10 V"));
+  infos.append(puceTaille, puceCurseur, legende); zone.append(infos);
   const zoomEl = el("div", "zoom");
   const bMoins = el("button", "", "−"), bPct = el("button", "mono"), bPlus = el("button", "", "+");
   for (const b of [bMoins, bPct, bPlus]) b.type = "button";
@@ -80,7 +85,7 @@ export function monter(conteneur, { store, appeler }) {
   const barre = el("div", "barre-action");
   racine.append(outils, zone, panneau, barre);
   conteneur.replaceChildren(racine);
-  const panneauVue = monterPanneau(panneau, { projet }), barreVue = monterBarre(barre, { projet });
+  const panneauVue = monterPanneau(panneau, { projet, onNoeud: (i) => { noeudProfil = i; canvas.rendre(); } }), barreVue = monterBarre(barre, { projet });
 
   // ---------------------------------------------------------------- affichage
   const position = () => {
@@ -89,7 +94,7 @@ export function monter(conteneur, { store, appeler }) {
   };
   const canvas = monterCanvas(plateauEl, {
     getPlateau: () => plateau, getProjet: () => projet, getVue: () => vue,
-    getBrouillon: () => saisie.brouillon, getPosition: position, saisie,
+    getBrouillon: () => saisie.brouillon, getPosition: position, getNoeud: () => noeudProfil, saisie,
     onChange: () => { majUI(); },
     onCurseur: ([u, v]) => { puceCurseur.textContent = `Curseur ${decimale(u, 1)} · ${decimale(v, 1)}`; },
     onMolette: (facteur, centre) => { vue = zoomerAutour(plateau, vue, facteur, centre); majUI(); },
@@ -110,6 +115,7 @@ export function monter(conteneur, { store, appeler }) {
     alerteZone.textContent = saisie.message;
     bPct.textContent = `${Math.round(boiteVue(plateau, vue).w ? (plateau.largeur / boiteVue(plateau, vue).w) * 100 : 100)} %`;
     saisie.selection = projet.etat().selection;
+    if (saisie.selection !== derniereSelection) { derniereSelection = saisie.selection; noeudProfil = -1; }
     panneauVue.rendre(); barreVue.rendre();
     canvas.rendre();
   }
