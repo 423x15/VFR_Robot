@@ -24,6 +24,12 @@ Points d'entrée HTTP : `POST /api/trajectoire` puis `GET /api/events` (SSE) —
 | 13 | **Retour 0/0/0** | `retour_position_initiale` | M2 lent : **Z d'abord** (0), puis XY (0/0) — dégage la pièce sans traîner la pointe |
 | 14 | Fin | SSE `fin` | |
 
+## Liste d'éléments (Atelier) — `executer_projet`
+Pour chaque élément, dans l'ordre : **montée au Z de déplacement puis XY à ce Z** (`ServiceRobot.deplacer_a(..., z_en_dernier=False)`), puis
+- **cordon** : `executer_cordon` avec la vitesse et le Z de l'élément, `retour_origine=False` (ni retour 0/0/0 ni `fin` intermédiaires) ; le débit suit les tensions par point envoyées par l'interface ;
+- **point** (`executer_point`) : descente au Z de dépôt, `attendre_suckback`, débit, `doser(duree_s)` attendu en entier (réveillé par ARRÊT), coupure, pause + retrait, débit de repos, remontée.
+Un seul retour en position initiale (Z d'abord) après le dernier élément. Essai à blanc : mêmes mouvements, aucun dosage. Un arrêt ou une erreur (liaison, défaut DI2, suck-back) coupe le dosage et interrompt tout (`erreur` une seule fois, jamais de `fin`). **Validé en simulation seulement** ; essais robot réel : `docs/superpowers/BANC-A-TESTER.md`.
+
 ## Arrêt (bouton ARRÊT, `POST /api/stop`)
 1. `stop_event` positionné, état « cordon en cours » remis à faux.
 2. **Doseur coupé en premier** (`arret_urgence` : relais ouverts, AO à 0).

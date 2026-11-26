@@ -15,6 +15,7 @@ Langue du projet : **français** (interface, messages, commentaires, noms métie
 leçons, recommandations de refonte, points ouverts). Ce fichier garde l'historique chronologique des essais robot.
 
 ## État d'avancement
+- ✅ **Plan 4 (exécution multi-éléments) livré en simulation (2026-11-26)** : Lancer / Essai à blanc de l'Atelier ; essais robot réel à faire : `docs/superpowers/BANC-A-TESTER.md`.
 - ✅ **Nouveau front, plan 3 (Atelier, dessin) livré en simulation (2026-11-26)** ; Lancer/Essai/Enregistrer inactifs (plans 4-5) ; stylet/iPad à tester. Voir `docs/superpowers/REPRISE.md`.
 - ✅ **Nouveau front, plan 2 (écran Manuel) livré en simulation (2026-11-26)** ; à tester au banc et sur iPad. Voir `docs/superpowers/REPRISE.md`.
 - ✅ **Webapp complète validée au banc (2026-11-18)** : tracé continu **M7** fluide, approche/retour 0/0/0 lents, arrêt d'urgence + retour 0/0/0, dosage synchronisé
