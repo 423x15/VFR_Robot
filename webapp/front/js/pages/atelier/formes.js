@@ -17,7 +17,7 @@ export function formeDepuisGeste(outil, p0, p1) {
     case "cercle": {
       const chemin = [];
       for (let i = 0; i <= SEGMENTS_CERCLE; i++) {
-        const a = (2 * Math.PI * i) / SEGMENTS_CERCLE;
+        const a = (2 * Math.PI * i) / SEGMENTS_CERCLE - Math.PI / 2;      // départ en haut
         chemin.push([p0[0] + l * Math.cos(a), p0[1] + l * Math.sin(a)]);
       }
       return { forme: "cercle", chemin, params: { rayon: l, centre: [...p0] } };

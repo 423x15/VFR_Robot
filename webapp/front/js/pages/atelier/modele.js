@@ -78,3 +78,8 @@ export function recetteInitiale(config) {
 export function indexDepuisY(y, milieux) {
   return milieux.filter((m) => m < y).length;
 }
+
+// Rayon d'affichage (pixels écran) d'un point de dosage : proportionnel à sa durée, comme la maquette.
+export function rayonPoint(duree_s) {
+  return Math.min(20, Math.max(6, 9 + (duree_s - 0.3) * 10));
+}

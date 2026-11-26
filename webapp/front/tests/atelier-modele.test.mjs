@@ -75,3 +75,12 @@ test("indexDepuisY : position d'insertion parmi les lignes restantes", () => {
   assert.equal(indexDepuisY(500, [10, 30, 50]), 3);
   assert.equal(indexDepuisY(5, []), 0);
 });
+
+import { rayonPoint } from "../js/pages/atelier/modele.js";
+
+test("rayonPoint : plus la dépose est longue, plus le point est gros (9 px à 0,3 s, 14 px à 0,8 s), borné", () => {
+  assert.equal(rayonPoint(0.3), 9);
+  assert.ok(Math.abs(rayonPoint(0.8) - 14) < 1e-9);
+  assert.equal(rayonPoint(0.05), 6.5);
+  assert.equal(rayonPoint(60), 20);
+});

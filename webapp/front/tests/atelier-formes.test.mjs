@@ -26,6 +26,11 @@ test("cercle : 65 points à égale distance du centre", () => {
   for (const [u, v] of f.chemin) proche(Math.hypot(u - 50, v - 50), 40);
 });
 
+test("cercle : le tracé démarre en haut du cercle (la pastille d'ordre s'y place, comme la maquette)", () => {
+  const f = formeDepuisGeste("cercle", [50, 50], [90, 50]);
+  proche(f.chemin[0][0], 50); proche(f.chemin[0][1], 10);
+});
+
 test("spirale : part du centre, rayon croissant, finit au rayon demandé", () => {
   const f = formeDepuisGeste("spirale", [50, 50], [80, 50]);
   const r = f.chemin.map(([u, v]) => Math.hypot(u - 50, v - 50));

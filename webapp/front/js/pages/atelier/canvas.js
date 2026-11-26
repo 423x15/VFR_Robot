@@ -1,6 +1,7 @@
 // Canvas de l'Atelier : rendu SVG du plateau, des éléments, du brouillon et du robot.
 // Unités du SVG = mm du plateau ; les marqueurs gardent une taille écran constante grâce à aPixelMm().
 import { boiteVue, graduations } from "./plateau.js";
+import { rayonPoint, reglagesEffectifs } from "./modele.js";
 
 const NS = "http://www.w3.org/2000/svg";
 function noeud(tag, attrs = {}, texte) {
@@ -25,7 +26,7 @@ export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrou
   }
 
   function rendre() {
-    const plateau = getPlateau(), vue = getVue(), { elements, selection } = getProjet().etat();
+    const plateau = getPlateau(), vue = getVue(), { elements, selection, recette } = getProjet().etat();
     const b = boiteVue(plateau, vue), px = aPixelMm();
     plateauEl.style.aspectRatio = `${plateau.largeur} / ${plateau.profondeur}`;
     svg.setAttribute("viewBox", `${b.x} ${b.y} ${b.w} ${b.h}`);
@@ -53,8 +54,9 @@ export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrou
     for (const e of elements) {
       const choisi = e.id === selection;
       if (e.type === "point") {
-        svg.append(noeud("circle", { cx: e.x, cy: e.y, r: 9 * px, class: "pt", "data-id": e.id }));
-        if (choisi) svg.append(noeud("circle", { cx: e.x, cy: e.y, r: 14 * px, class: "pt-sel" }));
+        const r = rayonPoint(reglagesEffectifs(e, recette).duree_s) * px;
+        svg.append(noeud("circle", { cx: e.x, cy: e.y, r, class: "pt", "data-id": e.id }));
+        if (choisi) svg.append(noeud("circle", { cx: e.x, cy: e.y, r: r + 5 * px, class: "pt-sel" }));
       } else {
         const d = dChemin(e.chemin);
         svg.append(noeud("path", { d, class: choisi ? "tr-sel" : "tr", "data-id": e.id }));
