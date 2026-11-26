@@ -12,7 +12,7 @@ import json
 import sys
 import threading
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any, Literal, Union
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 from fastapi.responses import StreamingResponse
@@ -52,6 +52,29 @@ class TrajectoireBody(BaseModel):
     vitesse_mm_s: float | None = Field(None, gt=0, le=100)   # remplace la vitesse de tracé de la config
 
 
+class ElementCordon(BaseModel):
+    type: Literal["cordon"]
+    points: list[tuple[float, float]]            # repère du plateau (mm)
+    tensions: list[float]                        # une tension (V) par point, calculée par l'interface
+    vitesse_mm_s: float
+    z_depot_mm: float
+
+
+class ElementPoint(BaseModel):
+    type: Literal["point"]
+    x: float
+    y: float
+    duree_s: float
+    debit_v: float
+    z_depot_mm: float
+
+
+class ExecutionBody(BaseModel):
+    elements: list[Annotated[Union[ElementCordon, ElementPoint], Field(discriminator="type")]] = Field(min_length=1)
+    z_deplacement_mm: float
+    sans_dosage: bool = False                    # essai à blanc : mêmes mouvements, aucun dosage
+
+
 # ------------------------------------------------------------------ routes
 
 @router.post("/trajectoire")
@@ -65,6 +88,58 @@ def lancer_trajectoire(body: TrajectoireBody, background_tasks: BackgroundTasks)
     pts = [(float(p[0]), float(p[1])) for p in body.points]
     background_tasks.add_task(_lancer_en_fond, pts, body.tensions, body.sans_dosage, body.vitesse_mm_s)
     return {"ok": True}
+
+
+@router.post("/execution")
+def lancer_execution(body: ExecutionBody, background_tasks: BackgroundTasks):
+    """Exécute la liste d'éléments de l'Atelier (cordons et points). Tout est vérifié AVANT le premier mouvement."""
+    global _en_cours, _stop_event, _queue
+    from services.config import read_config
+    from services.trajectoire import valider_projet
+
+    if _en_cours:
+        raise HTTPException(409, "Une exécution est déjà en cours. Envoyez POST /api/stop d'abord.")
+    if _robot is None or _doseur is None:
+        raise HTTPException(503, "Robot et doseur doivent être connectés (écran Banc, Mise en route).")
+    if not _robot.arme:
+        raise HTTPException(403, "Robot non armé : armer d'abord (zone dégagée, main sur l'arrêt d'urgence).")
+    cfg = read_config()
+    elements = [e.model_dump() for e in body.elements]
+    erreur = valider_projet(elements, body.z_deplacement_mm, cfg)
+    if erreur:
+        raise HTTPException(422, erreur)
+    _stop_event = threading.Event()
+    _queue = asyncio.Queue()
+    _en_cours = True
+    background_tasks.add_task(_executer_projet_en_fond, elements, body.z_deplacement_mm, body.sans_dosage, cfg)
+    return {"ok": True}
+
+
+def _executer_projet_en_fond(elements: list[dict], z_deplacement_mm: float, sans_dosage: bool, cfg: dict) -> None:
+    from services.trajectoire import executer_projet
+
+    def on_fin():
+        global _en_cours
+        _en_cours = False
+        _put_event({"type": "fin"})
+
+    def on_erreur(msg: str):
+        global _en_cours
+        _en_cours = False
+        _put_event({"type": "erreur", "msg": msg})
+
+    try:
+        executer_projet(
+            elements, z_deplacement_mm, _robot, _doseur, cfg,
+            on_element=lambda i, n, kind: _put_event({"type": "element", "index": i, "total": n, "kind": kind}),
+            on_position=lambda x, y: _put_event({"type": "pos", "x": x, "y": y}),
+            on_fin=on_fin, on_erreur=on_erreur, stop_event=_stop_event, sans_dosage=sans_dosage)
+    except Exception as exc:                      # filet : l'état « en cours » ne doit jamais rester bloqué
+        try:
+            _doseur.arret_urgence()
+        except Exception:
+            pass
+        on_erreur(f"exécution interrompue : {exc}")
 
 
 def _put_event(evt: dict) -> None:

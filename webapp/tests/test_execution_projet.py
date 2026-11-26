@@ -235,3 +235,85 @@ def test_executer_cordon_sans_retour_ni_fin_quand_demande():
     executer_cordon([(10.0, 10.0), (100.0, 10.0)], FauxRobot(j), FauxDoseur(j), CFG_CAL, lambda *a: None,
                     lambda: fins.append(1), lambda m: None, threading.Event(), retour_origine=False)
     assert fins == [] and "retour_origine" not in j
+
+
+# ---------------------------------------------------------------- Tâche 3 : route POST /api/execution
+
+class FauxRobotArme(FauxRobot):
+    arme = True
+
+
+@pytest.fixture
+def route(monkeypatch):
+    from fastapi.testclient import TestClient
+    import api.trajectoire as mod
+    import services.config as cfg_mod
+    from api import auth
+    import main
+    monkeypatch.setattr(auth, "PIN", None)
+    monkeypatch.setattr(cfg_mod, "read_config", lambda: dict(CFG_CAL))
+    j = Journal(); evts = []
+    mod._en_cours = False
+    mod._robot, mod._doseur = FauxRobotArme(j), FauxDoseur(j)
+    monkeypatch.setattr(mod, "_put_event", evts.append)
+    yield TestClient(main.app), mod, j, evts
+    mod._en_cours = False
+    mod._robot = mod._doseur = None
+
+
+def corps(elements=None, z=46.0, **kw):
+    return {"elements": elements if elements is not None else [cordon([(10, 10), (100, 10)]), point(50, 50)],
+            "z_deplacement_mm": z, **kw}
+
+
+def test_route_execution_valide_lance_et_termine(route):
+    client, mod, j, evts = route
+    r = client.post("/api/execution", json=corps())
+    assert r.status_code == 200 and r.json() == {"ok": True}
+    types = [e["type"] for e in evts]
+    assert types.count("element") == 2 and types[-1] == "fin"
+    assert evts[0] == {"type": "element", "index": 0, "total": 2, "kind": "cordon"}
+    assert mod._en_cours is False and j[-1] == "retour_origine"
+
+
+def test_route_execution_a_blanc_ne_dose_pas(route):
+    client, mod, j, evts = route
+    assert client.post("/api/execution", json=corps(sans_dosage=True)).status_code == 200
+    assert not any(a.startswith(("doser", "retraire")) for a in j) and evts[-1]["type"] == "fin"
+
+
+def test_route_execution_422_corps_mal_forme(route):
+    client, *_ = route
+    assert client.post("/api/execution", json=corps([{"type": "point", "x": 1}])).status_code == 422
+    assert client.post("/api/execution", json={"elements": []}).status_code == 422
+
+
+def test_route_execution_422_refus_avec_message(route):
+    client, mod, j, evts = route
+    r = client.post("/api/execution", json=corps(z=60.0))
+    assert r.status_code == 422 and "plus petit" in r.json()["detail"]
+    r = client.post("/api/execution", json=corps([point(10, 10), point(305, 10)]))
+    assert r.status_code == 422 and "élément 2" in r.json()["detail"]
+    assert j == [] and mod._en_cours is False                       # rien n'a bougé, pas d'exécution « fantôme »
+
+
+def test_route_execution_403_robot_non_arme(route):
+    client, mod, j, _ = route
+    mod._robot.arme = False
+    assert client.post("/api/execution", json=corps()).status_code == 403
+    assert j == []
+
+
+def test_route_execution_409_si_deja_en_cours_et_503_sans_services(route):
+    client, mod, j, _ = route
+    mod._en_cours = True
+    assert client.post("/api/execution", json=corps()).status_code == 409
+    mod._en_cours = False
+    mod._doseur = None
+    assert client.post("/api/execution", json=corps()).status_code == 503
+
+
+def test_route_trajectoire_409_pendant_une_execution(route):
+    client, mod, *_ = route
+    mod._en_cours = True
+    assert client.post("/api/trajectoire", json={"points": [[0, 0], [10, 0]]}).status_code == 409
