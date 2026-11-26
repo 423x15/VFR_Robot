@@ -1,0 +1,67 @@
+// Formes de l'Atelier : logique pure. Repère du plateau (u, v) en mm.
+const LONGUEUR_MIN_MM = 1;
+const SEGMENTS_CERCLE = 64;
+const TOURS_SPIRALE = 3;
+const PERIODES_SINUS = 4;
+const POINTS_PAR_PERIODE = 40;
+
+export function formeDepuisGeste(outil, p0, p1) {
+  const dx = p1[0] - p0[0], dy = p1[1] - p0[1];
+  const l = Math.hypot(dx, dy);
+  if (!(l >= LONGUEUR_MIN_MM)) return null;
+  switch (outil) {
+    case "ligne":
+      return { forme: "ligne", chemin: [[...p0], [...p1]], params: { longueur: l } };
+    case "rectangle":
+      return { forme: "rectangle", chemin: [[p0[0], p0[1]], [p1[0], p0[1]], [p1[0], p1[1]], [p0[0], p1[1]], [p0[0], p0[1]]], params: { largeur: Math.abs(dx), hauteur: Math.abs(dy) } };
+    case "cercle": {
+      const chemin = [];
+      for (let i = 0; i <= SEGMENTS_CERCLE; i++) {
+        const a = (2 * Math.PI * i) / SEGMENTS_CERCLE - Math.PI / 2;      // départ en haut
+        chemin.push([p0[0] + l * Math.cos(a), p0[1] + l * Math.sin(a)]);
+      }
+      return { forme: "cercle", chemin, params: { rayon: l, centre: [...p0] } };
+    }
+    case "spirale": {
+      const n = TOURS_SPIRALE * SEGMENTS_CERCLE;
+      const chemin = [];
+      for (let i = 0; i <= n; i++) {
+        const t = i / n, a = 2 * Math.PI * TOURS_SPIRALE * t;
+        chemin.push([p0[0] + l * t * Math.cos(a), p0[1] + l * t * Math.sin(a)]);
+      }
+      return { forme: "spirale", chemin, params: { rayon: l, tours: TOURS_SPIRALE, centre: [...p0] } };
+    }
+    case "sinusoide": {
+      const n = PERIODES_SINUS * POINTS_PAR_PERIODE;
+      const ex = dx / l, ey = dy / l, amplitude = l / 10;
+      const chemin = [];
+      for (let i = 0; i <= n; i++) {
+        const t = i / n, d = amplitude * Math.sin(2 * Math.PI * PERIODES_SINUS * t);
+        chemin.push([p0[0] + dx * t - ey * d, p0[1] + dy * t + ex * d]);
+      }
+      return { forme: "sinusoide", chemin, params: { longueur: l, amplitude, periodes: PERIODES_SINUS } };
+    }
+    default:
+      return null;
+  }
+}
+
+export function echantillonner(points, pasMm = 1) {
+  if (points.length === 0) return [];
+  const sortie = [points[0]];
+  for (let i = 1; i < points.length; i++) {
+    const d = sortie[sortie.length - 1];
+    if (Math.hypot(points[i][0] - d[0], points[i][1] - d[1]) >= pasMm) sortie.push(points[i]);
+  }
+  const dernier = points[points.length - 1];
+  if (sortie[sortie.length - 1] !== dernier) sortie.push(dernier);
+  return sortie;
+}
+
+export function pointsHorsPlateau(chemin, largeur, profondeur) {
+  const hors = [];
+  chemin.forEach(([u, v], i) => {
+    if (!(u >= 0 && u <= largeur && v >= 0 && v <= profondeur)) hors.push(i);
+  });
+  return hors;
+}

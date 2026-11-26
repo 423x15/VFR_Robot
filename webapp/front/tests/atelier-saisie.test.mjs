@@ -1,0 +1,205 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { creerSaisie } from "../js/pages/atelier/saisie.js";
+
+const plateau = { largeur: 320, profondeur: 300, calibre: true };
+function creer() {
+  const j = { vues: [], selections: [], deplacements: [], poignees: [] };
+  const s = creerSaisie({
+    plateau,
+    onVue: (v) => j.vues.push(v), onSelection: (id) => j.selections.push(id),
+    onDeplacer: (id, du, dv) => j.deplacements.push([id, du, dv]),
+    onPoignee: (id, i, u, v) => j.poignees.push([id, i, u, v]),
+  });
+  return { s, j };
+}
+const ev = (phase, id, type, u, v, extra = {}) => ({ phase, id, type, u, v, du: 0, dv: 0, cible: null, px: u, py: v, ...extra });
+function trait(s, type, pts, id = 1) {
+  s.pointeur(ev("down", id, type, ...pts[0]));
+  for (const p of pts.slice(1)) s.pointeur(ev("move", id, type, ...p));
+  s.pointeur(ev("up", id, type, ...pts[pts.length - 1]));
+}
+
+test("Dessiner + souris + cordon libre : le trait devient un brouillon valide", () => {
+  const { s } = creer();
+  s.choisirOutil("libre");
+  assert.equal(s.mode, "dessiner");
+  trait(s, "mouse", [[10, 10], [20, 10], [30, 10], [40, 10]]);
+  assert.equal(s.brouillon.points.length, 4);
+  assert.equal(s.texteBandeau(), "Cordon libre en cours · 4 points");
+  const r = s.validerBrouillon();
+  assert.equal(r.ok, true);
+  assert.equal(r.elements[0].type, "cordon");
+  assert.equal(r.elements[0].forme, "libre");
+  assert.equal(s.brouillon, null);
+});
+
+test("Dessiner + doigt : rien n'est dessiné, la vue se déplace (rejet de la paume)", () => {
+  const { s, j } = creer();
+  s.choisirOutil("libre");
+  s.pointeur(ev("down", 2, "touch", 10, 10, { px: 100, py: 100 }));
+  s.pointeur(ev("move", 2, "touch", 15, 10, { du: 5, dv: 0, px: 105, py: 100 }));
+  s.pointeur(ev("up", 2, "touch", 15, 10));
+  assert.equal(s.brouillon, null);
+  assert.deepEqual(j.vues.at(-1), { deplacement: [5, 0] });
+});
+
+test("stylet en train de tracer + pincement à deux doigts : tracé intact, vue gelée (pas de zoom ni de déplacement)", () => {
+  const { s, j } = creer();
+  s.choisirOutil("libre");
+  s.pointeur(ev("down", 1, "pen", 10, 10));
+  s.pointeur(ev("move", 1, "pen", 20, 10));
+  s.pointeur(ev("down", 2, "touch", 0, 0, { px: 0, py: 0 }));
+  s.pointeur(ev("down", 3, "touch", 100, 0, { px: 100, py: 0 }));
+  s.pointeur(ev("move", 3, "touch", 100, 0, { px: 200, py: 0 }));
+  assert.equal(s.brouillon.points.length, 2);
+  assert.deepEqual(j.vues, []);
+});
+
+test("après le tracé, un pincement zoome de nouveau", () => {
+  const { s, j } = creer();
+  s.pointeur(ev("down", 2, "touch", 0, 0, { px: 0, py: 0 }));
+  s.pointeur(ev("down", 3, "touch", 100, 0, { px: 100, py: 0 }));
+  s.pointeur(ev("move", 3, "touch", 100, 0, { px: 200, py: 0 }));
+  assert.equal(j.vues.find((v) => v.pincement).pincement.facteur, 2);
+});
+
+test("le doigt ne déplace pas la vue pendant un tracé au stylet", () => {
+  const { s, j } = creer();
+  s.choisirOutil("libre");
+  s.pointeur(ev("down", 1, "pen", 10, 10));
+  s.pointeur(ev("down", 2, "touch", 100, 100, { px: 100, py: 100 }));
+  s.pointeur(ev("move", 2, "touch", 150, 100, { du: 20, px: 150, py: 100 }));
+  assert.deepEqual(j.vues, []);
+});
+
+test("brouillon supprimé pendant un geste (autre outil, Annuler, Valider) : le geste suivant ne plante pas", () => {
+  const actions = [(s) => s.choisirOutil("ligne"), (s) => s.annulerBrouillon(), (s) => s.validerBrouillon()];
+  for (const agir of actions) {
+    const { s } = creer();
+    s.choisirOutil("libre");
+    s.pointeur(ev("down", 1, "pen", 10, 10)); s.pointeur(ev("move", 1, "pen", 40, 10));
+    agir(s);
+    assert.doesNotThrow(() => { s.pointeur(ev("move", 1, "pen", 60, 10)); s.pointeur(ev("up", 1, "pen", 60, 10)); });
+    assert.equal(s.brouillon, null);
+  }
+});
+
+test("tremblote à l'appui (moins de 5 px) : pas de translation, et l'appui désélectionne toujours", () => {
+  const { s, j } = creer();
+  s.pointeur(ev("down", 1, "pen", 10, 10, { cible: "e2", px: 100, py: 100 }));
+  s.pointeur(ev("move", 1, "pen", 11, 10, { cible: "e2", du: 0.5, px: 102, py: 101 }));
+  assert.deepEqual(j.deplacements, []);
+  s.pointeur(ev("up", 1, "pen", 11, 10, { cible: "e2" }));
+  const b = creer();
+  b.s.pointeur(ev("down", 1, "pen", 50, 50, { px: 100, py: 100 }));
+  b.s.pointeur(ev("move", 1, "pen", 51, 50, { du: 0.5, px: 102, py: 100 }));
+  b.s.pointeur(ev("up", 1, "pen", 51, 50));
+  assert.deepEqual(b.j.selections, [null]);
+  assert.deepEqual(b.j.vues, []);
+});
+
+test("cancel en plein geste : le brouillon d'avant le geste est conservé", () => {
+  const { s } = creer();
+  s.choisirOutil("point");
+  s.pointeur(ev("down", 1, "pen", 10, 10)); s.pointeur(ev("up", 1, "pen", 10, 10));
+  s.pointeur(ev("down", 1, "pen", 50, 50));
+  s.pointeur(ev("cancel", 1, "pen", 50, 50));
+  assert.equal(s.brouillon.nb, 1);
+});
+
+test("Naviguer + stylet sur un élément : sélection puis translation ; sur le vide : déplace la vue", () => {
+  const { s, j } = creer();
+  s.pointeur(ev("down", 1, "pen", 10, 10, { cible: "e2" }));
+  s.pointeur(ev("move", 1, "pen", 15, 10, { cible: "e2", du: 5, dv: 0 }));
+  s.pointeur(ev("up", 1, "pen", 15, 10, { cible: "e2" }));
+  assert.deepEqual(j.selections, ["e2"]);
+  assert.deepEqual(j.deplacements, [["e2", 5, 0]]);
+  s.pointeur(ev("down", 1, "pen", 100, 100));
+  s.pointeur(ev("move", 1, "pen", 108, 100, { du: 8, dv: 0 }));
+  s.pointeur(ev("up", 1, "pen", 108, 100));
+  assert.deepEqual(j.vues.at(-1), { deplacement: [8, 0] });
+});
+
+test("Naviguer : un appui bref sur le vide désélectionne", () => {
+  const { s, j } = creer();
+  s.pointeur(ev("down", 1, "mouse", 100, 100)); s.pointeur(ev("up", 1, "mouse", 100, 100));
+  assert.deepEqual(j.selections, [null]);
+});
+
+test("Naviguer : une poignée de ligne appelle onPoignee", () => {
+  const { s, j } = creer();
+  s.pointeur(ev("down", 1, "pen", 10, 10, { cible: "e1#1" }));
+  s.pointeur(ev("move", 1, "pen", 30, 10, { cible: "e1#1", du: 20 }));
+  assert.deepEqual(j.poignees.at(-1), ["e1", 1, 30, 10]);
+});
+
+test("outil Point : trois appuis = un brouillon de 3 points", () => {
+  const { s } = creer();
+  s.choisirOutil("point");
+  for (const [u, v] of [[10, 10], [20, 20], [30, 30]]) { s.pointeur(ev("down", 1, "pen", u, v)); s.pointeur(ev("up", 1, "pen", u, v)); }
+  assert.equal(s.brouillon.nb, 3);
+  assert.equal(s.texteBandeau(), "Point · 3 points");
+  const r = s.validerBrouillon();
+  assert.equal(r.elements.length, 3);
+  assert.deepEqual(r.elements[0], { type: "point", x: 10, y: 10 });
+});
+
+test("outil Cercle : glisser du centre au bord donne un cercle de rayon 40", () => {
+  const { s } = creer();
+  s.choisirOutil("cercle");
+  trait(s, "pen", [[50, 50], [70, 50], [90, 50]]);
+  const r = s.validerBrouillon();
+  assert.equal(r.ok, true);
+  assert.equal(r.elements[0].forme, "cercle");
+  assert.equal(r.elements[0].params.rayon, 40);
+});
+
+test("appui sans mouvement en libre ou en cercle : validation refusée", () => {
+  for (const outil of ["libre", "cercle"]) {
+    const { s } = creer();
+    s.choisirOutil(outil);
+    s.pointeur(ev("down", 1, "mouse", 50, 50)); s.pointeur(ev("up", 1, "mouse", 50, 50));
+    assert.equal(s.validerBrouillon().ok, false, outil);
+  }
+});
+
+test("point hors plateau : refus nommant les points, brouillon conservé", () => {
+  const { s } = creer();
+  s.choisirOutil("libre");
+  trait(s, "mouse", [[10, 10], [200, 10], [321, 10], [330, 10]]);
+  const r = s.validerBrouillon();
+  assert.equal(r.ok, false);
+  assert.match(r.message, /tracé hors plateau : points n° 3, 4 \(plateau 320 × 300 mm\)/);
+  assert.notEqual(s.brouillon, null);
+});
+
+test("changer d'outil avec un brouillon l'annule ; Sélectionner passe en Naviguer", () => {
+  const { s } = creer();
+  s.choisirOutil("libre");
+  trait(s, "mouse", [[10, 10], [20, 10]]);
+  s.choisirOutil("ligne");
+  assert.equal(s.brouillon, null);
+  assert.equal(s.message, "Tracé annulé");
+  s.choisirOutil("selection");
+  assert.equal(s.mode, "naviguer");
+});
+
+test("annulerBrouillon vide le brouillon", () => {
+  const { s } = creer();
+  s.choisirOutil("libre");
+  trait(s, "mouse", [[10, 10], [20, 10]]);
+  s.annulerBrouillon();
+  assert.equal(s.brouillon, null);
+});
+
+import { outilDepuisTouche } from "../js/pages/atelier/saisie.js";
+
+test("raccourcis V P C L R O S N ; modificateurs et Échap ignorés (Échap = ARRÊT global)", () => {
+  const attendu = { KeyV: "selection", KeyP: "point", KeyC: "libre", KeyL: "ligne", KeyR: "rectangle", KeyO: "cercle", KeyS: "spirale", KeyN: "sinusoide" };
+  for (const [code, outil] of Object.entries(attendu)) assert.equal(outilDepuisTouche({ code }), outil, code);
+  assert.equal(outilDepuisTouche({ code: "KeyC", ctrlKey: true }), null);
+  assert.equal(outilDepuisTouche({ code: "KeyC", metaKey: true }), null);
+  assert.equal(outilDepuisTouche({ code: "KeyC", altKey: true }), null);
+  assert.equal(outilDepuisTouche({ code: "Escape" }), null);
+});

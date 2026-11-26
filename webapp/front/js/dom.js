@@ -17,3 +17,10 @@ export function champNombre(libelle, valeur, unite, pas = "0.1") {
   ligne.append(label, droite);
   return { ligne, champ };
 }
+
+// Vrai si la touche est tapée dans un champ de saisie (les raccourcis clavier de la page doivent alors se taire).
+export function saisieTexte(e) {
+  const t = e.target;
+  const tag = (t.tagName || "").toUpperCase();
+  return tag === "SELECT" || tag === "TEXTAREA" || (tag === "INPUT" && !["checkbox", "button"].includes(t.type));
+}

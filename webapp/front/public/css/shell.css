@@ -24,7 +24,10 @@ header.barre .badge.b-ok { background: rgba(48, 166, 113, .22); color: #7FDDB0; 
 #bandeau-erreur { display: none; padding: 8px 16px; background: var(--err-bg); color: var(--err-tx); font-weight: 500; }
 #bandeau-erreur.visible { display: block; }
 #bandeau-erreur.info { background: var(--ok-bg); color: var(--ok-tx); }
-main#page { min-height: 0; overflow: auto; }
+/* Rangées explicites : le bandeau d'erreur est souvent masqué (display: none), et la page glissait alors dans la rangée « auto ». */
+header.barre { grid-row: 1; }
+#bandeau-erreur { grid-row: 2; }
+main#page { grid-row: 3; min-height: 0; overflow: auto; }
 .bientot { max-width: 520px; margin: 64px auto; padding: 32px; text-align: center; }
 
 /* ARRÊT reste TOUJOURS visible : il ne rétrécit jamais, c'est le reste de la barre qui se compacte. */

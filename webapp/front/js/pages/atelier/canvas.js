@@ -1,0 +1,154 @@
+// Canvas de l'Atelier : rendu SVG du plateau, des éléments, du brouillon et du robot.
+// Unités du SVG = mm du plateau ; les marqueurs gardent une taille écran constante grâce à aPixelMm().
+import { boiteVue, graduations } from "./plateau.js";
+import { rayonPoint, reglagesEffectifs } from "./modele.js";
+
+const NS = "http://www.w3.org/2000/svg";
+function noeud(tag, attrs = {}, texte) {
+  const n = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (texte !== undefined) n.textContent = texte;
+  return n;
+}
+const dChemin = (chemin) => chemin.map(([u, v], i) => `${i ? "L" : "M"}${u.toFixed(2)} ${v.toFixed(2)}`).join("");
+const debutDe = (e) => (e.type === "point" ? [e.x, e.y] : e.chemin[0]);
+const finDe = (e) => (e.type === "point" ? [e.x, e.y] : e.chemin[e.chemin.length - 1]);
+
+export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrouillon, getPosition, saisie, onChange = () => {}, onCurseur = () => {}, onMolette = () => {} }) {
+  const svg = noeud("svg", { preserveAspectRatio: "xMidYMid meet", role: "img", "aria-label": "Plateau de dessin" });
+  plateauEl.append(svg);
+
+  // Millimètres par pixel écran : sert à garder les marqueurs, numéros et textes à taille constante.
+  function aPixelMm() {
+    const larg = svg.getBoundingClientRect().width;
+    const b = boiteVue(getPlateau(), getVue());
+    return larg > 0 ? b.w / larg : 0.5;
+  }
+
+  function rendre() {
+    const plateau = getPlateau(), vue = getVue(), { elements, selection, recette } = getProjet().etat();
+    const b = boiteVue(plateau, vue), px = aPixelMm();
+    plateauEl.style.aspectRatio = `${plateau.largeur} / ${plateau.profondeur}`;
+    svg.setAttribute("viewBox", `${b.x} ${b.y} ${b.w} ${b.h}`);
+    svg.replaceChildren();
+
+    const defs = noeud("defs");
+    const marqueur = noeud("marker", { id: "fl", viewBox: "0 0 10 10", refX: 8, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" });
+    marqueur.append(noeud("path", { d: "M0 1L9 5L0 9z", fill: "#98A7AE" }));
+    defs.append(marqueur);
+    svg.append(defs, noeud("rect", { x: 0, y: 0, width: plateau.largeur, height: plateau.profondeur, fill: "var(--surface)", "data-fond": "1" }));
+
+    for (let u = 0; u <= plateau.largeur; u += 10) svg.append(noeud("line", { x1: u, y1: 0, x2: u, y2: plateau.profondeur, class: u % 50 === 0 ? "g2" : "g1" }));
+    for (let v = 0; v <= plateau.profondeur; v += 10) svg.append(noeud("line", { x1: 0, y1: v, x2: plateau.largeur, y2: v, class: v % 50 === 0 ? "g2" : "g1" }));
+    const g = graduations(plateau.largeur, plateau.profondeur);
+    const taillePolice = 10 * px;
+    for (const u of g.u) svg.append(noeud("text", { x: u + 2 * px, y: b.y + b.h - 4 * px, class: "ax", "font-size": taillePolice }, String(u)));
+    for (const v of g.v) svg.append(noeud("text", { x: b.x + 4 * px, y: v - 3 * px, class: "ax", "font-size": taillePolice }, String(v)));
+
+    // déplacements à vide : de la fin d'un élément au début du suivant
+    for (let i = 0; i + 1 < elements.length; i++) {
+      const [u0, v0] = finDe(elements[i]), [u1, v1] = debutDe(elements[i + 1]);
+      if (Math.hypot(u1 - u0, v1 - v0) > 0.5) svg.append(noeud("path", { d: dChemin([[u0, v0], [u1, v1]]), class: "vide", "marker-end": "url(#fl)" }));
+    }
+
+    for (const e of elements) {
+      const choisi = e.id === selection;
+      if (e.type === "point") {
+        const r = rayonPoint(reglagesEffectifs(e, recette).duree_s) * px;
+        svg.append(noeud("circle", { cx: e.x, cy: e.y, r, class: "pt", "data-id": e.id }));
+        if (choisi) svg.append(noeud("circle", { cx: e.x, cy: e.y, r: r + 5 * px, class: "pt-sel" }));
+      } else {
+        const d = dChemin(e.chemin);
+        svg.append(noeud("path", { d, class: choisi ? "tr-sel" : "tr", "data-id": e.id }));
+        svg.append(noeud("path", { d, class: "touche-zone", "data-id": e.id }));
+      }
+    }
+
+    // poignées de l'élément sélectionné : début et fin d'un cordon
+    const choisi = elements.find((e) => e.id === selection);
+    if (choisi && choisi.type === "cordon") {
+      const dernier = choisi.chemin.length - 1;
+      for (const i of [0, dernier]) {
+        const [u, v] = choisi.chemin[i], t = 12 * px;
+        svg.append(noeud("rect", { x: u - t / 2, y: v - t / 2, width: t, height: t, class: "hd", "data-id": choisi.forme === "ligne" ? `${choisi.id}#${i}` : choisi.id }));
+      }
+    }
+
+    // numéros d'ordre au-dessus du début de chaque élément
+    elements.forEach((e, i) => {
+      const [u, v] = debutDe(e), y = v - 20 * px;
+      svg.append(noeud("circle", { cx: u, cy: y, r: 11 * px, class: e.id === selection ? "nb sel" : "nb" }));
+      svg.append(noeud("text", { x: u, y: y + 4 * px, class: "nbt", "font-size": 11 * px }, String(i + 1)));
+    });
+
+    // brouillon (pointillés, rien n'est pris en compte avant la validation)
+    const br = getBrouillon();
+    if (br) {
+      if (br.outil === "point") for (const [u, v] of br.points) svg.append(noeud("circle", { cx: u, cy: v, r: 9 * px, class: "brouillon-pt" }));
+      else if (br.points.length > 1) svg.append(noeud("path", { d: dChemin(br.points), class: "brouillon" }));
+      else svg.append(noeud("circle", { cx: br.points[0][0], cy: br.points[0][1], r: 4 * px, class: "brouillon-pt" }));
+    }
+
+    // position du robot
+    const pos = getPosition();
+    if (pos) {
+      const [u, v] = pos, r = 10 * px;
+      const robot = noeud("g", { class: "rob" });
+      robot.append(noeud("circle", { cx: u, cy: v, r }), noeud("path", { d: `M${u - 1.9 * r} ${v}h${3.8 * r}M${u} ${v - 1.9 * r}v${3.8 * r}` }));
+      svg.append(robot, noeud("text", { x: u + 2.6 * r, y: v - 0.4 * r, class: "robt", "font-size": 10 * px }, "robot"));
+    }
+  }
+
+  // ---------------------------------------------------------------- événements pointer (stylet, doigt, souris)
+  function versPlateau(e) {
+    const m = svg.getScreenCTM();
+    if (!m) return [0, 0];
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    return [p.x, p.y];
+  }
+  const dernier = new Map();           // id du pointeur -> dernière position écran (pour du/dv en mm indépendants de la vue)
+
+  function transmettre(phase, e, coalesce) {
+    const [u, v] = versPlateau(coalesce);
+    const mm = aPixelMm();
+    const avant = dernier.get(e.pointerId) || { x: coalesce.clientX, y: coalesce.clientY };
+    const cible = e.target && e.target.closest ? e.target.closest("[data-id]") : null;
+    saisie.pointeur({
+      phase, id: e.pointerId, type: e.pointerType === "pen" ? "pen" : e.pointerType === "touch" ? "touch" : "mouse",
+      u, v, du: (coalesce.clientX - avant.x) * mm, dv: (coalesce.clientY - avant.y) * mm,
+      px: coalesce.clientX, py: coalesce.clientY, cible: cible ? cible.getAttribute("data-id") : null,
+    });
+    dernier.set(e.pointerId, { x: coalesce.clientX, y: coalesce.clientY });
+  }
+
+  svg.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    e.preventDefault();
+    try { svg.setPointerCapture(e.pointerId); } catch (_) { /* pointeur déjà relâché */ }
+    dernier.delete(e.pointerId);
+    transmettre("down", e, e);
+    onChange();
+  });
+  svg.addEventListener("pointermove", (e) => {
+    onCurseur(versPlateau(e));
+    if (!dernier.has(e.pointerId)) return;                     // survol sans appui : seulement le curseur
+    const lots = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];
+    for (const c of lots.length ? lots : [e]) transmettre("move", e, c);
+    onChange();
+  });
+  const fin = (phase) => (e) => {
+    if (!dernier.has(e.pointerId)) return;
+    transmettre(phase, e, e);
+    dernier.delete(e.pointerId);
+    onChange();
+  };
+  svg.addEventListener("pointerup", fin("up"));
+  svg.addEventListener("pointercancel", fin("cancel"));
+  svg.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    onMolette(Math.exp(-e.deltaY * 0.0015), versPlateau(e));
+  }, { passive: false });
+  svg.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  return { rendre, svg, aPixelMm };
+}

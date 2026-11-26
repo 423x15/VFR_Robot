@@ -1,0 +1,108 @@
+/* Écran Atelier (cf. maquette #atelier) */
+.atelier { display: grid; grid-template-columns: 176px minmax(0, 1fr) 340px; grid-template-rows: minmax(0, 1fr) 56px;
+  height: 100%; overflow: hidden; }
+.atelier h4 { font: 600 12px/16px var(--sans); letter-spacing: .06em; text-transform: uppercase; }
+
+/* Colonne d'outils */
+.atelier .outils { grid-row: 1 / 3; background: var(--ch-bg2); color: var(--ch-tx); padding: 12px; display: flex;
+  flex-direction: column; gap: 4px; overflow: auto; }
+.atelier .outils h4 { color: var(--ch-mut); margin: 14px 4px 4px; }
+.atelier .outils h4:first-child { margin-top: 0; }
+.atelier .outil { display: flex; justify-content: space-between; align-items: center; height: 36px; padding: 0 10px;
+  border: 1px solid transparent; border-radius: var(--r-sm); background: none; color: var(--ch-tx); text-align: left; }
+.atelier .outil:hover:not(:disabled) { background: var(--ch-hover); }
+.atelier .outil.on { background: var(--blue-600); color: #fff; font-weight: 600; }
+.atelier .outil:disabled { color: var(--ch-mut); opacity: .6; cursor: default; }
+.atelier kbd { font: 500 11px var(--mono); border: 1px solid var(--ch-line); border-radius: var(--r-sm); padding: 0 5px; color: var(--ch-mut); }
+.atelier .outil.on kbd { border-color: rgba(255, 255, 255, .4); color: #fff; }
+
+/* Zone de dessin */
+.atelier .zone { position: relative; background: var(--zone); display: flex; align-items: center; justify-content: center;
+  padding: 16px; min-width: 0; min-height: 0; overflow: hidden; }
+.atelier .cadre { height: 100%; width: 100%; display: flex; align-items: center; justify-content: center; min-height: 0; }
+.atelier .plateau { height: 100%; max-width: 100%; background: var(--surface); border: 1px solid var(--border-strong);
+  box-shadow: var(--sh); touch-action: none; -webkit-user-select: none; user-select: none; }
+.atelier .plateau svg { display: block; width: 100%; height: 100%; touch-action: none; }
+.atelier svg .g1 { stroke: var(--grid1); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.atelier svg .g2 { stroke: var(--grid2); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.atelier svg .ax { fill: var(--axis); font-family: var(--mono); }
+.atelier svg .tr { stroke: var(--accent); fill: none; stroke-width: 4px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.atelier svg .tr-sel { stroke: var(--blue-400); fill: none; stroke-width: 7px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.atelier svg .pt { fill: var(--accent); }
+.atelier svg .pt-sel { fill: none; stroke: var(--blue-400); stroke-width: 3px; vector-effect: non-scaling-stroke; }
+.atelier svg .vide { stroke: var(--text-muted); fill: none; stroke-width: 1.5px; stroke-dasharray: 5 5; vector-effect: non-scaling-stroke; }
+.atelier svg .brouillon { stroke: var(--accent); fill: none; stroke-width: 3px; stroke-dasharray: 6 4; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.atelier svg .brouillon-pt { fill: none; stroke: var(--accent); stroke-width: 2px; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.atelier svg .nb { fill: var(--blue-800); }
+[data-theme=dark] .atelier svg .nb { fill: var(--n600); }
+.atelier svg .nb.sel { fill: var(--accent); }
+.atelier svg .nbt { fill: #fff; font-family: var(--mono); text-anchor: middle; }
+.atelier svg .hd { fill: var(--surface); stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.atelier svg .touche-zone { stroke: transparent; fill: none; stroke-width: 18px; vector-effect: non-scaling-stroke; pointer-events: stroke; }
+.atelier svg .rob { stroke: #D4373F; fill: none; stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.atelier svg .robt { fill: #D4373F; font-family: var(--mono); }
+.atelier .modes { position: absolute; left: 16px; right: 16px; top: 24px; width: fit-content; margin: 0 auto; display: flex;
+  align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); padding: 6px; box-shadow: var(--sh); }
+.atelier .modes .seg { width: 220px; margin: 0; }
+.atelier .modes .chip { border-radius: var(--r-md); padding: 6px 12px; font-family: var(--sans); white-space: nowrap; }
+.atelier .zone .info { position: absolute; left: 24px; bottom: 24px; display: flex; gap: 8px; }
+.atelier .zoom { position: absolute; right: 24px; bottom: 24px; display: flex; border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm); background: var(--surface); overflow: hidden; }
+.atelier .zoom button { border: 0; background: none; width: 32px; height: 30px; }
+.atelier .zoom button + button { border-left: 1px solid var(--border); }
+.atelier .alerte-zone { position: absolute; left: 50%; top: 72px; transform: translateX(-50%); max-width: 80%; }
+
+/* Panneau de droite */
+.atelier .panneau { background: var(--surface); border-left: 1px solid var(--border); overflow: auto; }
+.atelier .bloc { padding: 16px; border-bottom: 1px solid var(--border); }
+.atelier .bloc h4 { color: var(--text-2); margin-bottom: 8px; }
+.atelier .liste { display: flex; flex-direction: column; gap: 2px; }
+.atelier .el { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 8px; padding: 6px 8px;
+  border-radius: var(--r-sm); border: 1px solid transparent; cursor: pointer; }
+.atelier .el:hover { background: var(--surface-alt); }
+.atelier .el.on { background: var(--accent-soft); border-color: var(--accent); }
+.atelier .el.glisse { opacity: .5; }
+.atelier .num { width: 22px; height: 22px; border-radius: 50%; background: var(--blue-800); color: #fff;
+  font: 500 11px/22px var(--mono); text-align: center; touch-action: none; cursor: grab; }
+[data-theme=dark] .atelier .num { background: var(--n600); }
+.atelier .el.on .num { background: var(--accent); }
+.atelier .el small { display: block; color: var(--text-2); font-size: 12px; }
+.atelier .heritage { display: inline-block; font-size: 11px; color: var(--text-2); background: var(--surface-alt);
+  border: 1px solid var(--border); border-radius: var(--r-full); padding: 0 8px; margin-left: 6px; }
+
+/* Barre du bas */
+.atelier .barre-action { grid-column: 2 / 4; display: flex; align-items: center; gap: 16px; padding: 0 16px;
+  background: var(--surface); border-top: 1px solid var(--border); }
+.atelier .kv { display: flex; flex-direction: column; line-height: 16px; }
+.atelier .kv b { font: 500 14px var(--mono); }
+.atelier .kv span { font-size: 11px; color: var(--text-2); text-transform: uppercase; letter-spacing: .06em; }
+.atelier .espace { flex: 1; }
+.atelier .lien { background: none; border: 0; padding: 0 0 8px; color: var(--accent-text); font-size: 12px; text-decoration: underline; cursor: pointer; }
+.atelier .el.glisse { opacity: .5; }
+.atelier .bloc .champ { margin-bottom: 8px; }
+.atelier [hidden] { display: none !important; }
+
+/* Écrans tactiles : cibles d'au moins 44 px (spec § 8) */
+@media (pointer: coarse) {
+  .atelier .outil { height: 44px; }
+  .atelier .seg button, .atelier .btn.sm, .atelier .zoom button { min-height: 44px; }
+  .atelier .zoom button { width: 44px; }
+  .atelier .el { grid-template-columns: 36px 1fr auto; min-height: 44px; }
+  .atelier .num { width: 32px; height: 32px; line-height: 32px; }
+  .atelier .lien { min-height: 44px; }
+  .atelier .val { height: 44px; }
+}
+
+/* Tablette en portrait (≈ 768 px) : colonnes plus étroites, barre du bas compacte */
+@media (max-width: 900px) {
+  .atelier { grid-template-columns: 140px minmax(0, 1fr) 280px; }
+  .atelier .outils { padding: 8px; }
+  .atelier .modes .seg { width: 170px; }
+  .atelier .zone { padding: 8px; }
+  .atelier .zone .info { left: 12px; bottom: 12px; flex-direction: column; align-items: flex-start; gap: 4px; }
+  .atelier .zoom { right: 12px; bottom: 12px; }
+  .atelier .barre-action { gap: 8px; padding: 0 8px; }
+  .atelier .barre-action .btn { padding: 0 10px; font-size: 13px; }
+  .atelier .barre-action .btn.pri { padding: 0 16px; }
+  .atelier .kv span { font-size: 10px; }
+}

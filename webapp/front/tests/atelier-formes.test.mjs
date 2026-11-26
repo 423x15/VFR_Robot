@@ -1,0 +1,67 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { formeDepuisGeste, echantillonner, pointsHorsPlateau } from "../js/pages/atelier/formes.js";
+
+const proche = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) <= tol, `${a} ≠ ${b}`);
+
+test("ligne : deux points et la longueur", () => {
+  const f = formeDepuisGeste("ligne", [0, 0], [100, 0]);
+  assert.equal(f.forme, "ligne");
+  assert.deepEqual(f.chemin, [[0, 0], [100, 0]]);
+  assert.equal(f.params.longueur, 100);
+});
+
+test("rectangle : 5 points fermés sur la diagonale", () => {
+  const f = formeDepuisGeste("rectangle", [10, 10], [30, 20]);
+  assert.equal(f.chemin.length, 5);
+  assert.deepEqual(f.chemin[0], [10, 10]);
+  assert.deepEqual(f.chemin[4], [10, 10]);
+  assert.deepEqual(f.chemin[2], [30, 20]);
+});
+
+test("cercle : 65 points à égale distance du centre", () => {
+  const f = formeDepuisGeste("cercle", [50, 50], [90, 50]);
+  assert.equal(f.chemin.length, 65);
+  assert.equal(f.params.rayon, 40);
+  for (const [u, v] of f.chemin) proche(Math.hypot(u - 50, v - 50), 40);
+});
+
+test("cercle : le tracé démarre en haut du cercle (la pastille d'ordre s'y place, comme la maquette)", () => {
+  const f = formeDepuisGeste("cercle", [50, 50], [90, 50]);
+  proche(f.chemin[0][0], 50); proche(f.chemin[0][1], 10);
+});
+
+test("spirale : part du centre, rayon croissant, finit au rayon demandé", () => {
+  const f = formeDepuisGeste("spirale", [50, 50], [80, 50]);
+  const r = f.chemin.map(([u, v]) => Math.hypot(u - 50, v - 50));
+  proche(r[0], 0);
+  proche(r[r.length - 1], 30);
+  for (let i = 1; i < r.length; i++) assert.ok(r[i] >= r[i - 1] - 1e-9);
+});
+
+test("sinusoïde : va de p0 à p1, amplitude = longueur / 10", () => {
+  const f = formeDepuisGeste("sinusoide", [0, 0], [100, 0]);
+  proche(f.chemin[0][0], 0); proche(f.chemin[0][1], 0);
+  const d = f.chemin[f.chemin.length - 1];
+  proche(d[0], 100); proche(d[1], 0, 1e-9);
+  const vmax = Math.max(...f.chemin.map((p) => Math.abs(p[1])));
+  assert.ok(Math.abs(vmax - 10) < 0.1);
+});
+
+test("geste de longueur nulle ou outil inconnu : null", () => {
+  for (const o of ["ligne", "rectangle", "cercle", "spirale", "sinusoide"]) assert.equal(formeDepuisGeste(o, [5, 5], [5, 5]), null);
+  assert.equal(formeDepuisGeste("gomme", [0, 0], [10, 10]), null);
+});
+
+test("échantillonner : ≈ 1 point par mm, premier et dernier conservés", () => {
+  const pts = Array.from({ length: 1001 }, (_, i) => [i * 0.1, 0]);
+  const e = echantillonner(pts, 1);
+  assert.deepEqual(e[0], [0, 0]);
+  proche(e[e.length - 1][0], 100);
+  assert.ok(e.length >= 100 && e.length <= 102, `longueur ${e.length}`);
+  assert.deepEqual(echantillonner([[1, 1]], 1), [[1, 1]]);
+});
+
+test("pointsHorsPlateau : indices hors plateau, le bord est dedans", () => {
+  assert.deepEqual(pointsHorsPlateau([[0, 0], [320, 300], [321, 10], [5, -1]], 320, 300), [2, 3]);
+});

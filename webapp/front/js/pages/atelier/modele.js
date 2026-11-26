@@ -1,0 +1,85 @@
+// Modèle d'éléments de l'Atelier : logique pure. Repère du plateau : u vers la droite, v vers l'avant, en mm.
+// Un réglage à null sur un élément est hérité de la recette.
+import { decimale } from "../../format.js";
+import { libelleProfil } from "./profils.js";
+
+const NOMS_FORMES = {
+  libre: "Cordon libre", ligne: "Ligne", rectangle: "Rectangle",
+  cercle: "Cercle", spirale: "Spirale", sinusoide: "Sinusoïde",
+};
+
+export function creerElementPoint({ id, x, y }) {
+  return { id, type: "point", x, y, duree_s: null, debit_v: null };
+}
+
+export function creerElementCordon({ id, forme, chemin, params = {} }) {
+  return { id, type: "cordon", forme, params, chemin, profil: null, vitesse_mm_s: null, z_depot_mm: null };
+}
+
+export function longueurChemin(chemin) {
+  let total = 0;
+  for (let i = 1; i < chemin.length; i++) {
+    total += Math.hypot(chemin[i][0] - chemin[i - 1][0], chemin[i][1] - chemin[i - 1][1]);
+  }
+  return total;
+}
+
+export function reglagesEffectifs(element, recette) {
+  const propre = (v, defaut) => (v === null || v === undefined ? defaut : v);
+  return {
+    vitesse_mm_s: propre(element.vitesse_mm_s, recette.vitesse_mm_s),
+    z_depot_mm: propre(element.z_depot_mm, recette.z_depot_mm),
+    debit_v: propre(element.debit_v, recette.debit_v),
+    duree_s: propre(element.duree_s, recette.duree_point_s),
+  };
+}
+
+function libelleDebit(element, recette) {
+  if (element.profil) return libelleProfil(element.profil);
+  return `${decimale(reglagesEffectifs(element, recette).debit_v, 1)} V`;
+}
+
+export function resumeElement(element, recette) {
+  if (element.type === "point") {
+    const r = reglagesEffectifs(element, recette);
+    return `Point · ${decimale(r.duree_s, 2)} s · ${decimale(r.debit_v, 1)} V`;
+  }
+  const nom = NOMS_FORMES[element.forme] || "Cordon";
+  const taille = element.forme === "cercle" && element.params && element.params.rayon
+    ? `Ø ${Math.round(element.params.rayon * 2)} mm`
+    : `${Math.round(longueurChemin(element.chemin))} mm`;
+  return `${nom} · ${taille} · ${libelleDebit(element, recette)}`;
+}
+
+export function dureeElement(element, recette) {
+  const r = reglagesEffectifs(element, recette);
+  return element.type === "point" ? r.duree_s : longueurChemin(element.chemin) / r.vitesse_mm_s;
+}
+
+export function dureeTotale(elements, recette) {
+  return elements.reduce((s, e) => s + dureeElement(e, recette), 0);
+}
+
+export function recetteInitiale(config) {
+  const c = config || {};
+  const nb = (v, defaut) => (typeof v === "number" && Number.isFinite(v) ? v : defaut);
+  return {
+    nom: "", materiau: "",
+    vitesse_mm_s: nb(c.vitesse_avance_mm_s, 50),
+    z_depot_mm: nb(c.z_depot_mm, 5),
+    z_deplacement_mm: nb(c.z_deplacement_mm, 0),
+    debit_v: 3,
+    duree_point_s: 0.3,
+  };
+}
+
+// Réordonnancement par glisser dans la liste : position d'insertion = nombre de lignes (hors celle qu'on déplace)
+// dont le milieu est au-dessus du pointeur.
+export function indexDepuisY(y, milieux) {
+  return milieux.filter((m) => m < y).length;
+}
+
+// Rayon d'affichage (pixels écran) d'un point de dosage : proportionnel à sa durée, comme la maquette.
+export function rayonPoint(duree_s) {
+  return Math.min(20, Math.max(6, 9 + (duree_s - 0.3) * 10));
+}
