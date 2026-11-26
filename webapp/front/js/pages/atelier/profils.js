@@ -42,3 +42,64 @@ export function libelleProfil(profil) {
 export const borneVitesse = (v) => bornerNum(v, 1, 100);
 export const borneDuree = (v) => bornerNum(v === "" ? NaN : v, 0.05, 60);
 export const borneZ = (v) => bornerNum(v, 0, Infinity);
+
+// ---------------------------------------------------------------- courbe de débit le long du parcours
+// Abscisse = fraction (0–1) de la longueur du cordon, ordonnée = tension en V.
+const ECART_MIN = 0.001;     // écart minimal entre deux nœuds (fraction de la longueur)
+
+export function tensionA(profil, f, longueurMm) {
+  if (profil.type === "rampe") return profil.debut_v + (profil.fin_v - profil.debut_v) * f;
+  if (profil.type === "sinus") {
+    const milieu = (profil.min_v + profil.max_v) / 2, amplitude = (profil.max_v - profil.min_v) / 2;
+    return milieu + amplitude * Math.sin((2 * Math.PI * f * longueurMm) / profil.periode_mm);
+  }
+  if (profil.type === "perso") {
+    const n = profil.noeuds;
+    if (f <= n[0][0]) return n[0][1];
+    for (let i = 1; i < n.length; i++) {
+      if (f <= n[i][0]) {
+        const [f0, v0] = n[i - 1], [f1, v1] = n[i];
+        return v0 + ((v1 - v0) * (f - f0)) / (f1 - f0);
+      }
+    }
+    return n[n.length - 1][1];
+  }
+  return profil.debit_v;
+}
+
+export function courbe(profil, longueurMm, n = 100) {
+  return Array.from({ length: n + 1 }, (_, i) => [i / n, tensionA(profil, i / n, longueurMm)]);
+}
+
+// Passer en « Perso » garde la courbe courante (nœuds de départ) au lieu de repartir d'une droite.
+export function profilPersoDepuis(profil, longueurMm, debitV) {
+  if (!profil) return { type: "perso", noeuds: [[0, borner(debitV)], [1, borner(debitV)]] };
+  if (profil.type === "perso") return profil;
+  if (profil.type === "constant") return { type: "perso", noeuds: [[0, profil.debit_v], [1, profil.debit_v]] };
+  if (profil.type === "rampe") return { type: "perso", noeuds: [[0, profil.debut_v], [1, profil.fin_v]] };
+  const segments = Math.min(40, Math.max(8, Math.ceil((longueurMm / profil.periode_mm) * 8)));
+  return { type: "perso", noeuds: courbe(profil, longueurMm, segments).map(([f, v]) => [f, borner(v)]) };
+}
+
+export function ajouterNoeudPerso(profil, f, v) {
+  const fr = Math.min(1 - ECART_MIN, Math.max(ECART_MIN, f));
+  const noeuds = [...profil.noeuds.map((n) => [...n]), [fr, borner(v)]].sort((a, b) => a[0] - b[0]);
+  return { type: "perso", noeuds };
+}
+
+export function deplacerNoeudPerso(profil, i, f, v) {
+  const noeuds = profil.noeuds.map((n) => [...n]);
+  const dernier = noeuds.length - 1;
+  if (i === 0) noeuds[0] = [0, borner(v)];
+  else if (i === dernier) noeuds[dernier] = [1, borner(v)];
+  else {
+    const fr = Math.min(noeuds[i + 1][0] - ECART_MIN, Math.max(noeuds[i - 1][0] + ECART_MIN, f));
+    noeuds[i] = [fr, borner(v)];
+  }
+  return { type: "perso", noeuds };
+}
+
+export function retirerNoeudPerso(profil, i) {
+  if (i <= 0 || i >= profil.noeuds.length - 1 || profil.noeuds.length <= 2) return profil;
+  return { type: "perso", noeuds: profil.noeuds.filter((_, k) => k !== i) };
+}

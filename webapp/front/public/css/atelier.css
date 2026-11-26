@@ -106,3 +106,15 @@
   .atelier .barre-action .btn.pri { padding: 0 16px; }
   .atelier .kv span { font-size: 10px; }
 }
+
+/* Graphique du débit (V) selon le parcours (mm) */
+.atelier .graphe-zone { margin: 4px 0 12px; }
+.atelier .graphe { display: block; width: 100%; height: auto; touch-action: none; -webkit-user-select: none; user-select: none;
+  background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--r-sm); }
+.atelier .graphe .gg { stroke: var(--border); stroke-width: 1px; }
+.atelier .graphe .gx { fill: var(--text-2); font: 9px var(--mono); }
+.atelier .graphe .gc { fill: none; stroke: var(--accent); stroke-width: 2px; stroke-linejoin: round; }
+.atelier .graphe .gzone { fill: transparent; cursor: grab; }
+.atelier .graphe .gn { fill: var(--surface); stroke: var(--accent); stroke-width: 2px; pointer-events: none; }
+.atelier .graphe .gn.sel { fill: var(--accent); }
+.atelier .graphe-rang { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
