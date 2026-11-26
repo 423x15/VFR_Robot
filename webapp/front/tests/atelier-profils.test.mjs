@@ -36,6 +36,62 @@ test("libellés", () => {
 
 test("bornes de vitesse, durée et Z : vide, NaN, négatif, trop grand", () => {
   assert.equal(borneVitesse("abc"), 1); assert.equal(borneVitesse(500), 100); assert.equal(borneVitesse(30), 30);
-  assert.equal(borneDuree(0), 0.05); assert.equal(borneDuree(""), 0.05); assert.equal(borneDuree(999), 60);
+  assert.equal(borneDuree(0), 0.1); assert.equal(borneDuree(""), 0.1); assert.equal(borneDuree(0.05), 0.1); assert.equal(borneDuree(999), 60);
   assert.equal(borneZ(-4), 0); assert.equal(borneZ("x"), 0); assert.equal(borneZ(56.56), 56.56);
+});
+
+import { tensionA, courbe, profilPersoDepuis, ajouterNoeudPerso, deplacerNoeudPerso, retirerNoeudPerso } from "../js/pages/atelier/profils.js";
+
+const proche = (a, b, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol, `${a} ≠ ${b}`);
+
+test("tensionA : constant, rampe, perso (interpolation linéaire), sinus", () => {
+  assert.equal(tensionA({ type: "constant", debit_v: 3 }, 0.7, 100), 3);
+  proche(tensionA({ type: "rampe", debut_v: 2, fin_v: 6 }, 0.25, 100), 3);
+  const perso = { type: "perso", noeuds: [[0, 2], [0.5, 8], [1, 4]] };
+  proche(tensionA(perso, 0.25, 100), 5);
+  proche(tensionA(perso, 0.75, 100), 6);
+  assert.equal(tensionA(perso, 0, 100), 2);
+  assert.equal(tensionA(perso, 1, 100), 4);
+  const sinus = { type: "sinus", min_v: 2, max_v: 6, periode_mm: 40 };
+  proche(tensionA(sinus, 0, 100), 4);            // milieu
+  proche(tensionA(sinus, 0.25, 100), 4 + 2 * Math.sin((2 * Math.PI * 25) / 40));
+});
+
+test("courbe : n+1 points de la fraction 0 à 1", () => {
+  const c = courbe({ type: "rampe", debut_v: 0, fin_v: 10 }, 100, 10);
+  assert.equal(c.length, 11);
+  assert.deepEqual(c[0], [0, 0]); assert.deepEqual(c[10], [1, 10]);
+});
+
+test("profilPersoDepuis : conserve la courbe courante (constant, rampe, sinus)", () => {
+  assert.deepEqual(profilPersoDepuis({ type: "constant", debit_v: 3 }, 100, 3).noeuds, [[0, 3], [1, 3]]);
+  assert.deepEqual(profilPersoDepuis(null, 100, 4).noeuds, [[0, 4], [1, 4]]);
+  assert.deepEqual(profilPersoDepuis({ type: "rampe", debut_v: 2, fin_v: 6 }, 100, 3).noeuds, [[0, 2], [1, 6]]);
+  const s = profilPersoDepuis({ type: "sinus", min_v: 2, max_v: 6, periode_mm: 25 }, 100, 3);
+  assert.ok(s.noeuds.length >= 9 && s.noeuds.length <= 41);
+  assert.deepEqual(s.noeuds[0][0], 0); assert.deepEqual(s.noeuds.at(-1)[0], 1);
+});
+
+test("ajouterNoeudPerso : nœud inséré à sa place avec la tension de la courbe, borné", () => {
+  const p = { type: "perso", noeuds: [[0, 2], [1, 6]] };
+  const r = ajouterNoeudPerso(p, 0.5, 9);
+  assert.deepEqual(r.noeuds, [[0, 2], [0.5, 9], [1, 6]]);
+  assert.deepEqual(ajouterNoeudPerso(p, 0.5, 99).noeuds[1], [0.5, 10]);
+});
+
+test("deplacerNoeudPerso : extrémités fixes en position, nœuds intérieurs coincés entre leurs voisins", () => {
+  const p = { type: "perso", noeuds: [[0, 2], [0.4, 5], [1, 6]] };
+  assert.deepEqual(deplacerNoeudPerso(p, 0, 0.3, 7).noeuds[0], [0, 7]);
+  assert.deepEqual(deplacerNoeudPerso(p, 2, 0.3, -3).noeuds[2], [1, 0]);
+  const m = deplacerNoeudPerso(p, 1, 5, 20).noeuds[1];
+  assert.ok(m[0] < 1 && m[0] > 0.99); assert.equal(m[1], 10);
+  assert.ok(deplacerNoeudPerso(p, 1, -5, 3).noeuds[1][0] > 0);
+});
+
+test("retirerNoeudPerso : jamais une extrémité, jamais sous deux nœuds", () => {
+  const p = { type: "perso", noeuds: [[0, 2], [0.4, 5], [1, 6]] };
+  assert.equal(retirerNoeudPerso(p, 1).noeuds.length, 2);
+  assert.equal(retirerNoeudPerso(p, 0).noeuds.length, 3);
+  assert.equal(retirerNoeudPerso(p, 2).noeuds.length, 3);
+  assert.equal(retirerNoeudPerso({ type: "perso", noeuds: [[0, 1], [1, 2]] }, 1).noeuds.length, 2);
 });

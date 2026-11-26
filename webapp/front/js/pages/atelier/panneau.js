@@ -2,12 +2,13 @@
 // Les valeurs saisies passent par les bornes du magasin (projet.js) ; un champ en cours d'édition n'est jamais réécrit.
 import { el } from "../../dom.js";
 import { decimale } from "../../format.js";
-import { indexDepuisY, reglagesEffectifs } from "./modele.js";
-import { PROFILS, profilParDefaut } from "./profils.js";
+import { indexDepuisY, reglagesEffectifs, longueurChemin } from "./modele.js";
+import { monterGraphe } from "./graphe.js";
+import { PROFILS, profilParDefaut, profilPersoDepuis } from "./profils.js";
 
 const NOMS_PROFILS = { constant: "Constant", rampe: "Rampe", sinus: "Sinus", perso: "Perso" };
 
-export function monterPanneau(racine, { projet }) {
+export function monterPanneau(racine, { projet, onNoeud = () => {} }) {
   const blocListe = el("div", "bloc"), blocElement = el("div", "bloc"), blocRecette = el("div", "bloc");
   blocRecette.style.borderBottom = "0";
   racine.replaceChildren(blocListe, blocElement, blocRecette);
@@ -93,7 +94,7 @@ export function monterPanneau(racine, { projet }) {
   function rendreElement(force) {
     const { elements, selection, recette } = projet.etat();
     const e = elements.find((x) => x.id === selection);
-    const cle = e ? [e.id, e.type, e.profil ? e.profil.type : "-", e.profil && e.profil.noeuds ? e.profil.noeuds.length : 0, elements.indexOf(e), elements.length].join("|") : "";
+    const cle = e ? [e.id, e.type, e.profil ? e.profil.type : (e.type === "cordon" ? "constant" : "-"), elements.indexOf(e), elements.length].join("|") : "";
     if (!force && cle === cleElement) { actualisations.forEach((f) => f()); return; }
     cleElement = cle; actualisations = [];
     if (!e) { blocElement.hidden = true; return; }
@@ -107,7 +108,7 @@ export function monterPanneau(racine, { projet }) {
     const heritable = (cle) => ({ herite: () => courant()[cle] === null, revenir: () => maj({ [cle]: null }) });
 
     if (e.type === "point") {
-      ajouter(champ("Durée", { unite: "s", pas: "0.05", lire: () => eff().duree_s, ecrire: (v) => maj({ duree_s: v }), heritage: heritable("duree_s") }));
+      ajouter(champ("Durée", { unite: "s", pas: "0.1", lire: () => eff().duree_s, ecrire: (v) => maj({ duree_s: v }), heritage: heritable("duree_s") }));
       ajouter(champ("Débit", { unite: "V", lire: () => eff().debit_v, ecrire: (v) => maj({ debit_v: v }), heritage: heritable("debit_v") }));
     } else {
       blocElement.append(Object.assign(el("div", "hint", "Débit"), { style: "margin-bottom:6px" }));
@@ -115,11 +116,22 @@ export function monterPanneau(racine, { projet }) {
       const seg = el("div", "seg");
       for (const p of PROFILS) {
         const b = el("button", p === type ? "on" : "", NOMS_PROFILS[p]); b.type = "button";
-        b.addEventListener("click", () => { if (p !== type) maj({ profil: profilParDefaut(p, eff().debit_v) }); });
+        b.addEventListener("click", () => {
+          if (p === type) return;
+          const L = longueurChemin(courant().chemin);
+          maj({ profil: p === "perso" ? profilPersoDepuis(profil(), L, eff().debit_v) : profilParDefaut(p, eff().debit_v) });
+        });
         seg.append(b);
       }
       blocElement.append(seg);
       const profil = () => courant().profil;
+      const zoneGraphe = el("div", "graphe-zone"); blocElement.append(zoneGraphe);
+      const graphe = monterGraphe(zoneGraphe, {
+        lire: () => ({ profil: profil(), longueurMm: longueurChemin(courant().chemin), debitHerite: eff().debit_v }),
+        ecrire: (nouveau) => maj({ profil: nouveau }),
+        onChoix: onNoeud,
+      });
+      actualisations.push(graphe.rendre);
       const majProfil = (cle, v) => maj({ profil: { ...(profil() || { type: "constant" }), [cle]: v } });
       if (type === "constant") {
         ajouter(champ("Débit", { unite: "V", lire: () => (profil() ? profil().debit_v : eff().debit_v), ecrire: (v) => maj({ profil: { type: "constant", debit_v: v } }),
@@ -131,17 +143,6 @@ export function monterPanneau(racine, { projet }) {
         ajouter(champ("Minimum", { unite: "V", lire: () => profil().min_v, ecrire: (v) => majProfil("min_v", v) }));
         ajouter(champ("Maximum", { unite: "V", lire: () => profil().max_v, ecrire: (v) => majProfil("max_v", v) }));
         ajouter(champ("Période", { unite: "mm", pas: "1", lire: () => profil().periode_mm, ecrire: (v) => majProfil("periode_mm", v) }));
-      } else {
-        profil().noeuds.forEach((n, i) => {
-          const noeuds = () => profil().noeuds.map((x) => [...x]);
-          ajouter(champ(`Nœud ${i + 1} · position`, { unite: "%", pas: "1", lire: () => Math.round(profil().noeuds[i][0] * 100),
-            ecrire: (v) => { const t = noeuds(); t[i][0] = v / 100; maj({ profil: { type: "perso", noeuds: t } }); } }));
-          ajouter(champ(`Nœud ${i + 1} · débit`, { unite: "V", lire: () => profil().noeuds[i][1],
-            ecrire: (v) => { const t = noeuds(); t[i][1] = v; maj({ profil: { type: "perso", noeuds: t } }); } }));
-        });
-        blocElement.append(boutons(
-          ["Ajouter un nœud", () => maj({ profil: { type: "perso", noeuds: [...profil().noeuds, [1, eff().debit_v]] } })],
-          ["Retirer le dernier", () => { const t = profil().noeuds; if (t.length > 2) maj({ profil: { type: "perso", noeuds: t.slice(0, -1) } }); }]));
       }
       ajouter(champ("Vitesse", { unite: "mm/s", pas: "1", lire: () => eff().vitesse_mm_s, ecrire: (v) => maj({ vitesse_mm_s: v }), heritage: heritable("vitesse_mm_s") }));
       ajouter(champ("Z dépôt", { unite: "mm", lire: () => eff().z_depot_mm, ecrire: (v) => maj({ z_depot_mm: v }), heritage: heritable("z_depot_mm") }));
@@ -163,7 +164,7 @@ export function monterPanneau(racine, { projet }) {
       ajouter(champ("Z dépôt", { unite: "mm", lire: () => r().z_depot_mm, ecrire: (v) => maj({ z_depot_mm: v }) }));
       ajouter(champ("Vitesse", { unite: "mm/s", pas: "1", lire: () => r().vitesse_mm_s, ecrire: (v) => maj({ vitesse_mm_s: v }) }));
       ajouter(champ("Débit", { unite: "V", lire: () => r().debit_v, ecrire: (v) => maj({ debit_v: v }) }));
-      ajouter(champ("Durée d'un point", { unite: "s", pas: "0.05", lire: () => r().duree_point_s, ecrire: (v) => maj({ duree_point_s: v }) }));
+      ajouter(champ("Durée d'un point", { unite: "s", pas: "0.1", lire: () => r().duree_point_s, ecrire: (v) => maj({ duree_point_s: v }) }));
       blocRecette.append(Object.assign(el("div", "alerte warn"), { hidden: true, id: "alerte-z" }));
       blocRecette.append(el("p", "hint", "Les valeurs « recette » s'appliquent à tout élément sans réglage propre."));
     }

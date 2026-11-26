@@ -79,3 +79,13 @@ def test_les_modules_du_login_sont_tous_publics():
             cible = (js.parent / ref).resolve()
             assert cible.is_relative_to(public), f"{js.name} importe {ref}, hors de public/ (inaccessible sans session)"
             assert cible.exists(), f"{js.name} importe {ref}, introuvable"
+
+
+def test_les_fichiers_du_front_sont_revalides_a_chaque_chargement(client):
+    """Sans en-tête de cache, le navigateur gardait d'anciens modules JS après une mise à jour : page blanche
+    (« does not provide an export named … »). `no-cache` = toujours redemander, 304 si inchangé."""
+    _connecter(client)
+    for chemin in ("/app/js/dom.js", "/app/public/theme.js", "/app/index.html"):
+        r = client.get(chemin)
+        assert r.status_code == 200, chemin
+        assert r.headers.get("cache-control") == "no-cache", chemin

@@ -1,6 +1,6 @@
 # Refonte du front-end de la webapp — spécification et maquette
 
-Date : 2026-11-25 · Statut : **à valider** · Maquette : [`docs/maquette/maquette.html`](../../maquette/maquette.html) (ouvrir dans un navigateur ; bouton « Thème sombre » et bouton « Mode démo » inclus).
+Date : 2026-11-25 · Statut : **validée, en cours de construction** (avancement : § 12) · Maquette : [`docs/maquette/maquette.html`](../../maquette/maquette.html) (ouvrir dans un navigateur ; bouton « Thème sombre » et bouton « Mode démo » inclus).
 
 Ce document décrit **ce que l'interface doit faire et comment elle se présente**. Il sert de base pour construire le nouveau front pas à pas. Il ne remplace pas `docs/06-webapp-api.md` (API actuelle) ni `docs/09-refonte-webapp.md` (recommandations backend).
 
@@ -188,13 +188,15 @@ Estimations d'après `docs/06` et `docs/09` ; rien n'est supposé fait.
 ## 12. Découpage proposé de la construction
 
 Chaque étape est livrable et testable seule (simulation d'abord, banc ensuite).
-0. **Socle** : coquille de l'application (barre du haut, navigation, thèmes, tokens, polices embarquées, état global, accès PIN).
-1. **Banc** : mise en route, calibration, zone de travail, hauteurs Z, accès. *(Reprend l'existant, mieux rangé.)*
-2. **Manuel** : JOG + doseur au clavier et à l'écran.
-3. **Atelier, partie dessin** : modèle d'éléments, outils, modes Naviguer/Dessiner, stylet, liste et propriétés (sans lancer).
-4. **Exécution multi-éléments** (backend) puis **Lancer / Essai à blanc / Simulation** dans l'Atelier. *Porte banc : avec l'utilisateur, robot dégagé.*
-5. **Recettes**.
-6. **Mode démo**.
+**Avancement (2026-11-26)** : 0 à 4 livrés **en simulation** (essais robot réel : `docs/superpowers/BANC-A-TESTER.md`) ; 5 (Recettes), 6 (Mode démo), 7 (finitions iPad) à faire. Preuves et écarts : `docs/superpowers/conformite/`.
+
+0. ✅ **Socle** : coquille de l'application (barre du haut, navigation, thèmes, tokens, polices embarquées, état global, accès PIN).
+1. ✅ **Banc** : mise en route, calibration, zone de travail, hauteurs Z, accès. *(Reprend l'existant, mieux rangé.)*
+2. ✅ **Manuel** : JOG + doseur au clavier et à l'écran.
+3. ✅ **Atelier, partie dessin** : modèle d'éléments, outils, modes Naviguer/Dessiner, stylet, liste et propriétés (sans lancer).
+4. ✅ **Exécution multi-éléments** (backend) puis **Lancer / Essai à blanc / Simulation** dans l'Atelier. *Porte banc : avec l'utilisateur, robot dégagé.*
+5. **Recettes** (enregistrer / ouvrir / lancer, statut « testé en réel »).
+6. **Mode démo salon** (§ 7.2) : le plateau seul pour dessiner ou signer, Effacer, Lancer, ARRÊT ; réglages figés d'une recette de démonstration.
 7. **Finitions iPad** : essais réels au stylet, ajustements.
 
 ## 13. Points ouverts et choix à confirmer

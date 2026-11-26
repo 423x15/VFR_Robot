@@ -2,6 +2,8 @@
 
 ← [Index](README.md) · précédent : [09 Refonte](09-refonte-webapp.md)
 
+> Ce fichier liste les **questions techniques** ouvertes. Les **essais à faire au banc** (cases à cocher) sont dans [`superpowers/BANC-A-TESTER.md`](superpowers/BANC-A-TESTER.md), la seule liste d'essais.
+
 ## Robot
 | Sujet | État | À faire |
 |---|---|---|
@@ -20,7 +22,7 @@
 ## Doseur
 | Sujet | État | À faire |
 |---|---|---|
-| Défaut clignotant (DI2) | règle écrite, **non implémentée** dans la webapp | lecture 100-200 ms, arrêt auto |
+| Défaut clignotant (DI2) | ✅ implémenté en simulation (lecture 150 ms, arrêt auto, verrouillage + Acquitter) ; jamais provoqué en vrai | provoquer un vrai défaut (`BANC-A-TESTER` § 4) |
 | Étalonnage débit ↔ tension ↔ masse | non fait (balance) | courbe `tension_debit_V` → g/s par matériau |
 | Latence démarrage / arrêt du doseur | `pre_dosage_s = 0.2` et décalage 0 = valeurs de départ | mesurer par matériau, intégrer à la recette |
 | Fin du flash à l'ouverture du relais | non vérifié directement (le port COM était tenu par la webapp) | test relais seul : flash 5 s puis OFF, relire |

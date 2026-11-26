@@ -95,3 +95,11 @@ Tests : `cd webapp && python -m pytest -q` (97) ; `cd banc-dosage && python -m p
 | `/app/` | coquille ; seul `/app/public/` (login, CSS, polices, `theme.js`) est accessible sans session PIN ; un module importé par une page publique doit être public (test `test_les_modules_du_login_sont_tous_publics`) |
 | Écrans | `#/banc/{miseenroute,calibration,zone,hauteurs,reseau,acces}` construits ; `#/atelier`, `#/manuel`, `#/recettes` : gabarit « bientôt » |
 Tests JS : `cd webapp && node --test "front/tests/*.test.mjs"` (Node ≥ 22, développement seulement).
+
+
+## Exécution multi-éléments (`POST /api/execution`, plan 4 — 2026-11-26, simulation seulement)
+Liste d'éléments de l'Atelier (repère du **plateau**, mm). Corps : `{elements, z_deplacement_mm, sans_dosage}`.
+- Cordon : `{type:"cordon", points:[[u,v]…], tensions:[V…] (une par point), vitesse_mm_s, z_depot_mm}` ; point : `{type:"point", x, y, duree_s (0,05–60), debit_v (0–10), z_depot_mm}`.
+- Tout est vérifié **avant** le premier mouvement (`services/trajectoire.py::valider_projet`) : plateau **calibré** obligatoire, `z_deplacement_mm < z_depot_mm` (Z+ descend) et dans la course Z, chaque élément dans le plateau et la course (message « élément k : … points n° … »), tensions 0–10 V, vitesse ≤ 100 mm/s. 422 avec le message ; 403 robot non armé ; 409 exécution déjà en cours (partagé avec `/api/trajectoire`) ; 503 robot ou doseur absent (même en essai à blanc : l'arrêt du dosage passe par le doseur).
+- Réponse `{ok:true}` ; exécution en fond. Événements SSE `/api/events` : `element {index, total, kind}` au début de chaque élément, `pos`, `fin`, `erreur`. `POST /api/stop` inchangé (doseur coupé, R4). `GET /api/etat` : `cordon_en_cours` vrai pendant l'exécution (la page rechargée la retrouve).
+- Les événements émis avant toute connexion SSE sont conservés dans la file (avant : perdus au premier lancement).

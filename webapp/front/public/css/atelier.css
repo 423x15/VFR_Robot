@@ -106,3 +106,44 @@
   .atelier .barre-action .btn.pri { padding: 0 16px; }
   .atelier .kv span { font-size: 10px; }
 }
+
+/* Graphique du débit (V) selon le parcours (mm) */
+.atelier .graphe-zone { margin: 4px 0 12px; }
+.atelier .graphe { display: block; width: 100%; height: auto; touch-action: none; -webkit-user-select: none; user-select: none;
+  background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--r-sm); }
+.atelier .graphe .gg { stroke: var(--border); stroke-width: 1px; }
+.atelier .graphe .gx { fill: var(--text-2); font: 9px var(--mono); }
+.atelier .graphe .gc { fill: none; stroke: var(--accent); stroke-width: 2px; stroke-linejoin: round; }
+.atelier .graphe .gzone { fill: transparent; cursor: grab; }
+.atelier .graphe .gn { fill: var(--surface); stroke: var(--accent); stroke-width: 2px; pointer-events: none; }
+.atelier .graphe .gn.sel { fill: var(--accent); }
+.atelier .graphe-rang { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+
+/* Tracé coloré selon le débit, et repères des nœuds du profil sur le cordon sélectionné */
+.atelier svg .tr-col { fill: none; stroke-width: 4px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
+.atelier svg .nd-lien { stroke: var(--text-muted); stroke-width: 1px; fill: none; vector-effect: non-scaling-stroke; pointer-events: none; }
+.atelier svg .nd-pt { stroke: #fff; stroke-width: 1.5px; vector-effect: non-scaling-stroke; pointer-events: none; }
+.atelier svg .nd-badge { fill: var(--surface); stroke-width: 2.5px; vector-effect: non-scaling-stroke; pointer-events: none; }
+.atelier svg .nd-badge.sel { fill: var(--text); }
+.atelier svg .nd-txt { fill: var(--text); font-family: var(--mono); font-weight: 500; text-anchor: middle; pointer-events: none; }
+.atelier svg .nd-txt.sel { fill: var(--surface); }
+.atelier .legende-debit { display: inline-flex; align-items: center; gap: 6px; }
+.atelier .legende-debit .degrade { width: 64px; height: 8px; border-radius: 4px; }
+
+/* Exécution : barre d'action, progression, verrou du plateau */
+.atelier .securite-barre { min-height: 40px; gap: 8px; font-weight: 400; }
+.atelier .securite-barre input { width: 24px; height: 24px; }
+.atelier .securite-barre span { display: flex; flex-direction: column; line-height: 15px; }
+.atelier .securite-barre small { font-size: 11px; color: var(--text-2); }
+.atelier .progression { display: flex; flex-direction: column; gap: 4px; min-width: 150px; max-width: 280px; font-size: 13px; font-weight: 500; }
+.atelier .progression.ok { color: var(--ok-tx); }
+.atelier .progression.err { color: var(--err-tx); }
+.atelier .jauge { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.atelier .jauge-pleine { height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+.atelier.verrou .outils, .atelier.verrou .panneau, .atelier.verrou .modes { pointer-events: none; opacity: .55; }
+.atelier.verrou .plateau svg { cursor: not-allowed; }
+@media (max-width: 1180px) {
+  .atelier .barre-action { gap: 8px; padding: 0 8px; }
+  .atelier .barre-action .btn { padding: 0 10px; font-size: 13px; }
+  .atelier .kv span { font-size: 10px; }
+}

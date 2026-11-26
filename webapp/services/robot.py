@@ -49,6 +49,8 @@ class ServiceRobot:
         self._verrou = threading.Lock()
         self._exec = self._exec_vide()
         self._jog_actif = False
+        # renseigné par api/trajectoire : vrai pendant une exécution (les commandes manuelles sont alors refusées)
+        self.trace_en_cours: Callable[[], bool] = lambda: False
         self._dernier_statut: dict = {}
         self._derniere_position: dict = {}
 
@@ -108,9 +110,23 @@ class ServiceRobot:
         return {"en_cours": False, "action": None, "programme": None,
                 "interrompu": False, "erreur": None, "debut": None, "duree_s": None}
 
+    def verifier_pret_a_tracer(self) -> None:
+        """Avant une exécution d'éléments : robot armé, libre (aucune action de fond, aucun JOG, aucun autre tracé) et
+        **en standby**. Après un ARRÊT (R4) le robot reste en pause : le premier M2 partirait d'un état jamais observé,
+        il faut d'abord le ramener au départ (`PermissionError` = non armé, `RuntimeError` = pas prêt)."""
+        self._exiger_pret()
+        st = self._robot.statut()
+        self._dernier_statut = st
+        code = st.get("code_etat")
+        if code != ETAT_STANDBY:
+            indice = (" — le ramener au départ d'abord (écran Banc, Mise en route)" if code == ETAT_ARRET_TEMPORAIRE else "")
+            raise RuntimeError(f"robot pas en standby : {st.get('etat_nom', code)}{indice}")
+
     def _exiger_pret(self) -> None:
         if not self.arme:
             raise PermissionError("robot non armé : armer d'abord (zone dégagée, main sur l'arrêt d'urgence)")
+        if self.trace_en_cours():
+            raise RuntimeError("un tracé est en cours : l'arrêter d'abord (ARRÊT)")
         if self.occupe or self._exec["en_cours"]:
             raise RuntimeError("une action robot est déjà en cours")
         if self._jog_actif:
@@ -280,7 +296,7 @@ class ServiceRobot:
         x0, y0 = points[0]
         if stop_event.is_set():
             return
-        self._deplacer_doucement(x0, y0, z_mm, vitesse_approche_mm_s, z_en_dernier=True)   # approche, sans dosage
+        self._deplacer_doucement(x0, y0, z_mm, vitesse_approche_mm_s, z_en_dernier=True, stop_event=stop_event)   # approche, sans dosage
         callback(0, x0, y0)
         if self._robot.derniere_action_interrompue or stop_event.is_set():
             return
@@ -376,7 +392,7 @@ class ServiceRobot:
             dernier = troncon[-1][1]["i_fin"]
 
     def _deplacer_doucement(self, x: float, y: float, z: float, vitesse_mm_s: float,
-                            z_en_dernier: bool) -> None:
+                            z_en_dernier: bool, stop_event: threading.Event | None = None) -> None:
         """Déplacement à vitesse maîtrisée (M2, alors que M1 va à la vitesse du robot, brutale).
         z_en_dernier=True : XY à l'altitude courante puis descente ; sinon : montée en Z puis XY
         (la pointe ne traîne jamais à l'horizontale dans le cordon / ne descend pas en diagonale)."""
@@ -384,18 +400,34 @@ class ServiceRobot:
         cur = self._robot.position()
         cx, cy, cz = cur.get("x_mm", x), cur.get("y_mm", y), cur.get("z_mm", z)
 
-        def aller(px: float, py: float, pz: float, depuis: tuple) -> tuple:
+        def aller(px: float, py: float, pz: float, depuis: tuple) -> tuple | None:
+            """None = arrêt : ne JAMAIS envoyer la branche suivante après un ARRÊT (la pointe resterait à mi-hauteur, puis
+            partirait en XY dans la matière) ni après une interruption du robot (R4 reçu hors de ce fil)."""
+            if stop_event is not None and stop_event.is_set():
+                return None
             if max(abs(px - depuis[0]), abs(py - depuis[1]), abs(pz - depuis[2])) > 0.01:
                 self._robot.ligne_a(px, py, pz, v)
+                if stop_event is not None and stop_event.is_set():
+                    return None
+                if getattr(self._robot, "derniere_action_interrompue", False):
+                    raise RuntimeError("déplacement interrompu (arrêt du robot) : ramener le robot au départ avant de recommencer")
             return (px, py, pz)
 
         pos = (cx, cy, cz)
         if z_en_dernier:
             pos = aller(x, y, cz, pos)
-            aller(x, y, z, pos)
+            if pos is not None:
+                aller(x, y, z, pos)
         else:
             pos = aller(cx, cy, z, pos)
-            aller(x, y, z, pos)
+            if pos is not None:
+                aller(x, y, z, pos)
+
+    def deplacer_a(self, x: float, y: float, z: float, vitesse_mm_s: float, z_en_dernier: bool,
+                   stop_event: threading.Event | None = None) -> None:
+        """Déplacement à vitesse maîtrisée vers (x, y, z), repère robot : montée en Z puis XY (`z_en_dernier=False`,
+        pour dégager avant de se déplacer) ou XY puis descente (`z_en_dernier=True`, pour se poser sur un point)."""
+        self._deplacer_doucement(x, y, z, vitesse_mm_s, z_en_dernier, stop_event)
 
     def retour_position_initiale(self, vitesse_mm_s: float = 30.0) -> None:
         """Après un tracé terminé : le robot dégage la pièce en revenant à la position initiale
