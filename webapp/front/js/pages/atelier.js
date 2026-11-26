@@ -1,12 +1,12 @@
 // Écran Atelier : dessin d'éléments (points, cordons) sur le plateau. Rien ne part au robot dans cette version.
 // La logique est dans pages/atelier/*.js (modules purs testés) ; ce fichier assemble le DOM.
-import { el } from "../dom.js";
+import { el, saisieTexte } from "../dom.js";
 import { decimale } from "../format.js";
 import { monterCanvas } from "./atelier/canvas.js";
 import { projetCourant, projetExiste } from "./atelier/projet.js";
 import { recetteInitiale } from "./atelier/modele.js";
 import { plateauDepuisConfig, positionVersPlateau, vueInitiale, boiteVue, zoomerAutour, deplacerVue } from "./atelier/plateau.js";
-import { creerSaisie } from "./atelier/saisie.js";
+import { creerSaisie, outilDepuisTouche } from "./atelier/saisie.js";
 import { monterPanneau } from "./atelier/panneau.js";
 import { monterBarre } from "./atelier/barre.js";
 
@@ -99,6 +99,7 @@ export function monter(conteneur, { store, appeler }) {
     const dims = `${decimale(plateau.largeur, 0)} × ${decimale(plateau.profondeur, 0)} mm`;
     puceTaille.textContent = plateau.calibre ? `Plateau ${dims}` : `Course ${dims} · non calibré`;
     for (const [id, b] of boutonsOutils) { b.classList.toggle("on", saisie.outil === id); b.setAttribute("aria-pressed", String(saisie.outil === id)); }
+    bNaviguer.setAttribute("aria-pressed", String(saisie.mode === "naviguer")); bDessiner.setAttribute("aria-pressed", String(saisie.mode === "dessiner"));
     bNaviguer.classList.toggle("on", saisie.mode === "naviguer");
     bDessiner.classList.toggle("on", saisie.mode === "dessiner");
     bDessiner.disabled = saisie.outil === "selection";
@@ -125,6 +126,17 @@ export function monter(conteneur, { store, appeler }) {
   };
   bMoins.addEventListener("click", zoomBouton(1 / 1.5)); bPlus.addEventListener("click", zoomBouton(1.5));
   bPct.addEventListener("click", () => { vue = vueInitiale(); majUI(); });
+
+  // Raccourcis : V P C L R O S N choisissent l'outil, Suppr / Retour arrière supprime la sélection. Jamais Échap (= ARRÊT).
+  function touche(e) {
+    if (e.repeat || e.defaultPrevented || saisieTexte(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+    const outil = outilDepuisTouche(e);
+    if (outil) { e.preventDefault(); saisie.choisirOutil(outil); majUI(); return; }
+    if ((e.code === "Delete" || e.code === "Backspace") && projet.etat().selection) {
+      e.preventDefault(); projet.supprimer(projet.etat().selection);
+    }
+  }
+  window.addEventListener("keydown", touche); nettoyages.push(() => window.removeEventListener("keydown", touche));
 
   nettoyages.push(projet.abonner(majUI), store.abonner(majUI));
   window.addEventListener("resize", majUI); nettoyages.push(() => window.removeEventListener("resize", majUI));

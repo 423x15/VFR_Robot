@@ -81,3 +81,28 @@
 .atelier .el.glisse { opacity: .5; }
 .atelier .bloc .champ { margin-bottom: 8px; }
 .atelier [hidden] { display: none !important; }
+
+/* Écrans tactiles : cibles d'au moins 44 px (spec § 8) */
+@media (pointer: coarse) {
+  .atelier .outil { height: 44px; }
+  .atelier .seg button, .atelier .btn.sm, .atelier .zoom button { min-height: 44px; }
+  .atelier .zoom button { width: 44px; }
+  .atelier .el { grid-template-columns: 36px 1fr auto; min-height: 44px; }
+  .atelier .num { width: 32px; height: 32px; line-height: 32px; }
+  .atelier .lien { min-height: 44px; }
+  .atelier .val { height: 44px; }
+}
+
+/* Tablette en portrait (≈ 768 px) : colonnes plus étroites, barre du bas compacte */
+@media (max-width: 900px) {
+  .atelier { grid-template-columns: 140px minmax(0, 1fr) 280px; }
+  .atelier .outils { padding: 8px; }
+  .atelier .modes .seg { width: 170px; }
+  .atelier .zone { padding: 8px; }
+  .atelier .zone .info { left: 12px; bottom: 12px; flex-direction: column; align-items: flex-start; gap: 4px; }
+  .atelier .zoom { right: 12px; bottom: 12px; }
+  .atelier .barre-action { gap: 8px; padding: 0 8px; }
+  .atelier .barre-action .btn { padding: 0 10px; font-size: 13px; }
+  .atelier .barre-action .btn.pri { padding: 0 16px; }
+  .atelier .kv span { font-size: 10px; }
+}

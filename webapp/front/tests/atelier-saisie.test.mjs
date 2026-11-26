@@ -150,3 +150,14 @@ test("annulerBrouillon vide le brouillon", () => {
   s.annulerBrouillon();
   assert.equal(s.brouillon, null);
 });
+
+import { outilDepuisTouche } from "../js/pages/atelier/saisie.js";
+
+test("raccourcis V P C L R O S N ; modificateurs et Échap ignorés (Échap = ARRÊT global)", () => {
+  const attendu = { KeyV: "selection", KeyP: "point", KeyC: "libre", KeyL: "ligne", KeyR: "rectangle", KeyO: "cercle", KeyS: "spirale", KeyN: "sinusoide" };
+  for (const [code, outil] of Object.entries(attendu)) assert.equal(outilDepuisTouche({ code }), outil, code);
+  assert.equal(outilDepuisTouche({ code: "KeyC", ctrlKey: true }), null);
+  assert.equal(outilDepuisTouche({ code: "KeyC", metaKey: true }), null);
+  assert.equal(outilDepuisTouche({ code: "KeyC", altKey: true }), null);
+  assert.equal(outilDepuisTouche({ code: "Escape" }), null);
+});

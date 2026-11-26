@@ -8,6 +8,14 @@ import { formeDepuisGeste, echantillonner, pointsHorsPlateau } from "./formes.js
 import { longueurChemin } from "./modele.js";
 
 export const OUTILS = ["selection", "point", "libre", "ligne", "rectangle", "cercle", "spirale", "sinusoide"];
+const TOUCHES = { KeyV: "selection", KeyP: "point", KeyC: "libre", KeyL: "ligne", KeyR: "rectangle", KeyO: "cercle", KeyS: "spirale", KeyN: "sinusoide" };
+
+// Outil lié à une touche (sans modificateur) ; Échap n'y figure jamais : elle est réservée à l'ARRÊT.
+export function outilDepuisTouche(e) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return null;
+  return TOUCHES[e.code] || null;
+}
+
 const NOMS = { libre: "Cordon libre", ligne: "Ligne", rectangle: "Rectangle", cercle: "Cercle", spirale: "Spirale", sinusoide: "Sinusoïde" };
 const FORMES = ["ligne", "rectangle", "cercle", "spirale", "sinusoide"];
 

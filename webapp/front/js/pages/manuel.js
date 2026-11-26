@@ -1,6 +1,6 @@
 // Écran Manuel : JOG (clavier + pavé tactile), doseur, touches réglables. Toute la logique de messages est dans
 // pages/manuel/pilote.js ; les règles de sécurité restent côté serveur (chien de garde, limites de durée).
-import { el } from "../dom.js";
+import { el, saisieTexte } from "../dom.js";
 import { decimale } from "../format.js";
 import { creerPilote } from "./manuel/pilote.js";
 import { creerLiaison } from "./manuel/liaison.js";
@@ -11,11 +11,6 @@ import { vuePlateau, graduations } from "./manuel/geometrie.js";
 const NIVEAUX = [["Lente", 5], ["Moyenne", 7], ["Rapide", 47]];
 const NS = "http://www.w3.org/2000/svg";
 const robot = (axe, sens) => ({ action: "robot_continu", params: { axe, sens } });
-const saisieTexte = (e) => {
-  const t = e.target;
-  const tag = (t.tagName || "").toUpperCase();
-  return tag === "SELECT" || tag === "TEXTAREA" || (tag === "INPUT" && !["checkbox", "button"].includes(t.type));
-};
 
 export function monter(conteneur, { store, appeler }) {
   let touches = [], niveau = 1, modePas = false, pasMm = 1, debit = 3, verrouille = false;
