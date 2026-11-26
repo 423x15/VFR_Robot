@@ -1,6 +1,6 @@
 # Exécution multi-éléments — conformité au design (plan 4, 2026-11-26)
 
-Méthode : tests automatiques (`pytest` 220, `node --test` 192) + essais dans Chrome contre le vrai serveur, **robot et doseur simulés** (calibration réelle du banc dans `config.json`). **Aucun essai avec le robot réel** : tout ce qui n'est vérifié qu'en simulation est dans `docs/superpowers/BANC-A-TESTER.md`.
+Méthode : tests automatiques (`pytest` 232, `node --test` 192) + essais dans Chrome contre le vrai serveur, **robot et doseur simulés** (calibration réelle du banc dans `config.json`). **Aucun essai avec le robot réel** : tout ce qui n'est vérifié qu'en simulation est dans `docs/superpowers/BANC-A-TESTER.md`.
 
 ## Contrat et déroulé (design § Contrat, § Déroulé serveur)
 
@@ -31,9 +31,12 @@ Méthode : tests automatiques (`pytest` 220, `node --test` 192) + essais dans Ch
 | Page rechargée pendant l'exécution : suivie jusqu'à la fin | conforme | Chrome |
 | Enregistrer dans Recettes | inactif (écran Recettes) | |
 
+## Corrigé après la revue finale (Opus)
+Dosage/débit qui repartaient après ARRÊT (C1) ; mouvement XY ou descente envoyé après ARRÊT (C2) ; exécutions concurrentes et ancien fil qui écrase l'état (C3) ; exclusion avec JOG / retour / init (I1) ; lancement depuis un robot en pause (I2) ; durée de point < 0,1 s (I3). Chacun avec un test d'abord en échec. Mineurs reportés : M1–M7 (voir le ledger, résumé dans la PR).
+
 ## Écarts / décisions (voir le ledger du plan)
 - Lancer exige un **plateau calibré** (sinon le repère de l'Atelier ne correspond pas au repère historique du tracé) ; l'essai à blanc exige aussi le doseur (le serveur le demande).
-- `/api/stop` remet l'état « en cours » à faux tout de suite alors que le fil d'exécution peut tourner encore un instant (même schéma que `/api/trajectoire`) : à observer au banc.
+- `/api/stop` remet `cordon_en_cours` à faux tout de suite, mais `cordon_actif` reste vrai tant que le fil tourne : l'interface reste verrouillée et un nouveau lancement est refusé (409) jusqu'à la fin réelle de l'arrêt.
 - Correctif connexe : les événements SSE émis avant toute connexion étaient perdus au premier lancement depuis le démarrage du serveur.
 
 ## Non vérifié (banc)

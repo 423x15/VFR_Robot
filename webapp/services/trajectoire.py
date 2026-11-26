@@ -440,6 +440,8 @@ def executer_cordon(
     suivi_debit = {"k": 0, "v": None}
 
     def _regler_debit(v: float) -> None:
+        if stop_event.is_set():                 # après ARRÊT, plus aucune écriture de consigne (le suivi de position continue d'arriver)
+            return
         if suivi_debit["v"] is not None and abs(v - suivi_debit["v"]) < 0.02:
             return
         suivi_debit["v"] = v
@@ -470,6 +472,9 @@ def executer_cordon(
     def _flash_glissant():
         # le premier flash est lancé par _demarrer_dosage() ; ici on le renouvelle avant qu'il expire
         while not _flash_stop.wait(timeout=RENOUVELLEMENT_FLASH_S):
+            if stop_event.is_set():             # ARRÊT : le robot peut mettre des secondes à répondre, le dosage ne doit pas se rouvrir
+                _arreter_dosage()
+                break
             try:
                 doseur.doser(DUREE_FLASH_S)
             except Exception:
@@ -568,10 +573,10 @@ def executer_point(x: float, y: float, duree_s: float, debit_v: float, z_depot: 
     mat = cfg.get("materiau", {})
     if stop_event.is_set():
         return
-    robot.deplacer_a(x, y, z_deplacement, v, z_en_dernier=False)
+    robot.deplacer_a(x, y, z_deplacement, v, z_en_dernier=False, stop_event=stop_event)
     if stop_event.is_set():
         return
-    robot.deplacer_a(x, y, z_depot, v, z_en_dernier=True)
+    robot.deplacer_a(x, y, z_depot, v, z_en_dernier=True, stop_event=stop_event)
     if stop_event.is_set():
         return
     if not sans_dosage:
@@ -580,7 +585,7 @@ def executer_point(x: float, y: float, duree_s: float, debit_v: float, z_depot: 
         interrompu = False
         try:
             doseur.doser(duree_s)
-            interrompu = stop_event.wait(duree_s)          # se réveille tout de suite sur ARRÊT
+            interrompu = stop_event.wait(max(1, round(duree_s * 10)) / 10)    # durée arrondie comme le relais ; réveil immédiat sur ARRÊT
         finally:
             doseur.couper_dosage()
         if interrompu:
@@ -588,12 +593,12 @@ def executer_point(x: float, y: float, duree_s: float, debit_v: float, z_depot: 
         time.sleep(float(mat.get("pause_avant_retrait_s", 0.07)))
         doseur.retraire(float(mat.get("duree_retrait_s", 0.07)))
         doseur.regler_debit(float(mat.get("tension_debit_V", 0.0)))
-    robot.deplacer_a(x, y, z_deplacement, v, z_en_dernier=False)
+    robot.deplacer_a(x, y, z_deplacement, v, z_en_dernier=False, stop_event=stop_event)
 
 
 # ------------------------------------------------------------------ liste d'éléments (Atelier)
 
-DUREE_POINT_MIN_S, DUREE_POINT_MAX_S = 0.05, 60.0
+DUREE_POINT_MIN_S, DUREE_POINT_MAX_S = 0.1, 60.0      # le relais travaille au dixième de seconde (0,05 s → 0 → erreur en plein tracé)
 
 
 def valider_projet(elements: list[dict], z_deplacement_mm, cfg: dict) -> str | None:
@@ -676,7 +681,7 @@ def executer_projet(
             else:
                 pts = [tuple(p) for p in e["points"]]
                 x0, y0 = _repere(cfg, pts)[0][0]
-                robot.deplacer_a(x0, y0, z_deplacement_mm, v_approche, z_en_dernier=False)
+                robot.deplacer_a(x0, y0, z_deplacement_mm, v_approche, z_en_dernier=False, stop_event=stop_event)
                 erreurs: list[str] = []
                 cfg_e = {**cfg, "vitesse_avance_mm_s": e["vitesse_mm_s"], "z_depot_mm": e["z_depot_mm"]}
                 executer_cordon(pts, robot, doseur, cfg_e, lambda *a: None, lambda: None, erreurs.append, stop_event,

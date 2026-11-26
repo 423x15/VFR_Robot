@@ -40,7 +40,8 @@ export function libelleProfil(profil) {
 }
 
 export const borneVitesse = (v) => bornerNum(v, 1, 100);
-export const borneDuree = (v) => bornerNum(v === "" ? NaN : v, 0.05, 60);
+// Minimum 0,1 s : le relais du doseur travaille au dixième de seconde (0,05 s donnerait 0 → erreur en plein tracé).
+export const borneDuree = (v) => bornerNum(v === "" ? NaN : v, 0.1, 60);
 export const borneZ = (v) => bornerNum(v, 0, Infinity);
 
 // ---------------------------------------------------------------- courbe de débit le long du parcours

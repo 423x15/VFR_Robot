@@ -1,6 +1,7 @@
 """Exécution multi-éléments (plan 4) : points de dosage, liste d'éléments, route. Robot et doseur factices ou simulés."""
 import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -25,7 +26,7 @@ class FauxRobot:
         self.j = journal
         self.arreter_pendant = arreter_pendant
 
-    def deplacer_a(self, x, y, z, vitesse_mm_s, z_en_dernier):
+    def deplacer_a(self, x, y, z, vitesse_mm_s, z_en_dernier, stop_event=None):
         self.j.append(f"deplacer_a({x:g},{y:g},{z:g},z_en_dernier={z_en_dernier})")
 
     def retour_position_initiale(self, vitesse=30.0):
@@ -132,7 +133,7 @@ def cordon(pts, **kw):
 
 
 def point(x, y, **kw):
-    return {"type": "point", "x": x, "y": y, "duree_s": 0.05, "debit_v": 3.0, "z_depot_mm": 56.0, **kw}
+    return {"type": "point", "x": x, "y": y, "duree_s": 0.1, "debit_v": 3.0, "z_depot_mm": 56.0, **kw}
 
 
 @pytest.mark.parametrize("elements, z_dep, cfg, attendu", [
@@ -148,6 +149,7 @@ def point(x, y, **kw):
     ([cordon([(10, 10), (20, 10)], vitesse_mm_s=0.0)], 46.0, CFG_CAL, "vitesse"),
     ([cordon([(10, 10), (20, 10)], vitesse_mm_s=150.0)], 46.0, CFG_CAL, "vitesse"),
     ([point(10, 10, duree_s=0.0)], 46.0, CFG_CAL, "durée"),
+    ([point(10, 10, duree_s=0.05)], 46.0, CFG_CAL, "durée"),                   # le relais travaille au dixième : 0,05 s → 0 → erreur en plein tracé
     ([point(10, 10, duree_s=100.0)], 46.0, CFG_CAL, "durée"),
     ([point(10, 10, debit_v=-1.0)], 46.0, CFG_CAL, "débit"),
     ([point(10, 10), point(20, 20), point(305, 10)], 46.0, CFG_CAL, "élément 3"),   # hors course, 3e élément
@@ -241,6 +243,16 @@ def test_executer_cordon_sans_retour_ni_fin_quand_demande():
 
 class FauxRobotArme(FauxRobot):
     arme = True
+    code_etat = "00000008"
+    occupe_message = None
+
+    def verifier_pret_a_tracer(self):
+        if not self.arme:
+            raise PermissionError("robot non armé : armer d'abord")
+        if self.occupe_message:
+            raise RuntimeError(self.occupe_message)
+        if self.code_etat != "00000008":
+            raise RuntimeError("robot pas en standby — le ramener au départ d'abord")
 
 
 @pytest.fixture
@@ -328,3 +340,133 @@ def test_evenements_emis_avant_toute_connexion_sse_sont_conserves(monkeypatch):
     monkeypatch.setattr(mod, "_queue", asyncio.Queue())
     mod._put_event({"type": "fin"})
     assert mod._queue.qsize() == 1
+
+
+# ---------------------------------------------------------------- Passe de corrections (revue Opus)
+
+def test_apres_arret_le_dosage_et_le_debit_ne_repartent_pas_meme_si_le_robot_tarde(monkeypatch):
+    """C1 : R4 répond ~6 s après ARRÊT ; pendant ce temps le fil des flashs renouvelait le dosage (CH1 refermé) et le suivi
+    de position réécrivait le débit. Après l'arrêt : plus aucun doser / regler_debit."""
+    import services.trajectoire as traj
+    monkeypatch.setattr(traj, "RENOUVELLEMENT_FLASH_S", 0.02)
+    j = Journal(); stop = threading.Event(); parti = threading.Event(); liberer = threading.Event()
+
+    class RobotLent(FauxRobot):
+        def executer_chemin(self, points, z_mm, v, callback, stop_event, au_depart=None, **kw):
+            au_depart(); parti.set(); liberer.wait(3.0)
+            kw["progression"](100.0, 10.0)               # la position estimée continue d'arriver après l'arrêt
+            if kw.get("arret_dosage"):
+                kw["arret_dosage"]()
+
+    th = threading.Thread(target=traj.executer_cordon, args=([(10.0, 10.0), (100.0, 10.0)], RobotLent(j), FauxDoseur(j), CFG_CAL,
+                          lambda *a: None, lambda: None, lambda m: None, stop),
+                          kwargs={"tensions": [2.0, 8.0], "retour_origine": False})
+    th.start()
+    assert parti.wait(2.0)
+    stop.set(); time.sleep(0.1)
+    apres = len(j)
+    time.sleep(0.2); liberer.set(); th.join(3.0)
+    nouveaux = [a for a in j[apres:] if a.startswith(("doser", "regler_debit"))]
+    assert nouveaux == [], nouveaux
+
+
+def _robot_sim_avec_ligne_a(effet_premier_appel=None):
+    from services.robot import ServiceRobot
+    r = ServiceRobot(sim=True)
+    appels = []
+
+    def faux_ligne_a(x, y, z, v):
+        appels.append((x, y, z))
+        if len(appels) == 1 and effet_premier_appel:
+            effet_premier_appel(r)
+
+    r._robot.ligne_a = faux_ligne_a
+    return r, appels
+
+
+def test_deplacer_a_ne_lance_pas_la_2e_branche_apres_un_arret():
+    """C2 : ARRÊT pendant la montée ; la branche XY partait quand même (pointe qui traîne à mi-hauteur)."""
+    stop = threading.Event()
+    r, appels = _robot_sim_avec_ligne_a(lambda _: stop.set())
+    r.deplacer_a(10.0, 20.0, 5.0, 30.0, z_en_dernier=False, stop_event=stop)
+    assert len(appels) == 1
+
+
+def test_deplacer_a_leve_si_le_robot_a_ete_interrompu_sans_stop_event():
+    r, appels = _robot_sim_avec_ligne_a(lambda rob: setattr(rob._robot, "derniere_action_interrompue", True))
+    with pytest.raises(RuntimeError, match="interrompu"):
+        r.deplacer_a(10.0, 20.0, 5.0, 30.0, z_en_dernier=False)
+    assert len(appels) == 1
+
+
+def test_deplacer_a_fait_les_deux_branches_normalement():
+    r, appels = _robot_sim_avec_ligne_a()
+    r.deplacer_a(10.0, 20.0, 5.0, 30.0, z_en_dernier=False, stop_event=threading.Event())
+    assert appels == [(0.0, 0.0, 5.0), (10.0, 20.0, 5.0)]
+
+
+def test_route_execution_409_robot_pas_pret_pause_ou_occupe(route):
+    client, mod, j, _ = route
+    mod._robot.code_etat = "00000028"                       # pause après R4
+    r = client.post("/api/execution", json=corps())
+    assert r.status_code == 409 and "ramener" in r.json()["detail"]
+    mod._robot.code_etat = "00000008"
+    mod._robot.occupe_message = "une action robot est déjà en cours"      # « ↩ 0/0/0 », JOG, init…
+    assert client.post("/api/execution", json=corps()).status_code == 409
+    assert j == []
+
+
+def test_route_execution_409_tant_que_le_fil_precedent_n_a_pas_fini_apres_arret(route):
+    """C3 : /api/stop remet _en_cours à False tout de suite, mais l'ancien fil peut tourner ~8 s (R4) : pas de nouveau lancement."""
+    client, mod, j, _ = route
+    mod._en_cours = False
+    mod._fil_actif.set()
+    try:
+        r = client.post("/api/execution", json=corps())
+        assert r.status_code == 409 and "arrêt" in r.json()["detail"].lower()
+        assert j == []
+    finally:
+        mod._fil_actif.clear()
+
+
+def test_route_execution_libere_le_fil_actif_a_la_fin(route):
+    client, mod, j, _ = route
+    assert client.post("/api/execution", json=corps()).status_code == 200
+    assert not mod._fil_actif.is_set() and mod._en_cours is False
+
+
+def test_un_ancien_fil_ne_touche_plus_l_etat_d_une_nouvelle_execution(route):
+    """C3 : l'ancien fil finissait par remettre _en_cours à False et pousser « erreur » dans la file de la NOUVELLE exécution."""
+    client, mod, j, evts = route
+    mod._jeton += 5                                          # une autre exécution est devenue la courante
+    mod._en_cours = True
+    mod._executer_projet_en_fond([point(10, 10)], 46.0, False, dict(CFG_CAL), mod._jeton - 1, threading.Event())
+    assert mod._en_cours is True and evts == []
+    mod._en_cours = False
+
+
+def test_robot_refuse_une_commande_manuelle_pendant_un_trace():
+    """I1 : JOG, pas à pas, retour à l'origine, init… refusés pendant une exécution (autre onglet, iPad)."""
+    from services.robot import ServiceRobot
+    r = ServiceRobot(sim=True)
+    r.trace_en_cours = lambda: True
+    with pytest.raises(RuntimeError, match="tracé"):
+        r.retour_origine()
+    with pytest.raises(RuntimeError, match="tracé"):
+        r.jog_demarrer("X", 1, 0)
+
+
+def test_robot_verifier_pret_a_tracer_standby_en_simulation():
+    from services.robot import ServiceRobot
+    r = ServiceRobot(sim=True)
+    r.verifier_pret_a_tracer()                               # simulé : armé et en standby
+
+
+def test_etat_expose_cordon_actif(route):
+    client, mod, *_ = route
+    assert client.get("/api/etat").json()["cordon_actif"] is False
+    mod._fil_actif.set()
+    try:
+        assert client.get("/api/etat").json()["cordon_actif"] is True
+    finally:
+        mod._fil_actif.clear()

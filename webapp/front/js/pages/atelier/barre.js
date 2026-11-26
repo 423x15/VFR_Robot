@@ -25,8 +25,9 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
   bEnreg.disabled = true; bEnreg.title = "Disponible avec l'écran Recettes";
   racine.replaceChildren(nb.d, duree.d, progression, el("div", "espace"), securite, bEnreg, bEssai, bLancer);
 
-  let enCoursLocal = false, confirmer = false, minuteur = null, flux = null, verrouAffiche = false, fini = false, suivi = false, pret = false;
-  const serveurEnCours = () => { const e = store.courant(); return !!(e && e.cordon_en_cours); };
+  let enCoursLocal = false, confirmer = false, minuteur = null, flux = null, verrouAffiche = false, fini = false, suivi = false, pret = false, envoi = false;
+  // cordon_actif : le fil d'exécution tourne encore (il survit quelques secondes à ARRÊT, le temps que le robot s'arrête)
+  const serveurEnCours = () => { const e = store.courant(); return !!(e && (e.cordon_en_cours || e.cordon_actif)); };
   const enCours = () => enCoursLocal || serveurEnCours();
 
   function message(texte, type) {
@@ -63,15 +64,19 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
   function annulerConfirmation() { confirmer = false; clearTimeout(minuteur); bLancer.textContent = "Lancer"; }
 
   async function lancer(sansDosage) {
+    if (envoi) return;                                      // double clic : une seule requête
+    envoi = true; rendre();
     annulerConfirmation();
     fini = false;
     try {
       await appeler("/api/execution", { methode: "POST", corps: construireRequete(projet.etat(), { sansDosage }) });
     } catch (e) {
+      envoi = false;
       message(e.message || String(e), "err");
       rendre();
       return;
     }
+    envoi = false;
     enCoursLocal = true;
     message(sansDosage ? "Essai à blanc lancé…" : "Lancement…", "cours");
     remplissage.style.width = "0%";
@@ -94,7 +99,7 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
     const t = projet.totaux();
     nb.b.textContent = String(t.nb);
     duree.b.textContent = `≈ ${t.duree_s < 10 ? decimale(t.duree_s, 1) : Math.round(t.duree_s)} s`;
-    const marche = enCours();
+    const marche = enCours() || envoi;
     // Le sondage de l'état peut avoir une seconde de retard : une exécution qu'on vient de voir finir (`fini`) n'est pas
     // « suivie » de nouveau tant que le serveur ne l'a pas déclarée terminée.
     if (!serveurEnCours()) {

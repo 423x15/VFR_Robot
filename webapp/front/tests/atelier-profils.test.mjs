@@ -36,7 +36,7 @@ test("libellés", () => {
 
 test("bornes de vitesse, durée et Z : vide, NaN, négatif, trop grand", () => {
   assert.equal(borneVitesse("abc"), 1); assert.equal(borneVitesse(500), 100); assert.equal(borneVitesse(30), 30);
-  assert.equal(borneDuree(0), 0.05); assert.equal(borneDuree(""), 0.05); assert.equal(borneDuree(999), 60);
+  assert.equal(borneDuree(0), 0.1); assert.equal(borneDuree(""), 0.1); assert.equal(borneDuree(0.05), 0.1); assert.equal(borneDuree(999), 60);
   assert.equal(borneZ(-4), 0); assert.equal(borneZ("x"), 0); assert.equal(borneZ(56.56), 56.56);
 });
 

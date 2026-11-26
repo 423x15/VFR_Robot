@@ -33,6 +33,7 @@ export function etatBoutons({ etatServeur, nbElements, zoneDegagee, enCours, cal
     if (enCours) return "Exécution en cours";
     if (!etatServeur) return "Serveur injoignable";
     if (!etatServeur.robot.connecte) return "Robot non connecté (écran Banc, Mise en route)";
+    if (etatServeur.robot.execution) return "Action robot en cours (retour au départ, initialisation…) : attendre sa fin";
     if (!etatServeur.robot.arme) return "Robot non armé (écran Banc, Mise en route)";
     if (!etatServeur.doseur.connecte) return "Doseur non connecté (écran Banc, Mise en route)";
     if (etatServeur.doseur.defaut) return "Défaut doseur : l'acquitter (écran Manuel)";

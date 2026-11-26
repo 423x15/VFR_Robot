@@ -100,5 +100,7 @@ def etat() -> dict:
         "robot": _robot(),
         "doseur": _doseur(),
         "cordon_en_cours": bool(trajectoire._en_cours),
+        # le fil d'exécution peut survivre quelques secondes à ARRÊT (le robot répond à R4 en ~6 s) : pas de nouveau lancement
+        "cordon_actif": bool(trajectoire._fil_actif.is_set()),
         "pin_actif": auth.actif(),
     }

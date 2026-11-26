@@ -25,6 +25,9 @@ router = APIRouter()
 # ------------------------------------------------------------------ état global
 
 _en_cours: bool = False
+_fil_actif = threading.Event()          # vrai tant que le fil d'exécution tourne (peut survivre à ARRÊT quelques secondes)
+_verrou_lancement = threading.Lock()   # un seul lancement à la fois (double clic, deux onglets)
+_jeton = 0                             # identifie l'exécution courante : un ancien fil ne touche plus à l'état d'une nouvelle
 _stop_event: threading.Event = threading.Event()
 _loop: asyncio.AbstractEventLoop | None = None
 _queue: asyncio.Queue = asyncio.Queue()
@@ -39,6 +42,7 @@ def init_services(robot=None, doseur=None) -> None:
     global _robot, _doseur
     if robot is not None:
         _robot = robot
+        robot.trace_en_cours = lambda: _en_cours or _fil_actif.is_set()
     if doseur is not None:
         _doseur = doseur
 
@@ -80,11 +84,13 @@ class ExecutionBody(BaseModel):
 @router.post("/trajectoire")
 def lancer_trajectoire(body: TrajectoireBody, background_tasks: BackgroundTasks):
     global _en_cours, _stop_event, _queue, _loop
-    if _en_cours:
-        raise HTTPException(409, "Un cordon est déjà en cours. Envoyez POST /api/stop d'abord.")
-    _stop_event = threading.Event()
-    _queue = asyncio.Queue()
-    _en_cours = True
+    with _verrou_lancement:
+        if _en_cours or _fil_actif.is_set():
+            raise HTTPException(409, "Un cordon est déjà en cours (ou le robot finit de s'arrêter). Envoyez POST /api/stop d'abord.")
+        _stop_event = threading.Event()
+        _queue = asyncio.Queue()
+        _en_cours = True
+        _fil_actif.set()
     pts = [(float(p[0]), float(p[1])) for p in body.points]
     background_tasks.add_task(_lancer_en_fond, pts, body.tensions, body.sans_dosage, body.vitesse_mm_s)
     return {"ok": True}
@@ -93,53 +99,68 @@ def lancer_trajectoire(body: TrajectoireBody, background_tasks: BackgroundTasks)
 @router.post("/execution")
 def lancer_execution(body: ExecutionBody, background_tasks: BackgroundTasks):
     """Exécute la liste d'éléments de l'Atelier (cordons et points). Tout est vérifié AVANT le premier mouvement."""
-    global _en_cours, _stop_event, _queue
+    global _en_cours, _stop_event, _queue, _jeton
     from services.config import read_config
     from services.trajectoire import valider_projet
 
-    if _en_cours:
-        raise HTTPException(409, "Une exécution est déjà en cours. Envoyez POST /api/stop d'abord.")
     if _robot is None or _doseur is None:
         raise HTTPException(503, "Robot et doseur doivent être connectés (écran Banc, Mise en route).")
-    if not _robot.arme:
-        raise HTTPException(403, "Robot non armé : armer d'abord (zone dégagée, main sur l'arrêt d'urgence).")
+    try:
+        _robot.verifier_pret_a_tracer()                 # armé, libre (ni action de fond, ni JOG), en standby
+    except PermissionError as e:
+        raise HTTPException(403, str(e))
+    except RuntimeError as e:
+        raise HTTPException(409, str(e))
     cfg = read_config()
     elements = [e.model_dump() for e in body.elements]
     erreur = valider_projet(elements, body.z_deplacement_mm, cfg)
     if erreur:
         raise HTTPException(422, erreur)
-    _stop_event = threading.Event()
-    _queue = asyncio.Queue()
-    _en_cours = True
-    background_tasks.add_task(_executer_projet_en_fond, elements, body.z_deplacement_mm, body.sans_dosage, cfg)
+    with _verrou_lancement:                             # test et prise de l'état d'un seul tenant
+        if _en_cours:
+            raise HTTPException(409, "Une exécution est déjà en cours. Envoyez POST /api/stop d'abord.")
+        if _fil_actif.is_set():
+            raise HTTPException(409, "Arrêt en cours : le robot finit de s'arrêter, attendre quelques secondes avant de relancer.")
+        _jeton += 1
+        jeton, arret = _jeton, threading.Event()
+        _stop_event = arret
+        _queue = asyncio.Queue()
+        _en_cours = True
+        _fil_actif.set()
+    background_tasks.add_task(_executer_projet_en_fond, elements, body.z_deplacement_mm, body.sans_dosage, cfg, jeton, arret)
     return {"ok": True}
 
 
-def _executer_projet_en_fond(elements: list[dict], z_deplacement_mm: float, sans_dosage: bool, cfg: dict) -> None:
+def _executer_projet_en_fond(elements: list[dict], z_deplacement_mm: float, sans_dosage: bool, cfg: dict,
+                             jeton: int, arret: threading.Event) -> None:
     from services.trajectoire import executer_projet
 
-    def on_fin():
-        global _en_cours
-        _en_cours = False
-        _put_event({"type": "fin"})
+    def emettre(evt: dict) -> None:
+        if jeton == _jeton:                              # un ancien fil ne parle plus dans la file d'une nouvelle exécution
+            _put_event(evt)
 
-    def on_erreur(msg: str):
+    def terminer(evt: dict) -> None:
         global _en_cours
-        _en_cours = False
-        _put_event({"type": "erreur", "msg": msg})
+        if jeton == _jeton:
+            _en_cours = False
+        emettre(evt)
 
     try:
         executer_projet(
             elements, z_deplacement_mm, _robot, _doseur, cfg,
-            on_element=lambda i, n, kind: _put_event({"type": "element", "index": i, "total": n, "kind": kind}),
-            on_position=lambda x, y: _put_event({"type": "pos", "x": x, "y": y}),
-            on_fin=on_fin, on_erreur=on_erreur, stop_event=_stop_event, sans_dosage=sans_dosage)
+            on_element=lambda i, n, kind: emettre({"type": "element", "index": i, "total": n, "kind": kind}),
+            on_position=lambda x, y: emettre({"type": "pos", "x": x, "y": y}),
+            on_fin=lambda: terminer({"type": "fin"}),
+            on_erreur=lambda msg: terminer({"type": "erreur", "msg": msg}),
+            stop_event=arret, sans_dosage=sans_dosage)
     except Exception as exc:                      # filet : l'état « en cours » ne doit jamais rester bloqué
         try:
             _doseur.arret_urgence()
         except Exception:
             pass
-        on_erreur(f"exécution interrompue : {exc}")
+        terminer({"type": "erreur", "msg": f"exécution interrompue : {exc}"})
+    finally:
+        _fil_actif.clear()
 
 
 def _put_event(evt: dict) -> None:
@@ -154,13 +175,19 @@ def _put_event(evt: dict) -> None:
 
 def _lancer_en_fond(points: list[tuple[float, float]], tensions: list[float] | None = None,
                     sans_dosage: bool = False, vitesse_mm_s: float | None = None) -> None:
-    global _en_cours
     from services.config import read_config
-    from services.trajectoire import executer_cordon
 
     cfg = read_config()
     if vitesse_mm_s is not None:
         cfg = {**cfg, "vitesse_avance_mm_s": vitesse_mm_s}
+    try:
+        _lancer_cordon_en_fond(points, tensions, sans_dosage, cfg)
+    finally:
+        _fil_actif.clear()
+
+
+def _lancer_cordon_en_fond(points, tensions, sans_dosage, cfg) -> None:
+    from services.trajectoire import executer_cordon
 
     def on_point(i, x, y):
         _put_event({"type": "point", "index": i, "x": x, "y": y})

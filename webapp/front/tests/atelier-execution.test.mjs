@@ -60,6 +60,7 @@ test("raisons d'inactivité : serveur, robot, armement, doseur, défaut, calibra
     [{ etatServeur: { ...OK, doseur: { connecte: false, defaut: false } } }, /doseur/i],
     [{ etatServeur: { ...OK, doseur: { connecte: true, defaut: true } } }, /défaut/i],
     [{ calibre: false }, /calibr/i],
+    [{ etatServeur: { ...OK, robot: { connecte: true, arme: true, execution: "retour_origine" } } }, /action robot/i],
     [{ nbElements: 0 }, /élément/i],
     [{ zoneDegagee: false }, /zone/i],
     [{ enCours: true }, /en cours/i],

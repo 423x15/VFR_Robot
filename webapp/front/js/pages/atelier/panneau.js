@@ -108,7 +108,7 @@ export function monterPanneau(racine, { projet, onNoeud = () => {} }) {
     const heritable = (cle) => ({ herite: () => courant()[cle] === null, revenir: () => maj({ [cle]: null }) });
 
     if (e.type === "point") {
-      ajouter(champ("Durée", { unite: "s", pas: "0.05", lire: () => eff().duree_s, ecrire: (v) => maj({ duree_s: v }), heritage: heritable("duree_s") }));
+      ajouter(champ("Durée", { unite: "s", pas: "0.1", lire: () => eff().duree_s, ecrire: (v) => maj({ duree_s: v }), heritage: heritable("duree_s") }));
       ajouter(champ("Débit", { unite: "V", lire: () => eff().debit_v, ecrire: (v) => maj({ debit_v: v }), heritage: heritable("debit_v") }));
     } else {
       blocElement.append(Object.assign(el("div", "hint", "Débit"), { style: "margin-bottom:6px" }));
@@ -164,7 +164,7 @@ export function monterPanneau(racine, { projet, onNoeud = () => {} }) {
       ajouter(champ("Z dépôt", { unite: "mm", lire: () => r().z_depot_mm, ecrire: (v) => maj({ z_depot_mm: v }) }));
       ajouter(champ("Vitesse", { unite: "mm/s", pas: "1", lire: () => r().vitesse_mm_s, ecrire: (v) => maj({ vitesse_mm_s: v }) }));
       ajouter(champ("Débit", { unite: "V", lire: () => r().debit_v, ecrire: (v) => maj({ debit_v: v }) }));
-      ajouter(champ("Durée d'un point", { unite: "s", pas: "0.05", lire: () => r().duree_point_s, ecrire: (v) => maj({ duree_point_s: v }) }));
+      ajouter(champ("Durée d'un point", { unite: "s", pas: "0.1", lire: () => r().duree_point_s, ecrire: (v) => maj({ duree_point_s: v }) }));
       blocRecette.append(Object.assign(el("div", "alerte warn"), { hidden: true, id: "alerte-z" }));
       blocRecette.append(el("p", "hint", "Les valeurs « recette » s'appliquent à tout élément sans réglage propre."));
     }

@@ -19,6 +19,13 @@ Tout ce qui est livré **en simulation seulement** et qu'il faudra dérouler ave
 - [ ] **Plateau calibré obligatoire** : sans calibration, Lancer est refusé avec un message clair.
 - [ ] **Débit de repos** après un point et après le dernier cordon (`tension_debit_V`) : bonne valeur sur AO5.
 
+- [ ] **ARRÊT en plein cordon** : le doseur **ne se rouvre pas** (CH1) pendant les ~6 s où le robot met à répondre à R4 (corrigé après la revue ; observer le relais) ; même chose pour le débit AO5.
+- [ ] **ARRÊT pendant la montée / l'approche d'un point** : aucun mouvement XY ni descente ne part après l'arrêt (le robot s'arrête là où il est).
+- [ ] **Robot en pause après ARRÊT** : Lancer est refusé (« le ramener au départ ») ; après « Ramener au départ » (Banc, Mise en route) il repart. Vérifier aussi ce que fait réellement un M2 reçu en pause (non observé).
+- [ ] **Exclusion** : pendant une exécution, le JOG / pas à pas / retour à l'origine de l'écran Manuel (autre onglet, iPad) sont refusés ; Lancer est refusé pendant un retour au départ.
+- [ ] **Après ARRÊT, verrou ~8 s** : le bouton Lancer redevient actif seulement quand le robot a fini de s'arrêter (`cordon_actif`).
+- [ ] **Durée d'un point** : 0,1 s minimum ; le volume d'un point très court est reproductible (le relais travaille au dixième de seconde).
+
 ## Avant (livrés en simulation, jamais vus avec le robot réel)
 - [ ] Nouveau front : écrans Banc, Manuel, Atelier sur le vrai robot (plan 1, 2, 3).
 - [ ] Pavé tactile et stylet sur iPad (`setPointerCapture`, rejet de la paume, cibles 44 px), pincement au doigt.

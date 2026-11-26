@@ -65,7 +65,7 @@ test("modifierElement : bornes, null = retour à la recette", () => {
   p.modifierElement("e1", { debit_v: 99 });
   assert.equal(p.etat().elements[0].debit_v, 10);
   p.modifierElement("e1", { duree_s: 0 });
-  assert.equal(p.etat().elements[0].duree_s, 0.05);
+  assert.equal(p.etat().elements[0].duree_s, 0.1);
   p.modifierElement("e1", { duree_s: null });
   assert.equal(p.etat().elements[0].duree_s, null);
   p.modifierElement("e1", { debit_v: Number.NaN });
