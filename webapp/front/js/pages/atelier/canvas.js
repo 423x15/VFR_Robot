@@ -13,7 +13,7 @@ const dChemin = (chemin) => chemin.map(([u, v], i) => `${i ? "L" : "M"}${u.toFix
 const debutDe = (e) => (e.type === "point" ? [e.x, e.y] : e.chemin[0]);
 const finDe = (e) => (e.type === "point" ? [e.x, e.y] : e.chemin[e.chemin.length - 1]);
 
-export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrouillon, getPosition }) {
+export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrouillon, getPosition, saisie, onChange = () => {}, onCurseur = () => {}, onMolette = () => {} }) {
   const svg = noeud("svg", { preserveAspectRatio: "xMidYMid meet" });
   plateauEl.append(svg);
 
@@ -96,6 +96,57 @@ export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrou
       svg.append(robot, noeud("text", { x: u + 2.6 * r, y: v - 0.4 * r, class: "robt", "font-size": 10 * px }, "robot"));
     }
   }
+
+  // ---------------------------------------------------------------- événements pointer (stylet, doigt, souris)
+  function versPlateau(e) {
+    const m = svg.getScreenCTM();
+    if (!m) return [0, 0];
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    return [p.x, p.y];
+  }
+  const dernier = new Map();           // id du pointeur -> dernière position écran (pour du/dv en mm indépendants de la vue)
+
+  function transmettre(phase, e, coalesce) {
+    const [u, v] = versPlateau(coalesce);
+    const mm = aPixelMm();
+    const avant = dernier.get(e.pointerId) || { x: coalesce.clientX, y: coalesce.clientY };
+    const cible = e.target && e.target.closest ? e.target.closest("[data-id]") : null;
+    saisie.pointeur({
+      phase, id: e.pointerId, type: e.pointerType === "pen" ? "pen" : e.pointerType === "touch" ? "touch" : "mouse",
+      u, v, du: (coalesce.clientX - avant.x) * mm, dv: (coalesce.clientY - avant.y) * mm,
+      px: coalesce.clientX, py: coalesce.clientY, cible: cible ? cible.getAttribute("data-id") : null,
+    });
+    dernier.set(e.pointerId, { x: coalesce.clientX, y: coalesce.clientY });
+  }
+
+  svg.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    e.preventDefault();
+    try { svg.setPointerCapture(e.pointerId); } catch (_) { /* pointeur déjà relâché */ }
+    dernier.delete(e.pointerId);
+    transmettre("down", e, e);
+    onChange();
+  });
+  svg.addEventListener("pointermove", (e) => {
+    onCurseur(versPlateau(e));
+    if (!dernier.has(e.pointerId)) return;                     // survol sans appui : seulement le curseur
+    const lots = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];
+    for (const c of lots.length ? lots : [e]) transmettre("move", e, c);
+    onChange();
+  });
+  const fin = (phase) => (e) => {
+    if (!dernier.has(e.pointerId)) return;
+    transmettre(phase, e, e);
+    dernier.delete(e.pointerId);
+    onChange();
+  };
+  svg.addEventListener("pointerup", fin("up"));
+  svg.addEventListener("pointercancel", fin("cancel"));
+  svg.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    onMolette(Math.exp(-e.deltaY * 0.0015), versPlateau(e));
+  }, { passive: false });
+  svg.addEventListener("contextmenu", (e) => e.preventDefault());
 
   return { rendre, svg, aPixelMm };
 }
