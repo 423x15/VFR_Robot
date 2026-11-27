@@ -36,6 +36,12 @@ puis écran **Banc → Mise en route** jusqu'au bout (connexion, armement, R0, d
 - [ ] **Exclusion** : pendant une exécution, JOG / pas à pas / retour à l'origine d'un autre onglet (iPad) sont refusés ; Lancer est refusé pendant un retour au départ.
 - [ ] **Refus** (rien ne bouge, message clair) : Z de déplacement ≥ Z de dépôt, élément hors plateau, robot non armé, plateau non calibré.
 
+**Recettes (plan 5)** — statut « testé en réel » (`docs/superpowers/conformite/recettes.md`)
+- [ ] Enregistrer un petit dessin, **Lancer en réel** depuis l'Atelier sans rien modifier, aller au bout : la carte passe à **Testé en réel**.
+- [ ] Même chose avec **ARRÊT** en plein dessin, puis avec une erreur (défaut doseur provoqué) : la carte reste **Simulation seulement**.
+- [ ] Retoucher la recette et l'enregistrer de nouveau : le statut retombe à **Simulation seulement** ; Lancer un dessin **modifié non enregistré** ne marque rien.
+- [ ] **Simuler** (carte) = Essai à blanc : le robot ne dose pas, le statut ne change pas. Ouvrir une recette ne lance rien : le robot ne bouge qu'après « Zone dégagée » + clic.
+
 ## 3. iPad et stylet
 - [ ] Stylet (Apple Pencil) : tracé continu, rejet de la paume, `setPointerCapture`, le doigt navigue et ne dessine pas ; pincement ; cibles 44 px ; pas de défilement de page pendant le geste.
 - [ ] Pavé tactile de l'écran Manuel au doigt ; liste réordonnée au doigt ; graphique de débit au doigt/stylet (ajout, glisser, retrait d'un nœud).

@@ -1,6 +1,6 @@
 // Barre d'action du bas de l'Atelier : totaux, sécurité, Essai à blanc, Lancer (confirmation en deux temps), progression.
 // Rien ne part au robot sans : robot armé, case « zone dégagée » cochée, et pour Lancer une seconde confirmation.
-// Enregistrer dans Recettes reste inactif (écran Recettes = plan suivant).
+// Enregistrer dans Recettes : petit formulaire en ligne (nom), jamais de prompt() natif.
 import { el } from "../../dom.js";
 import { decimale } from "../../format.js";
 import { construireRequete, etatBoutons, libelleProgression } from "./execution.js";
@@ -22,8 +22,14 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
 
   const bouton = (libelle, classe = "btn") => { const b = el("button", classe, libelle); b.type = "button"; return b; };
   const bEnreg = bouton("Enregistrer dans Recettes"), bEssai = bouton("Essai à blanc"), bLancer = bouton("Lancer", "btn pri");
-  bEnreg.disabled = true; bEnreg.title = "Disponible avec l'écran Recettes";
-  racine.replaceChildren(nb.d, duree.d, progression, el("div", "espace"), securite, bEnreg, bEssai, bLancer);
+  const modif = el("span", "badge b-warn"); modif.hidden = true;
+  // Formulaire d'enregistrement (masqué tant qu'on n'a pas cliqué sur « Enregistrer dans Recettes »)
+  const enreg = el("form", "enreg"); enreg.hidden = true;
+  const champNom = el("input", "val"); champNom.type = "text"; champNom.maxLength = 80; champNom.placeholder = "Nom de la recette";
+  champNom.setAttribute("aria-label", "Nom de la recette");
+  const bOk = bouton("Enregistrer", "btn sm pri"), bSous = bouton("Enregistrer sous", "btn sm"), bFerme = bouton("Annuler", "btn sm");
+  bOk.type = "submit"; enreg.append(champNom, bOk, bSous, bFerme);
+  racine.replaceChildren(nb.d, duree.d, modif, progression, el("div", "espace"), enreg, securite, bEnreg, bEssai, bLancer);
 
   let enCoursLocal = false, confirmer = false, minuteur = null, flux = null, verrouAffiche = false, fini = false, suivi = false, pret = false, envoi = false;
   // cordon_actif : le fil d'exécution tourne encore (il survit quelques secondes à ARRÊT, le temps que le robot s'arrête)
@@ -69,7 +75,10 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
     annulerConfirmation();
     fini = false;
     try {
-      await appeler("/api/execution", { methode: "POST", corps: construireRequete(projet.etat(), { sansDosage }) });
+      // Le serveur marque la recette « testée en réel » seulement si ce qui part est exactement ce qui est enregistré.
+      const src = !projet.modifie() ? projet.source() : null;
+      await appeler("/api/execution", { methode: "POST", corps: construireRequete(projet.etat(), {
+        sansDosage, recetteId: src ? src.id : null, recetteVersion: src ? src.version : null }) });
     } catch (e) {
       envoi = false;
       message(e.message || String(e), "err");
@@ -82,6 +91,43 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
     remplissage.style.width = "0%";
     ecouter();
     rendre();
+  }
+
+  // ---- Enregistrer dans Recettes
+  const corpsRecette = () => {
+    const { recette, elements } = projet.etat();
+    const { vitesse_mm_s, z_depot_mm, z_deplacement_mm, debit_v, duree_point_s } = recette;
+    return { nom: champNom.value.trim(), materiau: recette.materiau || "",
+      reglages: { vitesse_mm_s, z_depot_mm, z_deplacement_mm, debit_v, duree_point_s }, elements };
+  };
+  function ouvrirEnreg() {
+    champNom.value = projet.etat().recette.nom || "";
+    bOk.textContent = projet.source() ? "Écraser" : "Enregistrer";
+    bSous.hidden = !projet.source();
+    enreg.hidden = false; racine.classList.add("enregistrement"); champNom.focus();
+  }
+  function fermerEnreg() { enreg.hidden = true; racine.classList.remove("enregistrement"); }
+  async function enregistrer(ecraser) {
+    const corps = corpsRecette();
+    if (!corps.nom) { message("Donner un nom à la recette.", "err"); champNom.focus(); return; }
+    projet.modifierRecette({ nom: corps.nom });
+    const instantane = projet.instantane();                // ce qui part : une retouche pendant l'envoi restera « modifiée »
+    try {
+      const sauvee = await appeler(ecraser ? `/api/recettes/${projet.source().id}` : "/api/recettes",
+        { methode: ecraser ? "PUT" : "POST", corps });
+      projet.marquerEnregistre(sauvee.id, sauvee.version, instantane);
+      fermerEnreg(); message(`Recette « ${corps.nom} » enregistrée`, "ok"); rendre();
+    } catch (e) { message(e.message || String(e), "err"); }
+  }
+  bEnreg.addEventListener("click", ouvrirEnreg);
+  bFerme.addEventListener("click", fermerEnreg);
+  bSous.addEventListener("click", () => enregistrer(false));
+  enreg.addEventListener("submit", (ev) => { ev.preventDefault(); enregistrer(!!projet.source()); });
+
+  // Appelé par l'Atelier quand on arrive depuis la page Recettes : prépare l'écran, ne lance jamais rien.
+  function inviter(action) {
+    message(`Recette ouverte : cocher « Zone dégagée », puis ${action === "simuler" ? "Essai à blanc" : "Lancer"}.`, "");
+    zone.focus();
   }
 
   bEssai.addEventListener("click", () => lancer(true));
@@ -98,6 +144,9 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
   function rendre() {
     const t = projet.totaux();
     nb.b.textContent = String(t.nb);
+    bEnreg.disabled = t.nb === 0; bEnreg.title = t.nb === 0 ? "Dessiner au moins un élément" : "Enregistrer le dessin dans les recettes";
+    modif.hidden = t.nb === 0 || !projet.modifie();
+    modif.textContent = projet.source() ? "Modifié" : "Non enregistré";
     duree.b.textContent = `≈ ${t.duree_s < 10 ? decimale(t.duree_s, 1) : Math.round(t.duree_s)} s`;
     const marche = enCours() || envoi;
     // Le sondage de l'état peut avoir une seconde de retard : une exécution qu'on vient de voir finir (`fini`) n'est pas
@@ -117,5 +166,5 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
   }
   rendre();
   pret = true;                    // le verrou n'est signalé qu'une fois la page entièrement montée
-  return { rendre, enCours, fermer: () => { fermerFlux(); clearTimeout(minuteur); } };
+  return { rendre, enCours, inviter, fermer: () => { fermerFlux(); clearTimeout(minuteur); } };
 }

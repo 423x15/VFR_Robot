@@ -5,6 +5,8 @@ import { decimale } from "../format.js";
 import { monterCanvas } from "./atelier/canvas.js";
 import { projetCourant, projetExiste } from "./atelier/projet.js";
 import { recetteInitiale } from "./atelier/modele.js";
+import { sauvegarder } from "./atelier/memoire.js";
+import { prendre } from "./recettes/intention.js";
 import { plateauDepuisConfig, positionVersPlateau, vueInitiale, boiteVue, zoomerAutour, deplacerVue } from "./atelier/plateau.js";
 import { creerSaisie, outilDepuisTouche } from "./atelier/saisie.js";
 import { monterPanneau } from "./atelier/panneau.js";
@@ -150,14 +152,16 @@ export function monter(conteneur, { store, appeler }) {
   }
   window.addEventListener("keydown", touche); nettoyages.push(() => window.removeEventListener("keydown", touche));
 
-  nettoyages.push(projet.abonner(majUI), store.abonner(majUI));
+  nettoyages.push(projet.abonner(majUI), projet.abonner(() => sauvegarder(projet)), store.abonner(majUI));
+  const demande = prendre();
+  if (demande) barreVue.inviter(demande);
   window.addEventListener("resize", majUI); nettoyages.push(() => window.removeEventListener("resize", majUI));
   majUI();
 
   appeler("/api/config").then((cfg) => {
     if (demonte) return;
     config = cfg; plateau = plateauDepuisConfig(cfg); saisie.plateau = plateau;
-    if (nouveau) projet.modifierRecette(recetteInitiale(cfg));
+    if (nouveau && !projet.restaure) projet.modifierRecette(recetteInitiale(cfg));
     majUI();
   }).catch(() => { /* configuration illisible : course par défaut, puce « non calibré » */ });
 

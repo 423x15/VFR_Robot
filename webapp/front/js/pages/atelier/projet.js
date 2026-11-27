@@ -2,6 +2,7 @@
 // de page, perdu au rechargement : l'enregistrement durable est le plan Recettes).
 import { creerElementPoint, creerElementCordon, resumeElement, dureeElement, dureeTotale, longueurChemin } from "./modele.js";
 import { borner } from "../manuel/debit.js";
+import { restaurer } from "./memoire.js";
 import { normaliserProfil, borneVitesse, borneDuree, borneZ } from "./profils.js";
 
 const pointsDe = (e) => (e.type === "point" ? [[e.x, e.y]] : e.chemin);
@@ -29,6 +30,7 @@ function appliquer(table, patch, base) {
 export function creerProjet(recette) {
   let etat = { recette: { ...recette }, elements: [], selection: null };
   let compteur = 0;
+  let source = null;                     // recette enregistrée dont vient le projet : {id, instantane}
   let abonnes = [];
   const changer = (suite) => { etat = { ...etat, ...suite }; for (const fn of abonnes) fn(etat); };
   const indexDe = (id) => etat.elements.findIndex((e) => e.id === id);
@@ -50,6 +52,21 @@ export function creerProjet(recette) {
     supprimer(id) {
       changer({ elements: etat.elements.filter((e) => e.id !== id), selection: etat.selection === id ? null : etat.selection });
     },
+    // ---- Recettes : le projet vient d'une recette enregistrée (ou non) et sait s'il a été modifié depuis.
+    instantane: () => JSON.stringify({ recette: etat.recette, elements: etat.elements }),
+    source: () => source,
+    modifie: () => (source ? projet.instantane() !== source.instantane : etat.elements.length > 0),
+    // `instantane` : le dessin tel qu'il a été ENVOYÉ (une retouche faite pendant l'envoi reste « modifiée »).
+    marquerEnregistre(id, version = null, instantane = null) { source = { id, version, instantane: instantane ?? projet.instantane() }; for (const fn of abonnes) fn(etat); },
+    charger({ id = null, version = null, recette, elements, instantane = null }) {
+      const copie = structuredClone({ recette, elements });
+      const num = copie.elements.map((e) => Number(/^e(\d+)$/.exec(e.id || "")?.[1] || 0));
+      compteur = Math.max(0, ...num);
+      source = id ? { id, version, instantane: instantane ?? JSON.stringify(copie) } : null;
+      changer({ recette: copie.recette, elements: copie.elements, selection: null });
+    },
+    nouveau(recette) { compteur = 0; source = null; changer({ recette: { ...recette }, elements: [], selection: null }); },
+
     selectionner(id) { if (id !== etat.selection) changer({ selection: id }); },
 
     reordonner(id, nouvelIndex) {
@@ -101,7 +118,10 @@ export function creerProjet(recette) {
 
 let courant = null;
 export function projetCourant(recette) {
-  if (!courant) courant = creerProjet(recette);
+  if (!courant) {
+    courant = creerProjet(recette);
+    courant.restaure = restaurer(courant);       // rechargement de la page : le projet revient de la mémoire locale
+  }
   return courant;
 }
 export const projetExiste = () => courant !== null;

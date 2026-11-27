@@ -1,4 +1,4 @@
-# Reprise de travail — lire en premier (mis à jour le 2026-11-26)
+# Reprise de travail — lire en premier (mis à jour le 2026-11-27)
 
 Ce fichier permet de reprendre sans le contexte des conversations. L'historique détaillé est dans `git log` ; les designs dans `specs/` ; les preuves dans `conformite/`.
 
@@ -12,14 +12,14 @@ Ce fichier permet de reprendre sans le contexte des conversations. L'historique 
 | 2 | Écran **Manuel** (JOG clavier + pavé tactile, doseur, touches) | ✅ simulation | PR 2 |
 | 3 | **Atelier** : dessin (outils, modes Naviguer/Dessiner au stylet, liste, propriétés, profils de débit **en graphique**, tracé **coloré** selon le débit) | ✅ simulation | PR 4 + PR 5 · [`conformite/atelier.md`](conformite/atelier.md) |
 | 4 | **Exécution multi-éléments** (Lancer / Essai à blanc, Z de déplacement, points de dosage) | ✅ simulation | PR 5 · [`specs/2026-11-26-execution-multi-elements-design.md`](specs/2026-11-26-execution-multi-elements-design.md) · [`conformite/execution-multi-elements.md`](conformite/execution-multi-elements.md) |
-| 5 | **Recettes** (enregistrer, ouvrir, lancer ; statut « testé en réel ») | à faire | spec § 7.4 |
+| 5 | **Recettes** (enregistrer, ouvrir, simuler, lancer ; statut « testé en réel » automatique) | ✅ simulation | PR 6 · [`specs/2026-11-27-recettes-design.md`](specs/2026-11-27-recettes-design.md) · [`plans/2026-11-27-recettes.md`](plans/2026-11-27-recettes.md) · [`conformite/recettes.md`](conformite/recettes.md) |
 | 6 | **Mode démo salon** : le plateau seul pour dessiner/signer, Effacer, Lancer (confirmation 2 temps), ARRÊT, sortie protégée | à faire | spec § 7.2 ; dépend de 4 et 5 |
 | 7 | Finitions iPad, liste des appareils connectés, bascule de `/` vers `/app/` | à faire | spec § 8 |
 
 **« Simulation » = robot et doseur simulés.** Rien de ce qui est livré n'a été essayé avec le robot réel : tout est dans [`BANC-A-TESTER.md`](BANC-A-TESTER.md), **la** liste d'essais (à dérouler avec l'utilisateur présent, robot dégagé, main sur l'arrêt d'urgence).
 
 ## Pour reprendre
-1. Partir de `master` (une fois la PR 5 fusionnée), créer une branche (`feature/front-recettes`…).
+1. Partir de `master` (une fois la PR 6 fusionnée), créer une branche (`feature/front-demo`…). Prochaine étape : **6, mode démo salon** (spec § 7.2) ; elle utilise les recettes (réglages figés d'une recette de démonstration).
 2. Lire : ce fichier → la spec (§ 7.4 Recettes, § 7.2 Démo, § 12) → la maquette → le code de `webapp/front/` et `services/trajectoire.py`.
 3. Méthode qui a bien marché : brainstorming court → design → plan par tâches → exécution **TDD** (un test qui échoue d'abord) → essais dans le navigateur → **une revue indépendante par un sous-agent Opus** → **une seule passe de corrections** → tableau de conformité → PR. Garder la liste des tâches de l'app à jour à chaque étape.
 4. Commandes : `cd webapp && python3 -m pytest -q` (≈ 232 tests) ; `cd webapp && node --test "front/tests/*.test.mjs"` (≈ 192, Node ≥ 22 ; la forme `node --test front/tests` échoue) ; serveur : `cd webapp && VFR_PIN=aucun python3 -m uvicorn main:app --port 8000` puis `/app/` ; connecter en simulation par `POST /robot/connecter {"sim":true}` et `/doseur/connecter {"sim":true}`.
@@ -46,6 +46,11 @@ Front JS natif sans build (phase B de refonte à confirmer à la fin) · ordre d
 - `sed -i` BSD (macOS) veut `-i ''` et ne gère pas `\n` : utiliser Python.
 - La page doit être placée explicitement dans la grille du corps (`shell.css`) : sinon elle glisse dans la rangée « auto » quand le bandeau d'erreur est masqué.
 - Événements SSE émis avant toute connexion : conservés dans la file (sinon `fin` perdu au premier lancement).
+
+## Recettes : à savoir
+- Une recette = fichier `webapp/data/recettes/<id>.json` (id généré par le serveur). Le projet de l'Atelier est aussi mémorisé dans le `localStorage` du navigateur (`vfr.atelier.projet`) : il survit au rechargement.
+- Ouvrir / Simuler / Lancer **ne lancent rien** : ils chargent la recette dans l'Atelier (`recettes/intention.js`), l'opérateur coche « Zone dégagée » puis clique. « Testé en réel » est posé par le serveur (`recette_id` dans `POST /api/execution`) seulement après un Lancer réel réussi d'un dessin non modifié.
+- Reporté : import de fichier de recette et filtre « Importées » (statut « Importée · non testée » prévu par la spec), vignettes dessinées à la volée (pas d'image stockée).
 
 ## Dette connue (mineurs reportés, aucun ne bloque la simulation)
 - **Plan 1 / bascule** : `confirm()` natif de « Supprimer la calibration » (bloque la page, ARRÊT compris) ; « Tester le doseur » écrit AO5 = 0 V (libellé « lectures seules » faux, à refuser pendant un cordon) ; positions périmées acceptées pour « Lire Z » et les coins ; échec d'import d'une page non signalé (`front/js/main.js`) ; double envoi possible dans Mise en route ; NaN accepté dans la config par un client forgé ; liste des appareils connectés (iPad) à faire.

@@ -77,3 +77,21 @@ test("libellé de progression", () => {
   assert.equal(libelleProgression({ index: 2, total: 7, kind: "cordon" }), "Élément 3 / 7 · Cordon");
   assert.equal(libelleProgression({ index: 0, total: 1, kind: "point" }), "Élément 1 / 1 · Point");
 });
+
+test("construireRequete : recette_id seulement s'il est fourni", async () => {
+  const { construireRequete } = await import("../js/pages/atelier/execution.js");
+  const { creerProjet } = await import("../js/pages/atelier/projet.js");
+  const { recetteInitiale } = await import("../js/pages/atelier/modele.js");
+  const p = creerProjet(recetteInitiale(null)); p.ajouter([{ type: "point", x: 1, y: 1 }]);
+  assert.ok(!("recette_id" in construireRequete(p.etat(), { sansDosage: false })));
+  assert.equal(construireRequete(p.etat(), { sansDosage: false, recetteId: "abc-123" }).recette_id, "abc-123");
+});
+
+test("construireRequete : recette_version transmise avec recette_id", async () => {
+  const { construireRequete } = await import("../js/pages/atelier/execution.js");
+  const { creerProjet } = await import("../js/pages/atelier/projet.js");
+  const { recetteInitiale } = await import("../js/pages/atelier/modele.js");
+  const p = creerProjet(recetteInitiale(null)); p.ajouter([{ type: "point", x: 1, y: 1 }]);
+  const r = construireRequete(p.etat(), { sansDosage: false, recetteId: "abc", recetteVersion: 5 });
+  assert.equal(r.recette_version, 5);
+});

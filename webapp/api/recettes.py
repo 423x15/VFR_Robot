@@ -1,0 +1,61 @@
+"""Routes des recettes : liste, lecture, enregistrement, suppression, export. La validation est dans services/recettes.py."""
+import json
+
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import Response
+
+from services import recettes
+
+router = APIRouter()
+
+
+def _erreur(e: recettes.ErreurRecette) -> HTTPException:
+    return HTTPException(404 if isinstance(e, recettes.RecetteIntrouvable) else 422, str(e))
+
+
+@router.get("/recettes")
+def liste():
+    return recettes.lister()
+
+
+@router.post("/recettes", status_code=201)
+def creer(corps: dict):
+    try:
+        return recettes.creer(corps)
+    except recettes.ErreurRecette as e:
+        raise _erreur(e)
+
+
+@router.get("/recettes/{id_}")
+def lire(id_: str):
+    try:
+        return recettes.lire(id_)
+    except recettes.ErreurRecette as e:
+        raise _erreur(e)
+
+
+@router.put("/recettes/{id_}")
+def enregistrer(id_: str, corps: dict):
+    try:
+        return recettes.enregistrer(id_, corps)
+    except recettes.ErreurRecette as e:
+        raise _erreur(e)
+
+
+@router.delete("/recettes/{id_}")
+def supprimer(id_: str):
+    try:
+        recettes.supprimer(id_)
+    except recettes.ErreurRecette as e:
+        raise _erreur(e)
+    return {"ok": True}
+
+
+@router.get("/recettes/{id_}/export")
+def exporter(id_: str):
+    try:
+        r = recettes.lire(id_)
+    except recettes.ErreurRecette as e:
+        raise _erreur(e)
+    return Response(json.dumps(r, ensure_ascii=False, indent=1), media_type="application/json",
+                    headers={"Content-Disposition": f'attachment; filename="{r["id"]}.json"'})

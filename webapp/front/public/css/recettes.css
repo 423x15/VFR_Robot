@@ -1,0 +1,32 @@
+/* Écran Recettes (cf. maquette #recettes) */
+.recettes { display: grid; grid-template-rows: 64px 1fr; height: 100%; overflow: hidden; }
+.recettes .rbar { display: flex; align-items: center; gap: 12px; padding: 0 24px; background: var(--surface); border-bottom: 1px solid var(--border); }
+.recettes .rbar .val { width: 260px; height: 36px; font-family: var(--sans); }
+.recettes .rbar .seg { margin: 0; width: 280px; }
+.recettes .rbar .espace { flex: 1; }
+.recettes .rbar .btn.pri { height: 36px; padding: 0 20px; }
+.recettes .info-recettes { max-width: 340px; }
+.recettes .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; padding: 24px; align-content: start; overflow: auto; }
+.recettes .carte { overflow: hidden; }
+.recettes .vig { height: 150px; background: var(--zone, var(--surface-alt)); border-bottom: 1px solid var(--border); display: grid; place-items: center; }
+.recettes .vig svg { height: 130px; width: auto; aspect-ratio: 320 / 300; background: var(--surface); border: 1px solid var(--border); }
+.recettes .vig svg .tr { stroke: var(--accent); fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.recettes .vig svg .pt { fill: var(--accent); }
+.recettes .cb { padding: 12px 16px; }
+.recettes .cb h3 { font: 600 16px/24px var(--sans); margin: 0; overflow-wrap: anywhere; }
+.recettes .cb .meta { color: var(--text-2); font-size: 13px; margin: 2px 0 8px; }
+.recettes .ligne-statut { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.recettes .liens { display: flex; align-items: center; gap: 12px; }
+.recettes .lien { display: inline-flex; align-items: center; box-sizing: border-box; height: 24px; margin: 0; padding: 0; border: 0;
+  background: none; color: var(--text-2); font: 400 12px/24px var(--sans); text-decoration: underline; cursor: pointer; }
+.recettes .lien:hover { color: var(--text); }
+.recettes .ca { display: flex; gap: 8px; padding: 0 16px 16px; }
+.recettes .ca .btn { flex: 1; padding: 0 12px; }
+.recettes .vide { grid-column: 1 / -1; padding: 32px 0; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+@media (pointer: coarse) { .recettes .ca .btn.sm, .recettes .lien { min-height: 44px; } .recettes .lien { padding: 0 4px; } }
+
+/* Atelier : enregistrement dans la barre du bas */
+.atelier .enreg { display: flex; align-items: center; gap: 8px; }
+.atelier .enreg .val { width: 220px; height: 32px; }
+/* Pendant l'enregistrement, le reste de la barre s'efface (écran étroit) */
+.atelier .barre-action.enregistrement > :is(.securite, .btn, .badge, .progression) { display: none; }
