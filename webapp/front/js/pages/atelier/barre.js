@@ -3,7 +3,7 @@
 // Enregistrer dans Recettes : petit formulaire en ligne (nom), jamais de prompt() natif.
 import { el } from "../../dom.js";
 import { decimale } from "../../format.js";
-import { construireRequete, etatBoutons, libelleProgression } from "./execution.js";
+import { construireRequete, etatBoutons, libelleProgression, suiteAppuiLancer } from "./execution.js";
 
 const DELAI_CONFIRMATION_MS = 4000;
 
@@ -31,7 +31,7 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
   bOk.type = "submit"; enreg.append(champNom, bOk, bSous, bFerme);
   racine.replaceChildren(nb.d, duree.d, modif, progression, el("div", "espace"), enreg, securite, bEnreg, bEssai, bLancer);
 
-  let enCoursLocal = false, confirmer = false, minuteur = null, flux = null, verrouAffiche = false, fini = false, suivi = false, pret = false, envoi = false;
+  let instantaneArme = null, enCoursLocal = false, confirmer = false, minuteur = null, flux = null, verrouAffiche = false, fini = false, suivi = false, pret = false, envoi = false;
   // cordon_actif : le fil d'exécution tourne encore (il survit quelques secondes à ARRÊT, le temps que le robot s'arrête)
   const serveurEnCours = () => { const e = store.courant(); return !!(e && (e.cordon_en_cours || e.cordon_actif)); };
   const enCours = () => enCoursLocal || serveurEnCours();
@@ -132,8 +132,10 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
 
   bEssai.addEventListener("click", () => lancer(true));
   bLancer.addEventListener("click", () => {
-    if (!confirmer) {                                       // premier appui : demander confirmation
-      confirmer = true; bLancer.textContent = "Confirmer le lancement";
+    const suite = suiteAppuiLancer({ armee: confirmer, instantaneArme, instantane: projet.instantane() });
+    if (suite === "annuler") { annulerConfirmation(); return; }   // le dessin a changé : il faut reconfirmer
+    if (suite === "armer") {                                // premier appui : demander confirmation
+      confirmer = true; instantaneArme = projet.instantane(); bLancer.textContent = "Confirmer le lancement";
       minuteur = setTimeout(() => { annulerConfirmation(); }, DELAI_CONFIRMATION_MS);
       return;
     }

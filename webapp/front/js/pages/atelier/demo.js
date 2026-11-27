@@ -29,13 +29,14 @@ export const peutEntrer = ({ enCours }) => refus(enCours);
 export const peutQuitter = ({ enCours }) => refus(enCours);
 
 // Appui long : `debut()` arme, `fin()` annule, `onValide` n'est appelé qu'une fois l'échéance atteinte.
-export function creerAppuiLong({ duree = DUREE_APPUI_LONG_MS, planifier = setTimeout, annuler = clearTimeout, onValide }) {
+// `peutValider` est revérifié à l'échéance : une sortie devenue interdite pendant l'appui (exécution démarrée) n'aboutit pas.
+export function creerAppuiLong({ duree = DUREE_APPUI_LONG_MS, planifier = setTimeout, annuler = clearTimeout, peutValider = () => true, onValide }) {
   let minuteur = null;
   return {
     enCours: () => minuteur !== null,
     debut() {
       if (minuteur !== null) return;
-      minuteur = planifier(() => { minuteur = null; onValide(); }, duree);
+      minuteur = planifier(() => { minuteur = null; if (peutValider()) onValide(); }, duree);
     },
     fin() { if (minuteur !== null) { annuler(minuteur); minuteur = null; } },
   };

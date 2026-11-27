@@ -82,3 +82,12 @@ test("appui long mené à terme : une seule validation, un seul minuteur", () =>
   assert.equal(valide, 1);
   assert.equal(a.enCours(), false);
 });
+
+test("appui long : une sortie devenue interdite pendant l'appui (exécution démarrée) n'aboutit pas", () => {
+  const { t, planifier, annuler } = planificateur();
+  let valide = 0, autorise = true;
+  const a = creerAppuiLong({ planifier, annuler, peutValider: () => autorise, onValide: () => valide++ });
+  a.debut(); autorise = false; t.echeance();
+  assert.equal(valide, 0);
+  assert.equal(a.enCours(), false);
+});

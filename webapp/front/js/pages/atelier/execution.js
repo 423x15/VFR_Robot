@@ -47,6 +47,12 @@ export function etatBoutons({ etatServeur, nbElements, zoneDegagee, enCours, cal
   return { lancer: { ...etat }, essai: { ...etat } };
 }
 
+// Lancer en deux temps : si le dessin a changé entre les deux appuis (le prospect a tracé pendant ce temps), on annule.
+export function suiteAppuiLancer({ armee, instantaneArme, instantane }) {
+  if (!armee) return "armer";
+  return instantane === instantaneArme ? "confirmer" : "annuler";
+}
+
 const NOMS = { cordon: "Cordon", point: "Point" };
 export function libelleProgression({ index, total, kind }) {
   return `Élément ${index + 1} / ${total} · ${NOMS[kind] || kind}`;

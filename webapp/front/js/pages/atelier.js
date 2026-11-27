@@ -12,6 +12,7 @@ import { creerSaisie, outilDepuisTouche } from "./atelier/saisie.js";
 import { monterPanneau } from "./atelier/panneau.js";
 import { monterBarre } from "./atelier/barre.js";
 import { couleurTension } from "./atelier/debit-trace.js";
+import { definirGarde } from "../garde.js";
 import { creerDemo, peutEntrer, peutQuitter, creerAppuiLong } from "./atelier/demo.js";
 
 // [outil, libellé, raccourci] par section, dans l'ordre de la maquette.
@@ -113,7 +114,7 @@ export function monter(conteneur, { store, appeler }) {
   conteneur.replaceChildren(racine);
   const panneauVue = monterPanneau(panneau, { projet, onNoeud: (i) => { noeudProfil = i; canvas.rendre(); } }), barreVue = monterBarre(barre, {
     projet, store, appeler, getCalibre: () => plateau.calibre,
-    onVerrou: (v) => { racine.classList.toggle("verrou", v); if (v) saisie.annulerBrouillon(); majUI(); },
+    onVerrou: (v) => { racine.classList.toggle("verrou", v); if (v) { saisie.annulerBrouillon(); finAppui(); } majUI(); },
     onPosition: (p) => { positionDirecte = p; canvas.rendre(); },
   });
 
@@ -129,19 +130,19 @@ export function monter(conteneur, { store, appeler }) {
     const ok = peutEntrer({ enCours: barreVue.enCours() });
     if (!ok.ok) { dlgErreur.textContent = ok.raison; return; }
     dlg.hidden = true;
-    demo.entrer(); saisie.activerDemo(true); barreVue.definirDemo(true);
+    demo.entrer(); definirGarde(true); saisie.activerDemo(true); barreVue.definirDemo(true);
     vue = vueInitiale(); noeudProfil = -1;
     racine.classList.add("demo"); document.body.dataset.demo = "1";
     demoHaut.hidden = rappel.hidden = false;
     majUI();
   }
   function sortirDemo() {
-    saisie.activerDemo(false); barreVue.definirDemo(false); demo.sortir();
+    definirGarde(false); saisie.activerDemo(false); barreVue.definirDemo(false); demo.sortir();
     racine.classList.remove("demo"); delete document.body.dataset.demo;
     demoHaut.hidden = rappel.hidden = true; bQuitter.classList.remove("appui");
     majUI();
   }
-  const appuiLong = creerAppuiLong({ onValide: sortirDemo });
+  const appuiLong = creerAppuiLong({ peutValider: () => peutQuitter({ enCours: barreVue.enCours() }).ok, onValide: sortirDemo });
   const finAppui = () => { appuiLong.fin(); bQuitter.classList.remove("appui"); };
   bDemo.addEventListener("click", ouvrirDialogueDemo);
   dlgCase.addEventListener("change", () => { dlgOk.disabled = !dlgCase.checked; });

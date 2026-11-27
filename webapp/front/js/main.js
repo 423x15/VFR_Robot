@@ -1,6 +1,7 @@
 // Démarrage : thème, store d'état, barre du haut, routeur.
 import { themeInitial, appliquerTheme, basculer } from "../public/theme.js";
-import { routeDepuisHash } from "./router.js";
+import { routeDepuisHash, hashPour, navigationBloquee } from "./router.js";
+import { gardeActive } from "./garde.js";
 import { appeler as appelerBrut, ErreurApi } from "./api.js";
 import { creerStore } from "./etat.js";
 import { monterBarre, estToucheArret } from "./topbar.js";
@@ -35,7 +36,9 @@ let demonter = () => {};
 let sequence = 0;
 
 async function afficher() {
-  const { page, sous } = routeDepuisHash(location.hash);
+  const route = routeDepuisHash(location.hash);
+  if (navigationBloquee(route, gardeActive())) { history.replaceState(null, "", hashPour("atelier")); return; }   // démo : on reste sur l'Atelier
+  const { page, sous } = route;
   const moi = ++sequence;
   barre.marquerPage(page);
   const module = await PAGES[page]();

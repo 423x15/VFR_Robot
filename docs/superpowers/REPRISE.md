@@ -13,13 +13,13 @@ Ce fichier permet de reprendre sans le contexte des conversations. L'historique 
 | 3 | **Atelier** : dessin (outils, modes Naviguer/Dessiner au stylet, liste, propriétés, profils de débit **en graphique**, tracé **coloré** selon le débit) | ✅ simulation | PR 4 + PR 5 · [`conformite/atelier.md`](conformite/atelier.md) |
 | 4 | **Exécution multi-éléments** (Lancer / Essai à blanc, Z de déplacement, points de dosage) | ✅ simulation | PR 5 · [`specs/2026-11-26-execution-multi-elements-design.md`](specs/2026-11-26-execution-multi-elements-design.md) · [`conformite/execution-multi-elements.md`](conformite/execution-multi-elements.md) |
 | 5 | **Recettes** (enregistrer, ouvrir, simuler, lancer ; statut « testé en réel » automatique) | ✅ simulation | PR 6 · [`specs/2026-11-27-recettes-design.md`](specs/2026-11-27-recettes-design.md) · [`plans/2026-11-27-recettes.md`](plans/2026-11-27-recettes.md) · [`conformite/recettes.md`](conformite/recettes.md) |
-| 6 | **Mode démo salon** : le plateau seul pour dessiner/signer, Effacer, Lancer (confirmation 2 temps), ARRÊT, sortie protégée | à faire | spec § 7.2 ; dépend de 4 et 5 |
+| 6 | **Mode démo salon** : le plateau seul pour dessiner/signer, Effacer, Lancer (confirmation 2 temps), ARRÊT, sortie protégée | ✅ simulation | PR 7 · [`specs/2026-11-27-mode-demo-design.md`](specs/2026-11-27-mode-demo-design.md) · [`plans/2026-11-27-mode-demo.md`](plans/2026-11-27-mode-demo.md) · [`conformite/mode-demo.md`](conformite/mode-demo.md) |
 | 7 | Finitions iPad, liste des appareils connectés, bascule de `/` vers `/app/` | à faire | spec § 8 |
 
 **« Simulation » = robot et doseur simulés.** Rien de ce qui est livré n'a été essayé avec le robot réel : tout est dans [`BANC-A-TESTER.md`](BANC-A-TESTER.md), **la** liste d'essais (à dérouler avec l'utilisateur présent, robot dégagé, main sur l'arrêt d'urgence).
 
 ## Pour reprendre
-1. Partir de `master` (une fois la PR 6 fusionnée), créer une branche (`feature/front-demo`…). Prochaine étape : **6, mode démo salon** (spec § 7.2) ; elle utilise les recettes (réglages figés d'une recette de démonstration).
+1. Partir de `master` (une fois la PR 7 fusionnée), créer une branche (`feature/front-demo`…). Prochaine étape : **6, mode démo salon** (spec § 7.2) ; elle utilise les recettes (réglages figés d'une recette de démonstration).
 2. Lire : ce fichier → la spec (§ 7.4 Recettes, § 7.2 Démo, § 12) → la maquette → le code de `webapp/front/` et `services/trajectoire.py`.
 3. Méthode qui a bien marché : brainstorming court → design → plan par tâches → exécution **TDD** (un test qui échoue d'abord) → essais dans le navigateur → **une revue indépendante par un sous-agent Opus** → **une seule passe de corrections** → tableau de conformité → PR. Garder la liste des tâches de l'app à jour à chaque étape.
 4. Commandes : `cd webapp && python3 -m pytest -q` (≈ 232 tests) ; `cd webapp && node --test "front/tests/*.test.mjs"` (≈ 192, Node ≥ 22 ; la forme `node --test front/tests` échoue) ; serveur : `cd webapp && VFR_PIN=aucun python3 -m uvicorn main:app --port 8000` puis `/app/` ; connecter en simulation par `POST /robot/connecter {"sim":true}` et `/doseur/connecter {"sim":true}`.
@@ -46,6 +46,11 @@ Front JS natif sans build (phase B de refonte à confirmer à la fin) · ordre d
 - `sed -i` BSD (macOS) veut `-i ''` et ne gère pas `\n` : utiliser Python.
 - La page doit être placée explicitement dans la grille du corps (`shell.css`) : sinon elle glisse dans la rangée « auto » quand le bandeau d'erreur est masqué.
 - Événements SSE émis avant toute connexion : conservés dans la file (sinon `fin` perdu au premier lancement).
+
+## Mode démo : à savoir
+- Ce n'est pas une page : un état de l'Atelier (`atelier/demo.js`, `saisie.activerDemo`, `barre.definirDemo`, classe `.demo`, `body[data-demo]`). Entrée : bouton « Mode démo » (colonne d'outils) + case « Zone dégagée » cochée une fois ; sortie : appui long 2 s sur « Quitter ». Le dessin d'avant la démo est mis de côté et revient ; rien du prospect n'est mémorisé.
+- Garde de navigation (`js/garde.js`) : seule l'Atelier est atteignable en démo. Le rechargement ne se bloque pas : Accès guidé iOS (voir `BANC-A-TESTER.md`).
+- Mineurs reportés : `conformite/mode-demo.md`.
 
 ## Recettes : à savoir
 - Une recette = fichier `webapp/data/recettes/<id>.json` (id généré par le serveur). Le projet de l'Atelier est aussi mémorisé dans le `localStorage` du navigateur (`vfr.atelier.projet`) : il survit au rechargement.
