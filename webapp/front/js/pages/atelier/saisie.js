@@ -21,8 +21,8 @@ const SEUIL_PX = 5;      // en dessous, un appui qui tremble reste un appui (pas
 const NOMS = { libre: "Cordon libre", ligne: "Ligne", rectangle: "Rectangle", cercle: "Cercle", spirale: "Spirale", sinusoide: "Sinusoïde" };
 const FORMES = ["ligne", "rectangle", "cercle", "spirale", "sinusoide"];
 
-export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {}, onDeplacer = () => {}, onPoignee = () => {} }) {
-  const s = { plateau, outil: "selection", mode: "naviguer", brouillon: null, message: "", selection: null };
+export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {}, onDeplacer = () => {}, onPoignee = () => {}, onAjouter = () => {} }) {
+  const s = { plateau, demo: false, outil: "selection", mode: "naviguer", brouillon: null, message: "", selection: null };
   const actifs = new Map();
   let distancePincement = null;
 
@@ -61,13 +61,15 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
   function down(e) {
     const p = { type: e.type, px: e.px, py: e.py, x0: e.px, y0: e.py, u: e.u, v: e.v, depasse: false, role: "nav" };
     actifs.set(e.id, p);
-    if (e.type === "touch" && touchesActives().length === 2) {
+    // Démo : un pointeur posé pendant un tracé (paume, second doigt) n'interfère pas ; le pincement n'existe pas.
+    if (s.demo && dessinEnCours()) { p.role = "fini"; return; }
+    if (!s.demo && e.type === "touch" && touchesActives().length === 2) {
       for (const [, t] of touchesActives()) t.role = "pinch";
       distancePincement = distanceDoigts();
       return;
     }
     const cible = e.cible || null;
-    if (e.type !== "touch" && s.mode === "dessiner") { p.role = "dessin"; debutDessin(p, e); return; }
+    if ((e.type !== "touch" || s.demo) && s.mode === "dessiner") { p.role = "dessin"; debutDessin(p, e); return; }
     if (e.type === "touch" && s.mode === "dessiner") return;          // le doigt ne dessine jamais : il navigue
     if (cible && cible.includes("#")) { p.role = "poignee"; p.cible = cible; return; }
     if (cible) { p.role = "elem"; p.cible = cible; s.selection = cible; onSelection(cible); }
@@ -114,9 +116,20 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
       if (annule) s.brouillon = p.avant;
       else if (s.outil === "libre") { s.brouillon.points = echantillonner(s.brouillon.points, 1); s.brouillon.nb = s.brouillon.points.length; }
       else if (FORMES.includes(s.outil)) majForme(e);
+      if (s.demo && !annule) validerAuto();
     } else if (p.role === "nav" && !annule && !p.depasse && s.mode === "naviguer") {
       s.selection = null; onSelection(null);
     }
+  }
+
+  // Démo : le tracé terminé est validé tout de suite ; un appui bref (moins de 1 mm de trait) donne un point.
+  function validerAuto() {
+    const b = s.brouillon;
+    if (!b) return;
+    if (b.outil === "libre" && (b.points.length < 2 || longueurChemin(b.points) < 1)) s.brouillon = { outil: "point", points: [b.points[0]], nb: 1 };
+    const r = s.validerBrouillon();
+    if (r.ok) onAjouter(r.elements);
+    else { s.message = r.message; s.brouillon = null; abandonnerDessins(); }
   }
 
   s.pointeur = (e) => {
@@ -127,15 +140,23 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
   };
 
   s.choisirOutil = (outil) => {
-    if (!OUTILS.includes(outil)) return;
+    if (s.demo || !OUTILS.includes(outil)) return;
     s.message = s.brouillon ? "Tracé annulé" : "";
     s.brouillon = null; abandonnerDessins();
     s.outil = outil;
     s.mode = outil === "selection" ? "naviguer" : "dessiner";
   };
   s.choisirMode = (mode) => {
-    if (mode !== "naviguer" && mode !== "dessiner") return;
+    if (s.demo || mode !== "naviguer" && mode !== "dessiner") return;
     s.mode = s.outil === "selection" ? "naviguer" : mode;     // sans outil de tracé, il n'y a rien à dessiner
+  };
+
+  // Mode démo : outil et mode figés (cordon libre, dessiner), tout pointeur dessine. La sortie remet Sélectionner / Naviguer.
+  s.activerDemo = (actif) => {
+    s.demo = false;
+    s.choisirOutil(actif ? "libre" : "selection");
+    s.demo = !!actif;
+    s.message = "";
   };
 
   s.annulerBrouillon = () => { s.brouillon = null; abandonnerDessins(); };
