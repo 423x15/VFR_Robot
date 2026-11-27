@@ -77,6 +77,7 @@ class ExecutionBody(BaseModel):
     elements: list[Annotated[Union[ElementCordon, ElementPoint], Field(discriminator="type")]] = Field(min_length=1)
     z_deplacement_mm: float
     sans_dosage: bool = False                    # essai à blanc : mêmes mouvements, aucun dosage
+    recette_version: int | None = None           # version de la recette que l'Atelier a sous les yeux (doit être celle du disque)
     recette_id: str | None = None                # recette enregistrée dont c'est le Lancer (statut « testé en réel »)
 
 
@@ -136,11 +137,13 @@ def lancer_execution(body: ExecutionBody, background_tasks: BackgroundTasks):
 def _recette_a_marquer(body: ExecutionBody) -> tuple[str, int] | None:
     """(id, version) de la recette à marquer « testée en réel » si ce Lancer réussit ; None si rien à marquer
     (essai à blanc, robot simulé, recette absente ou illisible). Jamais d'effet sur l'exécution elle-même."""
-    if not body.recette_id or body.sans_dosage or getattr(_robot, "simule", False):
+    if (not body.recette_id or body.recette_version is None or body.sans_dosage
+            or getattr(_robot, "simule", False) or getattr(_doseur, "simule", False)):
         return None
     try:
         from services import recettes
-        return body.recette_id, int(recettes.lire(body.recette_id)["version"])
+        version = int(recettes.lire(body.recette_id)["version"])
+        return (body.recette_id, version) if version == body.recette_version else None
     except Exception:
         return None
 

@@ -11,6 +11,8 @@ import math
 import os
 import re
 import secrets
+import tempfile
+import threading
 import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
@@ -18,6 +20,8 @@ from pathlib import Path
 DOSSIER = Path(__file__).parent.parent / "data" / "recettes"
 NB_ELEMENTS_MAX = 500
 NOM_MAX = 80
+COORD_MAX = 5000.0                      # mm : bien au-delà de toute course de robot, filtre seulement les valeurs absurdes
+_VERROU = threading.RLock()             # lecture → comparaison → écriture d'une recette : un seul fil à la fois
 _ID = re.compile(r"[a-z0-9-]{1,60}")
 _REGLAGES = ("vitesse_mm_s", "z_depot_mm", "z_deplacement_mm", "debit_v", "duree_point_s")
 
@@ -67,6 +71,23 @@ def _verifier_nombres(valeur, chemin="") -> None:
             _verifier_nombres(v, f"{chemin}[{i}]")
 
 
+def _coord(v) -> bool:
+    return _fini(v) and abs(v) <= COORD_MAX
+
+
+def _valider_element(e) -> None:
+    if not isinstance(e, dict) or e.get("type") not in ("point", "cordon"):
+        raise ErreurRecette("Élément inconnu : seuls « point » et « cordon » sont acceptés.")
+    if e["type"] == "point":
+        if not (_coord(e.get("x")) and _coord(e.get("y"))):
+            raise ErreurRecette("Point mal formé : x et y doivent être des nombres raisonnables (mm).")
+        return
+    chemin = e.get("chemin")
+    if (not isinstance(chemin, list) or len(chemin) < 2
+            or not all(isinstance(p, list) and len(p) == 2 and _coord(p[0]) and _coord(p[1]) for p in chemin)):
+        raise ErreurRecette("Cordon mal formé : le chemin doit avoir au moins 2 points [u, v] raisonnables (mm).")
+
+
 def _valider(corps) -> dict:
     if not isinstance(corps, dict):
         raise ErreurRecette("Recette mal formée.")
@@ -90,8 +111,7 @@ def _valider(corps) -> dict:
     if len(elements) > NB_ELEMENTS_MAX:
         raise ErreurRecette(f"Trop d'éléments (maximum {NB_ELEMENTS_MAX}).")
     for e in elements:
-        if not isinstance(e, dict) or e.get("type") not in ("point", "cordon"):
-            raise ErreurRecette("Élément inconnu : seuls « point » et « cordon » sont acceptés.")
+        _valider_element(e)
     _verifier_nombres(elements, "elements")
     _verifier_nombres(reglages, "reglages")
     return {"nom": nom.strip(), "materiau": materiau.strip(),
@@ -100,8 +120,9 @@ def _valider(corps) -> dict:
 
 def _ecrire(chemin: Path, recette: dict) -> None:
     chemin.parent.mkdir(parents=True, exist_ok=True)
-    tmp = chemin.with_suffix(".tmp")
-    tmp.write_text(json.dumps(recette, ensure_ascii=False, indent=1), encoding="utf-8")
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=chemin.parent, suffix=".tmp", delete=False) as f:
+        json.dump(recette, f, ensure_ascii=False, indent=1)
+        tmp = f.name
     os.replace(tmp, chemin)
 
 
@@ -112,8 +133,10 @@ def _charger(chemin: Path) -> dict:
         raise RecetteIntrouvable("Recette introuvable.") from None
     except (OSError, ValueError):
         raise ErreurRecette("Fichier de recette illisible.") from None
-    if not isinstance(recette, dict) or not isinstance(recette.get("elements"), list):
+    if (not isinstance(recette, dict) or not isinstance(recette.get("elements"), list)
+            or not all(isinstance(e, dict) for e in recette["elements"])):
         raise ErreurRecette("Fichier de recette illisible.")
+    recette["id"] = chemin.stem                      # l'identité vient du nom de fichier, jamais du contenu
     return recette
 
 
@@ -123,7 +146,8 @@ def creer(corps: dict, dossier: Path | None = None) -> dict:
     maintenant = _maintenant()
     recette = {"id": id_, **v, "cree": maintenant, "modifie": maintenant,
                "version": 1, "teste_reel": False, "teste_version": None}
-    _ecrire(_chemin(id_, dossier), recette)
+    with _VERROU:
+        _ecrire(_chemin(id_, dossier), recette)
     return recette
 
 
@@ -133,34 +157,37 @@ def lire(id_: str, dossier: Path | None = None) -> dict:
 
 def enregistrer(id_: str, corps: dict, dossier: Path | None = None) -> dict:
     chemin = _chemin(id_, dossier)
-    ancienne = _charger(chemin)
     v = _valider(corps)
-    recette = {**ancienne, **v, "modifie": _maintenant(), "version": int(ancienne.get("version", 1)) + 1,
-               "teste_reel": False, "teste_version": None}
-    _ecrire(chemin, recette)
+    with _VERROU:
+        ancienne = _charger(chemin)
+        recette = {**ancienne, **v, "modifie": _maintenant(), "version": int(ancienne.get("version", 1)) + 1,
+                   "teste_reel": False, "teste_version": None}
+        _ecrire(chemin, recette)
     return recette
 
 
 def supprimer(id_: str, dossier: Path | None = None) -> None:
     chemin = _chemin(id_, dossier)
-    try:
-        chemin.unlink()
-    except FileNotFoundError:
-        raise RecetteIntrouvable("Recette introuvable.") from None
+    with _VERROU:
+        try:
+            chemin.unlink()
+        except FileNotFoundError:
+            raise RecetteIntrouvable("Recette introuvable.") from None
 
 
 def marquer_teste(id_: str, version: int, dossier: Path | None = None) -> bool:
     """Pose « testé en réel » si la recette n'a pas été enregistrée depuis le lancement (même version)."""
-    try:
-        chemin = _chemin(id_, dossier)
-        recette = _charger(chemin)
-    except ErreurRecette:
-        return False
-    if recette.get("version") != version:
-        return False
-    recette["teste_reel"] = True
-    recette["teste_version"] = version
-    _ecrire(chemin, recette)
+    with _VERROU:
+        try:
+            chemin = _chemin(id_, dossier)
+            recette = _charger(chemin)
+        except ErreurRecette:
+            return False
+        if recette.get("version") != version:
+            return False
+        recette["teste_reel"] = True
+        recette["teste_version"] = version
+        _ecrire(chemin, recette)
     return True
 
 
@@ -172,7 +199,7 @@ def _longueur(chemin) -> float:
 
 
 def _duree(recette: dict) -> float:
-    r = recette.get("reglages", {})
+    r = recette.get("reglages") if isinstance(recette.get("reglages"), dict) else {}
     total = 0.0
     for e in recette["elements"]:
         if e["type"] == "point":
@@ -191,7 +218,7 @@ def resume(recette: dict) -> dict:
         "nb_elements": len(recette["elements"]), "duree_s": _duree(recette),
         "statut": "teste_reel" if teste else "simulation",
         "categorie": "cordons" if any(e.get("type") == "cordon" for e in recette["elements"]) else "potting",
-        "modifie": recette.get("modifie", ""), "elements": recette["elements"],
+        "modifie": str(recette.get("modifie", "")), "elements": recette["elements"],
     }
 
 
@@ -203,7 +230,7 @@ def lister(dossier: Path | None = None) -> list[dict]:
     for f in d.glob("*.json"):
         try:
             sortie.append(resume(_charger(f)))
-        except ErreurRecette:
-            continue                      # fichier corrompu : ignoré, jamais une erreur 500
+        except Exception:                 # noqa: BLE001 — un fichier abîmé est ignoré, jamais une erreur 500
+            continue
     sortie.sort(key=lambda r: r["modifie"], reverse=True)
     return sortie

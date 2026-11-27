@@ -164,34 +164,34 @@ def _statut(id_):
 
 def test_marque_teste_apres_lancer_reel_reussi(rec):
     r, (client, mod, j, evts) = rec
-    assert client.post("/api/execution", json=corps_exec(recette_id=r["id"])).status_code == 200
+    assert client.post("/api/execution", json=corps_exec(recette_id=r["id"], recette_version=r["version"])).status_code == 200
     assert evts[-1]["type"] == "fin" and _statut(r["id"]) == "teste_reel"
 
 
 def test_pas_de_marquage_si_robot_simule(rec):
     r, (client, mod, j, evts) = rec
     mod._robot.simule = True
-    client.post("/api/execution", json=corps_exec(recette_id=r["id"]))
+    client.post("/api/execution", json=corps_exec(recette_id=r["id"], recette_version=r["version"]))
     assert _statut(r["id"]) == "simulation"
 
 
 def test_pas_de_marquage_essai_a_blanc(rec):
     r, (client, mod, j, evts) = rec
-    client.post("/api/execution", json=corps_exec(recette_id=r["id"], sans_dosage=True))
+    client.post("/api/execution", json=corps_exec(recette_id=r["id"], recette_version=1, sans_dosage=True))
     assert evts[-1]["type"] == "fin" and _statut(r["id"]) == "simulation"
 
 
 def test_pas_de_marquage_apres_arret(rec):
     r, (client, mod, j, evts) = rec
     mod._robot = FauxRobotArme(j, arreter_pendant=True)
-    client.post("/api/execution", json=corps_exec(recette_id=r["id"]))
+    client.post("/api/execution", json=corps_exec(recette_id=r["id"], recette_version=r["version"]))
     assert _statut(r["id"]) == "simulation"
 
 
 def test_pas_de_marquage_si_erreur(rec):
     r, (client, mod, j, evts) = rec
     mod._robot = FauxRobotArme(j, arreter_pendant=RuntimeError("liaison perdue"))
-    client.post("/api/execution", json=corps_exec(recette_id=r["id"]))
+    client.post("/api/execution", json=corps_exec(recette_id=r["id"], recette_version=r["version"]))
     assert evts[-1]["type"] == "erreur" and _statut(r["id"]) == "simulation"
 
 
@@ -204,7 +204,7 @@ def test_pas_de_marquage_si_recette_enregistree_pendant(rec):
             return super().executer_chemin(*a, **kw)
 
     mod._robot = RobotQuiEnregistre(j)
-    client.post("/api/execution", json=corps_exec(recette_id=r["id"]))
+    client.post("/api/execution", json=corps_exec(recette_id=r["id"], recette_version=r["version"]))
     assert evts[-1]["type"] == "fin" and _statut(r["id"]) == "simulation"
 
 
@@ -213,3 +213,66 @@ def test_recette_id_inconnu_ne_bloque_pas(rec, faux_id):
     r, (client, mod, j, evts) = rec
     assert client.post("/api/execution", json=corps_exec(recette_id=faux_id)).status_code == 200
     assert evts[-1]["type"] == "fin"
+
+
+# ------------------------------------------------------------------ revue : corrections
+
+def test_lister_robuste_aux_fichiers_abimes(dossier):
+    R.creer(corps(nom="Bonne"), dossier)
+    (dossier / "a.json").write_text('{"elements": [1]}', encoding="utf-8")
+    (dossier / "b.json").write_text('{"elements": [], "modifie": 5, "id": "b"}', encoding="utf-8")
+    (dossier / "c.json").write_text('{"elements": [{"type": "point"}], "reglages": null}', encoding="utf-8")
+    (dossier / "d.json").write_text('{"elements": [], "modifie": "z"}', encoding="utf-8")
+    noms = [x["nom"] for x in R.lister(dossier)]
+    assert "Bonne" in noms                                      # pas d'exception, la bonne recette reste listée
+
+
+def test_id_vient_du_nom_de_fichier(dossier):
+    (dossier / "sans-id.json").write_text('{"elements": [], "nom": "X", "reglages": {}}', encoding="utf-8")
+    assert [x["id"] for x in R.lister(dossier)] == ["sans-id"]
+
+
+@pytest.mark.parametrize("element", [
+    {"type": "cordon"}, {"type": "cordon", "chemin": [[0, 0]]}, {"type": "cordon", "chemin": [[0, "a"], [1, 1]]},
+    {"type": "cordon", "chemin": "ab"}, {"type": "point", "y": 1}, {"type": "point", "x": 1e9, "y": 0},
+    {"type": "cordon", "chemin": [[0, 0], [0, -1e9]]},
+])
+def test_validation_forme_des_elements(dossier, element):
+    with pytest.raises(R.ErreurRecette):
+        R.creer(corps(elements=[element]), dossier)
+
+
+def test_ecritures_simultanees_ne_perdent_rien(dossier):
+    import threading
+    r = R.creer(corps(), dossier)
+    erreurs = []
+
+    def enregistrer():
+        try:
+            R.enregistrer(r["id"], corps(), dossier)
+        except Exception as e:           # noqa: BLE001
+            erreurs.append(e)
+
+    fils = [threading.Thread(target=enregistrer) for _ in range(20)]
+    [f.start() for f in fils]; [f.join() for f in fils]
+    assert not erreurs and R.lire(r["id"], dossier)["version"] == 21
+    assert not list(dossier.glob("*.tmp"))
+
+
+def test_pas_de_marquage_si_version_du_client_perimee(rec):
+    r, (client, mod, j, evts) = rec
+    client.post("/api/execution", json=corps_exec(recette_id=r["id"], recette_version=r["version"] - 1))
+    assert evts[-1]["type"] == "fin" and _statut(r["id"]) == "simulation"
+
+
+def test_pas_de_marquage_sans_version_du_client(rec):
+    r, (client, mod, j, evts) = rec
+    client.post("/api/execution", json=corps_exec(recette_id=r["id"]))
+    assert _statut(r["id"]) == "simulation"
+
+
+def test_pas_de_marquage_si_doseur_simule(rec):
+    r, (client, mod, j, evts) = rec
+    mod._doseur.simule = True
+    client.post("/api/execution", json=corps_exec(recette_id=r["id"], recette_version=r["version"]))
+    assert _statut(r["id"]) == "simulation"
