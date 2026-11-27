@@ -103,9 +103,9 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
     champNom.value = projet.etat().recette.nom || "";
     bOk.textContent = projet.source() ? "Écraser" : "Enregistrer";
     bSous.hidden = !projet.source();
-    enreg.hidden = false; bEnreg.hidden = true; champNom.focus();
+    enreg.hidden = false; racine.classList.add("enregistrement"); champNom.focus();
   }
-  function fermerEnreg() { enreg.hidden = true; bEnreg.hidden = false; }
+  function fermerEnreg() { enreg.hidden = true; racine.classList.remove("enregistrement"); }
   async function enregistrer(ecraser) {
     const corps = corpsRecette();
     if (!corps.nom) { message("Donner un nom à la recette.", "err"); champNom.focus(); return; }

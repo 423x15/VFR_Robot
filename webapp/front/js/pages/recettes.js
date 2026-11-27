@@ -88,7 +88,8 @@ export function monter(conteneur, { store, appeler }) {
     const bSuppr = el("button", "lien", "Supprimer"); bSuppr.type = "button";
     deuxTemps(bSuppr, "Confirmer la suppression", () => supprimer(r));
     liens.append(exporter, bSuppr);
-    cb.append(el("h3", "", r.nom), el("div", "meta", `${meta(r)}${r.materiau ? " · " + r.materiau : ""}`), badge, liens);
+    const ligne = el("div", "ligne-statut"); ligne.append(badge, liens);
+    cb.append(el("h3", "", r.nom), el("div", "meta", `${meta(r)}${r.materiau ? " · " + r.materiau : ""}`), ligne);
     const ca = el("div", "ca");
     const action = (libelle, classe, intention) => {
       const b = el("button", `btn sm ${classe}`.trim(), libelle); b.type = "button";
