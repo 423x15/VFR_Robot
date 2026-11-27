@@ -147,3 +147,27 @@
   .atelier .barre-action .btn { padding: 0 10px; font-size: 13px; }
   .atelier .kv span { font-size: 10px; }
 }
+
+/* Mode démo : le plateau seul, pour donner l'iPad au prospect */
+.atelier .outil-demo { margin-top: 4px; justify-content: center; border-color: var(--ch-line); }
+.atelier.demo { grid-template-columns: minmax(0, 1fr); }
+.atelier.demo .outils, .atelier.demo .panneau, .atelier.demo .modes, .atelier.demo .zone .info, .atelier.demo .zoom { display: none; }
+.atelier.demo .zone { grid-column: 1; grid-row: 1; }
+.atelier.demo .barre-action { grid-column: 1; grid-row: 2; }
+.atelier .demo-haut { position: absolute; left: 24px; right: 24px; top: 16px; display: flex; justify-content: space-between; z-index: 2; pointer-events: none; }
+.atelier .demo-haut .btn { pointer-events: auto; min-height: 44px; }
+.atelier .demo-quitter { position: relative; overflow: hidden; opacity: .7; touch-action: none; -webkit-user-select: none; user-select: none; }
+.atelier .demo-quitter.appui::after { content: ""; position: absolute; left: 0; bottom: 0; height: 4px; background: var(--accent); animation: demo-appui 2s linear forwards; }
+@keyframes demo-appui { from { width: 0; } to { width: 100%; } }
+.atelier .demo-rappel { display: flex; flex-direction: column; line-height: 16px; }
+.atelier .demo-rappel small { font-size: 11px; color: var(--text-2); }
+.atelier.demo .alerte-zone { top: 72px; }
+.atelier .demo-dialogue { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(8, 16, 32, .55); }
+.atelier .demo-dialogue[hidden] { display: none; }
+.atelier .demo-boite { background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--r-md); box-shadow: var(--sh);
+  padding: 24px; width: min(440px, 90vw); display: flex; flex-direction: column; gap: 12px; }
+.atelier .demo-boite h3 { margin: 0; }
+.atelier .demo-boite p { margin: 0; }
+.atelier .demo-note { color: var(--text-2); font-size: 13px; }
+.atelier .demo-erreur { color: var(--err-tx); font-weight: 500; }
+.atelier .demo-boutons { display: flex; justify-content: flex-end; gap: 8px; }
