@@ -105,3 +105,47 @@ test("projetCourant : même objet d'un appel à l'autre, jusqu'à oubli", () => 
   oublierProjetCourant();
   assert.notEqual(projetCourant(recetteInitiale(null)), a);
 });
+
+// ---------------------------------------------------------------- Recettes : charger, instantané, modifié
+
+test("charger : copie profonde, source, compteur d'identifiants au-delà des ids chargés", () => {
+  const p = creerProjet(recetteInitiale(null));
+  const els = [{ id: "e1", type: "point", x: 5, y: 5 }, { id: "e7", type: "point", x: 9, y: 9 }];
+  const recette = { ...recetteInitiale(null), nom: "Démo" };
+  p.charger({ id: "demo-1", recette, elements: els });
+  els[0].x = 999; recette.nom = "changé";
+  assert.equal(p.etat().elements[0].x, 5);
+  assert.equal(p.etat().recette.nom, "Démo");
+  assert.equal(p.source().id, "demo-1");
+  const [nouveau] = p.ajouter([pt(1, 1)]);
+  assert.equal(nouveau, "e8");
+});
+
+test("modifie : faux après charger, vrai après déplacement, faux après marquerEnregistre", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.charger({ id: "a", recette: recetteInitiale(null), elements: [{ id: "e1", type: "point", x: 5, y: 5, debit_v: null, duree_s: null, z_depot_mm: null }] });
+  assert.equal(p.modifie(), false);
+  p.deplacer("e1", 10, 0, plateau);
+  assert.equal(p.modifie(), true);
+  p.marquerEnregistre("a");
+  assert.equal(p.modifie(), false);
+  assert.equal(p.source().id, "a");
+});
+
+test("modifie : sans source, vrai dès le premier élément ; nouveau remet source à null", () => {
+  const p = creerProjet(recetteInitiale(null));
+  assert.equal(p.modifie(), false);
+  p.ajouter([pt(1, 1)]);
+  assert.equal(p.modifie(), true);
+  p.marquerEnregistre("x");
+  p.nouveau(recetteInitiale(null));
+  assert.equal(p.source(), null);
+  assert.equal(p.etat().elements.length, 0);
+});
+
+test("instantané : ne dépend pas de la sélection", () => {
+  const p = trois();
+  const a = p.instantane();
+  p.selectionner("e2");
+  assert.equal(p.instantane(), a);
+});
