@@ -16,8 +16,9 @@
 .recettes .cb h3 { font: 600 16px/24px var(--sans); margin: 0; overflow-wrap: anywhere; }
 .recettes .cb .meta { color: var(--text-2); font-size: 13px; margin: 2px 0 8px; }
 .recettes .ligne-statut { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
-.recettes .liens { display: flex; gap: 12px; font-size: 12px; }
-.recettes .lien { background: none; border: 0; padding: 0; min-height: 24px; color: var(--text-2); text-decoration: underline; cursor: pointer; font: inherit; }
+.recettes .liens { display: flex; align-items: center; gap: 12px; }
+.recettes .lien { display: inline-flex; align-items: center; box-sizing: border-box; height: 24px; margin: 0; padding: 0; border: 0;
+  background: none; color: var(--text-2); font: 400 12px/24px var(--sans); text-decoration: underline; cursor: pointer; }
 .recettes .lien:hover { color: var(--text); }
 .recettes .ca { display: flex; gap: 8px; padding: 0 16px 16px; }
 .recettes .ca .btn { flex: 1; padding: 0 12px; }
