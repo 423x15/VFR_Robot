@@ -145,3 +145,71 @@ def test_api_404_id_hostile(client):
 def test_api_ecriture_refusee_autre_origine(client):
     r = client.post("/api/recettes", json=corps(), headers={"Origin": "http://evil.example"})
     assert r.status_code == 403
+
+
+# ------------------------------------------------------------------ statut « testé en réel » automatique
+
+from tests.test_execution_projet import route, corps as corps_exec, FauxRobot, FauxRobotArme  # noqa: E402,F401
+
+
+@pytest.fixture
+def rec(route, tmp_path, monkeypatch):
+    monkeypatch.setattr(R, "DOSSIER", tmp_path)
+    return R.creer(corps(), tmp_path), route
+
+
+def _statut(id_):
+    return next(x["statut"] for x in R.lister() if x["id"] == id_)
+
+
+def test_marque_teste_apres_lancer_reel_reussi(rec):
+    r, (client, mod, j, evts) = rec
+    assert client.post("/api/execution", json=corps_exec(recette_id=r["id"])).status_code == 200
+    assert evts[-1]["type"] == "fin" and _statut(r["id"]) == "teste_reel"
+
+
+def test_pas_de_marquage_si_robot_simule(rec):
+    r, (client, mod, j, evts) = rec
+    mod._robot.simule = True
+    client.post("/api/execution", json=corps_exec(recette_id=r["id"]))
+    assert _statut(r["id"]) == "simulation"
+
+
+def test_pas_de_marquage_essai_a_blanc(rec):
+    r, (client, mod, j, evts) = rec
+    client.post("/api/execution", json=corps_exec(recette_id=r["id"], sans_dosage=True))
+    assert evts[-1]["type"] == "fin" and _statut(r["id"]) == "simulation"
+
+
+def test_pas_de_marquage_apres_arret(rec):
+    r, (client, mod, j, evts) = rec
+    mod._robot = FauxRobotArme(j, arreter_pendant=True)
+    client.post("/api/execution", json=corps_exec(recette_id=r["id"]))
+    assert _statut(r["id"]) == "simulation"
+
+
+def test_pas_de_marquage_si_erreur(rec):
+    r, (client, mod, j, evts) = rec
+    mod._robot = FauxRobotArme(j, arreter_pendant=RuntimeError("liaison perdue"))
+    client.post("/api/execution", json=corps_exec(recette_id=r["id"]))
+    assert evts[-1]["type"] == "erreur" and _statut(r["id"]) == "simulation"
+
+
+def test_pas_de_marquage_si_recette_enregistree_pendant(rec):
+    r, (client, mod, j, evts) = rec
+
+    class RobotQuiEnregistre(FauxRobotArme):
+        def executer_chemin(self, *a, **kw):
+            R.enregistrer(r["id"], corps(nom="Retouchée"))
+            return super().executer_chemin(*a, **kw)
+
+    mod._robot = RobotQuiEnregistre(j)
+    client.post("/api/execution", json=corps_exec(recette_id=r["id"]))
+    assert evts[-1]["type"] == "fin" and _statut(r["id"]) == "simulation"
+
+
+@pytest.mark.parametrize("faux_id", ["inconnue", "../x"])
+def test_recette_id_inconnu_ne_bloque_pas(rec, faux_id):
+    r, (client, mod, j, evts) = rec
+    assert client.post("/api/execution", json=corps_exec(recette_id=faux_id)).status_code == 200
+    assert evts[-1]["type"] == "fin"

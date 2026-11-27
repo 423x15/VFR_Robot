@@ -77,6 +77,7 @@ class ExecutionBody(BaseModel):
     elements: list[Annotated[Union[ElementCordon, ElementPoint], Field(discriminator="type")]] = Field(min_length=1)
     z_deplacement_mm: float
     sans_dosage: bool = False                    # essai à blanc : mêmes mouvements, aucun dosage
+    recette_id: str | None = None                # recette enregistrée dont c'est le Lancer (statut « testé en réel »)
 
 
 # ------------------------------------------------------------------ routes
@@ -127,12 +128,25 @@ def lancer_execution(body: ExecutionBody, background_tasks: BackgroundTasks):
         _queue = asyncio.Queue()
         _en_cours = True
         _fil_actif.set()
-    background_tasks.add_task(_executer_projet_en_fond, elements, body.z_deplacement_mm, body.sans_dosage, cfg, jeton, arret)
+    recette = _recette_a_marquer(body)
+    background_tasks.add_task(_executer_projet_en_fond, elements, body.z_deplacement_mm, body.sans_dosage, cfg, jeton, arret, recette)
     return {"ok": True}
 
 
+def _recette_a_marquer(body: ExecutionBody) -> tuple[str, int] | None:
+    """(id, version) de la recette à marquer « testée en réel » si ce Lancer réussit ; None si rien à marquer
+    (essai à blanc, robot simulé, recette absente ou illisible). Jamais d'effet sur l'exécution elle-même."""
+    if not body.recette_id or body.sans_dosage or getattr(_robot, "simule", False):
+        return None
+    try:
+        from services import recettes
+        return body.recette_id, int(recettes.lire(body.recette_id)["version"])
+    except Exception:
+        return None
+
+
 def _executer_projet_en_fond(elements: list[dict], z_deplacement_mm: float, sans_dosage: bool, cfg: dict,
-                             jeton: int, arret: threading.Event) -> None:
+                             jeton: int, arret: threading.Event, recette: tuple[str, int] | None = None) -> None:
     from services.trajectoire import executer_projet
 
     def emettre(evt: dict) -> None:
@@ -145,12 +159,21 @@ def _executer_projet_en_fond(elements: list[dict], z_deplacement_mm: float, sans
             _en_cours = False
         emettre(evt)
 
+    def fin() -> None:
+        if recette and not arret.is_set():              # fin réussie d'un Lancer réel, sans ARRÊT
+            try:
+                from services import recettes
+                recettes.marquer_teste(*recette)
+            except Exception:
+                pass
+        terminer({"type": "fin"})
+
     try:
         executer_projet(
             elements, z_deplacement_mm, _robot, _doseur, cfg,
             on_element=lambda i, n, kind: emettre({"type": "element", "index": i, "total": n, "kind": kind}),
             on_position=lambda x, y: emettre({"type": "pos", "x": x, "y": y}),
-            on_fin=lambda: terminer({"type": "fin"}),
+            on_fin=fin,
             on_erreur=lambda msg: terminer({"type": "erreur", "msg": msg}),
             stop_event=arret, sans_dosage=sans_dosage)
     except Exception as exc:                      # filet : l'état « en cours » ne doit jamais rester bloqué
