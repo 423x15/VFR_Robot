@@ -19,6 +19,7 @@ from api.securite import origine_autorisee
 from api import auth
 from api.calibration import router as calibration_router
 from api.etat import router as etat_router
+from api.recettes import router as recettes_router
 
 app = FastAPI(title="VFR Robot", version="0.1.0")
 
@@ -69,6 +70,7 @@ app.include_router(diagnostic_router, prefix="/api", tags=["diagnostic"])
 app.include_router(manuel_router, tags=["manuel"])
 app.include_router(calibration_router, prefix="/api", tags=["calibration"])
 app.include_router(etat_router, prefix="/api", tags=["etat"])
+app.include_router(recettes_router, prefix="/api", tags=["recettes"])
 
 # Nouveau front (JS natif, sans build). Monté avant « / » ; les anciennes pages de static/ restent en service.
 app.mount("/app", StaticFiles(directory=str(Path(__file__).parent / "front"), html=True), name="front")

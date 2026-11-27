@@ -1,0 +1,147 @@
+"""Recettes (plan 5) : stockage, API, statut « testé en réel » automatique."""
+import math
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+sys.path.insert(0, str(Path(__file__).parent.parent.parent / "banc-dosage"))
+
+from services import recettes as R
+
+REGLAGES = {"vitesse_mm_s": 50, "z_depot_mm": 56, "z_deplacement_mm": 40, "debit_v": 3, "duree_point_s": 0.3}
+POINT = {"id": "e1", "type": "point", "x": 10, "y": 10}
+CORDON = {"id": "e2", "type": "cordon", "forme": "ligne", "chemin": [[0, 0], [100, 0]], "params": {}}
+
+
+def corps(nom="Démo", elements=None, **extra):
+    return {"nom": nom, "materiau": "Silicone A", "reglages": dict(REGLAGES),
+            "elements": [POINT, CORDON] if elements is None else elements, **extra}
+
+
+@pytest.fixture
+def dossier(tmp_path):
+    return tmp_path
+
+
+# ------------------------------------------------------------------ service
+
+def test_creer_lire_roundtrip(dossier):
+    r = R.creer(corps(), dossier)
+    assert re.fullmatch(r"[a-z0-9-]+", r["id"])
+    assert r["version"] == 1 and r["teste_reel"] is False
+    assert R.lire(r["id"], dossier)["nom"] == "Démo"
+
+
+def test_enregistrer_incremente_version_et_efface_teste(dossier):
+    r = R.creer(corps(), dossier)
+    assert R.marquer_teste(r["id"], 1, dossier) is True
+    assert R.lister(dossier)[0]["statut"] == "teste_reel"
+    r2 = R.enregistrer(r["id"], corps(nom="Démo 2"), dossier)
+    assert r2["version"] == 2
+    assert R.lister(dossier)[0]["statut"] == "simulation"
+
+
+def test_marquer_teste_refuse_si_version_changee(dossier):
+    r = R.creer(corps(), dossier)
+    R.enregistrer(r["id"], corps(), dossier)
+    assert R.marquer_teste(r["id"], 1, dossier) is False
+    assert R.lister(dossier)[0]["statut"] == "simulation"
+
+
+def test_marquer_teste_recette_absente(dossier):
+    assert R.marquer_teste("inconnue", 1, dossier) is False
+
+
+def test_lister_ignore_fichier_corrompu(dossier):
+    R.creer(corps(), dossier)
+    (dossier / "x.json").write_text("{", encoding="utf-8")
+    assert len(R.lister(dossier)) == 1
+
+
+def test_lister_trie_par_modifie_decroissant(dossier):
+    a = R.creer(corps(nom="A"), dossier)
+    b = R.creer(corps(nom="B"), dossier)
+    R.enregistrer(a["id"], corps(nom="A"), dossier)
+    assert [x["nom"] for x in R.lister(dossier)] == ["A", "B"]
+    assert b["id"] != a["id"]
+
+
+def test_categorie(dossier):
+    R.creer(corps(nom="P", elements=[POINT]), dossier)
+    R.creer(corps(nom="C"), dossier)
+    cat = {x["nom"]: x["categorie"] for x in R.lister(dossier)}
+    assert cat == {"P": "potting", "C": "cordons"}
+
+
+def test_duree_calculee(dossier):
+    R.creer(corps(), dossier)
+    assert R.lister(dossier)[0]["duree_s"] == pytest.approx(0.3 + 100 / 50)
+
+
+@pytest.mark.parametrize("mauvais", [
+    corps(nom=""), corps(nom="x" * 81), corps(elements=[POINT] * 501), corps(elements="non"),
+    corps(elements=[{"type": "inconnu"}]), corps(elements=[{"type": "point", "x": math.nan, "y": 0}]),
+    {**corps(), "reglages": {**REGLAGES, "vitesse_mm_s": "vite"}}, {"nom": "x"},
+])
+def test_validation(dossier, mauvais):
+    with pytest.raises(R.ErreurRecette):
+        R.creer(mauvais, dossier)
+
+
+@pytest.mark.parametrize("mauvais", ["../x", "a/b", "", "A" * 200, "a.b"])
+def test_id_hostile(dossier, mauvais):
+    with pytest.raises(R.RecetteIntrouvable):
+        R.lire(mauvais, dossier)
+
+
+def test_supprimer(dossier):
+    r = R.creer(corps(), dossier)
+    R.supprimer(r["id"], dossier)
+    with pytest.raises(R.RecetteIntrouvable):
+        R.lire(r["id"], dossier)
+
+
+def test_ecriture_atomique(dossier):
+    R.creer(corps(), dossier)
+    assert not list(dossier.glob("*.tmp"))
+
+
+# ------------------------------------------------------------------ API
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    import main
+    monkeypatch.setattr(R, "DOSSIER", tmp_path)
+    return TestClient(main.app)
+
+
+def test_api_cycle_complet(client):
+    r = client.post("/api/recettes", json=corps())
+    assert r.status_code == 201
+    id_ = r.json()["id"]
+    assert [x["id"] for x in client.get("/api/recettes").json()] == [id_]
+    assert client.get(f"/api/recettes/{id_}").json()["nom"] == "Démo"
+    assert client.put(f"/api/recettes/{id_}", json=corps(nom="V2")).json()["version"] == 2
+    ex = client.get(f"/api/recettes/{id_}/export")
+    assert f'{id_}.json' in ex.headers["content-disposition"] and ex.json()["nom"] == "V2"
+    assert client.delete(f"/api/recettes/{id_}").json() == {"ok": True}
+    assert client.get(f"/api/recettes/{id_}").status_code == 404
+
+
+def test_api_422_nom_vide(client):
+    assert client.post("/api/recettes", json=corps(nom="")).status_code == 422
+
+
+def test_api_404_id_hostile(client):
+    assert client.get("/api/recettes/..%2Fx").status_code == 404
+    assert client.get("/api/recettes/a.b").status_code == 404
+    assert client.delete("/api/recettes/a.b").status_code == 404
+
+
+def test_api_ecriture_refusee_autre_origine(client):
+    r = client.post("/api/recettes", json=corps(), headers={"Origin": "http://evil.example"})
+    assert r.status_code == 403
