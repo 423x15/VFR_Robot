@@ -3,7 +3,7 @@
 // Enregistrer dans Recettes : petit formulaire en ligne (nom), jamais de prompt() natif.
 import { el } from "../../dom.js";
 import { decimale } from "../../format.js";
-import { construireRequete, etatBoutons, libelleProgression } from "./execution.js";
+import { construireRequete, etatBoutons, libelleProgression, suiteAppuiLancer } from "./execution.js";
 
 const DELAI_CONFIRMATION_MS = 4000;
 
@@ -31,7 +31,7 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
   bOk.type = "submit"; enreg.append(champNom, bOk, bSous, bFerme);
   racine.replaceChildren(nb.d, duree.d, modif, progression, el("div", "espace"), enreg, securite, bEnreg, bEssai, bLancer);
 
-  let enCoursLocal = false, confirmer = false, minuteur = null, flux = null, verrouAffiche = false, fini = false, suivi = false, pret = false, envoi = false;
+  let instantaneArme = null, enCoursLocal = false, confirmer = false, minuteur = null, flux = null, verrouAffiche = false, fini = false, suivi = false, pret = false, envoi = false;
   // cordon_actif : le fil d'exécution tourne encore (il survit quelques secondes à ARRÊT, le temps que le robot s'arrête)
   const serveurEnCours = () => { const e = store.courant(); return !!(e && (e.cordon_en_cours || e.cordon_actif)); };
   const enCours = () => enCoursLocal || serveurEnCours();
@@ -132,8 +132,10 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
 
   bEssai.addEventListener("click", () => lancer(true));
   bLancer.addEventListener("click", () => {
-    if (!confirmer) {                                       // premier appui : demander confirmation
-      confirmer = true; bLancer.textContent = "Confirmer le lancement";
+    const suite = suiteAppuiLancer({ armee: confirmer, instantaneArme, instantane: projet.instantane() });
+    if (suite === "annuler") { annulerConfirmation(); return; }   // le dessin a changé : il faut reconfirmer
+    if (suite === "armer") {                                // premier appui : demander confirmation
+      confirmer = true; instantaneArme = projet.instantane(); bLancer.textContent = "Confirmer le lancement";
       minuteur = setTimeout(() => { annulerConfirmation(); }, DELAI_CONFIRMATION_MS);
       return;
     }
@@ -141,11 +143,26 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
   });
   zone.addEventListener("change", () => { annulerConfirmation(); rendre(); });
 
+  // Mode démo : l'opérateur a confirmé « Zone dégagée » à l'entrée ; tout ce qui n'est pas Lancer / progression disparaît.
+  let demo = false;
+  const masquables = [nb.d, duree.d, securite, bEnreg, bEssai];      // le formulaire (enreg) et la pastille (modif) ont leur propre logique
+  function definirDemo(actif) {
+    demo = !!actif;
+    if (demo) fermerEnreg();
+    zone.checked = demo;
+    annulerConfirmation();
+    racine.classList.toggle("demo", demo);
+    for (const e of masquables) e.hidden = demo;
+    rendre();
+  }
+  const etatLancer = () => etatBoutons({ etatServeur: store.courant(), nbElements: projet.totaux().nb, zoneDegagee: zone.checked,
+    enCours: enCours() || envoi, calibre: getCalibre() }).lancer;
+
   function rendre() {
     const t = projet.totaux();
     nb.b.textContent = String(t.nb);
     bEnreg.disabled = t.nb === 0; bEnreg.title = t.nb === 0 ? "Dessiner au moins un élément" : "Enregistrer le dessin dans les recettes";
-    modif.hidden = t.nb === 0 || !projet.modifie();
+    modif.hidden = demo || t.nb === 0 || !projet.modifie();
     modif.textContent = projet.source() ? "Modifié" : "Non enregistré";
     duree.b.textContent = `≈ ${t.duree_s < 10 ? decimale(t.duree_s, 1) : Math.round(t.duree_s)} s`;
     const marche = enCours() || envoi;
@@ -166,5 +183,5 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
   }
   rendre();
   pret = true;                    // le verrou n'est signalé qu'une fois la page entièrement montée
-  return { rendre, enCours, inviter, fermer: () => { fermerFlux(); clearTimeout(minuteur); } };
+  return { rendre, enCours, inviter, definirDemo, etatLancer, fermer: () => { fermerFlux(); clearTimeout(minuteur); } };
 }

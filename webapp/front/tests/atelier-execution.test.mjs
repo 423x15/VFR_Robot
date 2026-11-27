@@ -95,3 +95,10 @@ test("construireRequete : recette_version transmise avec recette_id", async () =
   const r = construireRequete(p.etat(), { sansDosage: false, recetteId: "abc", recetteVersion: 5 });
   assert.equal(r.recette_version, 5);
 });
+
+test("Lancer en deux temps : le dessin modifié entre les deux appuis annule la confirmation", async () => {
+  const { suiteAppuiLancer } = await import("../js/pages/atelier/execution.js");
+  assert.equal(suiteAppuiLancer({ armee: false, instantaneArme: null, instantane: "A" }), "armer");
+  assert.equal(suiteAppuiLancer({ armee: true, instantaneArme: "A", instantane: "A" }), "confirmer");
+  assert.equal(suiteAppuiLancer({ armee: true, instantaneArme: "A", instantane: "B" }), "annuler");
+});

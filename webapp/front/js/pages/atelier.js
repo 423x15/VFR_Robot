@@ -12,6 +12,8 @@ import { creerSaisie, outilDepuisTouche } from "./atelier/saisie.js";
 import { monterPanneau } from "./atelier/panneau.js";
 import { monterBarre } from "./atelier/barre.js";
 import { couleurTension } from "./atelier/debit-trace.js";
+import { definirGarde } from "../garde.js";
+import { creerDemo, peutEntrer, peutQuitter, creerAppuiLong } from "./atelier/demo.js";
 
 // [outil, libellé, raccourci] par section, dans l'ordre de la maquette.
 const SECTIONS = [
@@ -27,10 +29,13 @@ export function monter(conteneur, { store, appeler }) {
   const nouveau = !projetExiste();       // une recette déjà modifiée n'est pas écrasée au retour sur la page
   const projet = projetCourant(recetteInitiale(null));
   const nettoyages = [];
+  const demo = creerDemo(projet);
 
   const saisie = creerSaisie({
     plateau,
+    onAjouter: (elements) => projet.ajouter(elements),
     onVue: (m) => {
+      if (demo.actif()) return;                // en démo la vue est fixe
       if (m.deplacement) vue = deplacerVue(plateau, vue, -m.deplacement[0], -m.deplacement[1]);
       if (m.pincement) vue = zoomerAutour(plateau, vue, m.pincement.facteur, m.pincement.centre);
     },
@@ -55,6 +60,9 @@ export function monter(conteneur, { store, appeler }) {
   outils.append(el("h4", "", "Importer"));
   const importer = el("button", "outil", "Image · SVG · 3D"); importer.type = "button"; importer.disabled = true;
   importer.title = "Hors périmètre de cette version"; outils.append(importer);
+
+  const bDemo = el("button", "outil outil-demo", "Mode démo"); bDemo.type = "button";
+  bDemo.title = "Plateau seul, pour donner l'iPad au prospect"; outils.append(el("h4", "", "Présentation"), bDemo);
 
   const zone = el("div", "zone"), cadre = el("div", "cadre"), plateauEl = el("div", "plateau");
   cadre.append(plateauEl); zone.append(cadre);
@@ -86,13 +94,71 @@ export function monter(conteneur, { store, appeler }) {
 
   const panneau = el("aside", "panneau");
   const barre = el("div", "barre-action");
-  racine.append(outils, zone, panneau, barre);
+  // Mode démo : Effacer et Quitter (appui long) en haut du plateau, rappel de sécurité dans la barre du bas.
+  const demoHaut = el("div", "demo-haut"); demoHaut.hidden = true;
+  const bEffacer = el("button", "btn", "Effacer"), bQuitter = el("button", "btn demo-quitter", "Quitter (appui long)");
+  bEffacer.type = bQuitter.type = "button"; demoHaut.append(bEffacer, bQuitter); zone.append(demoHaut);
+  const rappel = el("div", "demo-rappel"); rappel.hidden = true;
+  const rappelTexte = el("b", "", "Zone dégagée confirmée"), rappelRaison = el("small");
+  rappel.append(rappelTexte, el("small", "", "main sur l'arrêt d'urgence"), rappelRaison);
+  const dlg = el("div", "demo-dialogue"); dlg.hidden = true; dlg.setAttribute("role", "dialog");
+  const dlgBoite = el("div", "demo-boite"), dlgCase = el("input"); dlgCase.type = "checkbox";
+  const dlgLabel = el("label", "securite"), dlgNote = el("p", "demo-note"), dlgErreur = el("p", "demo-erreur");
+  dlgLabel.append(dlgCase, el("span", "", "Zone dégagée, main sur l'arrêt d'urgence"));
+  const dlgOk = el("button", "btn pri", "Entrer"), dlgAnnuler = el("button", "btn", "Annuler"), dlgBtns = el("div", "demo-boutons");
+  dlgOk.type = dlgAnnuler.type = "button"; dlgOk.disabled = true; dlgBtns.append(dlgAnnuler, dlgOk);
+  dlgBoite.append(el("h3", "", "Mode démo"), el("p", "", "Le plateau seul s'affiche : le prospect dessine, vous lancez. Pour quitter : appui long sur « Quitter »."),
+    dlgLabel, dlgNote, dlgErreur, dlgBtns);
+  dlg.append(dlgBoite);
+  racine.append(outils, zone, panneau, barre, dlg);
   conteneur.replaceChildren(racine);
   const panneauVue = monterPanneau(panneau, { projet, onNoeud: (i) => { noeudProfil = i; canvas.rendre(); } }), barreVue = monterBarre(barre, {
     projet, store, appeler, getCalibre: () => plateau.calibre,
-    onVerrou: (v) => { racine.classList.toggle("verrou", v); if (v) saisie.annulerBrouillon(); majUI(); },
+    onVerrou: (v) => { racine.classList.toggle("verrou", v); if (v) { saisie.annulerBrouillon(); finAppui(); } majUI(); },
     onPosition: (p) => { positionDirecte = p; canvas.rendre(); },
   });
+
+  barre.prepend(rappel);
+
+  // ---------------------------------------------------------------- mode démo
+  function ouvrirDialogueDemo() {
+    dlgCase.checked = false; dlgOk.disabled = true; dlgErreur.textContent = "";
+    dlgNote.textContent = projet.modifie() ? "Le dessin actuel est mis de côté : il revient à la sortie." : "";
+    dlg.hidden = false; dlgCase.focus();
+  }
+  function entrerDemo() {
+    const ok = peutEntrer({ enCours: barreVue.enCours() });
+    if (!ok.ok) { dlgErreur.textContent = ok.raison; return; }
+    dlg.hidden = true;
+    demo.entrer(); definirGarde(true); saisie.activerDemo(true); barreVue.definirDemo(true);
+    vue = vueInitiale(); noeudProfil = -1;
+    racine.classList.add("demo"); document.body.dataset.demo = "1";
+    demoHaut.hidden = rappel.hidden = false;
+    majUI();
+  }
+  function sortirDemo() {
+    definirGarde(false); saisie.activerDemo(false); barreVue.definirDemo(false); demo.sortir();
+    racine.classList.remove("demo"); delete document.body.dataset.demo;
+    demoHaut.hidden = rappel.hidden = true; bQuitter.classList.remove("appui");
+    majUI();
+  }
+  const appuiLong = creerAppuiLong({ peutValider: () => peutQuitter({ enCours: barreVue.enCours() }).ok, onValide: sortirDemo });
+  const finAppui = () => { appuiLong.fin(); bQuitter.classList.remove("appui"); };
+  bDemo.addEventListener("click", ouvrirDialogueDemo);
+  dlgCase.addEventListener("change", () => { dlgOk.disabled = !dlgCase.checked; });
+  dlgOk.addEventListener("click", () => { if (dlgCase.checked) entrerDemo(); });
+  dlgAnnuler.addEventListener("click", () => { dlg.hidden = true; });
+  bEffacer.addEventListener("click", () => {
+    if (barreVue.enCours()) return;
+    projet.nouveau(projet.etat().recette); saisie.message = ""; majUI();
+  });
+  bQuitter.addEventListener("pointerdown", () => {
+    const ok = peutQuitter({ enCours: barreVue.enCours() });
+    if (!ok.ok) { saisie.message = "Impossible de quitter : " + ok.raison.toLowerCase(); majUI(); return; }
+    bQuitter.classList.add("appui"); appuiLong.debut();
+  });
+  for (const ev of ["pointerup", "pointerleave", "pointercancel"]) bQuitter.addEventListener(ev, finAppui);
+  bQuitter.addEventListener("contextmenu", (e) => e.preventDefault());
 
   // ---------------------------------------------------------------- affichage
   const position = () => {
@@ -105,7 +171,7 @@ export function monter(conteneur, { store, appeler }) {
     getBrouillon: () => saisie.brouillon, getPosition: position, getNoeud: () => noeudProfil, saisie,
     onChange: () => { majUI(); },
     onCurseur: ([u, v]) => { puceCurseur.textContent = `Curseur ${decimale(u, 1)} · ${decimale(v, 1)}`; },
-    onMolette: (facteur, centre) => { vue = zoomerAutour(plateau, vue, facteur, centre); majUI(); },
+    onMolette: (facteur, centre) => { if (demo.actif()) return; vue = zoomerAutour(plateau, vue, facteur, centre); majUI(); },
   });
 
   function majUI() {
@@ -125,6 +191,7 @@ export function monter(conteneur, { store, appeler }) {
     saisie.selection = projet.etat().selection;
     if (saisie.selection !== derniereSelection) { derniereSelection = saisie.selection; noeudProfil = -1; }
     panneauVue.rendre(); barreVue.rendre();
+    if (demo.actif()) rappelRaison.textContent = barreVue.etatLancer().raison;
     canvas.rendre();
   }
 
@@ -143,7 +210,7 @@ export function monter(conteneur, { store, appeler }) {
 
   // Raccourcis : V P C L R O S N choisissent l'outil, Suppr / Retour arrière supprime la sélection. Jamais Échap (= ARRÊT).
   function touche(e) {
-    if (racine.classList.contains("verrou") || e.repeat || e.defaultPrevented || saisieTexte(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (demo.actif() || racine.classList.contains("verrou") || e.repeat || e.defaultPrevented || saisieTexte(e) || e.ctrlKey || e.metaKey || e.altKey) return;
     const outil = outilDepuisTouche(e);
     if (outil) { e.preventDefault(); saisie.choisirOutil(outil); majUI(); return; }
     if ((e.code === "Delete" || e.code === "Backspace") && projet.etat().selection) {
@@ -152,7 +219,7 @@ export function monter(conteneur, { store, appeler }) {
   }
   window.addEventListener("keydown", touche); nettoyages.push(() => window.removeEventListener("keydown", touche));
 
-  nettoyages.push(projet.abonner(majUI), projet.abonner(() => sauvegarder(projet)), store.abonner(majUI));
+  nettoyages.push(projet.abonner(majUI), projet.abonner(() => { if (demo.peutSauvegarder()) sauvegarder(projet); }), store.abonner(majUI));
   const demande = prendre();
   if (demande) barreVue.inviter(demande);
   window.addEventListener("resize", majUI); nettoyages.push(() => window.removeEventListener("resize", majUI));
@@ -167,5 +234,5 @@ export function monter(conteneur, { store, appeler }) {
 
   if (location.search.includes("debug")) window.__atelier = { projet, saisie, plateau: () => plateau };
 
-  return () => { demonte = true; barreVue.fermer(); nettoyages.forEach((f) => f()); conteneur.replaceChildren(); };
+  return () => { demonte = true; finAppui(); if (demo.actif()) sortirDemo(); delete document.body.dataset.demo; barreVue.fermer(); nettoyages.forEach((f) => f()); conteneur.replaceChildren(); };
 }

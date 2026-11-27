@@ -42,6 +42,13 @@ puis écran **Banc → Mise en route** jusqu'au bout (connexion, armement, R0, d
 - [ ] Retoucher la recette et l'enregistrer de nouveau : le statut retombe à **Simulation seulement** ; Lancer un dessin **modifié non enregistré** ne marque rien.
 - [ ] **Simuler** (carte) = Essai à blanc : le robot ne dose pas, le statut ne change pas. Ouvrir une recette ne lance rien : le robot ne bouge qu'après « Zone dégagée » + clic.
 
+**Mode démo salon (plan 6)** — `conformite/mode-demo.md`
+- [ ] Entrer en mode démo (Atelier → « Mode démo », case « Zone dégagée »), **au stylet réel** : un trait = un cordon, un appui bref = un point ; le doigt dessine aussi (essayer avec la paume posée : pas de trait parasite ?). Lancer en deux temps, le robot dépose exactement le tracé.
+- [ ] **ARRÊT** (bouton et Échap sur clavier) en plein tracé du robot, en mode démo : mêmes effets que dans l'Atelier.
+- [ ] **Quitter** : appui court sans effet, appui long de 2 s au doigt/stylet sort ; refus pendant l'exécution. Le dessin d'avant la démo revient à la sortie.
+- [ ] **Avant un salon : activer l'Accès guidé iOS** (Réglages → Accessibilité) sur l'iPad : le geste retour, le rechargement et le changement d'app ne sont pas bloqués par le logiciel (le logiciel ne bloque que la navigation interne). Vérifier qu'un geste retour reste sans effet.
+- [ ] Lisibilité devant un prospect : grille et rappel « Zone dégagée confirmée » (trop chargés ? à alléger) ; le message du robot non armé s'affiche-t-il de façon acceptable ?
+
 ## 3. iPad et stylet
 - [ ] Stylet (Apple Pencil) : tracé continu, rejet de la paume, `setPointerCapture`, le doigt navigue et ne dessine pas ; pincement ; cibles 44 px ; pas de défilement de page pendant le geste.
 - [ ] Pavé tactile de l'écran Manuel au doigt ; liste réordonnée au doigt ; graphique de débit au doigt/stylet (ajout, glisser, retrait d'un nœud).

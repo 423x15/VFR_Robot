@@ -16,6 +16,7 @@ leçons, recommandations de refonte, points ouverts). Ce fichier garde l'histori
 **Refonte du front : avancement, feuille de route, comment reprendre → [`docs/superpowers/REPRISE.md`](docs/superpowers/REPRISE.md) ; essais à faire avec le robot réel → [`docs/superpowers/BANC-A-TESTER.md`](docs/superpowers/BANC-A-TESTER.md).**
 
 ## État d'avancement
+- ✅ **Mode démo salon (plan 6) livré en simulation (2026-11-27)** : l'Atelier en plateau seul (trait = cordon, appui bref = point, Lancer en deux temps, « Zone dégagée » cochée à l'entrée, sortie par appui long). Reste : finitions iPad ; idée suivante : débit selon la pression du stylet. Essais réels : `docs/superpowers/BANC-A-TESTER.md`.
 - ✅ **Recettes (plan 5) livrées en simulation (2026-11-27)** : stockage JSON, page Recettes (cartes, Ouvrir/Simuler/Lancer via l'Atelier), enregistrement depuis l'Atelier, statut « testé en réel » automatique. Reste : Mode démo salon, finitions iPad.
 - ✅ **Nouveau front (plans 0 à 4) livré en simulation (2026-11-26)** : Banc, Manuel, Atelier (dessin, profils de débit en graphique, tracé coloré), **exécution multi-éléments** (Lancer / Essai à blanc). Reste : **Mode démo salon**, finitions iPad. **Aucun essai avec le robot réel pour ce front** → `docs/superpowers/BANC-A-TESTER.md`.
 - ✅ **Webapp complète validée au banc (2026-11-18)** : tracé continu **M7** fluide, approche/retour 0/0/0 lents, arrêt d'urgence + retour 0/0/0, dosage synchronisé

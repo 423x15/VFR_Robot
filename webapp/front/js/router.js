@@ -11,6 +11,9 @@ export function routeDepuisHash(hash) {
   return { page, sous };
 }
 
+// Garde de navigation (mode démo) : tant qu'elle est active, seule l'Atelier est atteignable.
+export const navigationBloquee = (route, garde) => !!garde && route.page !== "atelier";
+
 export function hashPour(page, sous) {
   return "#/" + page + (sous ? "/" + sous : "");
 }

@@ -45,3 +45,6 @@ nav.principale { min-width: 0; overflow: hidden; }
   .arret { padding: 0 16px; }
 }
 @media (max-width: 860px) { header.barre .badge::before { display: none; } .logo { display: none; } }
+
+/* Mode démo : seuls le logo et ARRÊT restent dans la barre du haut. */
+body[data-demo] header.barre > :not(.logo):not(.espace):not(.arret) { display: none; }

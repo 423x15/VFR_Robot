@@ -4,12 +4,13 @@ import { creerSaisie } from "../js/pages/atelier/saisie.js";
 
 const plateau = { largeur: 320, profondeur: 300, calibre: true };
 function creer() {
-  const j = { vues: [], selections: [], deplacements: [], poignees: [] };
+  const j = { vues: [], selections: [], deplacements: [], poignees: [], ajouts: [] };
   const s = creerSaisie({
     plateau,
     onVue: (v) => j.vues.push(v), onSelection: (id) => j.selections.push(id),
     onDeplacer: (id, du, dv) => j.deplacements.push([id, du, dv]),
     onPoignee: (id, i, u, v) => j.poignees.push([id, i, u, v]),
+    onAjouter: (els) => j.ajouts.push(els),
   });
   return { s, j };
 }
@@ -202,4 +203,83 @@ test("raccourcis V P C L R O S N ; modificateurs et Échap ignorés (Échap = AR
   assert.equal(outilDepuisTouche({ code: "KeyC", metaKey: true }), null);
   assert.equal(outilDepuisTouche({ code: "KeyC", altKey: true }), null);
   assert.equal(outilDepuisTouche({ code: "Escape" }), null);
+});
+
+// ---- Mode démo : le prospect trace, rien d'autre n'est possible
+test("démo : outil libre et mode dessiner, non modifiables", () => {
+  const { s } = creer();
+  s.activerDemo(true);
+  assert.equal(s.demo, true);
+  assert.equal(s.outil, "libre");
+  assert.equal(s.mode, "dessiner");
+  s.choisirOutil("ligne"); s.choisirMode("naviguer");
+  assert.equal(s.outil, "libre");
+  assert.equal(s.mode, "dessiner");
+});
+
+test("démo : un trait au stylet est validé tout seul en cordon libre", () => {
+  const { s, j } = creer();
+  s.activerDemo(true);
+  trait(s, "pen", [[10, 10], [20, 10], [30, 10]]);
+  assert.equal(j.ajouts.length, 1);
+  assert.equal(j.ajouts[0][0].type, "cordon");
+  assert.equal(j.ajouts[0][0].forme, "libre");
+  assert.equal(s.brouillon, null);
+});
+
+test("démo : un appui bref devient un point", () => {
+  const { s, j } = creer();
+  s.activerDemo(true);
+  trait(s, "pen", [[50, 50]]);
+  assert.deepEqual(j.ajouts[0], [{ type: "point", x: 50, y: 50 }]);
+});
+
+test("démo : le doigt dessine et la vue ne bouge pas", () => {
+  const { s, j } = creer();
+  s.activerDemo(true);
+  trait(s, "touch", [[10, 10], [30, 10]]);
+  assert.equal(j.ajouts.length, 1);
+  assert.equal(j.ajouts[0][0].type, "cordon");
+  assert.deepEqual(j.vues, []);
+});
+
+test("démo : un second pointeur posé pendant un tracé ne le détourne pas", () => {
+  const { s, j } = creer();
+  s.activerDemo(true);
+  s.pointeur(ev("down", 1, "pen", 10, 10));
+  s.pointeur(ev("move", 1, "pen", 20, 10));
+  s.pointeur(ev("down", 2, "touch", 100, 100, { px: 100, py: 100 }));
+  s.pointeur(ev("up", 2, "touch", 100, 100));
+  s.pointeur(ev("move", 1, "pen", 30, 10));
+  s.pointeur(ev("up", 1, "pen", 30, 10));
+  assert.equal(j.ajouts.length, 1);
+  assert.equal(j.ajouts[0][0].chemin[0][0], 10);
+  assert.deepEqual(j.vues, []);
+});
+
+test("démo : un trait qui sort du plateau n'ajoute rien et le dit", () => {
+  const { s, j } = creer();
+  s.activerDemo(true);
+  trait(s, "pen", [[10, 10], [400, 10]]);
+  assert.equal(j.ajouts.length, 0);
+  assert.match(s.message, /hors plateau/);
+  assert.equal(s.brouillon, null);
+});
+
+test("démo : un tracé annulé n'ajoute rien", () => {
+  const { s, j } = creer();
+  s.activerDemo(true);
+  s.pointeur(ev("down", 1, "pen", 10, 10));
+  s.pointeur(ev("move", 1, "pen", 20, 10));
+  s.pointeur(ev("cancel", 1, "pen", 20, 10));
+  assert.equal(j.ajouts.length, 0);
+});
+
+test("sortie de démo : retour à Sélectionner / Naviguer", () => {
+  const { s } = creer();
+  s.activerDemo(true);
+  s.activerDemo(false);
+  assert.equal(s.demo, false);
+  assert.equal(s.outil, "selection");
+  assert.equal(s.mode, "naviguer");
 });
