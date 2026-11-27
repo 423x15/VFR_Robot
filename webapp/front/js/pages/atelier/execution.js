@@ -14,7 +14,7 @@ function tensionsDuCordon(e, recette) {
   });
 }
 
-export function construireRequete(etatProjet, { sansDosage }) {
+export function construireRequete(etatProjet, { sansDosage, recetteId = null }) {
   const { recette, elements } = etatProjet;
   return {
     elements: elements.map((e) => {
@@ -24,6 +24,7 @@ export function construireRequete(etatProjet, { sansDosage }) {
     }),
     z_deplacement_mm: recette.z_deplacement_mm,
     sans_dosage: !!sansDosage,
+    ...(recetteId ? { recette_id: recetteId } : {}),
   };
 }
 
