@@ -2,6 +2,7 @@
 // de page, perdu au rechargement : l'enregistrement durable est le plan Recettes).
 import { creerElementPoint, creerElementCordon, resumeElement, dureeElement, dureeTotale, longueurChemin } from "./modele.js";
 import { borner } from "../manuel/debit.js";
+import { restaurer } from "./memoire.js";
 import { normaliserProfil, borneVitesse, borneDuree, borneZ } from "./profils.js";
 
 const pointsDe = (e) => (e.type === "point" ? [[e.x, e.y]] : e.chemin);
@@ -55,12 +56,13 @@ export function creerProjet(recette) {
     instantane: () => JSON.stringify({ recette: etat.recette, elements: etat.elements }),
     source: () => source,
     modifie: () => (source ? projet.instantane() !== source.instantane : etat.elements.length > 0),
-    marquerEnregistre(id) { source = { id, instantane: projet.instantane() }; for (const fn of abonnes) fn(etat); },
-    charger({ id = null, recette, elements, instantane = null }) {
+    // `instantane` : le dessin tel qu'il a été ENVOYÉ (une retouche faite pendant l'envoi reste « modifiée »).
+    marquerEnregistre(id, version = null, instantane = null) { source = { id, version, instantane: instantane ?? projet.instantane() }; for (const fn of abonnes) fn(etat); },
+    charger({ id = null, version = null, recette, elements, instantane = null }) {
       const copie = structuredClone({ recette, elements });
       const num = copie.elements.map((e) => Number(/^e(\d+)$/.exec(e.id || "")?.[1] || 0));
       compteur = Math.max(0, ...num);
-      source = id ? { id, instantane: instantane ?? JSON.stringify(copie) } : null;
+      source = id ? { id, version, instantane: instantane ?? JSON.stringify(copie) } : null;
       changer({ recette: copie.recette, elements: copie.elements, selection: null });
     },
     nouveau(recette) { compteur = 0; source = null; changer({ recette: { ...recette }, elements: [], selection: null }); },
@@ -116,7 +118,10 @@ export function creerProjet(recette) {
 
 let courant = null;
 export function projetCourant(recette) {
-  if (!courant) courant = creerProjet(recette);
+  if (!courant) {
+    courant = creerProjet(recette);
+    courant.restaure = restaurer(courant);       // rechargement de la page : le projet revient de la mémoire locale
+  }
   return courant;
 }
 export const projetExiste = () => courant !== null;

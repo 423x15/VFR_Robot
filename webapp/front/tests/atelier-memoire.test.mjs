@@ -45,3 +45,42 @@ test("effacer retire la sauvegarde", () => {
   const s = faux(); sauvegarder(projetAvec(), s); effacer(s);
   assert.equal(restaurer(creerProjet(recetteInitiale(null)), s), false);
 });
+
+// ---------------------------------------------------------------- revue : formes anciennes, version, restauration partagée
+test("restaurer : éléments mal formés (cordon sans chemin, chemin d'un point, point sans x) → false", () => {
+  for (const el of [{ type: "cordon" }, { type: "cordon", chemin: [[0, 0]] }, { type: "cordon", chemin: [[0, "a"], [1, 1]] }, { type: "point", y: 1 }]) {
+    const s = faux({ "vfr.atelier.projet": JSON.stringify({ recette: recetteInitiale(null), elements: [el] }) });
+    assert.equal(restaurer(creerProjet(recetteInitiale(null)), s), false, JSON.stringify(el));
+  }
+});
+
+test("restaurer : recette incomplète fusionnée sur les valeurs par défaut (jamais NaN)", () => {
+  const s = faux({ "vfr.atelier.projet": JSON.stringify({ recette: { nom: "X", vitesse_mm_s: "vite" }, elements: [{ type: "point", x: 1, y: 2 }] }) });
+  const p = creerProjet(recetteInitiale(null));
+  assert.equal(restaurer(p, s), true);
+  const r = p.etat().recette;
+  assert.equal(r.nom, "X");
+  for (const k of ["vitesse_mm_s", "z_depot_mm", "z_deplacement_mm", "debit_v", "duree_point_s"]) assert.ok(Number.isFinite(r[k]), k);
+});
+
+test("aller-retour : la version de la recette est conservée", () => {
+  const s = faux(), p = projetAvec();
+  p.marquerEnregistre("abc", 4);
+  sauvegarder(p, s);
+  const q = creerProjet(recetteInitiale(null));
+  restaurer(q, s);
+  assert.equal(q.source().version, 4);
+});
+
+test("projetCourant restaure la mémoire locale à sa création (Recettes et Atelier partagent le même projet)", async () => {
+  const { projetCourant, oublierProjetCourant } = await import("../js/pages/atelier/projet.js");
+  const p0 = projetAvec(); sauvegarder(p0, faux());
+  const s = faux(); sauvegarder(p0, s);
+  globalThis.localStorage = s;
+  try {
+    oublierProjetCourant();
+    const p = projetCourant(recetteInitiale(null));
+    assert.equal(p.etat().elements.length, 1);
+    assert.equal(p.restaure, true);
+  } finally { delete globalThis.localStorage; oublierProjetCourant(); }
+});

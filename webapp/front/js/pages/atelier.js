@@ -5,7 +5,7 @@ import { decimale } from "../format.js";
 import { monterCanvas } from "./atelier/canvas.js";
 import { projetCourant, projetExiste } from "./atelier/projet.js";
 import { recetteInitiale } from "./atelier/modele.js";
-import { sauvegarder, restaurer } from "./atelier/memoire.js";
+import { sauvegarder } from "./atelier/memoire.js";
 import { prendre } from "./recettes/intention.js";
 import { plateauDepuisConfig, positionVersPlateau, vueInitiale, boiteVue, zoomerAutour, deplacerVue } from "./atelier/plateau.js";
 import { creerSaisie, outilDepuisTouche } from "./atelier/saisie.js";
@@ -26,7 +26,6 @@ export function monter(conteneur, { store, appeler }) {
   let config = null, plateau = plateauDepuisConfig(null), vue = vueInitiale(), demonte = false;
   const nouveau = !projetExiste();       // une recette déjà modifiée n'est pas écrasée au retour sur la page
   const projet = projetCourant(recetteInitiale(null));
-  const restaure = nouveau && restaurer(projet);      // rechargement de la page : le projet revient de la mémoire locale
   const nettoyages = [];
 
   const saisie = creerSaisie({
@@ -162,7 +161,7 @@ export function monter(conteneur, { store, appeler }) {
   appeler("/api/config").then((cfg) => {
     if (demonte) return;
     config = cfg; plateau = plateauDepuisConfig(cfg); saisie.plateau = plateau;
-    if (nouveau && !restaure) projet.modifierRecette(recetteInitiale(cfg));
+    if (nouveau && !projet.restaure) projet.modifierRecette(recetteInitiale(cfg));
     majUI();
   }).catch(() => { /* configuration illisible : course par défaut, puce « non calibré » */ });
 

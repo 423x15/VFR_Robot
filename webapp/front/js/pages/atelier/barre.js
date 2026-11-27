@@ -76,8 +76,9 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
     fini = false;
     try {
       // Le serveur marque la recette « testée en réel » seulement si ce qui part est exactement ce qui est enregistré.
-      const recetteId = !projet.modifie() && projet.source() ? projet.source().id : null;
-      await appeler("/api/execution", { methode: "POST", corps: construireRequete(projet.etat(), { sansDosage, recetteId }) });
+      const src = !projet.modifie() ? projet.source() : null;
+      await appeler("/api/execution", { methode: "POST", corps: construireRequete(projet.etat(), {
+        sansDosage, recetteId: src ? src.id : null, recetteVersion: src ? src.version : null }) });
     } catch (e) {
       envoi = false;
       message(e.message || String(e), "err");
@@ -109,11 +110,12 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
   async function enregistrer(ecraser) {
     const corps = corpsRecette();
     if (!corps.nom) { message("Donner un nom à la recette.", "err"); champNom.focus(); return; }
+    projet.modifierRecette({ nom: corps.nom });
+    const instantane = projet.instantane();                // ce qui part : une retouche pendant l'envoi restera « modifiée »
     try {
       const sauvee = await appeler(ecraser ? `/api/recettes/${projet.source().id}` : "/api/recettes",
         { methode: ecraser ? "PUT" : "POST", corps });
-      projet.modifierRecette({ nom: corps.nom });
-      projet.marquerEnregistre(sauvee.id);
+      projet.marquerEnregistre(sauvee.id, sauvee.version, instantane);
       fermerEnreg(); message(`Recette « ${corps.nom} » enregistrée`, "ok"); rendre();
     } catch (e) { message(e.message || String(e), "err"); }
   }

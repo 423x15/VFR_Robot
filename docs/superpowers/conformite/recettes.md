@@ -17,6 +17,10 @@ Méthode : tests automatiques (`pytest`, `node --test`) + essais dans le navigat
 | Suppression en deux temps (pas de `confirm()` natif) | conforme | navigateur |
 | Exporter | conforme | `test_api_cycle_complet` (en-tête de téléchargement) |
 
+## Revue indépendante (sous-agent Opus) — une passe de corrections
+Huit constats, tous corrigés avec un test d'abord : dessin non enregistré perdu après rechargement sur Recettes (le projet partagé est restauré à sa création) ; Ouvrir/Simuler/Lancer remplaçaient le dessin sans confirmation ; mémoire locale d'ancienne forme qui faisait planter l'Atelier (formes validées, recette fusionnée sur les défauts) ; fichier de recette abîmé → 500 (liste robuste, id pris du nom de fichier, formes et bornes validées côté serveur) ; course `marquer_teste` / `enregistrer` (verrou + fichier temporaire unique) ; « testé » posé sur une version non lancée par l'opérateur (`recette_version` exigée et comparée à celle du disque) ; instantané pris après la réponse du serveur ; doseur simulé + robot réel ne marque plus.
+Suites : `pytest` 280, `node --test` 214.
+
 ## Écarts assumés
 - **Filtre « Importées » et statut « Importée · non testée »** : absents (pas d'import de fichier dans cette version) ; le libellé est prêt dans `recettes/modele.js`.
 - **Exporter / Supprimer** : ajoutés aux cartes, absents de la maquette (la spec § 7.4 les demande).

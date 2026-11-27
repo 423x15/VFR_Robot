@@ -149,3 +149,15 @@ test("instantané : ne dépend pas de la sélection", () => {
   p.selectionner("e2");
   assert.equal(p.instantane(), a);
 });
+
+test("source : la version est retenue (charger, marquerEnregistre) et l'instantané peut être fourni", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.charger({ id: "a", version: 3, recette: recetteInitiale(null), elements: [] });
+  assert.equal(p.source().version, 3);
+  p.ajouter([pt(1, 1)]);
+  const avant = p.instantane();
+  p.ajouter([pt(2, 2)]);                                  // retouche pendant l'envoi
+  p.marquerEnregistre("a", 4, avant);
+  assert.equal(p.source().version, 4);
+  assert.equal(p.modifie(), true);
+});

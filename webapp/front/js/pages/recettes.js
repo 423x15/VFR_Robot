@@ -57,7 +57,7 @@ export function monter(conteneur, { store, appeler }) {
     if (enCours()) { message = "Une exécution est en cours : attendre sa fin avant d'ouvrir une autre recette."; rendre(); return; }
     try {
       const r = await appeler(`/api/recettes/${id}`);
-      projet.charger({ id: r.id, recette: { ...recetteInitiale(config), ...r.reglages, nom: r.nom, materiau: r.materiau }, elements: r.elements });
+      projet.charger({ id: r.id, version: r.version, recette: { ...recetteInitiale(config), ...r.reglages, nom: r.nom, materiau: r.materiau }, elements: r.elements });
       versAtelier(intention);
     } catch (e) { message = e.message || String(e); rendre(); }
   }
@@ -93,7 +93,7 @@ export function monter(conteneur, { store, appeler }) {
     const ca = el("div", "ca");
     const action = (libelle, classe, intention) => {
       const b = el("button", `btn sm ${classe}`.trim(), libelle); b.type = "button";
-      b.addEventListener("click", () => ouvrir(r.id, intention));
+      deuxTemps(b, "Remplacer ?", () => ouvrir(r.id, intention), dessinAPerdre);   // le dessin non enregistré ne se perd jamais sans confirmation
       return b;
     };
     ca.append(action("Ouvrir", "", null), action("Simuler", "", "simuler"), action("Lancer", "pri", "lancer"));
