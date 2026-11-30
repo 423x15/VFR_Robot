@@ -217,8 +217,11 @@ export function monter(conteneur, { store, appeler }) {
     else if (e.robot.simule) { infoSec.className = "alerte warn"; infoSec.textContent = "Simulated robot: no real movement."; }
     else { infoSec.className = "alerte ok"; infoSec.textContent = "Movements allowed."; }
     const texteDefaut = defautDoseur || (e && e.doseur.defaut ? "Dispenser fault" : null);
-    alerteDoseur.className = "alerte " + (texteDefaut ? "err" : "ok");
-    alerteTexte.textContent = texteDefaut || (e && e.doseur.connecte ? "No dispenser fault" : "Dispenser not connected");
+    // Visible seulement s'il y a quelque chose à dire : défaut (rouge) ou doseur non connecté ; rien quand tout va bien.
+    const connecte = !!(e && e.doseur.connecte);
+    alerteDoseur.style.display = !texteDefaut && connecte ? "none" : "";
+    alerteDoseur.className = "alerte " + (texteDefaut ? "err" : "warn");
+    alerteTexte.textContent = texteDefaut || "Dispenser not connected";
     btnAcquitter.style.display = texteDefaut ? "" : "none";
   }
   const erreur = (t) => { msgErreur.textContent = t || ""; msgErreur.style.display = t ? "" : "none"; };
