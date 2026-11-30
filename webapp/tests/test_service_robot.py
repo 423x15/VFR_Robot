@@ -150,3 +150,23 @@ def test_annuler_cycle_refuse_si_pas_en_pause():
     robot = _sim()
     with pytest.raises(RuntimeError):
         robot.annuler_cycle()          # standby : rien à annuler
+
+
+def test_m7_refuse_ajoute_le_contexte_du_troncon(tmp_path, monkeypatch):
+    """FFFF sur M7 : le message dit la taille du tronçon, le plus petit pas et la position réelle du robot."""
+    import services.robot as mod
+    from services.robot import ServiceRobot
+    monkeypatch.setattr(mod, "DOSSIER_LOGS", tmp_path)
+    s = ServiceRobot(sim=True)
+    s.armer()
+
+    def refuse(cibles, vitesse, timeout_s=0):
+        raise JanomeError("robot a retourné FFFF sur M7 (erreur de cycle F2 = 0002)")
+    s._robot.chemin_continu = refuse
+    pts = [(10.0, 10.0), (20.0, 10.0), (30.0, 10.0)]
+    with pytest.raises(JanomeError) as exc:
+        s.executer_chemin(pts, 5.0, 10.0, lambda *a: None, __import__("threading").Event(), continu=True)
+    msg = str(exc.value)
+    assert "FFFF" in msg and "F2 = 0002" in msg and "plus petit pas" in msg and "robot en (" in msg
+    sauves = list(tmp_path.glob("m7-refuse-*.json"))                     # le tracé refusé est gardé pour être rejoué
+    assert len(sauves) == 1 and '"cibles"' in sauves[0].read_text(encoding="utf-8")

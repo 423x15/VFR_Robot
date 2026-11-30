@@ -35,3 +35,6 @@ htmlcov/
 # Données locales / scratch
 webapp/data/
 .superpowers/
+
+# Tracés M7 refusés par le robot (diagnostic local)
+webapp/logs/

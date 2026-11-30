@@ -16,6 +16,7 @@ Mouvements par coordonnées : M1 (approche), M2 (lignes) et M3 (arcs) validés e
 """
 from __future__ import annotations
 
+import math
 import sys
 import threading
 import time
@@ -29,7 +30,8 @@ from banc.janome import JanomeError  # noqa: E402
 ETAT_STANDBY = "00000008"
 ETAT_ARRET_TEMPORAIRE = "00000028"
 POSITION_INITIALE = (0.0, 0.0, 0.0)   # X, Y, Z mm : position après R0, pièce dégagée
-VITESSE_MAX_MM_S = 100.0   # limite logicielle de prudence (validé seulement à 10 mm/s)
+DOSSIER_LOGS = Path(__file__).parent.parent / "logs"      # tracés M7 refusés par le robot (voir _sauver_m7_refuse)
+VITESSE_MAX_MM_S = 100.0  # limite logicielle de prudence (validé seulement à 10 mm/s)
 
 
 class ServiceRobot:
@@ -380,6 +382,11 @@ class ServiceRobot:
             t0 = time.time()
             try:
                 R.chemin_continu(cibles, vitesse_mm_s, timeout_s=duree_max * 2 + 30)
+            except JanomeError as exc:
+                contexte = self._contexte_m7(cibles, troncon[0][0], vitesse_mm_s, len(segments))
+                fichier = self._sauver_m7_refuse(cibles, troncon[0][0], vitesse_mm_s, str(exc))
+                print(f"[robot] M7 refusé : {exc} | {contexte}" + (f" | tracé enregistré : {fichier}" if fichier else ""), flush=True)
+                raise JanomeError(f"{exc} | tronçon M7 : {contexte}") from exc
             finally:
                 fin_suivi.set()
             print(f"[robot] M7 : durée estimée {duree_max:.1f} s, réponse du robot après {time.time() - t0:.1f} s",
@@ -390,6 +397,33 @@ class ServiceRobot:
             for k in range(dernier + 1, troncon[-1][1]["i_fin"] + 1):
                 callback(k, points[k][0], points[k][1])
             dernier = troncon[-1][1]["i_fin"]
+
+    def _sauver_m7_refuse(self, cibles, depart_xy, vitesse_mm_s: float, erreur: str) -> str | None:
+        """Enregistre le tronçon M7 refusé (JSON dans `logs/`) pour pouvoir le rejouer et comprendre le refus. Jamais bloquant."""
+        try:
+            import json
+            DOSSIER_LOGS.mkdir(parents=True, exist_ok=True)
+            chemin = DOSSIER_LOGS / time.strftime("m7-refuse-%Y%m%d-%H%M%S.json")
+            chemin.write_text(json.dumps({"erreur": erreur, "vitesse_mm_s": vitesse_mm_s, "depart_xy": list(depart_xy),
+                                          "cibles": [list(c) for c in cibles]}, ensure_ascii=False, indent=1), encoding="utf-8")
+            return str(chemin)
+        except Exception:                                  # noqa: BLE001
+            return None
+
+    def _contexte_m7(self, cibles, depart_xy, vitesse_mm_s: float, nb_segments: int) -> str:
+        """Résumé d'un tronçon M7 refusé (pour le diagnostic) : taille, plus petit pas, position réelle du robot."""
+        pts = [depart_xy] + [(x, y) for x, y, _z, _t in cibles]
+        pas = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(pts, pts[1:])]
+        arcs = sum(1 for *_, t in cibles if t == self._robot.M7_ARC)
+        texte = (f"{len(cibles)} points cibles dont {arcs} arc(s) sur {nb_segments} segment(s) au total, "
+                 f"vitesse {vitesse_mm_s:g} mm/s, plus petit pas {min(pas):.2f} mm, "
+                 f"1er point visé ({cibles[0][0]:.1f}; {cibles[0][1]:.1f})")
+        try:
+            p = self._robot.position()
+            texte += f", robot en ({p['x_mm']:.1f}; {p['y_mm']:.1f}; Z {p['z_mm']:.1f})"
+        except Exception:                                  # noqa: BLE001 — le diagnostic ne doit jamais masquer l'erreur d'origine
+            pass
+        return texte
 
     def _deplacer_doucement(self, x: float, y: float, z: float, vitesse_mm_s: float,
                             z_en_dernier: bool, stop_event: threading.Event | None = None) -> None:

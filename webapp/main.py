@@ -1,4 +1,5 @@
 """Point d'entrée FastAPI — VFR Robot webapp."""
+import logging
 import os
 import sys
 from pathlib import Path
@@ -22,6 +23,16 @@ from api.etat import router as etat_router
 from api.recettes import router as recettes_router
 
 app = FastAPI(title="VFR Robot", version="0.1.0")
+
+
+class _SansSondageEtat(logging.Filter):
+    """L'interface interroge GET /api/etat chaque seconde : on ne le garde pas dans les logs d'accès (les vraies
+    erreurs et les autres requêtes restent visibles)."""
+    def filter(self, record: logging.LogRecord) -> bool:
+        return "/api/etat" not in record.getMessage()
+
+
+logging.getLogger("uvicorn.access").addFilter(_SansSondageEtat())
 
 auth.initialiser(os.environ.get("VFR_PIN"))
 if auth.actif():
