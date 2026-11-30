@@ -6,6 +6,7 @@ arrêté : M6, doseur coupé. Le robot lui-même s'arrête de toute façon 150 m
 """
 from __future__ import annotations
 
+import math
 import threading
 import time
 import weakref
@@ -26,6 +27,10 @@ DUREE_MAX_JOG_S = 10.0
 # Même filet pour un dosage maintenu ou verrouillé (Start) : coupé après cette durée, il suffit de relancer.
 DUREE_MAX_DOSAGE_S = 30.0
 COURSE_DEFAUT = {"x": (0.0, 300.0), "y": (0.0, 320.0), "z": (0.0, 100.0)}
+# Suivi du pointeur : sans nouvelle cible du navigateur pendant ce délai, le robot n'est plus poussé (le navigateur renvoie la
+# cible toutes les 100 ms tant que le point rouge est tenu).
+DELAI_GARDE_SUIVI_S = 0.6
+PERIODE_SUIVI_S = 0.03
 
 
 _ACTIFS: "weakref.WeakSet[ServiceManuel]" = weakref.WeakSet()
@@ -44,7 +49,7 @@ class ServiceManuel:
     def __init__(self, robot: ServiceRobot, doseur: ServiceDoseur | None = None,
                  horloge: Callable[[], float] = time.monotonic, delai_garde_s: float = 0.25,
                  config: Callable[[], dict] = read_config, duree_max_jog_s: float = DUREE_MAX_JOG_S,
-                 duree_max_dosage_s: float = DUREE_MAX_DOSAGE_S):
+                 duree_max_dosage_s: float = DUREE_MAX_DOSAGE_S, delai_garde_suivi_s: float = DELAI_GARDE_SUIVI_S):
         self._robot = robot
         self._doseur = doseur
         self._horloge = horloge
@@ -55,6 +60,10 @@ class ServiceManuel:
         self._dosage_debut = 0.0
         self._jog_debut = 0.0
         self._verrou = threading.RLock()
+        self._delai_garde_suivi_s = delai_garde_suivi_s
+        self._suivi_cible: tuple[float, float] | None = None
+        self._suivi_dernier = 0.0
+        self._suivi_thread: threading.Thread | None = None
         self._jog: dict | None = None
         self._dosage_tension: float | None = None
         self._dernier_battement = 0.0
@@ -84,6 +93,45 @@ class ServiceManuel:
         limites = {k: tuple(v) for k, v in (cfg.get("limites_robot") or COURSE_DEFAUT).items()}
         vitesse = float(cfg.get("vitesse_approche_mm_s", 30.0))
         self._robot.deplacer_relatif(axe, sens * pas_mm, vitesse, limites)
+
+    # ------------------------------------------------------------------ suivi du pointeur
+    def suivre(self, x_mm: float, y_mm: float) -> None:
+        """Le pointeur rouge est tenu au doigt/stylet : `x_mm`, `y_mm` = cible dans le repère du robot. Le robot la suit par
+        petits M2, à Z constant, tant que des cibles arrivent (garde : `delai_garde_suivi_s`) ; le dernier ordre est la cible la
+        plus récente (pas de file d'attente). Les limites de course bornent toute cible."""
+        if not (math.isfinite(x_mm) and math.isfinite(y_mm)):
+            raise ValueError("cible de suivi invalide")
+        with self._verrou:
+            self._suivi_cible = (float(x_mm), float(y_mm))
+            self._suivi_dernier = self._horloge()
+            if self._suivi_thread is not None and self._suivi_thread.is_alive():
+                return
+            self._robot.suivi_demarrer()                      # armé, libre, Z figé ; sinon RuntimeError / PermissionError
+            self._suivi_thread = threading.Thread(target=self._boucle_suivi, daemon=True, name="suivi-pointeur")
+            self._suivi_thread.start()
+
+    def arreter_suivi(self) -> None:
+        """Pointeur relâché : plus de nouveau pas ; le M2 en cours se termine (au plus `PAS_SUIVI_MAX_MM`)."""
+        with self._verrou:
+            self._suivi_cible = None
+
+    def _boucle_suivi(self) -> None:
+        try:
+            while True:
+                with self._verrou:
+                    cible, dernier = self._suivi_cible, self._suivi_dernier
+                if cible is None or self._horloge() - dernier > self._delai_garde_suivi_s:
+                    break                                                 # relâché, ou plus de nouvelles du navigateur
+                cfg = self._config()
+                limites = {k: tuple(v) for k, v in (cfg.get("limites_robot") or COURSE_DEFAUT).items()}
+                if not self._robot.suivi_pas(cible[0], cible[1], float(cfg.get("vitesse_approche_mm_s", 30.0)), limites):
+                    time.sleep(PERIODE_SUIVI_S)                           # arrivé : on attend une nouvelle cible
+        except Exception as exc:                                          # noqa: BLE001  (liaison, arrêt du robot…)
+            self.derniere_erreur = f"suivi : {exc}"
+        finally:
+            self._robot.suivi_arreter()
+            with self._verrou:
+                self._suivi_cible = None
 
     def doseur_maintenu(self, tension_v: float) -> None:
         if self._doseur is None:
@@ -117,6 +165,7 @@ class ServiceManuel:
         """Arrête tout (idempotent) : doseur d'abord, puis M6. Le M6 part TOUJOURS, même si la coupure du doseur
         échoue (bus RS485 tombé) ; l'échec est consigné dans `derniere_erreur`."""
         with self._verrou:
+            self._suivi_cible = None                                       # fin du suivi du pointeur
             try:
                 self._couper_doseur()
             except Exception as exc:                                       # noqa: BLE001
@@ -154,7 +203,7 @@ class ServiceManuel:
             pos = {"erreur": str(exc)}
         defaut = getattr(self._doseur, "defaut_detail", None)
         return {"jog": jog, "doseur": doseur, "position": pos, "erreur": self.derniere_erreur,
-                "defaut_doseur": defaut}
+                "defaut_doseur": defaut, "suivi": self._suivi_cible is not None}
 
     # ------------------------------------------------------------------ interne
     def _couper_doseur(self) -> None:

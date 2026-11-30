@@ -7,6 +7,7 @@ import { creerLiaison } from "./manuel/liaison.js";
 import { ajuster, borner, formater, debitInitial } from "./manuel/debit.js";
 import { libelleLiaison, monterEditeur, nomTouche } from "./manuel/touches.js";
 import { vuePlateau, graduations } from "./manuel/geometrie.js";
+import { RAYON_SAISIE_PX, PERIODE_RAPPEL_MS, cibleRobot, cibleBornee, pointSvg, peutAttraper, creerLimiteur } from "./manuel/suivi.js";
 
 const NIVEAUX = [["Lente", 5], ["Moyenne", 7], ["Rapide", 47]];
 const NS = "http://www.w3.org/2000/svg";
@@ -15,6 +16,8 @@ const robot = (axe, sens) => ({ action: "robot_continu", params: { axe, sens } }
 export function monter(conteneur, { store, appeler }) {
   let touches = [], niveau = 1, modePas = false, pasMm = 1, debit = 3, verrouille = false;
   let liaison = null, defautDoseur = null, position = null, demonte = false;
+  let suiviActif = false, glisse = null, cibleSuivi = null, rappelSuivi = null;     // suivi du stylet (point rouge tenu au doigt)
+  const limiteur = creerLimiteur();
   const limites = {};
   const nettoyages = [];
 
@@ -72,7 +75,12 @@ export function monter(conteneur, { store, appeler }) {
   champPas.style.cssText = "width:90px;min-height:44px";
   const lignePas = el("div", "champ"); lignePas.append(el("label", "", "Pas"));
   const droite = el("div"); droite.style.cssText = "display:flex;align-items:center"; droite.append(champPas, el("span", "unite", "mm")); lignePas.append(droite);
-  bDep.append(pave, paveZ, el("div", "hint", "Vitesse"), segVitesse, el("div", "hint", "Mode"), segMode, lignePas);
+  const btnSuivi = el("button", "btn suivi-bascule", "Suivi du stylet : désactivé"); btnSuivi.type = "button";
+  btnSuivi.setAttribute("aria-pressed", "false");
+  const aideSuivi = el("div", "hint", "Activé : attraper le point rouge sur le plateau et le déplacer au doigt ou au stylet. " +
+    "Le robot suit à Z constant, doucement ; relâcher = il s'arrête.");
+  bDep.append(pave, paveZ, el("div", "hint", "Vitesse"), segVitesse, el("div", "hint", "Mode"), segMode, lignePas,
+    el("div", "hint", "Pointeur"), btnSuivi, aideSuivi);
 
   const bDos = bloc("Doseur");
   const gros = el("div", "gros"); const grosVal = el("span"); gros.append(grosVal, el("small", "", "V · débit"));
@@ -165,7 +173,12 @@ export function monter(conteneur, { store, appeler }) {
       const [cx, cy] = point;
       svg.append(noeud("g", { class: "rob" }));
       const rob = svg.lastChild;
+      if (suiviActif) rob.append(noeud("circle", { cx, cy, r: 16, class: "poignee" }));          // poignée : le point rouge est saisissable
       rob.append(noeud("circle", { cx, cy, r: 7 }), noeud("path", { d: `M${cx - 16} ${cy}h32M${cx} ${cy - 16}v32` }));
+      if (cibleSuivi) {                                                                           // où le doigt tient le point
+        const [tx, ty] = pointSvg(cibleSuivi);
+        svg.append(noeud("line", { x1: cx, y1: cy, x2: tx, y2: ty, class: "cible-ligne" }), noeud("circle", { cx: tx, cy: ty, r: 9, class: "cible" }));
+      }
     }
     const taille = calibration ? `${decimale(calibration.largeur_mm)} × ${decimale(calibration.profondeur_mm)}` : `${decimale(vue.w)} × ${decimale(vue.h)}`;
     puceTaille.textContent = (calibration ? "Plateau " : "Course ") + taille + " mm";
@@ -192,6 +205,8 @@ export function monter(conteneur, { store, appeler }) {
     const doseurOk = ok && !defaut && !!(e && e.doseur.connecte);
     pilote.activer(ok);
     for (const b of touchesPave) b.disabled = !ok;
+    btnSuivi.disabled = !ok;
+    if (!ok && (suiviActif || glisse !== null)) { suiviActif = false; relacherSuivi(); majSuiviUI(); }   // plus autorisé : suivi coupé
     moins.disabled = plus.disabled = pilote.dosageEnCours();
     btnStart.disabled = !doseurOk || verrouille; btnMaintenir.disabled = !doseurOk || verrouille;
     btnRetrait.disabled = !doseurOk || verrouille; btnStop.disabled = !(liaison && liaison.ouverte());
@@ -214,7 +229,7 @@ export function monter(conteneur, { store, appeler }) {
     liaison = creerLiaison({
       url,
       onOuverte: () => { liaisonEtat.style.display = "none"; majEtatCommandes(); },
-      onFermee: () => { pilote.toutArreter(); if (!demonte) { liaisonEtat.style.display = ""; majEtatCommandes(); } },
+      onFermee: () => { pilote.toutArreter(); relacherSuivi(); if (!demonte) { liaisonEtat.style.display = ""; majEtatCommandes(); } },
       onErreur: (t) => erreur(t),
       onEtat: (m) => {
         majPosition(m.position);
@@ -226,6 +241,54 @@ export function monter(conteneur, { store, appeler }) {
     });
   }
   btnReconnecter.addEventListener("click", () => { erreur(""); connecter(); });
+
+  // ---------------------------------------------------------------- suivi du stylet : attraper le point rouge et le déplacer
+  // Le serveur déplace le robot par petits pas (M2) vers la cible tenue, à Z constant et vitesse plafonnée ; relâcher = arrêt.
+  const pointEcran = ([sx, sy]) => {
+    const m = svg.getScreenCTM(); if (!m) return null;
+    const p = svg.createSVGPoint(); p.x = sx; p.y = sy; const r = p.matrixTransform(m); return [r.x, r.y];
+  };
+  const pointDepuisEcran = (cx, cy) => {
+    const m = svg.getScreenCTM(); if (!m) return null;
+    const p = svg.createSVGPoint(); p.x = cx; p.y = cy; const r = p.matrixTransform(m.inverse()); return [r.x, r.y];
+  };
+  const envoyerSuivi = (msg) => { if (msg && liaison) liaison.envoyer(msg); };
+  function majSuiviUI() {
+    btnSuivi.textContent = "Suivi du stylet : " + (suiviActif ? "activé" : "désactivé");
+    btnSuivi.classList.toggle("on", suiviActif); btnSuivi.setAttribute("aria-pressed", String(suiviActif));
+    plateau.classList.toggle("suivi", suiviActif);
+    dessinerPlateau(calibrationCourante);
+  }
+  function relacherSuivi() {
+    if (rappelSuivi !== null) { clearInterval(rappelSuivi); rappelSuivi = null; }
+    const etait = glisse !== null;
+    glisse = null; cibleSuivi = null; limiteur.vider();
+    plateau.classList.remove("saisi");
+    if (etait) { if (liaison) liaison.envoyer({ type: "suivi_stop" }); dessinerPlateau(calibrationCourante); }
+  }
+  function deplacerSuivi(e) {
+    const p = pointDepuisEcran(e.clientX, e.clientY); if (!p) return;
+    cibleSuivi = cibleBornee(cibleRobot(p[0], p[1]), limites);
+    envoyerSuivi(limiteur.deposer(cibleSuivi, performance.now()));
+    dessinerPlateau(calibrationCourante);
+  }
+  btnSuivi.addEventListener("click", () => {
+    if (!autorise()) return;
+    suiviActif = !suiviActif;
+    if (!suiviActif) relacherSuivi();
+    majSuiviUI();
+  });
+  plateau.addEventListener("pointerdown", (e) => {
+    if (!suiviActif || glisse !== null || !autorise() || !position || !Number.isFinite(position.x_mm)) return;
+    if (!peutAttraper([e.clientX, e.clientY], pointEcran(pointSvg(position)), RAYON_SAISIE_PX)) return;   // il faut attraper le point rouge
+    e.preventDefault(); plateau.setPointerCapture(e.pointerId);
+    glisse = e.pointerId; plateau.classList.add("saisi"); erreur("");
+    deplacerSuivi(e);
+    rappelSuivi = setInterval(() => envoyerSuivi(limiteur.rappeler(performance.now())), PERIODE_RAPPEL_MS);
+  });
+  plateau.addEventListener("pointermove", (e) => { if (e.pointerId === glisse) deplacerSuivi(e); });
+  for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) plateau.addEventListener(ev, (e) => { if (e.pointerId === glisse) relacherSuivi(); });
+  plateau.addEventListener("contextmenu", (e) => { if (suiviActif) e.preventDefault(); });
 
   // ---------------------------------------------------------------- actions
   zoneLibre.addEventListener("change", majEtatCommandes);
@@ -259,7 +322,7 @@ export function monter(conteneur, { store, appeler }) {
 
   // ---------------------------------------------------------------- clavier et sécurités du navigateur
   const surKeydown = (e) => {
-    if (e.code === "Escape") { pilote.toutArreter(); return; }
+    if (e.code === "Escape") { pilote.toutArreter(); relacherSuivi(); return; }
     if (e.repeat || saisieTexte(e)) return;
     const l = touches.find((t) => t.touche === e.code);
     if (!l) return;
@@ -267,8 +330,8 @@ export function monter(conteneur, { store, appeler }) {
     pilote.presser(e.code, l, e.shiftKey);
   };
   const surKeyup = (e) => pilote.relacher(e.code);
-  const toutArreter = () => pilote.toutArreter();
-  const surVisibilite = () => { if (document.hidden) pilote.toutArreter(); };
+  const toutArreter = () => { pilote.toutArreter(); relacherSuivi(); };
+  const surVisibilite = () => { if (document.hidden) toutArreter(); };
   window.addEventListener("keydown", surKeydown); window.addEventListener("keyup", surKeyup);
   window.addEventListener("blur", toutArreter); window.addEventListener("pagehide", toutArreter);
   document.addEventListener("visibilitychange", surVisibilite);
@@ -290,6 +353,7 @@ export function monter(conteneur, { store, appeler }) {
   return () => {
     demonte = true;
     pilote.toutArreter();
+    relacherSuivi();
     if (liaison) liaison.fermer();
     if (editeur) editeur();
     clearInterval(battement);

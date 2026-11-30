@@ -260,15 +260,28 @@ export function monter(conteneur, { store, appeler }) {
   }
   majUI();
 
-  // Nouveau Z calibré dans le Banc : il devient le défaut de la recette (sauf recette ouverte depuis « Recettes », qui garde ses Z).
+  // Nouveau Z calibré dans le Banc : il est repris par la recette de l'Atelier (même si elle vient d'une recette enregistrée : le
+  // projet devient alors « non enregistré »). Les éléments qui ont leur propre Z de dépôt le gardent.
   function reprendreZCalibres(cfg) {
     const CLE_Z = "vfr.atelier.zcalibres";
     let ref = null;
     try { ref = JSON.parse(localStorage.getItem(CLE_Z)); } catch (_) { /* mémoire illisible : traité comme jamais vu */ }
     const r = zCalibresChanges(cfg, ref);
     try { if (r.reference) localStorage.setItem(CLE_Z, JSON.stringify(r.reference)); } catch (_) { /* tant pis */ }
-    if (r.appliquer && !projet.source()) projet.modifierRecette(r.appliquer);
+    if (!r.appliquer) return false;
+    const { z_depot_mm: zd, z_deplacement_mm: zp } = projet.etat().recette;
+    if (zd === r.appliquer.z_depot_mm && zp === r.appliquer.z_deplacement_mm) return false;
+    projet.modifierRecette(r.appliquer);
+    saisie.message = `Hauteurs mises à jour d'après le Banc : Z dépôt ${decimale(r.appliquer.z_depot_mm)} mm, Z déplacement ${decimale(r.appliquer.z_deplacement_mm)} mm.`;
+    return true;
   }
+
+  // Page déjà ouverte (iPad pendant que la calibration se fait ailleurs) : la config est relue régulièrement.
+  const minuteurZ = setInterval(() => {
+    if (demonte || document.hidden) return;
+    appeler("/api/config").then((cfg) => { if (!demonte && reprendreZCalibres(cfg)) majUI(); }).catch(() => { /* on réessaie au prochain tour */ });
+  }, 4000);
+  nettoyages.push(() => clearInterval(minuteurZ));
 
   appeler("/api/config").then((cfg) => {
     if (demonte) return;

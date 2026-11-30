@@ -218,3 +218,97 @@ def test_ws_sans_robot_connecte_signale_et_ferme(doseur):
     api_robot._service = None
     with TestClient(app).websocket_connect("/ws/manuel") as ws:
         assert ws.receive_json()["type"] == "erreur"
+
+
+# ---------------------------------------------------------------- suivi du pointeur (le point rouge tenu au doigt)
+CONFIG_SUIVI = {"limites_robot": {"x": [0, 300], "y": [0, 320], "z": [0, 100]}, "vitesse_approche_mm_s": 30.0}
+
+
+@pytest.fixture
+def manuel_suivi(robot, doseur):
+    m = ServiceManuel(robot, doseur, delai_garde_s=0.3, config=lambda: dict(CONFIG_SUIVI), delai_garde_suivi_s=0.5)
+    yield m
+    m.arreter()
+
+
+def tenir(manuel, x, y, duree=1.0, periode=0.1):
+    """Simule un doigt qui tient le point rouge en (x, y) : la cible est renvoyée toutes les 100 ms."""
+    fin = time.monotonic() + duree
+    while time.monotonic() < fin:
+        manuel.suivre(x, y)
+        time.sleep(periode)
+
+
+def test_suivi_amene_le_robot_a_la_cible_a_z_constant(manuel_suivi, robot):
+    z0 = robot._robot.position()["z_mm"]
+    tenir(manuel_suivi, 30.0, 20.0, duree=2.0)
+    p = robot._robot.position()
+    assert (p["x_mm"], p["y_mm"]) == pytest.approx((30.0, 20.0), abs=0.5)      # arrêt à moins de SEUIL_SUIVI_MM de la cible
+    assert p["z_mm"] == pytest.approx(z0)
+
+
+def test_suivi_un_pas_ne_depasse_jamais_la_longueur_maximale(robot):
+    from services.robot import PAS_SUIVI_MAX_MM
+    robot.suivi_demarrer()
+    assert robot.suivi_pas(200.0, 0.0, 30.0, CONFIG_SUIVI["limites_robot"]) is True
+    assert robot._robot.position()["x_mm"] == pytest.approx(PAS_SUIVI_MAX_MM, abs=0.01)
+    robot.suivi_arreter()
+
+
+def test_suivi_borne_la_cible_a_la_course(robot):
+    robot.suivi_demarrer()
+    limites = {"x": (0.0, 20.0), "y": (0.0, 20.0), "z": (0.0, 100.0)}
+    for _ in range(10):
+        robot.suivi_pas(500.0, -500.0, 30.0, limites)
+    p = robot._robot.position()
+    assert (p["x_mm"], p["y_mm"]) == pytest.approx((20.0, 0.0), abs=0.01)
+    assert robot.suivi_pas(500.0, -500.0, 30.0, limites) is False            # en butée : plus de mouvement
+    robot.suivi_arreter()
+
+
+def test_suivi_s_arrete_sans_nouvelles_du_navigateur(robot, doseur):
+    # garde à 0 : dès qu'un tour de boucle passe sans nouvelle cible, la poursuite s'arrête (le simulateur va trop vite pour
+    # laisser expirer une vraie garde de 0,5 s avant la cible)
+    m = ServiceManuel(robot, doseur, delai_garde_s=0.3, config=lambda: dict(CONFIG_SUIVI), delai_garde_suivi_s=0.0)
+    m.suivre(250.0, 0.0)                                                      # une seule cible, puis plus rien
+    assert attendre(lambda: m._suivi_thread is not None and not m._suivi_thread.is_alive(), 3.0)
+    assert not robot.suivi_actif
+    assert x_mm(robot) < 250.0                                                # la poursuite a été coupée avant la cible
+    m.arreter()
+
+
+def test_suivi_relache_arrete_apres_le_pas_en_cours(manuel_suivi, robot):
+    manuel_suivi.suivre(250.0, 0.0)
+    manuel_suivi.arreter_suivi()
+    assert attendre(lambda: not robot.suivi_actif, 3.0)
+    assert x_mm(robot) < 30.0
+
+
+def test_suivi_refuse_un_jog_et_inversement(manuel_suivi, robot):
+    manuel_suivi.suivre(100.0, 0.0)
+    with pytest.raises(RuntimeError, match="suivi"):
+        robot.jog_demarrer("X", 1, 0)
+    manuel_suivi.arreter_suivi()
+    assert attendre(lambda: not robot.suivi_actif, 3.0)
+    manuel_suivi.jog("X", 1, 0)
+    with pytest.raises(RuntimeError):
+        manuel_suivi.suivre(5.0, 5.0)                                         # un JOG est en cours : pas de suivi
+    manuel_suivi.arreter()
+
+
+def test_suivi_refuse_robot_non_arme(manuel_suivi, robot):
+    robot.desarmer()
+    with pytest.raises(PermissionError):
+        manuel_suivi.suivre(10.0, 10.0)
+    assert not robot.suivi_actif
+
+
+def test_suivi_refuse_une_cible_non_finie(manuel_suivi):
+    with pytest.raises(ValueError):
+        manuel_suivi.suivre(float("nan"), 5.0)
+
+
+def test_arreter_coupe_le_suivi(manuel_suivi, robot):
+    manuel_suivi.suivre(250.0, 0.0)
+    manuel_suivi.arreter()
+    assert attendre(lambda: not robot.suivi_actif, 3.0)

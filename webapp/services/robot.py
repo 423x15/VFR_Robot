@@ -33,6 +33,10 @@ POSITION_INITIALE = (0.0, 0.0, 0.0)   # X, Y, Z mm : position après R0, pièce 
 ANGLE_COIN_M7_MAX_DEG = 110.0   # au-delà, le chemin continu M7 est coupé (arrêt bref au coin) ; les angles droits restent enchaînés
 DOSSIER_LOGS = Path(__file__).parent.parent / "logs"      # tracés M7 refusés par le robot (voir _sauver_m7_refuse)
 VITESSE_MAX_MM_S = 100.0  # limite logicielle de prudence (validé seulement à 10 mm/s)
+# Suivi du pointeur (Manuel) : petits M2 successifs, vitesse plafonnée, Z constant
+VITESSE_SUIVI_MAX_MM_S = 40.0
+PAS_SUIVI_MAX_MM = 12.0       # longueur maximale d'un M2 : le robot s'arrête au plus 12 mm après le dernier ordre
+SEUIL_SUIVI_MM = 0.5          # en dessous, on considère que le robot est arrivé
 
 
 class ServiceRobot:
@@ -52,6 +56,8 @@ class ServiceRobot:
         self._verrou = threading.Lock()
         self._exec = self._exec_vide()
         self._jog_actif = False
+        self._suivi_actif = False                 # suivi du pointeur en cours (écran Manuel) : voir suivi_demarrer
+        self._suivi: dict = {}
         # renseigné par api/trajectoire : vrai pendant une exécution (les commandes manuelles sont alors refusées)
         self.trace_en_cours: Callable[[], bool] = lambda: False
         self._dernier_statut: dict = {}
@@ -134,6 +140,8 @@ class ServiceRobot:
             raise RuntimeError("une action robot est déjà en cours")
         if self._jog_actif:
             raise RuntimeError("un déplacement manuel (JOG) est en cours")
+        if self._suivi_actif:
+            raise RuntimeError("un suivi du pointeur est en cours : relâcher le point rouge")
 
     def _lancer_fond(self, action: str, programme: int | None, fn: Callable[[], None]) -> None:
         with self._verrou:
@@ -247,6 +255,50 @@ class ServiceRobot:
             return self._robot.jog_arreter()
         finally:
             self._jog_actif = False
+
+    # ------------------------------------------------------------------ suivi du pointeur (Manuel)
+    def suivi_demarrer(self) -> dict:
+        """Début d'un suivi du pointeur : robot armé et libre. Le robot ne bouge qu'à Z CONSTANT (celui d'ici). Renvoie la
+        position de départ. À chaque `suivi_pas`, un M2 court est envoyé vers la cible ; `suivi_arreter` y met fin."""
+        self._exiger_pret()
+        pos = self._robot.position()
+        if not all(k in pos for k in ("x_mm", "y_mm", "z_mm")):
+            raise RuntimeError("position du robot illisible : suivi impossible")
+        self._suivi = {"x": pos["x_mm"], "y": pos["y_mm"], "z": pos["z_mm"]}
+        self._suivi_actif = True
+        return dict(self._suivi)
+
+    def suivi_pas(self, cible_x: float, cible_y: float, vitesse_mm_s: float, limites: dict,
+                  pas_max_mm: float = PAS_SUIVI_MAX_MM) -> bool:
+        """Un pas du suivi : M2 de la position suivie vers la cible (bornée à `limites`), de `pas_max_mm` au plus, à
+        `min(vitesse, VITESSE_SUIVI_MAX_MM_S)`. Bloque jusqu'à l'arrivée. True si le robot a bougé."""
+        if not self._suivi_actif:
+            return False
+        bx, hx = limites["x"]
+        by, hy = limites["y"]
+        cx, cy = min(max(float(cible_x), bx), hx), min(max(float(cible_y), by), hy)
+        s = self._suivi
+        dx, dy = cx - s["x"], cy - s["y"]
+        d = math.hypot(dx, dy)
+        if d < SEUIL_SUIVI_MM:
+            return False
+        if d > pas_max_mm:
+            dx, dy = dx * pas_max_mm / d, dy * pas_max_mm / d
+        nx, ny = s["x"] + dx, s["y"] + dy
+        self._robot.ligne_a(nx, ny, s["z"], min(max(vitesse_mm_s, 1.0), VITESSE_SUIVI_MAX_MM_S))
+        if self._robot.derniere_action_interrompue:
+            self._suivi_actif = False
+            raise RuntimeError("suivi interrompu (arrêt du robot) : ramener le robot au départ (Go home)")
+        s["x"], s["y"] = nx, ny
+        self._derniere_position = {**self._derniere_position, "x_mm": nx, "y_mm": ny, "z_mm": s["z"]}
+        return True
+
+    def suivi_arreter(self) -> None:
+        self._suivi_actif = False
+
+    @property
+    def suivi_actif(self) -> bool:
+        return self._suivi_actif
 
     def deplacer_relatif(self, axe: str, delta_mm: float, vitesse_mm_s: float, limites: dict) -> None:
         """Pas à pas : déplace d'un axe de `delta_mm` (M2), cible bornée à `limites` {"x": (min, max), ...}.

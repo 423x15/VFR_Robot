@@ -67,3 +67,13 @@
 }
 .manuel th { font: 600 11px var(--sans); letter-spacing: .06em; color: var(--text-2); text-transform: uppercase; text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--border); }
 .manuel th:last-child { text-align: right; }
+
+/* Suivi du stylet : le point rouge devient une poignée saisissable ; le plateau ne défile plus sous le doigt */
+.manuel .plateau.suivi { touch-action: none; -webkit-user-select: none; user-select: none; cursor: grab; }
+.manuel .plateau.suivi.saisi { cursor: grabbing; }
+.manuel .plateau .rob .poignee { fill: rgba(211, 55, 63, .16); stroke: #D4373F; stroke-width: 1.5; stroke-dasharray: 3 2; }
+.manuel .plateau .cible { fill: none; stroke: var(--accent); stroke-width: 2; }
+.manuel .plateau .cible-ligne { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.suivi-bascule { width: 100%; min-height: 44px; }
+.suivi-bascule.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+[data-theme=dark] .suivi-bascule.on { color: #021824; }
