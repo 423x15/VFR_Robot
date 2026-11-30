@@ -1,6 +1,8 @@
-# 04 — Doseur preeflow eco-PEN (plug'n'dose) et modules Waveshare
+# 04 — Doseur preeflow eco-PEN (plug'n'dose / EC200 2.0) et modules Waveshare
 
 ← [Index](README.md) · précédent : [03 Comportements](03-janome-comportements.md) · suite : [05 Tracé d'un cordon](05-trace-cordon.md)
+
+> **Mise à jour 2026-11-30** : le contrôleur utilisé est désormais l'**EC200 2.0** (l'interface l'affiche ainsi). Ce document décrit le câblage et les règles de l'**ancien plug'n'dose** ; les couleurs de fils du 2.0 sont différentes et sa sortie de défaut est un **niveau**, pas un clignotement : la détection de défaut de la webapp (`services/defaut.py`) doit être **revérifiée** pour ce contrôleur (voir [10](10-points-ouverts.md)).
 
 ## Matériel ✅
 | Élément | Liaison | Adresse |

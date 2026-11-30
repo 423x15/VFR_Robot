@@ -1,4 +1,4 @@
-# Reprise de travail — lire en premier (mis à jour le 2026-11-27)
+# Reprise de travail — lire en premier (mis à jour le 2026-11-30)
 
 Ce fichier permet de reprendre sans le contexte des conversations. L'historique détaillé est dans `git log` ; les designs dans `specs/` ; les preuves dans `conformite/`.
 
@@ -14,23 +14,26 @@ Ce fichier permet de reprendre sans le contexte des conversations. L'historique 
 | 4 | **Exécution multi-éléments** (Lancer / Essai à blanc, Z de déplacement, points de dosage) | ✅ simulation | PR 5 · [`specs/2026-11-26-execution-multi-elements-design.md`](specs/2026-11-26-execution-multi-elements-design.md) · [`conformite/execution-multi-elements.md`](conformite/execution-multi-elements.md) |
 | 5 | **Recettes** (enregistrer, ouvrir, simuler, lancer ; statut « testé en réel » automatique) | ✅ simulation | PR 6 · [`specs/2026-11-27-recettes-design.md`](specs/2026-11-27-recettes-design.md) · [`plans/2026-11-27-recettes.md`](plans/2026-11-27-recettes.md) · [`conformite/recettes.md`](conformite/recettes.md) |
 | 6 | **Mode démo salon** : le plateau seul pour dessiner/signer, Effacer, Lancer (confirmation 2 temps), ARRÊT, sortie protégée | ✅ simulation | PR 7 · [`specs/2026-11-27-mode-demo-design.md`](specs/2026-11-27-mode-demo-design.md) · [`plans/2026-11-27-mode-demo.md`](plans/2026-11-27-mode-demo.md) · [`conformite/mode-demo.md`](conformite/mode-demo.md) |
-| 7 | Finitions iPad, liste des appareils connectés, bascule de `/` vers `/app/` | à faire | spec § 8 |
+| 7 | Bascule de `/` vers `/app/`, accès iPad (lanceur `.bat`), finitions : mise en page sans recouvrement, panneaux repliables, erreurs lisibles | ✅ simulation (30/11) | [`../12-journal-du-projet.md`](../12-journal-du-projet.md) |
+| 8 | Outils d'exploitation : **Go home**, vitesse de déplacement (Banc), Z calibré repris par l'Atelier, **suivi du stylet** (Manuel), M7 coupé aux virages, diagnostic `FFFF`, **interface en anglais** | ✅ simulation ; M7 / vitesse : essais réels partiels | § « Session du 2026-11-30 » plus bas |
+| 9 | Reste : liste des appareils connectés, essais réels du front, retrait des anciennes pages `static/`, licence | à faire | |
 
 **« Simulation » = robot et doseur simulés.** Rien de ce qui est livré n'a été essayé avec le robot réel : tout est dans [`BANC-A-TESTER.md`](BANC-A-TESTER.md), **la** liste d'essais (à dérouler avec l'utilisateur présent, robot dégagé, main sur l'arrêt d'urgence).
 
 ## Pour reprendre
-1. Partir de `master` (une fois la PR 7 fusionnée), créer une branche (`feature/front-demo`…). Prochaine étape : **6, mode démo salon** (spec § 7.2) ; elle utilise les recettes (réglages figés d'une recette de démonstration).
+1. Partir de `master` (PR 1 à 7 fusionnées), créer une branche. Priorité : **les essais réels** de `BANC-A-TESTER.md` (section 6 = ajouts du 30/11), puis la ligne 9 du tableau.
 2. Lire : ce fichier → la spec (§ 7.4 Recettes, § 7.2 Démo, § 12) → la maquette → le code de `webapp/front/` et `services/trajectoire.py`.
 3. Méthode qui a bien marché : brainstorming court → design → plan par tâches → exécution **TDD** (un test qui échoue d'abord) → essais dans le navigateur → **une revue indépendante par un sous-agent Opus** → **une seule passe de corrections** → tableau de conformité → PR. Garder la liste des tâches de l'app à jour à chaque étape.
-4. Commandes : `cd webapp && python3 -m pytest -q` (≈ 232 tests) ; `cd webapp && node --test "front/tests/*.test.mjs"` (≈ 192, Node ≥ 22 ; la forme `node --test front/tests` échoue) ; serveur : `cd webapp && VFR_PIN=aucun python3 -m uvicorn main:app --port 8000` puis `/app/` ; connecter en simulation par `POST /robot/connecter {"sim":true}` et `/doseur/connecter {"sim":true}`.
+4. Commandes : `cd webapp && python3 -m pytest -q` (298 tests) ; `cd webapp && node --test "front/tests/*.test.mjs"` (243, Node ≥ 22 ; la forme `node --test front/tests` échoue) ; serveur : `cd webapp && VFR_PIN=aucun python3 -m uvicorn main:app --port 8000` puis `/app/` ; connecter en simulation par `POST /robot/connecter {"sim":true}` et `/doseur/connecter {"sim":true}`.
 
 ## Acquis à ne pas redécouvrir
-- Sur ce robot **Z+ fait descendre** la pointe : `z_deplacement_mm` < `z_depot_mm`. Le robot simulé est armé d'office. Course : X 0-300, Y 0-320, Z 0-100 ; plateau calibré 320 × 300 mm ; Z de dépôt 56,56 mm.
+- Sur ce robot **Z+ fait descendre** la pointe : `z_deplacement_mm` < `z_depot_mm`. Le robot simulé est armé d'office. Course : X 0-300, Y 0-320, Z 0-100 ; plateau calibré 320 × 300 mm  ; Z de dépôt : valeur calibrée dans Banc › Heights and speeds (56,56 mm le 25/11, 50 mm au dernier essai).
 - **Repère du plateau** (Atelier) : `u` vers la droite, `v` vers l'avant, en mm, origine = coin arrière-gauche ; la calibration (`services/calibration.py`) le convertit en repère robot. **Lancer exige un plateau calibré.**
 - `GET /api/etat` est la source unique de l'état affiché : jamais bloquant, ne lit pas le bus RS485, position lue en tâche de fond, sondé **un appel à la fois** (délai 2 s) — ne pas réintroduire de minuteur qui empile des requêtes devant ARRÊT. Champs utiles : `robot.{connecte,arme,simule,position,execution}`, `doseur.{connecte,defaut}`, `cordon_en_cours`, `cordon_actif` (le fil d'exécution tourne encore, il survit quelques secondes à ARRÊT).
 - ARRÊT doit rester visible partout (la barre se compacte, le bouton ne rétrécit jamais). Toute page : `monter(conteneur, {store, appeler, sous})` renvoie sa fonction de démontage. Échap = ARRÊT global, **jamais** réassignable ni utilisé pour annuler un tracé.
 - Seul `webapp/front/public/` est accessible sans session. Le serveur envoie `Cache-Control: no-cache` sous `/app/` (sans cela le navigateur gardait d'anciens modules → page blanche).
-- `webapp/config.json` est la **vraie** config du banc : les essais manuels qui font des `PUT /api/config` la modifient (la sauvegarder avant, la restaurer après ; les tests pytest utilisent une config temporaire).
+- `webapp/config.json` est la **vraie** config du banc **et n'est plus suivie par git** (depuis le 30/11) : elle est créée au premier enregistrement, les défauts sont dans `services/config.py`. Les essais manuels qui font des `PUT /api/config` la modifient (la sauvegarder avant, la restaurer après ; les tests pytest utilisent une config temporaire). **La sauvegarder à part** : elle n'est plus dans l'historique.
+- **Interface en anglais** : tout ce que voit l'utilisateur (front, erreurs du serveur et des pilotes, lanceur) est en anglais ; commentaires, docstrings, docs et noms de variables restent en français. Glossaire dans `CLAUDE.md` (Atelier = Workshop, Banc = Bench, Cordon = Bead…). Piège : certains messages servent de **condition** dans le code (ex. `"robot error"` dans `janome_ethernet.py`) : les modifier ensemble.
 - Polices IBM Plex embarquées (OFL) ; le glyphe → n'y est pas ; pas d'emoji ni de pictogrammes (design system ViscoTec).
 - Un arrêt (R4) est une **annulation** : pas de reprise, le robot reste en pause (état `00000028`) ; il faut le ramener au départ (Banc → Mise en route, ou `POST /robot/retour-origine`) avant de relancer. R4 répond avec ~6 s de retard : le doseur est donc coupé côté PC sans attendre.
 - Le relais du doseur travaille au **dixième de seconde** : durée minimale d'un point 0,1 s.
@@ -63,3 +66,17 @@ Front JS natif sans build (phase B de refonte à confirmer à la fin) · ordre d
 - **Revue du 2026-11-25** : deux clients WebSocket peuvent empiler deux M4 ; fenêtre de quelques µs entre contrôle du défaut et `flash_on` ; échec de renouvellement d'un flash sans message ; `doseur_maintenu` non refusé pendant un cordon (autre onglet) ; `limites_robot` non validée ; réponses non sollicitées de M5/M6.
 - **Plan 3 (Atelier)** : après Entrée un champ garde la valeur non bornée jusqu'à sa sortie ; perte de focus au premier réglage du débit d'un cordon hérité ; un champ vidé est enregistré à la valeur minimale sans avertissement ; bornes incomplètes (Z sans maximum, sinus min > max, poignée de ligne sur l'autre extrémité) ; toucher la pastille de numéro désélectionne ; recette initiale liée à l'existence du projet (config tardive) ; deux définitions de « calibré » ; une annulation en plein glissement ne remet pas l'élément en place ; le projet est perdu au rechargement (→ Recettes).
 - **Plan 4** : M1–M7 listés dans [`conformite/execution-multi-elements.md`](conformite/execution-multi-elements.md).
+
+## Session du 2026-11-30 : ce qui a changé
+- **Usage réel** : `Lancer-VFR-Robot.bat` (git pull, serveur ouvert au réseau pour l'iPad, adresse affichée, navigateur) ; `/` redirige vers `/app/` (et vers la nouvelle page de code d'accès sans session).
+- **Mise en page** : plus aucun élément flottant sur le plateau (barre des modes, infos, zoom, position) ; sur écran large ils passent sur les côtés (le plateau prend la hauteur) ; panneaux gauche / droit **repliables** (languettes, mémorisées) ; le plateau de l'Atelier prend le plus grand format qui tient (`container-type: size`).
+- **Erreurs lisibles** : bandeau pleine largeur fermable dans l'Atelier ; diagnostic du doseur sans doublons (« non testé » quand le relais est muet) et sans conseil de fluide quand c'est le bus qui ne répond pas.
+- **Banc** : port réel du doseur affiché, ports internes (Intel, Bluetooth) masqués (`/doseur/ports?tous=true` pour tout voir) ; page « Heights and speeds » = Z + **vitesse de déplacement** (`vitesse_approche_mm_s`, 1 à 100 mm/s, validée côté serveur).
+- **Atelier** : un nouveau Z calibré est repris (comparaison avec la dernière valeur vue, mémorisée dans `vfr.atelier.zcalibres`, + relecture de la config toutes les 4 s).
+- **Barre du haut** : **Go home** (retour 0/0/0, confirmation en deux appuis, arme si besoin), réutilise `POST /robot/retour-origine`.
+- **Manuel** : **suivi du stylet** (WebSocket `suivi` / `suivi_stop`, petits M2, Z constant ; voir `docs/05`) ; indicateur de défaut du doseur masqué quand tout va bien.
+- **Robot** : un refus `FFFF` ajoute l'état et les codes `F1`/`F2` ; un tronçon M7 refusé est enregistré dans `webapp/logs/` ; le tracé continu est **coupé aux virages > 110°**. Cas d'étude dans `docs/12`.
+- **Journal du serveur** : `GET /api/etat` n'y apparaît plus.
+- **Dépôt** : README racine, CI (`.github/workflows/tests.yml`), `.gitattributes`, `.mailmap`, `config.json` sorti du suivi, captures dans `docs/img/`.
+
+- **Session du 2026-11-30** : suivi du stylet par à-coups (pas d'essai réel) ; détection de défaut du doseur écrite pour l'ancien contrôleur (clignotement de DI2), à revoir pour l'EC200 2.0 ; M7 à haute vitesse non caractérisé (`docs/10`) ; anciennes pages `webapp/static/` (français) encore atteignables ; `GET /robot/preparation` confond « pas de route » et « robot muet » (voir `docs/12`, cas d'étude 3) ; pas de licence.

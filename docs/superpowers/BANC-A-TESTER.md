@@ -62,3 +62,24 @@ puis écran **Banc → Mise en route** jusqu'au bout (connexion, armement, R0, d
 ## 5. E/S DB37 — synchronisation robot ↔ doseur (optionnel)
 - [ ] Brochage réel (manuel « External Control I (I/O-SYS) ») : sorties « prêt/en position », entrées « dosage terminé » ; lire `es 0` / `es 3` pendant un programme.
 - [ ] Câbler sortie robot → `DI3` du Relay et `CH4` → entrée robot ; vérifier avec `relay_console.py`.
+
+## 6. Ajouts du 2026-11-30
+**Go home**
+- [ ] Après une erreur qui laisse le robot en position : **Go home** (deux appuis, « Area clear ? Confirm ») ramène en 0/0/0, Z d'abord, à la vitesse de déplacement ; marche aussi après un STOP (robot en pause).
+- [ ] Bouton grisé pendant un tracé ou robot déconnecté ; STOP reste actif pendant Go home.
+
+**Vitesses et M7**
+- [ ] **Banc › Heights and speeds** : changer la vitesse de déplacement, vérifier qu'elle s'applique à l'approche, aux montées / descentes et à Go home.
+- [ ] **M7 à vitesse croissante** (30, 50, 70, 100 mm/s) sur le tracé refusé du 30/11 (`webapp/logs/m7-refuse-*.json`, à rejouer) : à quelle vitesse le refus apparaît-il ? Noter la vitesse maximale sûre dans `docs/02`.
+- [ ] Tracé de stylet avec **demi-tours** à vitesse basse : le tracé est bien coupé en plusieurs M7, le robot s'arrête brièvement au coin, aucun refus. Un M7 à **un seul point** (1 mm) est-il accepté ?
+
+**Suivi du stylet (Manuel)**
+- [ ] Robot **haut**, zone dégagée, vitesse lente : attraper le point rouge, déplacer doucement ; le robot suit à Z constant ; relâcher = arrêt en moins de 12 mm.
+- [ ] STOP / Échap / onglet masqué / liaison coupée en plein suivi : le robot s'arrête ; Go home le ramène.
+- [ ] Au doigt et au stylet sur l'iPad (pas de défilement de page, pas de menu contextuel). Le mouvement par à-coups est-il acceptable ?
+
+**Doseur EC200 2.0**
+- [ ] Provoquer un défaut réel et lire DI2 : niveau fixe ou clignotement ? Adapter `services/defaut.py` en conséquence.
+
+**Accès iPad**
+- [ ] Lanceur `.bat` : l'adresse affichée est joignable depuis l'iPad (règle de pare-feu faite), le PIN fonctionne, un rechargement après mise à jour récupère le nouveau code.

@@ -108,3 +108,16 @@ Liste d'éléments de l'Atelier (repère du **plateau**, mm). Corps : `{elements
 - Tout est vérifié **avant** le premier mouvement (`services/trajectoire.py::valider_projet`) : plateau **calibré** obligatoire, `z_deplacement_mm < z_depot_mm` (Z+ descend) et dans la course Z, chaque élément dans le plateau et la course (message « élément k : … points n° … »), tensions 0–10 V, vitesse ≤ 100 mm/s. 422 avec le message ; 403 robot non armé ; 409 exécution déjà en cours (partagé avec `/api/trajectoire`) ; 503 robot ou doseur absent (même en essai à blanc : l'arrêt du dosage passe par le doseur).
 - Réponse `{ok:true}` ; exécution en fond. Événements SSE `/api/events` : `element {index, total, kind}` au début de chaque élément, `pos`, `fin`, `erreur`. `POST /api/stop` inchangé (doseur coupé, R4). `GET /api/etat` : `cordon_en_cours` vrai pendant l'exécution (la page rechargée la retrouve).
 - Les événements émis avant toute connexion SSE sont conservés dans la file (avant : perdus au premier lancement).
+
+## Mises à jour du 2026-11-30
+- **Racine** : `GET /` redirige vers `/app/` (vers `/app/public/login.html` sans session).
+- **`GET /api/etat`** : `doseur.port` (port série réellement utilisé, `null` en simulation) ; n'apparaît plus dans le journal d'accès d'uvicorn (filtre dans `main.py`).
+- **`GET /doseur/ports`** : masque les ports internes (VID Intel `0x8087`, Bluetooth `BTHENUM`) sauf celui du doseur connecté ; `?tous=true` les liste tous.
+- **`GET /robot/preparation`** : l'étape doseur indique le port (« connected on COM5 »).
+- **`PUT /api/config`** : `vitesse_avance_mm_s` et `vitesse_approche_mm_s` refusées (422) hors de 1 à 100 mm/s, sans rien écrire.
+- **`POST /api/diagnostic/doseur`** : nouvel état `non_teste` (relais muet : entrées et DI2 non testées) ; l'aide de liaison RS485 remplace l'aide « fluide » quand le bus ne répond pas.
+- **WebSocket `/ws/manuel`** : messages `suivi {x, y}` (cible en mm, repère robot, renvoyée toutes les 100 ms) et `suivi_stop` ; l'état sortant contient `suivi` (booléen). Voir [05](05-trace-cordon.md).
+- **Erreurs du robot** : un refus `FFFF` contient l'état (`B1`) et les codes `F1` / `F2` ; un M7 refusé ajoute le contexte du tronçon et écrit `webapp/logs/m7-refuse-AAAAMMJJ-HHMMSS.json`.
+- **Langue** : tous les messages (`detail` HTTP, erreurs SSE / WebSocket, diagnostics, étapes de démarrage) sont en **anglais**. Les identifiants de protocole restent inchangés (`etat`, `erreur`, `cordon`…).
+- **`VFR_PIN`** accepte `none` en plus de `aucun` pour désactiver le code ; la console affiche « Webapp access PIN code: … ».
+- **`config.json`** n'est plus suivi par git : défauts dans `services/config.py`, fichier créé au premier enregistrement.

@@ -1,0 +1,35 @@
+name: tests
+
+# Tout tourne en simulation (aucun matériel) : robot, relais et module AO sont simulés au niveau du port série / du socket.
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Dépendances
+        run: pip install -r webapp/requirements.txt -r banc-dosage/requirements.txt
+      - name: Tests des pilotes (banc-dosage)
+        working-directory: banc-dosage
+        run: python -m pytest -q
+      - name: Tests de la webapp
+        working-directory: webapp
+        run: python -m pytest -q
+
+  front:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tests du front (modules purs, sans navigateur)
+        working-directory: webapp
+        run: node --test "front/tests/*.test.mjs"

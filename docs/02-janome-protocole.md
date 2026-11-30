@@ -93,6 +93,12 @@ erreur 22 « CP Speed Over ». Demi-cercle R=5 à 10 mm/s : 1,8 s.
 - Pilote : `JanomeEthernet.chemin_continu(points, vitesse_mm_s)` avec `points = [(x, y, z, type), …]` et constantes `M7_PASSAGE/M7_ARC/M7_FIN`.
   Contrôles : au moins 1 point, dernier = FIN et seul FIN, un arc suivi de son point d'arrivée.
 
+### M7 : virages et vitesse (constat du 2026-11-30)
+Un tracé de stylet (vitesse **100 mm/s**, virages de 131°, 140°, 172° et 154° enchaînés, un retour en arrière de 1 mm) a été **refusé** : `m7FFFF`, état standby, mode Run, canal Ethernet, `F1` et `F2` **à zéro** (le robot refuse avant de bouger, ce n'est pas une panne en mouvement). Le test suivant a désigné la **vitesse trop élevée** comme cause principale ; l'effet des virages serrés reste à caractériser.
+- Le pilote coupe donc le chemin en plusieurs M7 aux virages de plus de `ANGLE_COIN_M7_MAX_DEG` = **110°** (`ServiceRobot._tracer_continu`) : le robot s'arrête brièvement au coin, comme avec M2/M3. Les angles droits restent enchaînés.
+- Un M7 à **un seul point cible** (déplacement de 1 mm) peut en résulter : jamais essayé sur le robot.
+- Vitesse maximale logicielle : 100 mm/s (`VITESSE_MAX_MM_S`) ; **validé seulement à vitesse basse** (10 à ~50 mm/s). Commencer bas.
+
 ## Conditions pour les actions (R0, R3, M*)
 Robot en **mode Run externe**, **canal de départ = Ethernet**, départ non inhibé, robot initialisé (état standby `00000008`). Sinon : `r3FFFF`
 (ou `FFFF`). Après un redémarrage du robot : B1 repasse en `00000002`, refaire R0 après avoir remis External Run Mode + Start Channel.

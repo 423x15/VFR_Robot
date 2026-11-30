@@ -1,0 +1,10 @@
+# Fins de ligne : le dépôt stocke du LF ; Git convertit à l'extraction selon le système (plus d'avertissements CRLF/LF).
+* text=auto
+
+# Windows : le lanceur doit rester en CRLF
+*.bat text eol=crlf
+
+# Binaires
+*.png binary
+*.jpg binary
+*.woff2 binary

@@ -7,7 +7,7 @@ Interface web (PC du banc, iPad) pour piloter le doseur preeflow eco-PEN (via `b
 dosage, cordons) sur un plateau calibré, les exécuter (essai à blanc ou dosage), piloter à la main, configurer et calibrer le banc.
 
 ## Où en est la refonte du front
-Nouveau front (JS natif, sans build) sous `/app/` ; anciennes pages sous `/` (à retirer à la bascule). **Avancement, feuille de route, acquis, pièges : [`../docs/superpowers/REPRISE.md`](../docs/superpowers/REPRISE.md).**
+Nouveau front (JS natif, sans build) sous `/app/` ; `/` y redirige. Les anciennes pages (`static/`, en français) restent atteignables (legacy, à retirer). **Avancement, feuille de route, acquis, pièges : [`../docs/superpowers/REPRISE.md`](../docs/superpowers/REPRISE.md).**
 Essais à faire avec le robot réel (tout est en simulation pour l'instant) : [`../docs/superpowers/BANC-A-TESTER.md`](../docs/superpowers/BANC-A-TESTER.md).
 
 ## Stack
@@ -22,8 +22,9 @@ webapp/
   services/        logique : robot, doseur, trajectoire (executer_cordon / executer_point / executer_projet), manuel, calibration, defaut (DI2), preparation, config
   front/           NOUVEAU front : index.html, js/ (pages banc, manuel, atelier ; store, routeur), public/ (login, polices, CSS), tests/ (node)
   static/          anciennes pages (démarrage, test, démo, configuration…)
-  config.json      VRAIE config du banc (calibration, Z de dépôt) : ne pas la modifier pendant des essais
-  tests/           pytest, tout en simulation (≈ 232 tests ; TestClient / httpx installé)
+  config.json      VRAIE config du banc (calibration, Z, vitesses) : **non suivie par git**, créée au premier enregistrement (défauts dans services/config.py) ; ne pas la modifier pendant des essais, la sauvegarder à part
+  logs/            tracés M7 refusés par le robot (JSON rejouables), ignoré par git
+  tests/           pytest, tout en simulation (298 tests ; TestClient / httpx installé)
 ```
 
 ## Dépendances externes
@@ -64,3 +65,10 @@ webapp/
 - `/api/stop` : doseur coupé en premier, R4 dans un thread. Le robot répond à R4 avec ~6 s de retard (non élucidé).
 
 - Repère : l axe Y du robot est inversé par rapport au canvas (`inverser_y: true`, confirmé au banc) ; arrêt du dosage à l arrivée estimée (`decalage_arret_dosage_s`), confirmé efficace.
+
+## Mises à jour du 2026-11-30
+- **Interface et messages en anglais** (front, erreurs serveur et pilotes, lanceur) ; code, commentaires et docs en français. Certains messages servent de condition dans le code : modifier texte et test ensemble.
+- **Suivi du stylet** : WebSocket `/ws/manuel` (`suivi`, `suivi_stop`) → `ServiceManuel.suivre` → `ServiceRobot.suivi_demarrer / suivi_pas / suivi_arreter` (petits M2, Z constant, 12 mm, 40 mm/s, garde 0,6 s). Exclusif avec JOG et tracés.
+- **M7** : coupé aux virages > 110° (`ANGLE_COIN_M7_MAX_DEG`, `angle_virage_deg` dans `services/trajectoire.py`) ; refus `FFFF` enrichi (`B1`, `F1`, `F2`) ; tronçon refusé enregistré dans `webapp/logs/`.
+- **Config** : `vitesse_avance_mm_s` / `vitesse_approche_mm_s` bornées 1 à 100 mm/s côté serveur ; `GET /doseur/ports` masque les ports internes ; `GET /api/etat` donne `doseur.port` et n'est plus dans le journal d'accès.
+- **Go home** (barre du haut) = `POST /robot/retour-origine`, après `POST /robot/armer` si besoin.

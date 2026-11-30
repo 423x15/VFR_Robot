@@ -45,3 +45,21 @@
 - `httpx` est requis par `starlette.testclient` (ajouté à `requirements.txt`).
 - Un test qui appelle `connecter` sans IP peut ouvrir une **vraie** connexion au robot si celui-ci est allumé : toujours simuler `ServiceRobot` dans les tests.
 - `config.json` est réécrit par l'interface (cases, vitesse) : vérifier `git diff` avant de commiter pour ne pas écraser un réglage de banc par une valeur par défaut.
+
+## Session du 2026-11-30 (usage réel, diagnostic, hygiène)
+| Problème | Cause | Correction / leçon |
+|---|---|---|
+| Refus `FFFF` du robot incompréhensible | réponse générique ; le message conseillait de vérifier le mode alors que le robot était en standby | relire `B1` + `F1`/`F2` **au moment du refus** et les afficher ; enregistrer le tronçon refusé pour le rejouer. **Rendre le diagnostic possible avant de corriger** |
+| Cause supposée (virages) ≠ cause réelle (vitesse) | deux hypothèses simultanées | garder la correction de précaution, l'annoncer comme telle, ne pas conclure sans essai |
+| « PC pas sur le bon réseau » alors que si | le robot ne répondait pas (ARP incomplet) : Windows retombait sur le Wi-Fi | le message doit viser la cause, pas le symptôme (piste : distinguer « pas de route » de « voisin muet ») |
+| Éléments flottants masquant le plateau | `position: absolute` sur le plateau | grille dédiée (`grid-template-rows`) ; sur écran large, colonnes latérales choisies par un `ResizeObserver` qui compare la taille obtenue |
+| Plateau déformé quand le cadre est étroit | `height: 100%` + `max-width: 100%` + `aspect-ratio` se contredisent | `container-type: size` et `width: min(100cqw, 100cqh * ratio)` |
+| Bloc masqué qui décale toute la grille | un élément `display: none` change le placement automatique | placer explicitement les colonnes / rangées |
+| `hidden` sans effet | une classe qui fixe `display` l'emporte sur l'attribut | utiliser `style.display` (ou `[hidden] { display: none !important }`) |
+| Z calibré non repris | recette mémorisée dans le navigateur, config lue une seule fois | comparer à la dernière valeur vue + relecture périodique |
+| Boucle de messages invisible aux tests | — | **ouvrir la page dans le navigateur** avant de conclure ; ne pas cocher soi-même une case de sécurité pour « tester » |
+| Journal du serveur illisible | sondage d'état chaque seconde | filtre `logging.Filter` sur l'accès `/api/etat` |
+| Heredoc bash cassé (guillemets) | f-strings et apostrophes | écrire le script dans un fichier ; **outil de remplacement qui vérifie que chaque ancien texte existe** |
+| Message utilisé comme condition | `"erreur robot" in str(exc)` dans le pilote | traduire / modifier le texte **et** la condition ensemble ; les tests le détectent |
+| `config.json` modifié à chaque commit | réglages du banc réécrits par l'interface | sorti du suivi git ; défauts dans le code |
+| Port COM déjà ouvert pendant un diagnostic | le serveur de l'utilisateur tient COM5 | ne pas sonder un port en parallèle d'un serveur qui tourne |

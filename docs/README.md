@@ -1,8 +1,8 @@
 # Documentation du projet VFR Robot
 
-Banc de dosage **preeflow eco-PEN (plug'n'dose)** monté sur un **robot de table Janome JR3303N-BC**, piloté depuis un PC Windows
+Banc de dosage **preeflow eco-PEN** (contrôleur **EC200 2.0**, ancien modèle plug'n'dose) monté sur un **robot de table Janome JR3303N-BC**, piloté depuis un PC Windows
 par une webapp (FastAPI + JS vanilla). Usage : démos clients ViscoTec France et essais de dosage (points, cordons, suivi de forme).
-Langue du projet : français. Dernière mise à jour : 2026-11-26 (nouveau front livré en simulation jusqu'à l'exécution multi-éléments ; tracé continu M7 validé sur le robot réel le 2026-11-18).
+Langue : documentation et code en français, **interface et messages affichés en anglais** (depuis le 2026-11-30). Dernière mise à jour : 2026-11-30 (nouveau front complet en simulation : Atelier, Recettes, mode démo, suivi du stylet ; tracé continu M7 validé sur le robot réel le 2026-11-18 ; interface en anglais ; dépôt assaini).
 
 Cette documentation décrit ce qui est établi (testé sur le matériel), ce qui ne l'est pas, et les pièges déjà rencontrés.
 La webapp est en cours de **refonte du front** : **où on en est, la feuille de route et comment reprendre → [`superpowers/REPRISE.md`](superpowers/REPRISE.md)** ;
@@ -23,6 +23,7 @@ La webapp est en cours de **refonte du front** : **où on en est, la feuille de 
 | [09-refonte-webapp.md](09-refonte-webapp.md) | Recommandations de refonte et ce qui en est déjà fait |
 | [10-points-ouverts.md](10-points-ouverts.md) | Questions techniques ouvertes (robot, doseur) |
 | [11-branchements.md](11-branchements.md) | Guide de câblage |
+| [12-journal-du-projet.md](12-journal-du-projet.md) | **Journal du projet** : chronologie, décisions, cas d'étude, limites, comment présenter (support portfolio) |
 
 ### Refonte du front (`superpowers/`)
 | Fichier | Contenu |
@@ -34,7 +35,7 @@ La webapp est en cours de **refonte du front** : **où on en est, la feuille de 
 | [superpowers/BANC-A-TESTER.md](superpowers/BANC-A-TESTER.md) | Liste unique des essais à faire avec le robot réel |
 | [maquette/maquette.html](maquette/maquette.html) | Maquette (4 écrans, thèmes clair/sombre, mode démo) |
 
-Documents de contexte : [`../CLAUDE.md`](../CLAUDE.md) (contexte projet + historique détaillé des essais robot), [`../banc-dosage/GUIDE.md`](../banc-dosage/GUIDE.md), [`../webapp/CLAUDE.md`](../webapp/CLAUDE.md).
+Présentation du projet (captures, architecture, démarrage) : [`../README.md`](../README.md). Documents de contexte : [`../CLAUDE.md`](../CLAUDE.md) (contexte projet + historique détaillé des essais robot), [`../banc-dosage/GUIDE.md`](../banc-dosage/GUIDE.md), [`../webapp/CLAUDE.md`](../webapp/CLAUDE.md).
 
 ## Niveaux de confiance utilisés dans les docs
 - ✅ **Validé sur le matériel** : essayé pour de vrai, résultat constaté.

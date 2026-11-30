@@ -63,5 +63,11 @@ Trois coins relevés par N0 : arrière-gauche (0, 0), arrière-droit (0, 320), a
 Cela correspond à la course annoncée (X 300, Y 320, Z 100) : `limites_robot` de `config.json` confirmées. Z de dépôt (pointe au contact du plateau) = **56,56 mm** (ancienne valeur 94,2 mm).
 Le fichier `webapp/config.json` contient maintenant `calibration`, `limites_robot` et `touches`.
 
+## Refus `FFFF` sans code d'erreur (2026-11-30)
+`FFFF` est la réponse générique d'un refus ou d'une interruption. Le pilote relit désormais, **au moment du refus**, `B1` (état, mode, canal) et les codes `F1` (système) / `F2` (cycle), et les met dans le message (`JanomeEthernet._message_ffff`). Constaté : un refus de `M7` avec `F1` = `F2` = 0 et le robot en standby = **commande refusée avant tout mouvement** (paramètres), pas une panne. Voir [02](02-janome-protocole.md) (« M7 : virages et vitesse ») et le cas d'étude de [12](12-journal-du-projet.md). Le tronçon refusé est enregistré dans `webapp/logs/m7-refuse-*.json` (ignoré par git) : on peut le rejouer en simulation.
+
+## Petits M2 successifs (suivi du stylet)
+Chaque `M2` bloque jusqu'à l'arrivée et le robot s'arrête brièvement après : un suivi fait de pas courts (≤ 12 mm, ≤ 40 mm/s) est **saccadé** par construction. Mouvement à Z constant uniquement. Non essayé sur le robot réel.
+
 ## Ce qui n'est pas connu
 Voir [10](10-points-ouverts.md) (axe R, R2, R1/programme 100, délai de R4, vitesse de M1, comportement aux coins en M7…).

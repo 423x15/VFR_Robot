@@ -38,3 +38,10 @@ webapp/data/
 
 # Tracés M7 refusés par le robot (diagnostic local)
 webapp/logs/
+
+# Réglages locaux du banc (calibration, Z, vitesses) : propres à chaque installation, réécrits par l'interface.
+# Les valeurs par défaut sont dans webapp/services/config.py ; le fichier est créé au premier enregistrement.
+webapp/config.json
+
+# Réglages locaux de l'assistant de code (le launch.json partagé reste suivi)
+.claude/settings.local.json

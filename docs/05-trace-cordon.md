@@ -17,7 +17,7 @@ Points d'entrée HTTP : `POST /api/trajectoire` puis `GET /api/events` (SSE) —
 | 6 | Segmentation | `segmenter_chemin(tol = simplification_tolerance_mm = 0,8)` | gloutonne : à chaque point, plus long arc (≤170°, ≥4 pts, sens constant, tous les points à ≤ tol du cercle) vs plus longue ligne ; on garde le plus loin (ligne si égalité). Cercle ≈ 3 segments, rectangle = 4 lignes |
 | 7 | Approche | `_deplacer_doucement` | M2 à `vitesse_approche_mm_s` (30) : XY à l'altitude courante, **puis** descente en Z. **Sans dosage.** |
 | 8 | Démarrage du dosage | `_demarrer_dosage` | tension de débit (si constante), premier flash immédiat, thread de renouvellement, attente `pre_dosage_s` |
-| 9 | **Tracé M7** | `_tracer_continu` | lignes = points de passage, arcs = point milieu + point d'arrivée, vitesse `vitesse_avance_mm_s`, dernier point = FIN. Tronçons de ≤249 points cibles. Repli `trace_continu_m7: false` → un M2/M3 par segment |
+| 9 | **Tracé M7** | `_tracer_continu` | lignes = points de passage, arcs = point milieu + point d'arrivée, vitesse `vitesse_avance_mm_s`, dernier point = FIN. Tronçons de ≤249 points cibles, **coupés aux virages > 110°** (arrêt bref au coin). Repli `trace_continu_m7: false` → un M2/M3 par segment |
 | 10 | Suivi | `_suivre_position` | thread 100 ms : position **estimée** (temps × vitesse, plafonnée à 97 % du tronçon) → événement SSE `pos` ; recalée à chaque fin de tronçon |
 | 11 | Arrêt du dosage | `_arreter_dosage` | à l'arrivée estimée (+ `decalage_arret_dosage_s`), puis filet de sécurité à la fin/erreur |
 | 12 | Retrait | `executer_cordon` | relais dosage ouvert, pause, `retraire(duree_retrait)`, tension de repos |
@@ -52,3 +52,13 @@ et place le marqueur. Les accélérations ne sont pas modélisées → petit dé
 ## Tests
 `webapp/tests/test_chemin.py` (segmentation, géométrie), `test_trajectoire.py` (orchestration avec robot/doseur factices), `test_service_robot.py`
 (simulation), `banc-dosage/tests/test_janome_ethernet.py` (M1/M2/M3/M7).
+
+## Suivi du stylet (écran Manuel) — 2026-11-30, simulation seulement
+But : attraper le point rouge (position du robot) au doigt ou au stylet et le robot suit. Le plateau du Manuel est dans le **repère du robot** (horizontal = Y, vertical = X) : la cible part en mm, sans calibration.
+- **Front** (`front/js/pages/manuel.js`, logique pure dans `manuel/suivi.js`) : l'interrupteur « Stylus follow » est actif seulement si « Area clear » est cochée et le robot armé ; on n'attrape le point que de près (44 px) ; la cible est envoyée au plus toutes les 40 ms puis **renvoyée toutes les 100 ms** tant que le point est tenu ; relâcher envoie `suivi_stop`.
+- **Serveur** : WebSocket `/ws/manuel`, messages `suivi {x, y}` et `suivi_stop` ; `ServiceManuel.suivre` garde la **dernière cible** (pas de file) et un fil envoie des **M2 de 12 mm au plus** (`PAS_SUIVI_MAX_MM`), à `min(vitesse de déplacement, 40 mm/s)`, **à Z constant**, cible bornée à `limites_robot`.
+- **Gardes** : sans nouvelle cible pendant 0,6 s la poursuite s'arrête ; STOP / Échap / onglet masqué / liaison fermée / case décochée coupent le suivi ; JOG, tracé et suivi s'excluent (`ServiceRobot._exiger_pret`).
+- **Limite assumée** : le robot s'arrête brièvement entre deux pas (mouvement par à-coups). Alternatives écartées : JOG (un seul axe à la fois), M7 (non interruptible).
+
+## Valeurs par défaut de l'Atelier
+La recette de l'Atelier est mémorisée dans le navigateur (`vfr.atelier.projet`) ; ses Z viennent de `config.json` (Banc › Heights and speeds). Quand le Z calibré change, `zCalibresChanges` (`pages/atelier/modele.js`) le détecte (comparaison avec `vfr.atelier.zcalibres`) et l'Atelier le reprend, même pour un projet issu d'une recette enregistrée (il devient « non enregistré »). Les éléments qui ont leur propre Z de dépôt le gardent. La **vitesse de déplacement** (`vitesse_approche_mm_s`) s'applique à l'approche, aux montées / descentes en Z, au retour 0/0/0 et à Go home.

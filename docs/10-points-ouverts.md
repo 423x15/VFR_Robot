@@ -12,7 +12,8 @@
 | **R4** : délai de ~6 s | non élucidé : arrêt instantané ou fin de segment ? | mesurer au chronomètre / vidéo ; en attendant le doseur est coupé côté PC |
 | **R1** / programme 100 | jamais de réponse (B1 l'affiche parfois ensuite) | plage de numéros ? délai ? (la webapp contourne avec B1) |
 | **M7 : réponse finale en retard** ? | hypothèse : `m7` arrive après l'arrêt réel | lire dans la console serveur `durée estimée` vs `réponse du robot après` ; caler `decalage_arret_dosage_s` |
-| **M7 : coins** | comportement (ralentit / arrondit) à une jonction de lignes vives non mesuré | observer un rectangle à vitesse croissante ; ajuster lissage/segmentation |
+| **M7 : coins et vitesse** | un tracé à 100 mm/s avec des virages de 131-172° a été refusé (`F1`=`F2`=0) ; la vitesse a été désignée cause principale ; effet des virages non isolé ; M7 à 1 point (1 mm) jamais essayé | rejouer des tracés à vitesse croissante (30, 50, 70, 100 mm/s) avec et sans virages serrés ; fixer la vitesse maximale sûre ; ajuster `ANGLE_COIN_M7_MAX_DEG` |
+| **Suivi du stylet** | petits M2 : mouvement par à-coups, jamais essayé sur le robot | essai à vide, Z haut, vitesse lente ; ajuster `PAS_SUIVI_MAX_MM` ; envisager une autre approche si trop saccadé |
 | Vitesse de **M1** | non réglable par la trame | inutile pour la webapp (M2 lent à la place) |
 | **MT1/MT2** | toujours 0 (l'exemple constructeur met 1) | confirmer l'effet si besoin |
 | Repère | Y inversé confirmé ; X non inversé ; pas de rotation | valider sur un tracé en « L » asymétrique après tout changement mécanique |
@@ -22,6 +23,7 @@
 ## Doseur
 | Sujet | État | À faire |
 |---|---|---|
+| **Défaut de l'EC200 2.0** | la détection attend un signal qui **clignote** (ancien plug'n'dose) ; le 2.0 signale un défaut par un **niveau** fixe ; le vert « pas de défaut » n'est donc pas une preuve | lire DI2 sur l'EC200 2.0 en défaut provoqué et adapter `services/defaut.py` ; couleurs de fils du 2.0 à reporter dans `docs/11` |
 | Défaut clignotant (DI2) | ✅ implémenté en simulation (lecture 150 ms, arrêt auto, verrouillage + Acquitter) ; jamais provoqué en vrai | provoquer un vrai défaut (`BANC-A-TESTER` § 4) |
 | Étalonnage débit ↔ tension ↔ masse | non fait (balance) | courbe `tension_debit_V` → g/s par matériau |
 | Latence démarrage / arrêt du doseur | `pre_dosage_s = 0.2` et décalage 0 = valeurs de départ | mesurer par matériau, intégrer à la recette |
@@ -47,3 +49,11 @@
 - **Course et axes** annoncés par le manuel : X 300, Y 320, Z 100 mm, pas d'axe R, Z+ vers le bas, X = avant/arrière, Y = gauche/droite → **course confirmée au banc le 2026-11-25** par la calibration des 3 coins (X 0-300, Y 0-320 ; plateau 320 × 300 mm), Z de dépôt 56,56 mm ; pas d'axe R (R reste à 0 en JOG), Z+ descend, X+ = plateau qui recule, Y+ = droite. Les limites ne sont **pas** dans `B1` (80 car., pas de champs 100-171) ; `SI`/`SH-5` non décodés.
 - **Calibration** : tout est testé en simulation seulement ; faire la calibration réelle et l'essai en « L ».
 - Branchement du fil vert : AO5 (code) vs AO1 (guide d'origine) → confirmer physiquement.
+
+## Projet / dépôt (ajout 2026-11-30)
+- **Licence** à choisir (aucune pour l'instant).
+- **Anciennes pages** `webapp/static/` (français) encore atteignables (liens depuis le Banc) : à retirer ou à traduire.
+- **Appareils connectés** (iPad) : liste prévue, non faite. **Accès guidé iOS** à activer avant un salon (voir `BANC-A-TESTER.md`).
+- **Message de la check-list réseau** : distinguer « pas de route » de « robot muet » (cas d'étude 3 de `docs/12`).
+- **Branches** `feature/config-jog-calibration` et `feature/front-demo` : fusionnées, à supprimer sur GitHub si on veut un dépôt net.
+- **Captures sur le banc réel** pour le portfolio (celles du dépôt sont faites en simulation).
