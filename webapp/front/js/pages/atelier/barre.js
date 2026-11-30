@@ -13,7 +13,9 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
 
   const progression = el("div", "progression"); progression.hidden = true; progression.setAttribute("role", "status");
   const texteProg = el("div", "progression-texte"), jauge = el("div", "jauge"), remplissage = el("div", "jauge-pleine");
-  jauge.append(remplissage); progression.append(texteProg, jauge);
+  const fermerMsg = el("button", "fermer-msg", "✕"); fermerMsg.type = "button"; fermerMsg.hidden = true;
+  fermerMsg.setAttribute("aria-label", "Fermer le message"); fermerMsg.addEventListener("click", () => message("", ""));
+  jauge.append(remplissage); progression.append(texteProg, jauge, fermerMsg);
 
   const securite = el("label", "securite securite-barre");
   const zone = el("input"); zone.type = "checkbox";
@@ -41,6 +43,7 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
     progression.className = `progression ${type || ""}`;
     texteProg.textContent = texte;
     jauge.hidden = type !== "cours";
+    fermerMsg.hidden = type !== "err";
   }
 
   function fermerFlux() { if (flux) { flux.close(); flux = null; } }

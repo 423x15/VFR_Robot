@@ -74,3 +74,27 @@ def test_route_diagnostic_robot_sim():
     api_robot._service = ServiceRobot(sim=True)
     rep = api_diag.diagnostic_robot()
     assert rep["ok"] is True and len(rep["resultats"]) == 3
+
+
+def test_relais_muet_ne_repete_pas_la_meme_erreur_ni_ne_parle_de_fluide():
+    from banc.modbus_rtu import ModbusError
+    doseur = ServiceDoseur(sim=True)
+
+    def muet():
+        raise ModbusError("pas de réponse de l'adresse 1")
+    doseur.relay.relais = muet
+    res = {r["id"]: r for r in diagnostiquer_doseur(doseur)}
+    assert res["relais"]["etat"] == "echec" and "A et B" in res["relais"]["aide"]
+    assert res["entrees"]["etat"] == "non_teste" and res["defaut_di2"]["etat"] == "non_teste"
+    assert "fluide" not in res["defaut_di2"]["aide"]
+
+
+def test_di2_injoignable_donne_l_aide_de_liaison_et_non_celle_du_fluide():
+    from banc.modbus_rtu import ModbusError
+    doseur = ServiceDoseur(sim=True)
+
+    def muet():
+        raise ModbusError("pas de réponse de l'adresse 1")
+    doseur.relay.entrees = muet                      # relais lisibles, mais DI illisibles
+    res = {r["id"]: r for r in diagnostiquer_doseur(doseur)}
+    assert res["defaut_di2"]["etat"] == "echec" and "fluide" not in res["defaut_di2"]["aide"]

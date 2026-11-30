@@ -17,12 +17,23 @@ PAUSE_DI2_S = 0.15
 CHANGEMENTS_DEFAUT = 2        # 2 changements d'état ou plus en 1,5 s = défaut clignotant
 
 
-def _resultat(id_: str, titre: str, fn: Callable[[], str], aide_echec: str) -> dict:
+class DefautDoseur(RuntimeError):
+    """Le doseur répond mais signale un vrai défaut (≠ une panne de communication avec le module)."""
+
+
+def _resultat(id_: str, titre: str, fn: Callable[[], str], aide_echec: str, aide_liaison: str | None = None) -> dict:
+    """`aide_echec` : l'aide quand le test échoue. Si `aide_liaison` est donnée, elle remplace `aide_echec` pour toute
+    erreur qui n'est pas un `DefautDoseur` (module muet, câblage…), pour ne pas parler de fluide quand le bus ne répond pas."""
     try:
         return {"id": id_, "titre": titre, "etat": "ok", "detail": fn(), "aide": ""}
     except Exception as exc:                                   # noqa: BLE001
+        liaison = aide_liaison is not None and not isinstance(exc, DefautDoseur)
         return {"id": id_, "titre": titre, "etat": "echec", "detail": str(exc) or type(exc).__name__,
-                "aide": aide_echec}
+                "aide": aide_liaison if liaison else aide_echec}
+
+
+def _non_teste(id_: str, titre: str, raison: str) -> dict:
+    return {"id": id_, "titre": titre, "etat": "non_teste", "detail": raison, "aide": ""}
 
 
 AIDE_ROBOT = ("Câble RJ45 sur le port LAN du robot, PC en IP fixe 192.168.200.250/24, pendant en External Run Mode "
@@ -74,7 +85,7 @@ def diagnostiquer_doseur(doseur: ServiceDoseur) -> list[dict]:
                 time.sleep(PAUSE_DI2_S)
         changements = sum(1 for a, b in zip(valeurs, valeurs[1:]) if a != b)
         if changements >= CHANGEMENTS_DEFAUT:
-            raise RuntimeError(f"DI2 clignote ({changements} changements en {LECTURES_DI2} lectures) : "
+            raise DefautDoseur(f"DI2 clignote ({changements} changements en {LECTURES_DI2} lectures) : "
                                "le plug'n'dose signale un défaut")
         return "DI2 stable (pas de défaut)"
 
@@ -87,9 +98,15 @@ def diagnostiquer_doseur(doseur: ServiceDoseur) -> list[dict]:
 
     aide_rs485 = ("Alimentation 24 V du module, A et B inversés ? (premier essai : les inverser), bon port COM, "
                   "adresses Modbus 1 (relais) et 2 (AO).")
-    return [_resultat("relais", "Relais (lecture CH1-CH8)", relais, aide_rs485),
-            _resultat("entrees", "Entrées DI1-DI8", entrees, aide_rs485),
-            _resultat("defaut_di2", "Défaut plug'n'dose (DI2)", defaut_di2,
-                      "Arrêter le dosage, vérifier le fluide et le câble du moteur ; fil rose sur DI2."),
-            _resultat("ao", f"Consigne de débit (AO{ServiceDoseur.AO_DEBIT}, 0 V)", ao,
-                      "Module AO joignable à l'adresse 2 ? AGND relié ? fil vert sur la bonne voie (AO5 dans le code).")]
+    aide_ao = "Module AO joignable à l'adresse 2 ? AGND relié ? fil vert sur la bonne voie (AO5 dans le code)."
+    res = [_resultat("relais", "Relais (lecture CH1-CH8)", relais, aide_rs485)]
+    if res[0]["etat"] == "echec":
+        # Le module Relais ne répond pas : les deux tests suivants lisent le même module, inutile de répéter la même erreur.
+        raison = "Non testé : le module Relais (adresse 1) ne répond pas, voir le résultat ci-dessus."
+        res += [_non_teste("entrees", "Entrées DI1-DI8", raison), _non_teste("defaut_di2", "Défaut plug'n'dose (DI2)", raison)]
+    else:
+        res += [_resultat("entrees", "Entrées DI1-DI8", entrees, aide_rs485),
+                _resultat("defaut_di2", "Défaut plug'n'dose (DI2)", defaut_di2,
+                          "Arrêter le dosage, vérifier le fluide et le câble du moteur ; fil rose sur DI2.", aide_liaison=aide_rs485)]
+    res.append(_resultat("ao", f"Consigne de débit (AO{ServiceDoseur.AO_DEBIT}, 0 V)", ao, aide_ao))
+    return res

@@ -22,7 +22,8 @@ export function monter(conteneur, { appeler }) {
         for (const t of r.resultats) {
           const ligne = el("div", "step");
           const texte = el("div", "", t.titre); texte.append(el("small", "", t.detail + (t.aide ? " — " + t.aide : "")));
-          ligne.append(el("span", "n", ""), texte, el("span", "badge " + (t.etat === "ok" ? "b-ok" : "b-err"), t.etat === "ok" ? "OK" : "Échec"));
+          const [classe, mot] = t.etat === "ok" ? ["b-ok", "OK"] : t.etat === "non_teste" ? ["b-warn", "Non testé"] : ["b-err", "Échec"];
+          ligne.append(el("span", "n", ""), texte, el("span", "badge " + classe, mot));
           sortie.append(ligne);
         }
       } catch (e) {

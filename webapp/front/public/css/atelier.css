@@ -168,6 +168,15 @@
 .atelier .progression { display: flex; flex-direction: column; gap: 4px; min-width: 150px; max-width: 280px; font-size: 13px; font-weight: 500; }
 .atelier .progression.ok { color: var(--ok-tx); }
 .atelier .progression.err { color: var(--err-tx); }
+/* Erreur : bandeau pleine largeur AU-DESSUS de la barre, texte complet et lisible (avant : coincé dans la barre, tronqué) */
+.atelier .barre-action { position: relative; }
+.atelier .progression.err { position: absolute; left: 0; right: 0; bottom: 100%; z-index: 5; max-width: none; flex-direction: row;
+  align-items: center; gap: 12px; padding: 12px 16px; font-size: 15px; line-height: 20px; font-weight: 600;
+  background: var(--err-bg); border-top: 2px solid var(--err-tx); }
+.atelier .progression.err .progression-texte { flex: 1; overflow-wrap: anywhere; }
+.atelier .fermer-msg { flex: none; width: 32px; height: 32px; border: 1px solid currentColor; border-radius: var(--r-sm); background: none;
+  color: inherit; font-size: 16px; cursor: pointer; }
+@media (pointer: coarse) { .atelier .fermer-msg { width: 44px; height: 44px; } }
 .atelier .jauge { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
 .atelier .jauge-pleine { height: 100%; background: var(--accent); width: 0; transition: width .3s; }
 .atelier.verrou .outils, .atelier.verrou .panneau, .atelier.verrou .modes { pointer-events: none; opacity: .55; }
