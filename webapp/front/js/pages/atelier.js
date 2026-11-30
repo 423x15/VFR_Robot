@@ -92,6 +92,26 @@ export function monter(conteneur, { store, appeler }) {
   bPct.title = "Réinitialiser le zoom";
   zoomEl.append(bMoins, bPct, bPlus); zone.append(zoomEl);
 
+  // Languettes sur les bords du plateau : replier les outils (gauche) et/ou le panneau (droite) pour agrandir le plateau.
+  const languette = (cote, classe, nom) => {
+    const b = el("button", `languette ${cote}`); b.type = "button";
+    const maj = () => {
+      const ferme = racine.classList.contains(classe);
+      b.textContent = (cote === "gauche") === ferme ? "›" : "‹";
+      b.setAttribute("aria-label", `${ferme ? "Afficher" : "Replier"} ${nom}`);
+      b.title = `${ferme ? "Afficher" : "Replier"} ${nom}`; b.setAttribute("aria-expanded", String(!ferme));
+    };
+    b.addEventListener("click", () => {
+      const ferme = racine.classList.toggle(classe);
+      try { localStorage.setItem(`atelier.${classe}`, ferme ? "1" : "0"); } catch { /* stockage indisponible : pas grave */ }
+      maj(); majUI(); requestAnimationFrame(majUI);
+    });
+    try { racine.classList.toggle(classe, localStorage.getItem(`atelier.${classe}`) === "1"); } catch { /* idem */ }
+    maj(); zone.append(b);
+  };
+  languette("gauche", "sans-outils", "les outils");
+  languette("droite", "sans-panneau", "le panneau");
+
   const panneau = el("aside", "panneau");
   const barre = el("div", "barre-action");
   // Mode démo : Effacer et Quitter (appui long) en haut du plateau, rappel de sécurité dans la barre du bas.
@@ -223,6 +243,21 @@ export function monter(conteneur, { store, appeler }) {
   const demande = prendre();
   if (demande) barreVue.inviter(demande);
   window.addEventListener("resize", majUI); nettoyages.push(() => window.removeEventListener("resize", majUI));
+
+  // Disposition de la zone : barre des modes / infos / zoom AU-DESSUS et EN DESSOUS du plateau, ou SUR LES CÔTÉS si l'écran est
+  // assez large (le plateau est alors limité par la hauteur : les côtés sont libres et il peut prendre toute la hauteur).
+  const LARGEUR_COTE = 206, HAUTEUR_BANDES = 100, MARGE_X = 68, MARGE_Y = 32;
+  function choisirDisposition() {
+    const L = zone.clientWidth - MARGE_X, H = zone.clientHeight - MARGE_Y;
+    if (L <= 0 || H <= 0) return;
+    const r = plateau.largeur / plateau.profondeur;
+    const enBandes = Math.min(L, (H - HAUTEUR_BANDES) * r), surLesCotes = Math.min(L - 2 * LARGEUR_COTE, H * r);
+    const lateral = surLesCotes > enBandes + 8;
+    if (lateral !== zone.classList.contains("lateral")) { zone.classList.toggle("lateral", lateral); majUI(); }
+  }
+  if (typeof ResizeObserver === "function") {
+    const obs = new ResizeObserver(choisirDisposition); obs.observe(zone); nettoyages.push(() => obs.disconnect());
+  }
   majUI();
 
   appeler("/api/config").then((cfg) => {

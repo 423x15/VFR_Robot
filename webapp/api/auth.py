@@ -64,7 +64,8 @@ def est_public(chemin: str) -> bool:
 
 def page_login(chemin: str) -> str:
     """Page de code d'accès vers laquelle renvoyer une page protégée (selon l'ancien ou le nouveau front)."""
-    return LOGIN_NOUVEAU if chemin == "/app" or chemin.startswith("/app/") else LOGIN_ANCIEN
+    # « / » mène au nouveau front (redirection vers /app/) : sa page de code est donc la nouvelle.
+    return LOGIN_NOUVEAU if chemin in ("/", "/app") or chemin.startswith("/app/") else LOGIN_ANCIEN
 
 
 def actif() -> bool:

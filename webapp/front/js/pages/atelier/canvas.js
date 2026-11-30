@@ -31,6 +31,7 @@ export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrou
     const plateau = getPlateau(), vue = getVue(), { elements, selection, recette } = getProjet().etat();
     const b = boiteVue(plateau, vue), px = aPixelMm();
     plateauEl.style.aspectRatio = `${plateau.largeur} / ${plateau.profondeur}`;
+    plateauEl.style.setProperty("--ratio", String(plateau.largeur / plateau.profondeur));
     svg.setAttribute("viewBox", `${b.x} ${b.y} ${b.w} ${b.h}`);
     svg.replaceChildren();
 

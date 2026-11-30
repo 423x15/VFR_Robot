@@ -1,6 +1,22 @@
 /* Écran Atelier (cf. maquette #atelier) */
-.atelier { display: grid; grid-template-columns: 176px minmax(0, 1fr) 340px; grid-template-rows: minmax(0, 1fr) 56px;
-  height: 100%; overflow: hidden; }
+.atelier { --col-g: 176px; --col-d: 340px; display: grid; grid-template-columns: var(--col-g) minmax(0, 1fr) var(--col-d);
+  grid-template-rows: minmax(0, 1fr) 56px; height: 100%; overflow: hidden; }
+/* Outils (gauche) et panneau (droite) repliables : le plateau récupère la place */
+.atelier.sans-outils { --col-g: 0px; }
+.atelier.sans-panneau { --col-d: 0px; }
+.atelier.sans-outils .outils, .atelier.sans-panneau .panneau { display: none; }
+/* Places explicites : sinon, un bloc masqué décale les autres dans la grille */
+.atelier .outils { grid-column: 1; }
+.atelier .zone { grid-column: 2; grid-row: 1; }
+.atelier .panneau { grid-column: 3; grid-row: 1; }
+.atelier .languette { position: absolute; top: 50%; transform: translateY(-50%); z-index: 3; width: 26px; height: 84px; padding: 0;
+  border: 1px solid var(--border-strong); background: var(--surface); color: var(--accent-text); font: 600 22px/1 var(--sans);
+  box-shadow: var(--sh); cursor: pointer; }
+.atelier .languette:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+.atelier .languette.gauche { left: 0; border-left: 0; border-radius: 0 var(--r-md) var(--r-md) 0; }
+.atelier .languette.droite { right: 0; border-right: 0; border-radius: var(--r-md) 0 0 var(--r-md); }
+.atelier.demo .languette { display: none; }
+@media (pointer: coarse) { .atelier .languette { width: 34px; height: 96px; } }
 .atelier h4 { font: 600 12px/16px var(--sans); letter-spacing: .06em; text-transform: uppercase; }
 
 /* Colonne d'outils */
@@ -18,9 +34,11 @@
 
 /* Zone de dessin */
 .atelier .zone { position: relative; background: var(--zone); display: flex; align-items: center; justify-content: center;
-  padding: 16px; min-width: 0; min-height: 0; overflow: hidden; }
-.atelier .cadre { height: 100%; width: 100%; display: flex; align-items: center; justify-content: center; min-height: 0; }
-.atelier .plateau { height: 100%; max-width: 100%; background: var(--surface); border: 1px solid var(--border-strong);
+  padding: 16px 34px; min-width: 0; min-height: 0; overflow: hidden; }   /* 34 px de chaque côté : place des languettes */
+.atelier.demo .zone { padding: 16px; }
+.atelier .cadre { height: 100%; width: 100%; display: flex; align-items: center; justify-content: center; min-height: 0; container-type: size; }
+/* Le plateau garde ses proportions et prend le plus grand format qui tient dans le cadre (largeur ET hauteur). */
+.atelier .plateau { width: min(100cqw, calc(100cqh * var(--ratio, 1))); height: auto; background: var(--surface); border: 1px solid var(--border-strong);
   box-shadow: var(--sh); touch-action: none; -webkit-user-select: none; user-select: none; }
 .atelier .plateau svg { display: block; width: 100%; height: 100%; touch-action: none; }
 .atelier svg .g1 { stroke: var(--grid1); stroke-width: 1px; vector-effect: non-scaling-stroke; }
@@ -41,13 +59,24 @@
 .atelier svg .touche-zone { stroke: transparent; fill: none; stroke-width: 18px; vector-effect: non-scaling-stroke; pointer-events: stroke; }
 .atelier svg .rob { stroke: #D4373F; fill: none; stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .atelier svg .robt { fill: #D4373F; font-family: var(--mono); }
-.atelier .modes { position: absolute; left: 16px; right: 16px; top: 24px; width: fit-content; margin: 0 auto; display: flex;
+/* La zone est une grille : barre des modes en haut, plateau au milieu, infos et zoom en bas. Rien ne recouvre le plateau. */
+.atelier .zone { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto;
+  align-items: center; gap: 8px 16px; }
+.atelier .zone .cadre { grid-column: 1 / 3; grid-row: 2; }
+.atelier .modes { grid-column: 1 / 3; grid-row: 1; justify-self: center; width: fit-content; max-width: 100%; display: flex;
   align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); padding: 6px; box-shadow: var(--sh); }
 .atelier .modes .seg { width: 220px; margin: 0; }
 .atelier .modes .chip { border-radius: var(--r-md); padding: 6px 12px; font-family: var(--sans); white-space: nowrap; }
-.atelier .zone .info { position: absolute; left: 24px; bottom: 24px; display: flex; gap: 8px; }
-.atelier .zoom { position: absolute; right: 24px; bottom: 24px; display: flex; border: 1px solid var(--border-strong);
+.atelier .zone .info { grid-column: 1; grid-row: 3; display: flex; flex-wrap: wrap; gap: 8px; }
+.atelier .zoom { grid-column: 2; grid-row: 3; display: flex; border: 1px solid var(--border-strong);
   border-radius: var(--r-sm); background: var(--surface); overflow: hidden; }
+/* Disposition « sur les côtés » (choisie par le JS quand l'écran est large) : modes à gauche ; infos et zoom à droite ; plateau pleine hauteur */
+.atelier:not(.demo) .zone.lateral { grid-template-columns: 190px minmax(0, 1fr) 190px; grid-template-rows: minmax(0, 1fr); align-items: start; }
+.atelier:not(.demo) .zone.lateral .cadre { grid-column: 2; grid-row: 1; align-self: stretch; }
+.atelier:not(.demo) .zone.lateral .modes { grid-column: 1; grid-row: 1; justify-self: stretch; flex-direction: column; align-items: stretch; }
+.atelier:not(.demo) .zone.lateral .modes .seg { width: 100%; }
+.atelier:not(.demo) .zone.lateral .zoom { grid-column: 3; grid-row: 1; justify-self: end; }
+.atelier:not(.demo) .zone.lateral .info { grid-column: 3; grid-row: 1; align-self: end; flex-direction: column; align-items: flex-end; }
 .atelier .zoom button { border: 0; background: none; width: 32px; height: 30px; }
 .atelier .zoom button + button { border-left: 1px solid var(--border); }
 .atelier .alerte-zone { position: absolute; left: 50%; top: 72px; transform: translateX(-50%); max-width: 80%; }
@@ -95,12 +124,13 @@
 
 /* Tablette en portrait (≈ 768 px) : colonnes plus étroites, barre du bas compacte */
 @media (max-width: 900px) {
-  .atelier { grid-template-columns: 140px minmax(0, 1fr) 280px; }
+  .atelier { --col-g: 140px; --col-d: 280px; }
+  .atelier.sans-outils { --col-g: 0px; }
+  .atelier.sans-panneau { --col-d: 0px; }
   .atelier .outils { padding: 8px; }
   .atelier .modes .seg { width: 170px; }
-  .atelier .zone { padding: 8px; }
-  .atelier .zone .info { left: 12px; bottom: 12px; flex-direction: column; align-items: flex-start; gap: 4px; }
-  .atelier .zoom { right: 12px; bottom: 12px; }
+  .atelier .zone { padding: 8px 34px; }
+  .atelier.demo .zone { padding: 8px; }
   .atelier .barre-action { gap: 8px; padding: 0 8px; }
   .atelier .barre-action .btn { padding: 0 10px; font-size: 13px; }
   .atelier .barre-action .btn.pri { padding: 0 16px; }
@@ -127,7 +157,7 @@
 .atelier svg .nd-badge.sel { fill: var(--text); }
 .atelier svg .nd-txt { fill: var(--text); font-family: var(--mono); font-weight: 500; text-anchor: middle; pointer-events: none; }
 .atelier svg .nd-txt.sel { fill: var(--surface); }
-.atelier .legende-debit { display: inline-flex; align-items: center; gap: 6px; }
+.atelier .legende-debit { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .atelier .legende-debit .degrade { width: 64px; height: 8px; border-radius: 4px; }
 
 /* Exécution : barre d'action, progression, verrou du plateau */
@@ -154,8 +184,8 @@
 .atelier.demo .outils, .atelier.demo .panneau, .atelier.demo .modes, .atelier.demo .zone .info, .atelier.demo .zoom { display: none; }
 .atelier.demo .zone { grid-column: 1; grid-row: 1; }
 .atelier.demo .barre-action { grid-column: 1; grid-row: 2; }
-.atelier .demo-haut { position: absolute; left: 24px; right: 24px; top: 16px; display: flex; justify-content: space-between; z-index: 2; pointer-events: none; }
-.atelier .demo-haut .btn { pointer-events: auto; min-height: 44px; }
+.atelier .demo-haut { grid-column: 1 / 3; grid-row: 1; display: flex; justify-content: space-between; }
+.atelier .demo-haut .btn { min-height: 44px; }
 .atelier .demo-quitter { position: relative; overflow: hidden; opacity: .7; touch-action: none; -webkit-user-select: none; user-select: none; }
 .atelier .demo-quitter.appui::after { content: ""; position: absolute; left: 0; bottom: 0; height: 4px; background: var(--accent); animation: demo-appui 2s linear forwards; }
 @keyframes demo-appui { from { width: 0; } to { width: 100%; } }

@@ -72,6 +72,12 @@ app.include_router(calibration_router, prefix="/api", tags=["calibration"])
 app.include_router(etat_router, prefix="/api", tags=["etat"])
 app.include_router(recettes_router, prefix="/api", tags=["recettes"])
 
+@app.get("/", include_in_schema=False)
+async def accueil():
+    """L'adresse de base ouvre le nouveau front ; les anciennes pages restent accessibles par leur adresse directe."""
+    return RedirectResponse("/app/", status_code=307)
+
+
 # Nouveau front (JS natif, sans build). Monté avant « / » ; les anciennes pages de static/ restent en service.
 app.mount("/app", StaticFiles(directory=str(Path(__file__).parent / "front"), html=True), name="front")
 app.mount("/", StaticFiles(directory=str(Path(__file__).parent / "static"), html=True), name="static")
