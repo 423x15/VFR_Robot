@@ -21,10 +21,10 @@ class ModbusError(Exception):
 
 
 EXCEPTIONS = {
-    1: "fonction non supportée",
-    2: "adresse de registre invalide",
-    3: "valeur invalide",
-    4: "défaut de l'appareil",
+    1: "function not supported",
+    2: "invalid register address",
+    3: "invalid value",
+    4: "device fault",
 }
 
 
@@ -53,7 +53,7 @@ class ModbusRTU:
                  timeout: float = 0.3, ser=None, verbose: bool = False):
         if ser is None:
             if serial is None:
-                raise ImportError("pyserial manquant : pip install pyserial")
+                raise ImportError("pyserial missing: pip install pyserial")
             ser = serial.Serial(port, baudrate=baudrate, bytesize=8,
                                 parity="N", stopbits=1, timeout=timeout)
         self.ser = ser
@@ -69,7 +69,7 @@ class ModbusRTU:
     def _read_exact(self, n: int) -> bytes:
         data = self.ser.read(n)
         if len(data) < n:
-            raise ModbusError("réponse incomplète (parasites, vitesse ou câblage A/B ?)")
+            raise ModbusError("incomplete answer (noise, speed or A/B wiring?)")
         return data
 
     def request(self, slave: int, function: int, payload: bytes) -> bytes:
@@ -85,12 +85,12 @@ class ModbusRTU:
             head = self.ser.read(2)
             if len(head) < 2:
                 raise ModbusError(
-                    f"pas de réponse de l'adresse {slave} "
-                    "(alimentation du module, A/B inversés, adresse ou vitesse ?)")
+                    f"no answer from address {slave} "
+                    "(module power supply, A/B swapped, address or speed?)")
             if head[1] == function | 0x80:
                 rest = self._read_exact(3)
             elif head[1] != function:
-                raise ModbusError(f"code fonction inattendu : {head[1]:#04x}")
+                raise ModbusError(f"unexpected function code: {head[1]:#04x}")
             elif function in (0x01, 0x02, 0x03, 0x04):
                 count = self._read_exact(1)
                 rest = count + self._read_exact(count[0] + 2)
@@ -102,12 +102,12 @@ class ModbusRTU:
         if self.verbose:
             print("  RX", resp.hex(" ").upper())
         if crc16(resp[:-2]) != struct.unpack("<H", resp[-2:])[0]:
-            raise ModbusError("CRC invalide dans la réponse (parasites sur le bus ?)")
+            raise ModbusError("invalid CRC in the answer (noise on the bus?)")
         if resp[0] != slave:
-            raise ModbusError(f"réponse d'une autre adresse ({resp[0]})")
+            raise ModbusError(f"answer from another address ({resp[0]})")
         if resp[1] & 0x80:
             code = resp[2]
-            raise ModbusError(f"exception Modbus {code} : {EXCEPTIONS.get(code, 'inconnue')}")
+            raise ModbusError(f"Modbus exception {code}: {EXCEPTIONS.get(code, 'unknown')}")
         return resp[:-2]
 
     # ------------------------------------------------------------------ fonctions

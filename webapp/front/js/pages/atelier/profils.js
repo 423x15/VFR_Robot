@@ -33,9 +33,9 @@ export function normaliserProfil(profil) {
 }
 
 export function libelleProfil(profil) {
-  if (profil.type === "rampe") return `rampe ${nombre(profil.debut_v)}→${nombre(profil.fin_v)} V`;
-  if (profil.type === "sinus") return `sinus ${nombre(profil.min_v)}–${nombre(profil.max_v)} V / ${nombre(profil.periode_mm)} mm`;
-  if (profil.type === "perso") return `perso · ${profil.noeuds.length} nœuds`;
+  if (profil.type === "rampe") return `ramp ${nombre(profil.debut_v)}→${nombre(profil.fin_v)} V`;
+  if (profil.type === "sinus") return `sine ${nombre(profil.min_v)}–${nombre(profil.max_v)} V / ${nombre(profil.periode_mm)} mm`;
+  if (profil.type === "perso") return `custom · ${profil.noeuds.length} nodes`;
   return `${decimale(profil.debit_v, 1)} V`;
 }
 

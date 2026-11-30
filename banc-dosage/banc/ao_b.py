@@ -23,14 +23,14 @@ class AoB:
 
     def _voie(self, ch: int) -> int:
         if not 1 <= ch <= self.NB_VOIES:
-            raise ValueError(f"voie {ch} invalide (1 à {self.NB_VOIES})")
+            raise ValueError(f"invalid channel {ch} (1 to {self.NB_VOIES})")
         return ch - 1
 
     @staticmethod
     def _tension_en_mv(tension_v: float) -> int:
         mv = round(tension_v * 1000)
         if not 0 <= mv <= AoB.MV_MAX:
-            raise ValueError(f"tension hors plage (0 à 10 V) : {tension_v} V")
+            raise ValueError(f"voltage out of range (0 to 10 V): {tension_v} V")
         return mv
 
     # ------------------------------------------------------------------ lecture

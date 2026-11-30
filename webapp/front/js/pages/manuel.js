@@ -9,7 +9,7 @@ import { libelleLiaison, monterEditeur, nomTouche } from "./manuel/touches.js";
 import { vuePlateau, graduations } from "./manuel/geometrie.js";
 import { RAYON_SAISIE_PX, PERIODE_RAPPEL_MS, cibleRobot, cibleBornee, pointSvg, peutAttraper, creerLimiteur } from "./manuel/suivi.js";
 
-const NIVEAUX = [["Lente", 5], ["Moyenne", 7], ["Rapide", 47]];
+const NIVEAUX = [["Slow", 5], ["Medium", 7], ["Fast", 47]];
 const NS = "http://www.w3.org/2000/svg";
 const robot = (axe, sens) => ({ action: "robot_continu", params: { axe, sens } });
 
@@ -46,13 +46,13 @@ export function monter(conteneur, { store, appeler }) {
   const panneau = el("aside", "panneau");
   const bloc = (titre) => { const b = el("div", "bloc"); b.append(el("h4", "", titre)); panneau.append(b); return b; };
 
-  const bSec = bloc("Sécurité");
+  const bSec = bloc("Safety");
   const cote = el("label", "securite"); const zoneLibre = el("input"); zoneLibre.type = "checkbox";
-  cote.append(zoneLibre, el("span", "", "Zone dégagée, main sur l'arrêt d'urgence"));
+  cote.append(zoneLibre, el("span", "", "Area clear, hand on the emergency stop"));
   const infoSec = el("div", "alerte warn");
   bSec.append(cote, infoSec);
 
-  const bDep = bloc("Déplacement");
+  const bDep = bloc("Movement");
   const touchesPave = [];
   function toucheEcran(grand, petit, liaisonAction, classe = "touche") {
     const b = el("button", classe); b.type = "button";
@@ -69,21 +69,21 @@ export function monter(conteneur, { store, appeler }) {
   pave.append(el("div"), toucheEcran("↑", "X−", robot("X", -1)), el("div"),
     toucheEcran("←", "Y−", robot("Y", -1)), toucheEcran("↓", "X+", robot("X", 1)), toucheEcran("→", "Y+", robot("Y", 1)));
   const paveZ = el("div", "pad-z");
-  paveZ.append(toucheEcran("Z + (descendre)", "", robot("Z", 1)), toucheEcran("Z − (monter)", "", robot("Z", -1)));
+  paveZ.append(toucheEcran("Z + (down)", "", robot("Z", 1)), toucheEcran("Z − (up)", "", robot("Z", -1)));
   const segVitesse = el("div", "seg"), segMode = el("div", "seg");
   const champPas = el("input", "val"); champPas.type = "number"; champPas.min = "0.1"; champPas.max = "50"; champPas.step = "0.1"; champPas.value = "1";
   champPas.style.cssText = "width:90px;min-height:44px";
-  const lignePas = el("div", "champ"); lignePas.append(el("label", "", "Pas"));
+  const lignePas = el("div", "champ"); lignePas.append(el("label", "", "Step"));
   const droite = el("div"); droite.style.cssText = "display:flex;align-items:center"; droite.append(champPas, el("span", "unite", "mm")); lignePas.append(droite);
-  const btnSuivi = el("button", "btn suivi-bascule", "Suivi du stylet : désactivé"); btnSuivi.type = "button";
+  const btnSuivi = el("button", "btn suivi-bascule", "Stylus follow: off"); btnSuivi.type = "button";
   btnSuivi.setAttribute("aria-pressed", "false");
-  const aideSuivi = el("div", "hint", "Activé : attraper le point rouge sur le plateau et le déplacer au doigt ou au stylet. " +
-    "Le robot suit à Z constant, doucement ; relâcher = il s'arrête.");
-  bDep.append(pave, paveZ, el("div", "hint", "Vitesse"), segVitesse, el("div", "hint", "Mode"), segMode, lignePas,
-    el("div", "hint", "Pointeur"), btnSuivi, aideSuivi);
+  const aideSuivi = el("div", "hint", "On: grab the red dot on the table and drag it with a finger or stylus. " +
+    "The robot follows at constant Z, gently; release = it stops.");
+  bDep.append(pave, paveZ, el("div", "hint", "Speed"), segVitesse, el("div", "hint", "Mode"), segMode, lignePas,
+    el("div", "hint", "Pointer"), btnSuivi, aideSuivi);
 
-  const bDos = bloc("Doseur");
-  const gros = el("div", "gros"); const grosVal = el("span"); gros.append(grosVal, el("small", "", "V · débit"));
+  const bDos = bloc("Dispenser");
+  const gros = el("div", "gros"); const grosVal = el("span"); gros.append(grosVal, el("small", "", "V · flow"));
   const moins = el("button", "", "−"), plus = el("button", "", "+"); moins.type = plus.type = "button";
   moins.addEventListener("click", () => { debit = ajuster(debit, -1); afficherDebit(); });
   plus.addEventListener("click", () => { debit = ajuster(debit, 1); afficherDebit(); });
@@ -91,11 +91,11 @@ export function monter(conteneur, { store, appeler }) {
   const dos = el("div", "dos");
   const btnStart = el("button", "btn go"), btnStop = el("button", "btn"), btnRetrait = el("button", "btn"), btnMaintenir = el("button", "btn large");
   for (const b of [btnStart, btnStop, btnRetrait, btnMaintenir]) b.type = "button";
-  btnStart.append("Start dosage "); btnStop.append("Stop "); btnRetrait.append("Retrait "); btnMaintenir.textContent = "Maintenir le dosage (appui maintenu)";
+  btnStart.append("Start dispensing "); btnStop.append("Stop "); btnRetrait.append("Suck-back "); btnMaintenir.textContent = "Hold to dispense (press and hold)";
   const kbdBouton = (b, code) => { const k = el("kbd", "", "?"); k.dataset.action = code; b.append(k); return k; };
   const kStart = kbdBouton(btnStart, "dosage_start"), kStop = kbdBouton(btnStop, "dosage_stop"), kRetrait = kbdBouton(btnRetrait, "doseur_retrait");
   dos.append(btnStart, btnStop, btnRetrait, btnMaintenir);
-  const alerteDoseur = el("div", "alerte ok"); const btnAcquitter = el("button", "btn sm", "Acquitter le défaut"); btnAcquitter.type = "button";
+  const alerteDoseur = el("div", "alerte ok"); const btnAcquitter = el("button", "btn sm", "Acknowledge fault"); btnAcquitter.type = "button";
   const alerteTexte = el("span"); alerteDoseur.append(alerteTexte);
   const msgErreur = el("div", "alerte err"); msgErreur.style.display = "none";
   bDos.append(ligneDebit, dos, alerteDoseur, btnAcquitter, msgErreur);
@@ -108,15 +108,15 @@ export function monter(conteneur, { store, appeler }) {
     }
   }
 
-  const bTch = bloc("Touches");
+  const bTch = bloc("Keys");
   bTch.style.borderBottom = "0";
-  const table = el("table"); const btnEditer = el("button", "btn sm", "Modifier les touches"); btnEditer.type = "button"; btnEditer.style.cssText = "margin-top:12px;width:100%";
+  const table = el("table"); const btnEditer = el("button", "btn sm", "Edit keys"); btnEditer.type = "button"; btnEditer.style.cssText = "margin-top:12px;width:100%";
   const zoneEditeur = el("div");
   bTch.append(table, btnEditer, zoneEditeur);
 
   const liaisonEtat = el("div", "alerte err"); liaisonEtat.style.display = "none";
-  const btnReconnecter = el("button", "btn sm", "Reconnecter"); btnReconnecter.type = "button";
-  liaisonEtat.append(el("span", "", "Liaison fermée — le robot et le doseur sont arrêtés. "), btnReconnecter);
+  const btnReconnecter = el("button", "btn sm", "Reconnect"); btnReconnecter.type = "button";
+  liaisonEtat.append(el("span", "", "Link closed — the robot and the dispenser are stopped. "), btnReconnecter);
   bSec.append(liaisonEtat);
 
   racine.append(zone, panneau);
@@ -129,18 +129,18 @@ export function monter(conteneur, { store, appeler }) {
       const b = el("button", i === niveau ? "on" : "", `${nom} · ${v} mm/s`); b.type = "button";
       b.addEventListener("click", () => { niveau = i; afficherSegments(); }); return b;
     }));
-    segMode.replaceChildren(...[["Continu", false], ["Pas à pas", true]].map(([nom, pas]) => {
-      const b = el("button", modePas === pas ? "on" : "", pas ? `${nom} · ${decimale(pasMm).replace(",0", "")} mm` : nom); b.type = "button";
+    segMode.replaceChildren(...[["Continuous", false], ["Step by step", true]].map(([nom, pas]) => {
+      const b = el("button", modePas === pas ? "on" : "", pas ? `${nom} · ${decimale(pasMm).replace(/\.0$/, "")} mm` : nom); b.type = "button";
       b.addEventListener("click", () => { modePas = pas; afficherSegments(); }); return b;
     }));
     lignePas.style.display = modePas ? "" : "none";
   }
   function afficherTouches() {
     table.replaceChildren();
-    const tete = el("tr"); tete.append(el("th", "", "Action"), el("th", "", "Touche")); table.append(tete);
+    const tete = el("tr"); tete.append(el("th", "", "Action"), el("th", "", "Key")); table.append(tete);
     const code = (a) => (touches.find((x) => x.action === a) || {}).touche;
-    const lignes = [["Start dosage", ["dosage_start"]], ["Stop dosage", ["dosage_stop"]], ["Maintenir le dosage", ["doseur_maintenu"]],
-      ["Débit + / −", ["debit_plus", "debit_moins"]], ["Retrait", ["doseur_retrait"]]];
+    const lignes = [["Start dispensing", ["dosage_start"]], ["Stop dispensing", ["dosage_stop"]], ["Hold to dispense", ["doseur_maintenu"]],
+      ["Flow + / −", ["debit_plus", "debit_moins"]], ["Suck-back", ["doseur_retrait"]]];
     for (const [nom, actions] of lignes) {
       const tr = el("tr"); const c2 = el("td");
       c2.append(...actions.flatMap((a, i) => [...(i ? [" "] : []), el("kbd", "", code(a) ? nomTouche(code(a)) : "—")]));
@@ -181,8 +181,8 @@ export function monter(conteneur, { store, appeler }) {
       }
     }
     const taille = calibration ? `${decimale(calibration.largeur_mm)} × ${decimale(calibration.profondeur_mm)}` : `${decimale(vue.w)} × ${decimale(vue.h)}`;
-    puceTaille.textContent = (calibration ? "Plateau " : "Course ") + taille + " mm";
-    puceSource.textContent = point ? "Position lue sur le robot" : "Position indisponible";
+    puceTaille.textContent = (calibration ? "Table " : "Travel ") + taille + " mm";
+    puceSource.textContent = point ? "Position read from the robot" : "Position unavailable";
   }
   let calibrationCourante = null;
   function majPosition(p) {
@@ -211,14 +211,14 @@ export function monter(conteneur, { store, appeler }) {
     btnStart.disabled = !doseurOk || verrouille; btnMaintenir.disabled = !doseurOk || verrouille;
     btnRetrait.disabled = !doseurOk || verrouille; btnStop.disabled = !(liaison && liaison.ouverte());
     infoSec.style.display = "";
-    if (!e || !e.robot.connecte) { infoSec.className = "alerte warn"; infoSec.textContent = "Robot non connecté : voir Banc › Mise en route."; }
-    else if (!e.robot.arme) { infoSec.className = "alerte warn"; infoSec.textContent = "Robot non armé : voir Banc › Mise en route."; }
-    else if (!zoneLibre.checked) { infoSec.className = "alerte warn"; infoSec.textContent = "Cocher la case pour autoriser les mouvements."; }
-    else if (e.robot.simule) { infoSec.className = "alerte warn"; infoSec.textContent = "Robot simulé : aucun mouvement réel."; }
-    else { infoSec.className = "alerte ok"; infoSec.textContent = "Mouvements autorisés."; }
-    const texteDefaut = defautDoseur || (e && e.doseur.defaut ? "Défaut doseur" : null);
+    if (!e || !e.robot.connecte) { infoSec.className = "alerte warn"; infoSec.textContent = "Robot not connected: see Bench › Start-up."; }
+    else if (!e.robot.arme) { infoSec.className = "alerte warn"; infoSec.textContent = "Robot not armed: see Bench › Start-up."; }
+    else if (!zoneLibre.checked) { infoSec.className = "alerte warn"; infoSec.textContent = "Tick the box to allow movements."; }
+    else if (e.robot.simule) { infoSec.className = "alerte warn"; infoSec.textContent = "Simulated robot: no real movement."; }
+    else { infoSec.className = "alerte ok"; infoSec.textContent = "Movements allowed."; }
+    const texteDefaut = defautDoseur || (e && e.doseur.defaut ? "Dispenser fault" : null);
     alerteDoseur.className = "alerte " + (texteDefaut ? "err" : "ok");
-    alerteTexte.textContent = texteDefaut || (e && e.doseur.connecte ? "Aucun défaut doseur" : "Doseur non connecté");
+    alerteTexte.textContent = texteDefaut || (e && e.doseur.connecte ? "No dispenser fault" : "Dispenser not connected");
     btnAcquitter.style.display = texteDefaut ? "" : "none";
   }
   const erreur = (t) => { msgErreur.textContent = t || ""; msgErreur.style.display = t ? "" : "none"; };
@@ -254,7 +254,7 @@ export function monter(conteneur, { store, appeler }) {
   };
   const envoyerSuivi = (msg) => { if (msg && liaison) liaison.envoyer(msg); };
   function majSuiviUI() {
-    btnSuivi.textContent = "Suivi du stylet : " + (suiviActif ? "activé" : "désactivé");
+    btnSuivi.textContent = "Stylus follow: " + (suiviActif ? "on" : "off");
     btnSuivi.classList.toggle("on", suiviActif); btnSuivi.setAttribute("aria-pressed", String(suiviActif));
     plateau.classList.toggle("suivi", suiviActif);
     dessinerPlateau(calibrationCourante);
@@ -312,8 +312,8 @@ export function monter(conteneur, { store, appeler }) {
 
   let editeur = null;
   btnEditer.addEventListener("click", () => {
-    if (editeur) { editeur(); editeur = null; btnEditer.textContent = "Modifier les touches"; return; }
-    btnEditer.textContent = "Fermer l'éditeur";
+    if (editeur) { editeur(); editeur = null; btnEditer.textContent = "Edit keys"; return; }
+    btnEditer.textContent = "Close editor";
     editeur = monterEditeur(zoneEditeur, {
       getTouches: () => touches, setTouches: (t) => { touches = t; afficherTouches(); }, appeler,
       pause: (p) => { if (p) pilote.activer(false); else majEtatCommandes(); },

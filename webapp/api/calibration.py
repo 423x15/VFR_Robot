@@ -23,7 +23,7 @@ def lire() -> dict:
 def enregistrer(body: CalibrationBody) -> dict:
     from api import trajectoire
     if trajectoire._en_cours:
-        raise HTTPException(409, "un cordon est en cours : attendre sa fin avant de recalibrer")
+        raise HTTPException(409, "a bead is running: wait for it to finish before recalibrating")
     cfg = read_config()
     try:
         calib = calculer_calibration(body.coins, cfg.get("limites_robot"))

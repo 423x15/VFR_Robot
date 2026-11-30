@@ -19,9 +19,9 @@ const noeud = (tag, attrs = {}, texte) => {
 
 // lire() -> {profil (ou null = débit hérité), longueurMm, debitHerite} ; ecrire(profil) enregistre.
 export function monterGraphe(racine, { lire, ecrire, onChoix = () => {} }) {
-  const svg = noeud("svg", { viewBox: `0 0 ${L} ${H}`, class: "graphe", role: "img", "aria-label": "Débit en fonction du parcours" });
+  const svg = noeud("svg", { viewBox: `0 0 ${L} ${H}`, class: "graphe", role: "img", "aria-label": "Flow along the path" });
   const legende = el("div", "hint graphe-legende");
-  const retirer = el("button", "btn sm", "Retirer le nœud"); retirer.type = "button";
+  const retirer = el("button", "btn sm", "Remove node"); retirer.type = "button";
   const rang = el("div", "graphe-rang"); rang.append(legende, retirer);
   racine.append(svg, rang);
   let choisi = -1, glisse = null;
@@ -54,10 +54,10 @@ export function monterGraphe(racine, { lire, ecrire, onChoix = () => {} }) {
       svg.append(noeud("circle", { cx: X(f), cy: Y(v), r: i === choisi ? 7 : 5, class: i === choisi ? "gn sel" : "gn" }));
     }
     const sel = hs.find((h) => h[0] === choisi);
-    legende.textContent = sel ? `Nœud ${choisi + 1} · ${Math.round(sel[1] * longueurMm)} mm · ${decimale(sel[2], 1)} V`
-      : profil.type === "perso" ? "Toucher la courbe pour ajouter un nœud, glisser pour déplacer."
-      : profil.type === "sinus" ? "Réglages du sinus dans les champs ci-dessous."
-      : "Glisser les points pour régler le débit.";
+    legende.textContent = sel ? `Node ${choisi + 1} · ${Math.round(sel[1] * longueurMm)} mm · ${decimale(sel[2], 1)} V`
+      : profil.type === "perso" ? "Touch the curve to add a node, drag to move it."
+      : profil.type === "sinus" ? "Sine settings are in the fields below."
+      : "Drag the points to set the flow.";
     retirer.hidden = profil.type !== "perso";
     retirer.disabled = !(profil.type === "perso" && choisi > 0 && choisi < profil.noeuds.length - 1 && profil.noeuds.length > 2);
   }

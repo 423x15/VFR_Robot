@@ -1,18 +1,18 @@
 // Banc › Réseau et câblage : IP du robot et tests de connexion (lectures seules).
 import { el } from "../../dom.js";
 
-const TESTS = [["robot", "Tester le robot"], ["doseur", "Tester le doseur"]];
+const TESTS = [["robot", "Test the robot"], ["doseur", "Test the dispenser"]];
 
 export function monter(conteneur, { appeler }) {
   const carte = el("div", "carte pad24");
-  carte.append(el("h3", "", "Réseau et câblage"));
-  const ip = el("p", "", "IP du robot : …");
+  carte.append(el("h3", "", "Network and wiring"));
+  const ip = el("p", "", "Robot IP: …");
   const boutons = el("div", ""); boutons.style.cssText = "display:flex;gap:8px;margin:12px 0";
   const sortie = el("div", "");
-  carte.append(ip, boutons, sortie, el("p", "hint", "Schéma de câblage et dépannage : fichier docs/11-branchements.md du projet."));
+  carte.append(ip, boutons, sortie, el("p", "hint", "Wiring diagram and troubleshooting: see docs/11-branchements.md in the project."));
   conteneur.replaceChildren(carte);
 
-  appeler("/api/config").then((c) => { ip.textContent = "IP du robot : " + c.robot_ip + " (modifiable dans la mise en route)"; }).catch(() => {});
+  appeler("/api/config").then((c) => { ip.textContent = "Robot IP: " + c.robot_ip + " (editable in Start-up)"; }).catch(() => {});
 
   async function tester(noms) {
     sortie.replaceChildren();
@@ -22,19 +22,19 @@ export function monter(conteneur, { appeler }) {
         for (const t of r.resultats) {
           const ligne = el("div", "step");
           const texte = el("div", "", t.titre); texte.append(el("small", "", t.detail + (t.aide ? " — " + t.aide : "")));
-          const [classe, mot] = t.etat === "ok" ? ["b-ok", "OK"] : t.etat === "non_teste" ? ["b-warn", "Non testé"] : ["b-err", "Échec"];
+          const [classe, mot] = t.etat === "ok" ? ["b-ok", "OK"] : t.etat === "non_teste" ? ["b-warn", "Not tested"] : ["b-err", "Failed"];
           ligne.append(el("span", "n", ""), texte, el("span", "badge " + classe, mot));
           sortie.append(ligne);
         }
       } catch (e) {
-        sortie.append(el("div", "alerte err", `Test ${nom} impossible : ${e.message} (connecter d'abord dans « Mise en route »).`));
+        sortie.append(el("div", "alerte err", `Test ${nom} failed: ${e.message} (connect first in “Start-up”).`));
       }
     }
   }
   for (const [nom, libelle] of TESTS) {
     const b = el("button", "btn sm", libelle); b.type = "button"; b.addEventListener("click", () => tester([nom])); boutons.append(b);
   }
-  const tout = el("button", "btn sm pri", "Tout tester"); tout.type = "button"; tout.addEventListener("click", () => tester(["robot", "doseur"]));
+  const tout = el("button", "btn sm pri", "Test all"); tout.type = "button"; tout.addEventListener("click", () => tester(["robot", "doseur"]));
   boutons.append(tout);
   return () => {};
 }

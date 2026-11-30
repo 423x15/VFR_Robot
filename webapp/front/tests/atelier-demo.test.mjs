@@ -52,7 +52,7 @@ test("sortir : la sauvegarde est de nouveau permise pendant la restauration", ()
 
 test("entrée et sortie refusées pendant une exécution", () => {
   assert.equal(peutEntrer({ enCours: true }).ok, false);
-  assert.equal(peutQuitter({ enCours: true }).raison, "Exécution en cours");
+  assert.equal(peutQuitter({ enCours: true }).raison, "Run in progress");
   assert.equal(peutEntrer({ enCours: false }).ok, true);
   assert.equal(peutQuitter({ enCours: false }).ok, true);
 });

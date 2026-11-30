@@ -17,7 +17,7 @@ const debutDe = (e) => (e.type === "point" ? [e.x, e.y] : e.chemin[0]);
 const finDe = (e) => (e.type === "point" ? [e.x, e.y] : e.chemin[e.chemin.length - 1]);
 
 export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrouillon, getPosition, getNoeud = () => -1, saisie, onChange = () => {}, onCurseur = () => {}, onMolette = () => {} }) {
-  const svg = noeud("svg", { preserveAspectRatio: "xMidYMid meet", role: "img", "aria-label": "Plateau de dessin" });
+  const svg = noeud("svg", { preserveAspectRatio: "xMidYMid meet", role: "img", "aria-label": "Drawing table" });
   plateauEl.append(svg);
 
   // Millimètres par pixel écran : sert à garder les marqueurs, numéros et textes à taille constante.

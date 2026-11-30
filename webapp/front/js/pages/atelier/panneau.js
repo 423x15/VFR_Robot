@@ -6,7 +6,7 @@ import { indexDepuisY, reglagesEffectifs, longueurChemin } from "./modele.js";
 import { monterGraphe } from "./graphe.js";
 import { PROFILS, profilParDefaut, profilPersoDepuis } from "./profils.js";
 
-const NOMS_PROFILS = { constant: "Constant", rampe: "Rampe", sinus: "Sinus", perso: "Perso" };
+const NOMS_PROFILS = { constant: "Constant", rampe: "Ramp", sinus: "Sine", perso: "Custom" };
 
 export function monterPanneau(racine, { projet, onNoeud = () => {} }) {
   const blocListe = el("div", "bloc"), blocElement = el("div", "bloc"), blocRecette = el("div", "bloc");
@@ -23,8 +23,8 @@ export function monterPanneau(racine, { projet, onNoeud = () => {} }) {
     const droite = el("div"); droite.style.cssText = "display:flex;align-items:center";
     droite.append(saisie); if (unite) droite.append(el("span", "unite", unite));
     ligne.append(label, droite);
-    const pastille = el("span", "heritage", "recette"); label.append(pastille);
-    const lien = el("button", "lien", "Revenir à la recette"); lien.type = "button"; lien.hidden = true;
+    const pastille = el("span", "heritage", "recipe"); label.append(pastille);
+    const lien = el("button", "lien", "Back to recipe"); lien.type = "button"; lien.hidden = true;
     saisie.addEventListener("change", () => ecrire(texte ? saisie.value : Number(saisie.value)));
     lien.addEventListener("click", () => heritage.revenir());
     const actualiser = () => {
@@ -51,22 +51,22 @@ export function monterPanneau(racine, { projet, onNoeud = () => {} }) {
     const signature = JSON.stringify([selection, resumes]);
     if (signature === signatureListe) return;
     signatureListe = signature;
-    blocListe.replaceChildren(el("h4", "", `Éléments · ${resumes.length}`));
+    blocListe.replaceChildren(el("h4", "", `Elements · ${resumes.length}`));
     if (!resumes.length) {
-      blocListe.append(el("p", "hint", "Aucun élément. Choisir un outil de tracé et dessiner sur le plateau."));
+      blocListe.append(el("p", "hint", "No element. Pick a drawing tool and draw on the table."));
       return;
     }
     const liste = el("div", "liste");
     for (const r of resumes) {
       const ligne = el("div", r.id === selection ? "el on" : "el"); ligne.dataset.id = r.id;
-      const num = el("span", "num", String(r.numero)); num.title = "Glisser pour réordonner";
+      const num = el("span", "num", String(r.numero)); num.title = "Drag to reorder";
       const texte = el("div", "", r.titre); texte.append(el("small", "", r.detail));
       ligne.append(num, texte, el("span", "hint mono", `${decimale(r.duree_s, 1)} s`));
       ligne.addEventListener("click", () => projet.selectionner(r.id));
       glisser(num, ligne, r.id, liste);
       liste.append(ligne);
     }
-    blocListe.append(liste, el("p", "hint", "Ordre d'exécution = ordre de dessin. Glisser le numéro pour réordonner."));
+    blocListe.append(liste, el("p", "hint", "Run order = drawing order. Drag the number to reorder."));
     blocListe.lastChild.style.marginTop = "8px";
   }
 
@@ -100,7 +100,7 @@ export function monterPanneau(racine, { projet, onNoeud = () => {} }) {
     if (!e) { blocElement.hidden = true; return; }
     blocElement.hidden = false;
     const numero = elements.indexOf(e) + 1;
-    blocElement.replaceChildren(el("h4", "", `Élément ${numero} · ${e.type === "point" ? "Point" : "Cordon"}`));
+    blocElement.replaceChildren(el("h4", "", `Element ${numero} · ${e.type === "point" ? "Dot" : "Bead"}`));
     const ajouter = (c) => { blocElement.append(c.noeud); actualisations.push(c.actualiser); };
     const maj = (patch) => projet.modifierElement(e.id, patch);
     const courant = () => projet.etat().elements.find((x) => x.id === e.id);
@@ -108,10 +108,10 @@ export function monterPanneau(racine, { projet, onNoeud = () => {} }) {
     const heritable = (cle) => ({ herite: () => courant()[cle] === null, revenir: () => maj({ [cle]: null }) });
 
     if (e.type === "point") {
-      ajouter(champ("Durée", { unite: "s", pas: "0.1", lire: () => eff().duree_s, ecrire: (v) => maj({ duree_s: v }), heritage: heritable("duree_s") }));
-      ajouter(champ("Débit", { unite: "V", lire: () => eff().debit_v, ecrire: (v) => maj({ debit_v: v }), heritage: heritable("debit_v") }));
+      ajouter(champ("Duration", { unite: "s", pas: "0.1", lire: () => eff().duree_s, ecrire: (v) => maj({ duree_s: v }), heritage: heritable("duree_s") }));
+      ajouter(champ("Flow", { unite: "V", lire: () => eff().debit_v, ecrire: (v) => maj({ debit_v: v }), heritage: heritable("debit_v") }));
     } else {
-      blocElement.append(Object.assign(el("div", "hint", "Débit"), { style: "margin-bottom:6px" }));
+      blocElement.append(Object.assign(el("div", "hint", "Flow"), { style: "margin-bottom:6px" }));
       const type = e.profil ? e.profil.type : "constant";
       const seg = el("div", "seg");
       for (const p of PROFILS) {
@@ -134,45 +134,45 @@ export function monterPanneau(racine, { projet, onNoeud = () => {} }) {
       actualisations.push(graphe.rendre);
       const majProfil = (cle, v) => maj({ profil: { ...(profil() || { type: "constant" }), [cle]: v } });
       if (type === "constant") {
-        ajouter(champ("Débit", { unite: "V", lire: () => (profil() ? profil().debit_v : eff().debit_v), ecrire: (v) => maj({ profil: { type: "constant", debit_v: v } }),
+        ajouter(champ("Flow", { unite: "V", lire: () => (profil() ? profil().debit_v : eff().debit_v), ecrire: (v) => maj({ profil: { type: "constant", debit_v: v } }),
           heritage: { herite: () => !profil(), revenir: () => maj({ profil: null }) } }));
       } else if (type === "rampe") {
-        ajouter(champ("Début", { unite: "V", lire: () => profil().debut_v, ecrire: (v) => majProfil("debut_v", v) }));
-        ajouter(champ("Fin", { unite: "V", lire: () => profil().fin_v, ecrire: (v) => majProfil("fin_v", v) }));
+        ajouter(champ("Start", { unite: "V", lire: () => profil().debut_v, ecrire: (v) => majProfil("debut_v", v) }));
+        ajouter(champ("End", { unite: "V", lire: () => profil().fin_v, ecrire: (v) => majProfil("fin_v", v) }));
       } else if (type === "sinus") {
         ajouter(champ("Minimum", { unite: "V", lire: () => profil().min_v, ecrire: (v) => majProfil("min_v", v) }));
         ajouter(champ("Maximum", { unite: "V", lire: () => profil().max_v, ecrire: (v) => majProfil("max_v", v) }));
-        ajouter(champ("Période", { unite: "mm", pas: "1", lire: () => profil().periode_mm, ecrire: (v) => majProfil("periode_mm", v) }));
+        ajouter(champ("Period", { unite: "mm", pas: "1", lire: () => profil().periode_mm, ecrire: (v) => majProfil("periode_mm", v) }));
       }
-      ajouter(champ("Vitesse", { unite: "mm/s", pas: "1", lire: () => eff().vitesse_mm_s, ecrire: (v) => maj({ vitesse_mm_s: v }), heritage: heritable("vitesse_mm_s") }));
-      ajouter(champ("Z dépôt", { unite: "mm", lire: () => eff().z_depot_mm, ecrire: (v) => maj({ z_depot_mm: v }), heritage: heritable("z_depot_mm") }));
+      ajouter(champ("Speed", { unite: "mm/s", pas: "1", lire: () => eff().vitesse_mm_s, ecrire: (v) => maj({ vitesse_mm_s: v }), heritage: heritable("vitesse_mm_s") }));
+      ajouter(champ("Dispense Z", { unite: "mm", lire: () => eff().z_depot_mm, ecrire: (v) => maj({ z_depot_mm: v }), heritage: heritable("z_depot_mm") }));
     }
     blocElement.append(boutons(
-      ["Monter", () => projet.monter(e.id)], ["Descendre", () => projet.descendre(e.id)], ["Supprimer", () => projet.supprimer(e.id)]));
+      ["Move up", () => projet.monter(e.id)], ["Move down", () => projet.descendre(e.id)], ["Delete", () => projet.supprimer(e.id)]));
   }
 
   // ---------------------------------------------------------------- recette
   function rendreRecette() {
     if (!cleRecette) {
       cleRecette = true;
-      blocRecette.replaceChildren(el("h4", "", "Recette"));
+      blocRecette.replaceChildren(el("h4", "", "Recipe"));
       const maj = (patch) => projet.modifierRecette(patch);
       const r = () => projet.etat().recette;
       const ajouter = (c) => { blocRecette.append(c.noeud); actualisationsRecette.push(c.actualiser); };
-      ajouter(champ("Matériau", { texte: true, lire: () => r().materiau, ecrire: (v) => maj({ materiau: v }) }));
-      ajouter(champ("Z déplacement", { unite: "mm", lire: () => r().z_deplacement_mm, ecrire: (v) => maj({ z_deplacement_mm: v }) }));
-      ajouter(champ("Z dépôt", { unite: "mm", lire: () => r().z_depot_mm, ecrire: (v) => maj({ z_depot_mm: v }) }));
-      ajouter(champ("Vitesse", { unite: "mm/s", pas: "1", lire: () => r().vitesse_mm_s, ecrire: (v) => maj({ vitesse_mm_s: v }) }));
-      ajouter(champ("Débit", { unite: "V", lire: () => r().debit_v, ecrire: (v) => maj({ debit_v: v }) }));
-      ajouter(champ("Durée d'un point", { unite: "s", pas: "0.1", lire: () => r().duree_point_s, ecrire: (v) => maj({ duree_point_s: v }) }));
+      ajouter(champ("Material", { texte: true, lire: () => r().materiau, ecrire: (v) => maj({ materiau: v }) }));
+      ajouter(champ("Travel Z", { unite: "mm", lire: () => r().z_deplacement_mm, ecrire: (v) => maj({ z_deplacement_mm: v }) }));
+      ajouter(champ("Dispense Z", { unite: "mm", lire: () => r().z_depot_mm, ecrire: (v) => maj({ z_depot_mm: v }) }));
+      ajouter(champ("Speed", { unite: "mm/s", pas: "1", lire: () => r().vitesse_mm_s, ecrire: (v) => maj({ vitesse_mm_s: v }) }));
+      ajouter(champ("Flow", { unite: "V", lire: () => r().debit_v, ecrire: (v) => maj({ debit_v: v }) }));
+      ajouter(champ("Dot duration", { unite: "s", pas: "0.1", lire: () => r().duree_point_s, ecrire: (v) => maj({ duree_point_s: v }) }));
       blocRecette.append(Object.assign(el("div", "alerte warn"), { hidden: true, id: "alerte-z" }));
-      blocRecette.append(el("p", "hint", "Les valeurs « recette » s'appliquent à tout élément sans réglage propre."));
+      blocRecette.append(el("p", "hint", "“Recipe” values apply to every element without its own setting."));
     }
     actualisationsRecette.forEach((f) => f());
     const { z_depot_mm: zd, z_deplacement_mm: zp } = projet.etat().recette;
     const alerte = blocRecette.querySelector("#alerte-z");
     alerte.hidden = zp < zd;
-    alerte.textContent = "Z+ fait descendre la pointe : le Z de déplacement doit être plus petit que le Z de dépôt.";
+    alerte.textContent = "Z+ lowers the tip: the travel Z must be smaller than the dispense Z.";
   }
 
   function rendre() { rendreListe(); rendreElement(false); rendreRecette(); }

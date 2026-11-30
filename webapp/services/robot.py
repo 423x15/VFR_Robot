@@ -50,7 +50,7 @@ class ServiceRobot:
             self._robot.mouvements_autorises = True
         else:
             if ip is None:
-                raise ValueError("ip requis en mode matériel")
+                raise ValueError("ip required in hardware mode")
             self._robot = JanomeEthernet(ip=ip)
 
         self._verrou = threading.Lock()
@@ -128,25 +128,25 @@ class ServiceRobot:
         self._dernier_statut = st
         code = st.get("code_etat")
         if code != ETAT_STANDBY:
-            indice = (" — le ramener au départ d'abord (écran Banc, Mise en route)" if code == ETAT_ARRET_TEMPORAIRE else "")
-            raise RuntimeError(f"robot pas en standby : {st.get('etat_nom', code)}{indice}")
+            indice = (" — send it back to the start first (Bench screen, Start-up)" if code == ETAT_ARRET_TEMPORAIRE else "")
+            raise RuntimeError(f"robot not in standby: {st.get('etat_nom', code)}{indice}")
 
     def _exiger_pret(self) -> None:
         if not self.arme:
-            raise PermissionError("robot non armé : armer d'abord (zone dégagée, main sur l'arrêt d'urgence)")
+            raise PermissionError("robot not armed: arm it first (area clear, hand on the emergency stop)")
         if self.trace_en_cours():
-            raise RuntimeError("un tracé est en cours : l'arrêter d'abord (ARRÊT)")
+            raise RuntimeError("a path is running: stop it first (STOP)")
         if self.occupe or self._exec["en_cours"]:
-            raise RuntimeError("une action robot est déjà en cours")
+            raise RuntimeError("a robot action is already in progress")
         if self._jog_actif:
-            raise RuntimeError("un déplacement manuel (JOG) est en cours")
+            raise RuntimeError("a manual move (JOG) is in progress")
         if self._suivi_actif:
-            raise RuntimeError("un suivi du pointeur est en cours : relâcher le point rouge")
+            raise RuntimeError("pointer follow is in progress: release the red dot")
 
     def _lancer_fond(self, action: str, programme: int | None, fn: Callable[[], None]) -> None:
         with self._verrou:
             if self._exec["en_cours"]:
-                raise RuntimeError("une action robot est déjà en cours")
+                raise RuntimeError("a robot action is already in progress")
             self._exec = {**self._exec_vide(), "en_cours": True, "action": action,
                           "programme": programme, "debut": time.time()}
 
@@ -182,7 +182,7 @@ class ServiceRobot:
             if st.get("programme") == numero:
                 return
             time.sleep(0.3)
-        raise JanomeError(f"programme {numero} non sélectionné (R1 : {erreur})")
+        raise JanomeError(f"program {numero} not selected (R1: {erreur})")
 
     def lancer_programme(self, numero: int) -> None:
         """Sélectionne le programme puis le démarre (R3) dans un thread. Non bloquant.
@@ -194,9 +194,9 @@ class ServiceRobot:
         self._dernier_statut = st
         self._derniere_position = self._robot.position()   # valeurs affichées pendant l'action
         if st.get("code_etat") != ETAT_STANDBY:
-            indice = (" — utiliser POST /robot/annuler pour le ramener au départ"
+            indice = (" — use POST /robot/annuler to send it back to the start"
                       if st.get("code_etat") == ETAT_ARRET_TEMPORAIRE else "")
-            raise RuntimeError(f"robot pas en standby : {st.get('etat_nom', st.get('code_etat'))}{indice}")
+            raise RuntimeError(f"robot not in standby: {st.get('etat_nom', st.get('code_etat'))}{indice}")
 
         def sequence() -> None:
             self.selectionner_programme(numero)
@@ -212,7 +212,7 @@ class ServiceRobot:
         self._dernier_statut = st
         self._derniere_position = self._robot.position()
         if st.get("code_etat") != ETAT_ARRET_TEMPORAIRE:
-            raise RuntimeError(f"robot pas en arrêt temporaire : {st.get('etat_nom', st.get('code_etat'))}")
+            raise RuntimeError(f"robot not in temporary stop: {st.get('etat_nom', st.get('code_etat'))}")
         self._lancer_fond("annulation", st.get("programme"), self._robot.demarrer)
 
     def retour_origine(self, vitesse_mm_s: float = 30.0) -> None:
@@ -226,7 +226,7 @@ class ServiceRobot:
         self._derniere_position = self._robot.position()
         code = st.get("code_etat")
         if code not in (ETAT_STANDBY, ETAT_ARRET_TEMPORAIRE):
-            raise RuntimeError(f"robot ni en standby ni en arrêt temporaire : {st.get('etat_nom', code)}")
+            raise RuntimeError(f"robot neither in standby nor in temporary stop: {st.get('etat_nom', code)}")
 
         def sequence() -> None:
             if code == ETAT_ARRET_TEMPORAIRE:
@@ -263,7 +263,7 @@ class ServiceRobot:
         self._exiger_pret()
         pos = self._robot.position()
         if not all(k in pos for k in ("x_mm", "y_mm", "z_mm")):
-            raise RuntimeError("position du robot illisible : suivi impossible")
+            raise RuntimeError("robot position unreadable: follow impossible")
         self._suivi = {"x": pos["x_mm"], "y": pos["y_mm"], "z": pos["z_mm"]}
         self._suivi_actif = True
         return dict(self._suivi)
@@ -288,7 +288,7 @@ class ServiceRobot:
         self._robot.ligne_a(nx, ny, s["z"], min(max(vitesse_mm_s, 1.0), VITESSE_SUIVI_MAX_MM_S))
         if self._robot.derniere_action_interrompue:
             self._suivi_actif = False
-            raise RuntimeError("suivi interrompu (arrêt du robot) : ramener le robot au départ (Go home)")
+            raise RuntimeError("follow interrupted (robot stopped): send the robot home (Go home)")
         s["x"], s["y"] = nx, ny
         self._derniere_position = {**self._derniere_position, "x_mm": nx, "y_mm": ny, "z_mm": s["z"]}
         return True
@@ -306,13 +306,13 @@ class ServiceRobot:
         self._exiger_pret()
         cle = axe.lower()
         if cle not in ("x", "y", "z"):
-            raise ValueError(f"axe inconnu : {axe!r}")
+            raise ValueError(f"unknown axis: {axe!r}")
         pos = self._robot.position()
         courant = {"x": pos["x_mm"], "y": pos["y_mm"], "z": pos["z_mm"]}
         bas, haut = limites[cle]
         cible = min(max(courant[cle] + delta_mm, bas), haut)
         if abs(cible - courant[cle]) < 0.001:
-            raise ValueError(f"déjà en butée sur {axe.upper()} ({courant[cle]} mm, limites {bas}-{haut})")
+            raise ValueError(f"already at the limit on {axe.upper()} ({courant[cle]} mm, limits {bas}-{haut})")
         courant[cle] = cible
         self._lancer_fond("pas", None, lambda: self._robot.ligne_a(courant["x"], courant["y"], courant["z"], vitesse_mm_s))
 
@@ -370,7 +370,7 @@ class ServiceRobot:
 
     def _verifier_pas_interrompu(self) -> None:
         if self._robot.derniere_action_interrompue:
-            raise RuntimeError("cordon interrompu par un arrêt : robot en pause, utiliser « Ramener au départ »")
+            raise RuntimeError("bead interrupted by a stop: robot paused, use “Return to start”")
 
     def _tracer_segments(self, points, segments, z_mm, vitesse_mm_s, callback, stop_event, progression,
                          fin_dosage=(None, 0.0)) -> None:
@@ -443,11 +443,11 @@ class ServiceRobot:
             except JanomeError as exc:
                 contexte = self._contexte_m7(cibles, troncon[0][0], vitesse_mm_s, len(segments))
                 fichier = self._sauver_m7_refuse(cibles, troncon[0][0], vitesse_mm_s, str(exc))
-                print(f"[robot] M7 refusé : {exc} | {contexte}" + (f" | tracé enregistré : {fichier}" if fichier else ""), flush=True)
-                raise JanomeError(f"{exc} | tronçon M7 : {contexte}") from exc
+                print(f"[robot] M7 refused: {exc} | {contexte}" + (f" | path saved: {fichier}" if fichier else ""), flush=True)
+                raise JanomeError(f"{exc} | M7 section: {contexte}") from exc
             finally:
                 fin_suivi.set()
-            print(f"[robot] M7 : durée estimée {duree_max:.1f} s, réponse du robot après {time.time() - t0:.1f} s",
+            print(f"[robot] M7: estimated duration {duree_max:.1f} s, robot answered after {time.time() - t0:.1f} s",
                   flush=True)
             if progression is not None:
                 progression(x, y)
@@ -473,12 +473,12 @@ class ServiceRobot:
         pts = [depart_xy] + [(x, y) for x, y, _z, _t in cibles]
         pas = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(pts, pts[1:])]
         arcs = sum(1 for *_, t in cibles if t == self._robot.M7_ARC)
-        texte = (f"{len(cibles)} points cibles dont {arcs} arc(s) sur {nb_segments} segment(s) au total, "
-                 f"vitesse {vitesse_mm_s:g} mm/s, plus petit pas {min(pas):.2f} mm, "
-                 f"1er point visé ({cibles[0][0]:.1f}; {cibles[0][1]:.1f})")
+        texte = (f"{len(cibles)} target points including {arcs} arc(s) out of {nb_segments} segment(s) in total, "
+                 f"speed {vitesse_mm_s:g} mm/s, smallest step {min(pas):.2f} mm, "
+                 f"1st target point ({cibles[0][0]:.1f}; {cibles[0][1]:.1f})")
         try:
             p = self._robot.position()
-            texte += f", robot en ({p['x_mm']:.1f}; {p['y_mm']:.1f}; Z {p['z_mm']:.1f})"
+            texte += f", robot at ({p['x_mm']:.1f}; {p['y_mm']:.1f}; Z {p['z_mm']:.1f})"
         except Exception:                                  # noqa: BLE001 — le diagnostic ne doit jamais masquer l'erreur d'origine
             pass
         return texte
@@ -502,7 +502,7 @@ class ServiceRobot:
                 if stop_event is not None and stop_event.is_set():
                     return None
                 if getattr(self._robot, "derniere_action_interrompue", False):
-                    raise RuntimeError("déplacement interrompu (arrêt du robot) : ramener le robot au départ avant de recommencer")
+                    raise RuntimeError("move interrupted (robot stopped): send the robot back to the start before trying again")
             return (px, py, pz)
 
         pos = (cx, cy, cz)

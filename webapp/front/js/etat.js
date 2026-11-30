@@ -1,19 +1,19 @@
 // État global : badges (logique pure) et store alimenté par GET /api/etat.
 export function badgesDepuis(etat) {
   if (!etat) {
-    const b = { texte: "Serveur injoignable", classe: "b-err" };
+    const b = { texte: "Server unreachable", classe: "b-err" };
     return { robot: { ...b }, doseur: { ...b } };
   }
   const r = etat.robot, d = etat.doseur;
   // Une liaison simulée ne dépose rien : elle ne doit jamais ressembler à une liaison réelle.
-  const robot = !r.connecte ? { texte: "Robot déconnecté", classe: "b-idle" }
-    : r.simule ? { texte: "Robot simulé", classe: "b-warn" }
-    : !r.arme ? { texte: "Robot connecté", classe: "b-warn" }
-    : { texte: "Robot armé", classe: "b-ok" };
-  const doseur = !d.connecte ? { texte: "Doseur déconnecté", classe: "b-idle" }
-    : d.defaut ? { texte: "Défaut doseur", classe: "b-err" }
-    : d.simule ? { texte: "Doseur simulé", classe: "b-warn" }
-    : { texte: "Doseur prêt", classe: "b-ok" };
+  const robot = !r.connecte ? { texte: "Robot disconnected", classe: "b-idle" }
+    : r.simule ? { texte: "Robot simulated", classe: "b-warn" }
+    : !r.arme ? { texte: "Robot connected", classe: "b-warn" }
+    : { texte: "Robot armed", classe: "b-ok" };
+  const doseur = !d.connecte ? { texte: "Doser disconnected", classe: "b-idle" }
+    : d.defaut ? { texte: "Doser fault", classe: "b-err" }
+    : d.simule ? { texte: "Doser simulated", classe: "b-warn" }
+    : { texte: "Doser ready", classe: "b-ok" };
   return { robot, doseur };
 }
 

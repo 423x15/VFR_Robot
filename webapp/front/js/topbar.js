@@ -1,9 +1,9 @@
-// Barre du haut : logo, navigation, états robot/doseur, position, thème, ARRÊT (toujours visible).
+// Top bar: logo, navigation, robot/doser states, position, theme, STOP (always visible).
 import { PAGES, hashPour } from "./router.js";
 import { badgesDepuis } from "./etat.js";
 import { decimale } from "./format.js";
 
-const LIBELLES = { atelier: "Atelier", manuel: "Manuel", recettes: "Recettes", banc: "Banc" };
+const LIBELLES = { atelier: "Workshop", manuel: "Manual", recettes: "Recipes", banc: "Bench" };
 
 export function formaterPosition(pos) {
   if (!pos) return "X —  Y —  Z —";
@@ -24,22 +24,22 @@ const DELAI_CONFIRMATION_MS = 6000;
 
 // Pourquoi « Go home » est indisponible (texte pour l'infobulle), ou "" s'il est possible. Logique pure, testée.
 export function raisonHomeImpossible(etat) {
-  if (!etat) return "Serveur injoignable";
-  if (!etat.robot || !etat.robot.connecte) return "Robot déconnecté";
-  if (etat.cordon_en_cours || etat.cordon_actif) return "Un tracé est en cours : utiliser ARRÊT d'abord";
+  if (!etat) return "Server unreachable";
+  if (!etat.robot || !etat.robot.connecte) return "Robot disconnected";
+  if (etat.cordon_en_cours || etat.cordon_actif) return "A path is running: use STOP first";
   return "";
 }
 
-// Message du bandeau après un ARRÊT : accusé en cas de succès, rappel de l'arrêt matériel en cas d'échec.
+// Banner message after a STOP: acknowledgement on success, reminder of the hardware stop on failure.
 export function messageArret(erreur) {
-  return erreur ? "ARRÊT non confirmé par le serveur : " + erreur.message + " — utiliser l'arrêt d'urgence matériel."
-    : "Arrêt envoyé";
+  return erreur ? "STOP not confirmed by the server: " + erreur.message + " — use the hardware emergency stop."
+    : "Stop sent";
 }
 
 export function monterBarre(conteneur, { store, appeler, theme }) {
   const logo = el("div", "logo");
   const img = el("img"); img.src = "public/logo-viscotec.png"; img.alt = "ViscoTec"; logo.append(img);
-  const titre = el("div", "titre", "Banc de dosage"); titre.append(el("small", "", "EC200 2.0 · Janome JR3303N"));
+  const titre = el("div", "titre", "Dosing bench"); titre.append(el("small", "", "EC200 2.0 · Janome JR3303N"));
   const nav = el("nav", "principale");
   const liens = {};
   for (const p of PAGES) { const a = el("a", "", LIBELLES[p]); a.href = hashPour(p); liens[p] = a; nav.append(a); }
@@ -47,8 +47,8 @@ export function monterBarre(conteneur, { store, appeler, theme }) {
   const position = el("span", "position");
   const btnTheme = el("button", "btn-theme"); btnTheme.type = "button";
   const accueil = el("button", "go-home", LIBELLE_HOME); accueil.type = "button";
-  accueil.title = "Ramener le robot à l'origine (0/0/0) : il se déplace lentement, Z d'abord puis XY";
-  const arret = el("button", "arret", "ARRÊT"); arret.type = "button";
+  accueil.title = "Send the robot back to the origin (0/0/0): it moves slowly, Z first then XY";
+  const arret = el("button", "arret", "STOP"); arret.type = "button";
   conteneur.replaceChildren(logo, titre, nav, el("div", "espace"), badgeRobot, badgeDoseur, position, btnTheme, accueil, arret);
 
   const bandeau = document.getElementById("bandeau-erreur");
@@ -82,7 +82,7 @@ export function monterBarre(conteneur, { store, appeler, theme }) {
     const raison = raisonHomeImpossible(e);
     accueil.disabled = !!raison && !enConfirmation();
     if (raison && enConfirmation()) annulerConfirmation();
-    accueil.title = raison || "Ramener le robot à l'origine (0/0/0) : il se déplace lentement, Z d'abord puis XY";
+    accueil.title = raison || "Send the robot back to the origin (0/0/0): it moves slowly, Z first then XY";
   }
   async function allerALorigine() {
     accueil.disabled = true;
@@ -90,16 +90,16 @@ export function monterBarre(conteneur, { store, appeler, theme }) {
       const e = store.courant();
       if (!(e && e.robot && e.robot.arme)) await appeler("/robot/armer", { methode: "POST" });
       await appeler("/robot/retour-origine", { methode: "POST" });
-      afficherErreur("Go home : le robot retourne à l'origine (0/0/0)…", true);
+      afficherErreur("Go home: the robot is returning to the origin (0/0/0)…", true);
     } catch (err) {
-      afficherErreur("Go home impossible : " + (err && err.message ? err.message : err));
+      afficherErreur("Go home failed: " + (err && err.message ? err.message : err));
     } finally {
       setTimeout(() => majAccueil(), 3000);
     }
   }
   accueil.addEventListener("click", () => {
     if (!enConfirmation()) {
-      accueil.classList.add("confirme"); accueil.textContent = "Zone dégagée ? Confirmer";
+      accueil.classList.add("confirme"); accueil.textContent = "Area clear? Confirm";
       minuteurConfirmation = setTimeout(annulerConfirmation, DELAI_CONFIRMATION_MS);
       return;
     }
@@ -107,7 +107,7 @@ export function monterBarre(conteneur, { store, appeler, theme }) {
     allerALorigine();
   });
 
-  const libelleTheme = () => (document.documentElement.dataset.theme === "dark" ? "Thème clair" : "Thème sombre");
+  const libelleTheme = () => (document.documentElement.dataset.theme === "dark" ? "Light theme" : "Dark theme");
   btnTheme.textContent = libelleTheme();
   btnTheme.addEventListener("click", () => { theme.basculer(); btnTheme.textContent = libelleTheme(); });
 

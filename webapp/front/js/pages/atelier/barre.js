@@ -9,27 +9,27 @@ const DELAI_CONFIRMATION_MS = 4000;
 
 export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerrou = () => {}, onPosition = () => {} }) {
   const kv = (valeur, libelle, titre) => { const d = el("div", "kv"); const b = el("b", "", valeur); const s = el("span", "", libelle); if (titre) d.title = titre; d.append(b, s); return { d, b }; };
-  const nb = kv("0", "éléments"), duree = kv("≈ 0 s", "durée estimée", "Estimation hors déplacements à vide");
+  const nb = kv("0", "elements"), duree = kv("≈ 0 s", "estimated time", "Estimate, travel moves excluded");
 
   const progression = el("div", "progression"); progression.hidden = true; progression.setAttribute("role", "status");
   const texteProg = el("div", "progression-texte"), jauge = el("div", "jauge"), remplissage = el("div", "jauge-pleine");
   const fermerMsg = el("button", "fermer-msg", "✕"); fermerMsg.type = "button"; fermerMsg.hidden = true;
-  fermerMsg.setAttribute("aria-label", "Fermer le message"); fermerMsg.addEventListener("click", () => message("", ""));
+  fermerMsg.setAttribute("aria-label", "Close message"); fermerMsg.addEventListener("click", () => message("", ""));
   jauge.append(remplissage); progression.append(texteProg, jauge, fermerMsg);
 
   const securite = el("label", "securite securite-barre");
   const zone = el("input"); zone.type = "checkbox";
-  const libelleZone = el("span"); libelleZone.append(el("b", "", "Zone dégagée"), el("small", "", "main sur l'arrêt d'urgence"));
+  const libelleZone = el("span"); libelleZone.append(el("b", "", "Area clear"), el("small", "", "hand on the emergency stop"));
   securite.append(zone, libelleZone);
 
   const bouton = (libelle, classe = "btn") => { const b = el("button", classe, libelle); b.type = "button"; return b; };
-  const bEnreg = bouton("Enregistrer dans Recettes"), bEssai = bouton("Essai à blanc"), bLancer = bouton("Lancer", "btn pri");
+  const bEnreg = bouton("Save to Recipes"), bEssai = bouton("Dry run"), bLancer = bouton("Run", "btn pri");
   const modif = el("span", "badge b-warn"); modif.hidden = true;
   // Formulaire d'enregistrement (masqué tant qu'on n'a pas cliqué sur « Enregistrer dans Recettes »)
   const enreg = el("form", "enreg"); enreg.hidden = true;
-  const champNom = el("input", "val"); champNom.type = "text"; champNom.maxLength = 80; champNom.placeholder = "Nom de la recette";
-  champNom.setAttribute("aria-label", "Nom de la recette");
-  const bOk = bouton("Enregistrer", "btn sm pri"), bSous = bouton("Enregistrer sous", "btn sm"), bFerme = bouton("Annuler", "btn sm");
+  const champNom = el("input", "val"); champNom.type = "text"; champNom.maxLength = 80; champNom.placeholder = "Recipe name";
+  champNom.setAttribute("aria-label", "Recipe name");
+  const bOk = bouton("Save", "btn sm pri"), bSous = bouton("Save as", "btn sm"), bFerme = bouton("Cancel", "btn sm");
   bOk.type = "submit"; enreg.append(champNom, bOk, bSous, bFerme);
   racine.replaceChildren(nb.d, duree.d, modif, progression, el("div", "espace"), enreg, securite, bEnreg, bEssai, bLancer);
 
@@ -64,13 +64,13 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
         remplissage.style.width = `${Math.round((e.index / e.total) * 100)}%`;
         const el_ = projet.etat().elements[e.index]; if (el_) projet.selectionner(el_.id);
       } else if (e.type === "pos") onPosition([e.x, e.y]);
-      else if (e.type === "fin") terminer("Terminé", "ok");
+      else if (e.type === "fin") terminer("Done", "ok");
       else if (e.type === "erreur") terminer(e.msg, "err");
     };
     flux.onerror = () => { /* le serveur ferme le flux à la fin : l'état du serveur (cordon_en_cours) fait foi */ };
   }
 
-  function annulerConfirmation() { confirmer = false; clearTimeout(minuteur); bLancer.textContent = "Lancer"; }
+  function annulerConfirmation() { confirmer = false; clearTimeout(minuteur); bLancer.textContent = "Run"; }
 
   async function lancer(sansDosage) {
     if (envoi) return;                                      // double clic : une seule requête
@@ -90,7 +90,7 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
     }
     envoi = false;
     enCoursLocal = true;
-    message(sansDosage ? "Essai à blanc lancé…" : "Lancement…", "cours");
+    message(sansDosage ? "Dry run started…" : "Starting…", "cours");
     remplissage.style.width = "0%";
     ecouter();
     rendre();
@@ -105,21 +105,21 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
   };
   function ouvrirEnreg() {
     champNom.value = projet.etat().recette.nom || "";
-    bOk.textContent = projet.source() ? "Écraser" : "Enregistrer";
+    bOk.textContent = projet.source() ? "Overwrite" : "Save";
     bSous.hidden = !projet.source();
     enreg.hidden = false; racine.classList.add("enregistrement"); champNom.focus();
   }
   function fermerEnreg() { enreg.hidden = true; racine.classList.remove("enregistrement"); }
   async function enregistrer(ecraser) {
     const corps = corpsRecette();
-    if (!corps.nom) { message("Donner un nom à la recette.", "err"); champNom.focus(); return; }
+    if (!corps.nom) { message("Give the recipe a name.", "err"); champNom.focus(); return; }
     projet.modifierRecette({ nom: corps.nom });
     const instantane = projet.instantane();                // ce qui part : une retouche pendant l'envoi restera « modifiée »
     try {
       const sauvee = await appeler(ecraser ? `/api/recettes/${projet.source().id}` : "/api/recettes",
         { methode: ecraser ? "PUT" : "POST", corps });
       projet.marquerEnregistre(sauvee.id, sauvee.version, instantane);
-      fermerEnreg(); message(`Recette « ${corps.nom} » enregistrée`, "ok"); rendre();
+      fermerEnreg(); message(`Recipe “${corps.nom}” saved`, "ok"); rendre();
     } catch (e) { message(e.message || String(e), "err"); }
   }
   bEnreg.addEventListener("click", ouvrirEnreg);
@@ -129,7 +129,7 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
 
   // Appelé par l'Atelier quand on arrive depuis la page Recettes : prépare l'écran, ne lance jamais rien.
   function inviter(action) {
-    message(`Recette ouverte : cocher « Zone dégagée », puis ${action === "simuler" ? "Essai à blanc" : "Lancer"}.`, "");
+    message(`Recipe opened: tick “Area clear”, then ${action === "simuler" ? "Dry run" : "Run"}.`, "");
     zone.focus();
   }
 
@@ -138,7 +138,7 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
     const suite = suiteAppuiLancer({ armee: confirmer, instantaneArme, instantane: projet.instantane() });
     if (suite === "annuler") { annulerConfirmation(); return; }   // le dessin a changé : il faut reconfirmer
     if (suite === "armer") {                                // premier appui : demander confirmation
-      confirmer = true; instantaneArme = projet.instantane(); bLancer.textContent = "Confirmer le lancement";
+      confirmer = true; instantaneArme = projet.instantane(); bLancer.textContent = "Confirm run";
       minuteur = setTimeout(() => { annulerConfirmation(); }, DELAI_CONFIRMATION_MS);
       return;
     }
@@ -164,22 +164,22 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
   function rendre() {
     const t = projet.totaux();
     nb.b.textContent = String(t.nb);
-    bEnreg.disabled = t.nb === 0; bEnreg.title = t.nb === 0 ? "Dessiner au moins un élément" : "Enregistrer le dessin dans les recettes";
+    bEnreg.disabled = t.nb === 0; bEnreg.title = t.nb === 0 ? "Draw at least one element" : "Save the drawing to the recipes";
     modif.hidden = demo || t.nb === 0 || !projet.modifie();
-    modif.textContent = projet.source() ? "Modifié" : "Non enregistré";
+    modif.textContent = projet.source() ? "Modified" : "Not saved";
     duree.b.textContent = `≈ ${t.duree_s < 10 ? decimale(t.duree_s, 1) : Math.round(t.duree_s)} s`;
     const marche = enCours() || envoi;
     // Le sondage de l'état peut avoir une seconde de retard : une exécution qu'on vient de voir finir (`fini`) n'est pas
     // « suivie » de nouveau tant que le serveur ne l'a pas déclarée terminée.
     if (!serveurEnCours()) {
       fini = false;
-      if (suivi && !enCoursLocal) { suivi = false; message("Exécution terminée", "ok"); }      // flux perdu : l'état fait foi
+      if (suivi && !enCoursLocal) { suivi = false; message("Run finished", "ok"); }      // flux perdu : l'état fait foi
     }
-    if (serveurEnCours() && !flux && !enCoursLocal && !fini) { suivi = true; ecouter(); message("Exécution en cours…", "cours"); }   // page rechargée en cours d'exécution
+    if (serveurEnCours() && !flux && !enCoursLocal && !fini) { suivi = true; ecouter(); message("Run in progress…", "cours"); }   // page rechargée en cours d'exécution
     if (enCoursLocal && !serveurEnCours() && store.courant() && !flux) enCoursLocal = false;
     const b = etatBoutons({ etatServeur: store.courant(), nbElements: t.nb, zoneDegagee: zone.checked, enCours: marche, calibre: getCalibre() });
-    bEssai.disabled = !b.essai.actif; bEssai.title = b.essai.raison || "Mêmes mouvements, sans aucun dosage";
-    bLancer.disabled = !b.lancer.actif; bLancer.title = b.lancer.raison || "Lance le dessin sur le robot (confirmation demandée)";
+    bEssai.disabled = !b.essai.actif; bEssai.title = b.essai.raison || "Same moves, no dispensing at all";
+    bLancer.disabled = !b.lancer.actif; bLancer.title = b.lancer.raison || "Runs the drawing on the robot (confirmation required)";
     if (!b.lancer.actif && confirmer) annulerConfirmation();
     if (pret && marche !== verrouAffiche) { verrouAffiche = marche; onVerrou(marche); }
     if (!marche && flux && !enCoursLocal) fermerFlux();

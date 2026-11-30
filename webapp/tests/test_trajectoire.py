@@ -301,7 +301,7 @@ def test_executer_cordon_calibre_refuse_hors_plateau_sans_rien_toucher():
                     on_point=lambda *a: None, on_fin=lambda: erreurs.append("fin"),
                     on_erreur=erreurs.append, stop_event=threading.Event())
     assert robot.appels == [] and doseur.touche is False
-    assert len(erreurs) == 1 and "hors plateau" in erreurs[0] and "2" in erreurs[0]
+    assert len(erreurs) == 1 and "outside the table" in erreurs[0] and "2" in erreurs[0]
 
 
 def test_executer_cordon_calibre_envoie_les_points_robot_et_rend_des_coordonnees_canvas():

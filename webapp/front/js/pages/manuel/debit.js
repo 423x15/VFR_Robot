@@ -13,7 +13,7 @@ export function ajuster(v, delta) {
 }
 
 export function formater(v) {
-  return borner(v).toFixed(1).replace(".", ",");
+  return borner(v).toFixed(1);
 }
 
 // Débit au montage : celui du doseur s'il est connu, sinon la tension de la première touche « maintenir », sinon 3 V.

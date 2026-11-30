@@ -58,7 +58,7 @@ def test_defaut_di2_detecte_clignotement():
     alterne = itertools.cycle([False, True])
     doseur.relay.entrees = lambda: [False, next(alterne)] + [False] * 6
     res = {r["id"]: r for r in diagnostiquer_doseur(doseur)}
-    assert res["defaut_di2"]["etat"] == "echec" and "défaut" in res["defaut_di2"]["detail"].lower()
+    assert res["defaut_di2"]["etat"] == "echec" and "fault" in res["defaut_di2"]["detail"].lower()
 
 
 def test_route_diagnostic_503_sans_connexion():
@@ -84,9 +84,9 @@ def test_relais_muet_ne_repete_pas_la_meme_erreur_ni_ne_parle_de_fluide():
         raise ModbusError("pas de réponse de l'adresse 1")
     doseur.relay.relais = muet
     res = {r["id"]: r for r in diagnostiquer_doseur(doseur)}
-    assert res["relais"]["etat"] == "echec" and "A et B" in res["relais"]["aide"]
+    assert res["relais"]["etat"] == "echec" and "A and B" in res["relais"]["aide"]
     assert res["entrees"]["etat"] == "non_teste" and res["defaut_di2"]["etat"] == "non_teste"
-    assert "fluide" not in res["defaut_di2"]["aide"]
+    assert "fluid" not in res["defaut_di2"]["aide"]
 
 
 def test_di2_injoignable_donne_l_aide_de_liaison_et_non_celle_du_fluide():
@@ -97,7 +97,7 @@ def test_di2_injoignable_donne_l_aide_de_liaison_et_non_celle_du_fluide():
         raise ModbusError("pas de réponse de l'adresse 1")
     doseur.relay.entrees = muet                      # relais lisibles, mais DI illisibles
     res = {r["id"]: r for r in diagnostiquer_doseur(doseur)}
-    assert res["defaut_di2"]["etat"] == "echec" and "fluide" not in res["defaut_di2"]["aide"]
+    assert res["defaut_di2"]["etat"] == "echec" and "fluid" not in res["defaut_di2"]["aide"]
 
 
 def test_ports_masque_les_ports_internes_sauf_celui_utilise(monkeypatch):

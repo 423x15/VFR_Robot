@@ -73,13 +73,13 @@ def test_touches_refusent_doublon_tension_hors_plage_et_axe_r():
     import pytest
     from pydantic import ValidationError
     from api.config import ConfigParams
-    with pytest.raises(ValidationError, match="déjà utilisée"):
+    with pytest.raises(ValidationError, match="already used"):
         ConfigParams(touches=[_touche("KeyA", "doseur_retrait"), _touche("KeyA", "niveau_suivant")])
     with pytest.raises(ValidationError, match="tension"):
         ConfigParams(touches=[_touche("KeyA", "doseur_maintenu", tension_v=11)])
-    with pytest.raises(ValidationError, match="axe"):
+    with pytest.raises(ValidationError, match="axis"):
         ConfigParams(touches=[_touche("KeyA", "robot_continu", axe="R", sens=1)])
-    with pytest.raises(ValidationError, match="sens"):
+    with pytest.raises(ValidationError, match="direction"):
         ConfigParams(touches=[_touche("KeyA", "robot_continu", axe="X", sens=2)])
 
 
@@ -129,7 +129,7 @@ def test_put_z_deplacement_valide(client_config):
 def test_put_z_deplacement_superieur_au_depot_refuse(client_config):
     r = client_config.put("/api/config", json={"z_depot_mm": 56.6, "z_deplacement_mm": 66.6})
     assert r.status_code == 422
-    assert "plus petit" in r.text
+    assert "smaller" in r.text
     assert client_config.get("/api/config").json()["z_deplacement_mm"] == 0.0    # rien d'écrit
 
 

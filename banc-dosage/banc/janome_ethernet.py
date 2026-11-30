@@ -48,18 +48,18 @@ def analyser_trame_eth(raw: bytes) -> ReponseJanome:
     (identifiant correct, longueur cohérente avec les octets reçus).
     """
     if len(raw) < TAILLE_ENTETE:
-        raise ValueError(f"trame trop courte : {raw!r}")
+        raise ValueError(f"frame too short: {raw!r}")
     longueur = struct.unpack(">I", raw[:4])[0]
     identifiant = raw[4:6]
     if identifiant != IDENTIFIANT:
         raise ValueError(f"identifiant inattendu : {identifiant!r} (attendu {IDENTIFIANT!r})")
     corps = raw[TAILLE_ENTETE:longueur]
     if not corps:
-        raise ValueError(f"corps vide dans la trame : {raw!r}")
+        raise ValueError(f"empty body in the frame: {raw!r}")
     try:
         texte = corps.decode("ascii")
     except UnicodeDecodeError as exc:
-        raise ValueError(f"corps non ASCII : {corps!r}") from exc
+        raise ValueError(f"non-ASCII body: {corps!r}") from exc
     return ReponseJanome(
         cmd=texte[0],
         sous_cmd=texte[1] if len(texte) > 1 else "",
@@ -69,10 +69,10 @@ def analyser_trame_eth(raw: bytes) -> ReponseJanome:
 
 
 CODES_E = {
-    "0": "erreur de liaison",
-    "1": "délai dépassé ou séquence invalide (R0 pas envoyé ? Start Channel ≠ Ethernet ?)",
-    "2": "commande inconnue ou champ de données mal formé",
-    "4": "erreur de longueur/format de la trame",
+    "0": "link error",
+    "1": "timeout or invalid sequence (R0 not sent? Start Channel ≠ Ethernet?)",
+    "2": "unknown command or malformed data field",
+    "4": "frame length/format error",
 }
 
 
@@ -90,12 +90,12 @@ class JanomeEthernet:
                  timeout: float = 2.0, sock=None, verbose: bool = False):
         if port == PORT_LOGICIEL_OFFICIEL:
             raise ValueError(
-                f"port {PORT_LOGICIEL_OFFICIEL} réservé au logiciel officiel Janome "
-                "(JR C-Points II) : ne pas s'y connecter depuis ce code"
+                f"port {PORT_LOGICIEL_OFFICIEL} is reserved for the official Janome software "
+                "(JR C-Points II): do not connect to it from this code"
             )
         if sock is None:
             if ip is None:
-                raise ValueError("indiquez ip=... (ou sock=... pour les tests)")
+                raise ValueError("give ip=... (or sock=... for tests)")
             sock = socket.create_connection((ip, port), timeout=timeout)
             sock.settimeout(timeout)
         self._sock = sock
@@ -126,8 +126,8 @@ class JanomeEthernet:
             morceau = self._sock.recv(n - len(buf))
             if not morceau:
                 raise JanomeError(
-                    "connexion fermée par le robot (câble ? port 10031 ? "
-                    "mode External Run et Start Channel=Ethernet actifs ?)"
+                    "connection closed by the robot (cable? port 10031? "
+                    "External Run mode and Start Channel=Ethernet active?)"
                 )
             buf.extend(morceau)
         return bytes(buf)
@@ -137,7 +137,7 @@ class JanomeEthernet:
         try:
             entete_longueur = self._recv_exact(4)
         except OSError as exc:
-            raise JanomeError(f"timeout : pas de réponse ({exc})") from exc
+            raise JanomeError(f"timeout: no answer ({exc})") from exc
         longueur = struct.unpack(">I", entete_longueur)[0]
         reste = self._recv_exact(longueur - 4)
         raw = entete_longueur + reste
@@ -146,7 +146,7 @@ class JanomeEthernet:
         rep = analyser_trame_eth(raw)
         if rep.cmd == "e":
             desc = CODES_E.get(rep.sous_cmd, f"code {rep.sous_cmd}")
-            raise JanomeError(f"erreur robot e{rep.sous_cmd} : {desc}")
+            raise JanomeError(f"robot error e{rep.sous_cmd}: {desc}")
         return rep
 
     def _requete(self, cmd: str, sous_cmd: str, donnees: str = "") -> ReponseJanome:
@@ -159,8 +159,8 @@ class JanomeEthernet:
                 if rep.cmd == cmd.lower() and rep.sous_cmd == sous_cmd:
                     return rep
                 if self.verbose:
-                    print(f"  (réponse {rep.cmd}{rep.sous_cmd} écartée, attendu {cmd.lower()}{sous_cmd})")
-            raise JanomeError(f"pas de réponse {cmd.lower()}{sous_cmd} (liaison désynchronisée ?)")
+                    print(f"  (answer {rep.cmd}{rep.sous_cmd} discarded, expected {cmd.lower()}{sous_cmd})")
+            raise JanomeError(f"no answer {cmd.lower()}{sous_cmd} (link out of sync?)")
 
     def _lire_trame_action(self) -> ReponseJanome:
         """Lit la prochaine trame d'une action en cours, en mettant à part les réponses
@@ -178,12 +178,12 @@ class JanomeEthernet:
             except JanomeError as exc:
                 if r4_accepte and "timeout" in str(exc):
                     return ReponseJanome(cmd="r", sous_cmd="", donnees="FFFF", ok=False)
-                if self._arret_demande and not self.reponses_r4 and "erreur robot" in str(exc):
+                if self._arret_demande and not self.reponses_r4 and "robot error" in str(exc):
                     self.reponses_r4.append(str(exc))   # R4 refusé (ex. e2) : l'action continue
                     continue
                 raise
             if rep.cmd.upper() == "R" and rep.sous_cmd == "4":
-                self.reponses_r4.append(rep.donnees or "accusé")
+                self.reponses_r4.append(rep.donnees or "acknowledged")
                 continue
             return rep
 
@@ -199,7 +199,7 @@ class JanomeEthernet:
                 rep_tempo = self._lire_trame_action()
                 if rep_tempo.cmd.upper() != cmd:
                     raise JanomeError(
-                        f"réponse temporaire inattendue : {rep_tempo.cmd!r} (attendu {cmd!r})"
+                        f"unexpected temporary answer: {rep_tempo.cmd!r} (expected {cmd!r})"
                     )
                 if rep_tempo.cmd == cmd.lower() and rep_tempo.donnees.upper().startswith("FFFF"):
                     # Le robot refuse tout de suite (conditions non remplies) : pas d'accusé
@@ -229,22 +229,22 @@ class JanomeEthernet:
         try:
             try:
                 st = self.statut()
-                details.append(f"état {st.get('etat_nom', st.get('code_etat', '?'))}, mode {st.get('mode_nom', '?')}, "
-                               f"canal {st.get('canal_nom', '?')}")
+                details.append(f"state {st.get('etat_nom', st.get('code_etat', '?'))}, mode {st.get('mode_nom', '?')}, "
+                               f"channel {st.get('canal_nom', '?')}")
                 mode_ok, canal_ok = st.get("mode") == "02", st.get("canal") == "04"
-                details.append(f"erreur système F1 = {self.lire_erreur_systeme() or '—'}")
-                details.append(f"erreur de cycle F2 = {self.lire_erreur_cycle() or '—'}")
+                details.append(f"system error F1 = {self.lire_erreur_systeme() or '—'}")
+                details.append(f"cycle error F2 = {self.lire_erreur_cycle() or '—'}")
             except (JanomeError, OSError):
                 if not details:
-                    details.append("état du robot illisible")      # la 1re lecture a échoué : on n'insiste pas
+                    details.append("robot state unreadable")      # la 1re lecture a échoué : on n'insiste pas
         finally:
             self._sock.settimeout(self._timeout)
         if mode_ok and canal_ok:
-            conseil = ("le robot a refusé ou interrompu le mouvement (course, vitesse, arc, point trop proche…) : "
-                       "relever les codes d'erreur ci-dessus")
+            conseil = ("the robot refused or interrupted the movement (travel, speed, arc, point too close…): "
+                       "note the error codes above")
         else:
-            conseil = "vérifier mode External Run, Start Channel=Ethernet, départ non inhibé"
-        return f"robot a retourné FFFF sur {cmd}{sous_cmd} ({' ; '.join(details)}) : {conseil}"
+            conseil = "check External Run mode, Start Channel=Ethernet, start not inhibited"
+        return f"robot returned FFFF on {cmd}{sous_cmd} ({' ; '.join(details)}): {conseil}"
 
     # ------------------------------------------------------------------ lecture
     def info(self) -> dict:
@@ -307,7 +307,7 @@ class JanomeEthernet:
         cle = commande[:2].upper()
         if cle not in LISTE_BLANCHE:
             raise JanomeError(
-                f"commande '{cle}' refusée (liste blanche : {sorted(LISTE_BLANCHE)})"
+                f"command '{cle}' refused (allow-list: {sorted(LISTE_BLANCHE)})"
             )
         donnees = commande[2:].upper() if len(commande) > 2 else ""
         rep = self._requete(commande[0].upper(), commande[1].upper(), donnees)
@@ -317,8 +317,8 @@ class JanomeEthernet:
     def _verif_arme(self) -> None:
         if not self.mouvements_autorises:
             raise JanomeError(
-                "action refusée : taper « armer » dans la console d'abord "
-                "(robot dégagé, main sur l'arrêt d'urgence)"
+                "action refused: type “armer” in the console first "
+                "(robot clear, hand on the emergency stop)"
             )
 
     def servos_on(self) -> None:
@@ -331,7 +331,7 @@ class JanomeEthernet:
         self._verif_arme()
         rep = self._requete("R", "1", f"{numero:04X}")   # réponse unique, sans tempo
         if rep.donnees.upper() != f"{numero:04X}":
-            raise JanomeError(f"R1 : programme {numero} non confirmé (réponse {rep.donnees!r})")
+            raise JanomeError(f"R1: program {numero} not confirmed (answer {rep.donnees!r})")
 
     def retour_home(self) -> None:
         """R2 : retour à la position de travail de référence (Work Home)."""
@@ -368,11 +368,11 @@ class JanomeEthernet:
     def _donnees_m4(cls, axe: str, sens: int, niveau: int) -> str:
         """Données de M4 : réservé(2) + axe(2) + sens(2) + niveau(2) + outil(56 zéros)."""
         if axe not in cls.JOG_AXES:
-            raise ValueError(f"axe JOG inconnu : {axe!r} (X, Y ou Z ; ce robot n'a pas d'axe R)")
+            raise ValueError(f"unknown JOG axis: {axe!r} (X, Y or Z; this robot has no R axis)")
         if sens not in (1, -1):
-            raise ValueError(f"sens JOG invalide : {sens!r} (1 ou -1)")
+            raise ValueError(f"invalid JOG direction: {sens!r} (1 or -1)")
         if niveau not in (0, 1, 2):
-            raise ValueError(f"niveau de vitesse JOG invalide : {niveau!r} (0 basse, 1 moyenne, 2 haute)")
+            raise ValueError(f"invalid JOG speed level: {niveau!r} (0 low, 1 medium, 2 high)")
         return "00" + f"{cls.JOG_AXES[axe]:02d}" + ("00" if sens == 1 else "01") + f"{niveau:02d}" + "0" * 56
 
     def jog_demarrer(self, axe: str, sens: int, niveau: int = 0) -> None:
@@ -381,8 +381,8 @@ class JanomeEthernet:
         self._verif_arme()
         rep = self._requete("M", "4", self._donnees_m4(axe, sens, niveau))
         if not rep.donnees.upper().startswith("0000"):
-            raise JanomeError(f"M4 refusé ({rep.donnees}) : vérifier mode External Run, Start Channel=Ethernet, "
-                              "robot en attente (standby), servos activés (R0 fait ?)")
+            raise JanomeError(f"M4 refused ({rep.donnees}): check External Run mode, Start Channel=Ethernet, "
+                              "robot waiting (standby), servos on (R0 done?)")
 
     def jog_entretenir(self) -> None:
         """M5 : maintient le JOG (sans réponse en fonctionnement normal)."""
@@ -447,13 +447,13 @@ class JanomeEthernet:
         Trame : nb de points N (4 hex, départ compris) + par point cible [vitesse(4) + type(4) + position(56)]."""
         self._verif_arme()
         if not 1 <= len(points) <= self.M7_POINTS_MAX - 1:
-            raise ValueError(f"M7 : 1 à {self.M7_POINTS_MAX - 1} points cibles (reçu {len(points)})")
+            raise ValueError(f"M7: 1 to {self.M7_POINTS_MAX - 1} target points (received {len(points)})")
         types = [t for *_, t in points]
         if types[-1] != self.M7_FIN or any(t == self.M7_FIN for t in types[:-1]):
-            raise ValueError("M7 : seul le dernier point doit être de type FIN")
+            raise ValueError("M7: only the last point must be of type FIN")
         if any(t not in (0, 1, 2) for t in types) or any(
                 a == self.M7_ARC and b != self.M7_PASSAGE and b != self.M7_FIN for a, b in zip(types, types[1:])):
-            raise ValueError("M7 : un point d'arc doit être suivi de son point d'arrivée")
+            raise ValueError("M7: an arc point must be followed by its end point")
         donnees = f"{len(points) + 1:04X}"
         for x, y, z, t in points:
             donnees += self._encoder_vitesse(vitesse_mm_s) + f"{t:04X}" + self._encoder_position(x, y, z)

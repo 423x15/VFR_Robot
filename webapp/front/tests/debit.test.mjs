@@ -18,8 +18,8 @@ test("ajuster : bornes et pas d'erreur de flottant", () => {
   assert.equal(ajuster(0.3, 1), 0.4);
 });
 test("formater : virgule et une décimale", () => {
-  assert.equal(formater(3), "3,0");
-  assert.equal(formater(7.25), "7,3");
+  assert.equal(formater(3), "3.0");
+  assert.equal(formater(7.25), "7.3");
 });
 test("debitInitial : état, puis première touche maintenue, puis 3", () => {
   const touches = [{ action: "robot_continu", params: {} }, { action: "doseur_maintenu", params: { tension_v: 6 } }];

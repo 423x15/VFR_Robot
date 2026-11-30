@@ -346,7 +346,7 @@ def interpoler_tensions(
     if not tensions or not points_simplifies:
         return []
     if len(tensions) != len(points_bruts):
-        raise ValueError("tensions et points_bruts doivent avoir la même longueur")
+        raise ValueError("tensions and points_bruts must have the same length")
     if len(tensions) == 1:
         return [tensions[0]] * len(points_simplifies)
 
@@ -410,8 +410,8 @@ def _repere(cfg: dict, points_bruts: list[tuple[float, float]]):
         hors = points_hors_limites(calib, points_bruts, course)
         if hors:
             liste = ", ".join(str(i + 1) for i in hors[:10]) + (" …" if len(hors) > 10 else "")
-            return [], None, (f"tracé hors plateau ou hors course du robot : points n° {liste} "
-                              f"(plateau {calib['largeur_mm']:.0f} × {calib['profondeur_mm']:.0f} mm)")
+            return [], None, (f"path outside the table or outside the robot travel: points no. {liste} "
+                              f"(table {calib['largeur_mm']:.0f} × {calib['profondeur_mm']:.0f} mm)")
         return ([canvas_vers_robot(calib, x, y) for x, y in points_bruts],
                 lambda x, y: robot_vers_canvas(calib, x, y), None)
     limites = cfg.get("limites", {"x_min": 0, "x_max": 400, "y_min": 0, "y_max": 400})
@@ -450,7 +450,7 @@ def executer_cordon(
     # courbe dense (1 mm) : la segmentation en lignes/arcs fait elle-même la simplification
     points = lisser(reechantillonner(points, 1.0))
     if not points:
-        on_erreur("trajectoire vide après simplification")
+        on_erreur("empty path after simplification")
         return
 
     z_mm = cfg.get("z_depot_mm", 5.0)
@@ -565,7 +565,7 @@ def executer_cordon(
     _joindre_flash()
 
     if stop_event.is_set():
-        on_erreur("arrêt demandé")
+        on_erreur("stop requested")
         return
 
     if dosage:                                # essai à blanc : rien n'a été dosé, donc pas de retrait
@@ -587,7 +587,7 @@ def executer_cordon(
         try:
             retour(cfg.get("vitesse_approche_mm_s", 30.0))
         except Exception as e:
-            on_erreur(f"cordon terminé mais retour à la position initiale impossible : {e}")
+            on_erreur(f"bead finished but returning to the initial position failed: {e}")
             return
     on_fin()
 
@@ -633,41 +633,41 @@ def valider_projet(elements: list[dict], z_deplacement_mm, cfg: dict) -> str | N
     """Message d'erreur (rien ne doit bouger) ou None. Vérifie TOUS les éléments avant le premier mouvement."""
     from services.robot import VITESSE_MAX_MM_S
     if not elements:
-        return "aucun élément à exécuter"
+        return "nothing to run"
     calib = cfg.get("calibration")
     if not calib:
-        return "plateau non calibré : faire la calibration (écran Banc) avant de lancer un dessin"
+        return "table not calibrated: calibrate (Bench screen) before running a drawing"
     course = cfg.get("limites_robot") or {"x": [0, 300], "y": [0, 320], "z": [0, 100]}
     zmin, zmax = course.get("z", [0, 100])
     if not isinstance(z_deplacement_mm, (int, float)) or isinstance(z_deplacement_mm, bool) or not (zmin <= z_deplacement_mm <= zmax):
-        return f"Z de déplacement invalide ({z_deplacement_mm!r}) : doit être entre {zmin} et {zmax} mm"
+        return f"invalid travel Z ({z_deplacement_mm!r}): must be between {zmin} and {zmax} mm"
     for k, e in enumerate(elements, start=1):
-        pre = f"élément {k} : "
+        pre = f"element {k}: "
         z = e.get("z_depot_mm")
         if not isinstance(z, (int, float)) or not (zmin <= z <= zmax):
-            return pre + f"Z de dépôt {z!r} hors course ({zmin} à {zmax} mm)"
+            return pre + f"dispense Z {z!r} out of range ({zmin} to {zmax} mm)"
         if z_deplacement_mm >= z:
-            return (pre + f"le Z de déplacement ({z_deplacement_mm:g} mm) doit être plus petit que le Z de dépôt ({z:g} mm) : "
+            return (pre + f"the travel Z ({z_deplacement_mm:g} mm) must be smaller than the dispense Z ({z:g} mm): "
                     "Z+ fait descendre la pointe")
         if e.get("type") == "point":
             if not (DUREE_POINT_MIN_S <= e.get("duree_s", 0) <= DUREE_POINT_MAX_S):
-                return pre + f"durée du point hors limites ({DUREE_POINT_MIN_S} à {DUREE_POINT_MAX_S:g} s)"
+                return pre + f"dot duration out of limits ({DUREE_POINT_MIN_S} to {DUREE_POINT_MAX_S:g} s)"
             if not (0.0 <= e.get("debit_v", -1) <= 10.0):
-                return pre + "débit hors limites (0 à 10 V)"
+                return pre + "flow out of limits (0 to 10 V)"
             pts = [(e["x"], e["y"])]
         elif e.get("type") == "cordon":
             pts = [tuple(p) for p in e.get("points", [])]
             if len(pts) < 2:
-                return pre + "un cordon doit avoir au moins 2 points"
+                return pre + "a bead must have at least 2 points"
             tensions = e.get("tensions", [])
             if len(tensions) != len(pts):
-                return pre + "les tensions de débit doivent être une par point"
+                return pre + "flow voltages must be one per point"
             if any(not (0.0 <= v <= 10.0) for v in tensions):
-                return pre + "tension de débit hors limites (0 à 10 V)"
+                return pre + "flow voltage out of limits (0 to 10 V)"
             if not (0 < e.get("vitesse_mm_s", 0) <= VITESSE_MAX_MM_S):
-                return pre + f"vitesse hors limites (0 à {VITESSE_MAX_MM_S:g} mm/s)"
+                return pre + f"speed out of limits (0 to {VITESSE_MAX_MM_S:g} mm/s)"
         else:
-            return pre + f"type d'élément inconnu : {e.get('type')!r}"
+            return pre + f"unknown element type: {e.get('type')!r}"
         _, _, erreur = _repere(cfg, pts)
         if erreur:
             return pre + erreur
@@ -698,7 +698,7 @@ def executer_projet(
     total = len(elements)
     for k, e in enumerate(elements):
         if stop_event.is_set():
-            on_erreur("arrêt demandé")
+            on_erreur("stop requested")
             return
         on_element(k, total, e["type"])
         try:
@@ -717,21 +717,21 @@ def executer_projet(
                                 on_position=on_position, dosage=not sans_dosage,
                                 retour_origine=False)
                 if erreurs:
-                    on_erreur(f"élément {k + 1} : {erreurs[0]}" if erreurs[0] != "arrêt demandé" else erreurs[0])
+                    on_erreur(f"element {k + 1}: {erreurs[0]}" if erreurs[0] != "stop requested" else erreurs[0])
                     return
         except Exception as exc:                  # défaut doseur, liaison robot… : tout s'arrête, dosage coupé
             try:
                 doseur.couper_dosage()
             except Exception:
                 pass
-            on_erreur(f"élément {k + 1} : {exc}")
+            on_erreur(f"element {k + 1}: {exc}")
             return
     if stop_event.is_set():
-        on_erreur("arrêt demandé")
+        on_erreur("stop requested")
         return
     try:
         robot.retour_position_initiale(v_approche)
     except Exception as exc:
-        on_erreur(f"exécution terminée mais retour à la position initiale impossible : {exc}")
+        on_erreur(f"run finished but returning to the initial position failed: {exc}")
         return
     on_fin()

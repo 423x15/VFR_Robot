@@ -31,12 +31,12 @@ def test_plateau_tourne_et_miroir_aller_retour():
 
 
 def test_refus_coins_alignes():
-    with pytest.raises(ValueError, match="perpendiculaires|angle"):
+    with pytest.raises(ValueError, match="perpendicular|angle"):
         calculer_calibration({"arriere_gauche": (0, 0), "arriere_droit": (100, 0), "avant_gauche": (200, 0)})
 
 
 def test_refus_coins_confondus():
-    with pytest.raises(ValueError, match="distincts|trop"):
+    with pytest.raises(ValueError, match="distinct|too close"):
         calculer_calibration({"arriere_gauche": (10, 10), "arriere_droit": (10, 10), "avant_gauche": (10, 80)})
 
 
@@ -48,7 +48,7 @@ def test_refus_angle_non_droit():
 
 
 def test_refus_coin_hors_course_du_robot():
-    with pytest.raises(ValueError, match="course"):
+    with pytest.raises(ValueError, match="travel"):
         calculer_calibration({"arriere_gauche": (250, 20), "arriere_droit": (350, 20), "avant_gauche": (250, 70)},
                              limites_robot=COURSE)
 

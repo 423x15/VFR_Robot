@@ -24,17 +24,17 @@ test("créer un point et un cordon : réglages hérités à null", () => {
 });
 
 test("résumé d'une ligne, d'un point, d'un cercle", () => {
-  assert.equal(resumeElement(ligne(), recette), "Ligne · 100 mm · 3,0 V");
+  assert.equal(resumeElement(ligne(), recette), "Line · 100 mm · 3.0 V");
   const p = { ...creerElementPoint({ id: "e2", x: 0, y: 0 }), duree_s: 0.3 };
-  assert.equal(resumeElement(p, recette), "Point · 0,30 s · 3,0 V");
+  assert.equal(resumeElement(p, recette), "Dot · 0.30 s · 3.0 V");
   const c = creerElementCordon({ id: "e3", forme: "cercle", chemin: [[0, 0], [1, 1]], params: { rayon: 40 } });
-  assert.equal(resumeElement(c, recette), "Cercle · Ø 80 mm · 3,0 V");
+  assert.equal(resumeElement(c, recette), "Circle · Ø 80 mm · 3.0 V");
 });
 
 test("résumé d'un cordon libre avec profil en rampe", () => {
   const c = creerElementCordon({ id: "e4", forme: "libre", chemin: [[0, 0], [42, 0]], params: {} });
   c.profil = { type: "rampe", debut_v: 2, fin_v: 6 };
-  assert.equal(resumeElement(c, recette), "Cordon libre · 42 mm · rampe 2→6 V");
+  assert.equal(resumeElement(c, recette), "Freehand bead · 42 mm · ramp 2→6 V");
 });
 
 test("durées : cordon = longueur / vitesse, point = durée, total = somme", () => {

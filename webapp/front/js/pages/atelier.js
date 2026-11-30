@@ -17,9 +17,9 @@ import { creerDemo, peutEntrer, peutQuitter, creerAppuiLong } from "./atelier/de
 
 // [outil, libellé, raccourci] par section, dans l'ordre de la maquette.
 const SECTIONS = [
-  ["Sélection", [["selection", "Sélectionner", "V"]]],
-  ["Dosage", [["point", "Point", "P"], ["libre", "Cordon libre", "C"]]],
-  ["Formes", [["ligne", "Ligne", "L"], ["rectangle", "Rectangle", "R"], ["cercle", "Cercle", "O"], ["spirale", "Spirale", "S"], ["sinusoide", "Sinusoïde", "N"]]],
+  ["Selection", [["selection", "Select", "V"]]],
+  ["Dispensing", [["point", "Dot", "P"], ["libre", "Freehand bead", "C"]]],
+  ["Shapes", [["ligne", "Line", "L"], ["rectangle", "Rectangle", "R"], ["cercle", "Circle", "O"], ["spirale", "Spiral", "S"], ["sinusoide", "Sine wave", "N"]]],
 ];
 
 export function monter(conteneur, { store, appeler }) {
@@ -57,39 +57,39 @@ export function monter(conteneur, { store, appeler }) {
       boutonsOutils.set(id, b); outils.append(b);
     }
   }
-  outils.append(el("h4", "", "Importer"));
+  outils.append(el("h4", "", "Import"));
   const importer = el("button", "outil", "Image · SVG · 3D"); importer.type = "button"; importer.disabled = true;
-  importer.title = "Hors périmètre de cette version"; outils.append(importer);
+  importer.title = "Out of scope for this version"; outils.append(importer);
 
-  const bDemo = el("button", "outil outil-demo", "Mode démo"); bDemo.type = "button";
-  bDemo.title = "Plateau seul, pour donner l'iPad au prospect"; outils.append(el("h4", "", "Présentation"), bDemo);
+  const bDemo = el("button", "outil outil-demo", "Demo mode"); bDemo.type = "button";
+  bDemo.title = "Table only, to hand the iPad to a prospect"; outils.append(el("h4", "", "Presentation"), bDemo);
 
   const zone = el("div", "zone"), cadre = el("div", "cadre"), plateauEl = el("div", "plateau");
   cadre.append(plateauEl); zone.append(cadre);
 
   const modes = el("div", "modes");
   const seg = el("div", "seg");
-  const bNaviguer = el("button", "", "Naviguer"), bDessiner = el("button", "", "Dessiner");
+  const bNaviguer = el("button", "", "Navigate"), bDessiner = el("button", "", "Draw");
   for (const b of [bNaviguer, bDessiner]) b.type = "button";
   bNaviguer.addEventListener("click", () => { saisie.choisirMode("naviguer"); majUI(); });
   bDessiner.addEventListener("click", () => { saisie.choisirMode("dessiner"); majUI(); });
   seg.append(bNaviguer, bDessiner);
-  const puceTrace = el("span", "chip"), bAnnuler = el("button", "btn sm", "Annuler"), bValider = el("button", "btn sm pri", "Valider le tracé");
+  const puceTrace = el("span", "chip"), bAnnuler = el("button", "btn sm", "Cancel"), bValider = el("button", "btn sm pri", "Confirm path");
   bAnnuler.type = bValider.type = "button"; bValider.style.padding = "0 16px";
   modes.append(seg, puceTrace, bAnnuler, bValider);
   const alerteZone = el("div", "alerte warn alerte-zone"); alerteZone.hidden = true; alerteZone.setAttribute("role", "status");
   zone.append(modes, alerteZone);
 
-  const infos = el("div", "info"), puceTaille = el("span", "chip"), puceCurseur = el("span", "chip", "Curseur —");
+  const infos = el("div", "info"), puceTaille = el("span", "chip"), puceCurseur = el("span", "chip", "Cursor —");
   const legende = el("span", "chip legende-debit"), degrade = el("span", "degrade");
   degrade.style.background = `linear-gradient(90deg, ${[0, 2.5, 5, 7.5, 10].map(couleurTension).join(", ")})`;
-  legende.append(document.createTextNode("Débit 0 V"), degrade, document.createTextNode("10 V"));
+  legende.append(document.createTextNode("Flow 0 V"), degrade, document.createTextNode("10 V"));
   infos.append(puceTaille, puceCurseur, legende); zone.append(infos);
   const zoomEl = el("div", "zoom");
   const bMoins = el("button", "", "−"), bPct = el("button", "mono"), bPlus = el("button", "", "+");
   for (const b of [bMoins, bPct, bPlus]) b.type = "button";
-  bPct.style.cssText = "width:56px;font-size:12px"; bMoins.setAttribute("aria-label", "Zoom arrière"); bPlus.setAttribute("aria-label", "Zoom avant");
-  bPct.title = "Réinitialiser le zoom";
+  bPct.style.cssText = "width:56px;font-size:12px"; bMoins.setAttribute("aria-label", "Zoom out"); bPlus.setAttribute("aria-label", "Zoom in");
+  bPct.title = "Reset zoom";
   zoomEl.append(bMoins, bPct, bPlus); zone.append(zoomEl);
 
   // Languettes sur les bords du plateau : replier les outils (gauche) et/ou le panneau (droite) pour agrandir le plateau.
@@ -98,8 +98,8 @@ export function monter(conteneur, { store, appeler }) {
     const maj = () => {
       const ferme = racine.classList.contains(classe);
       b.textContent = (cote === "gauche") === ferme ? "›" : "‹";
-      b.setAttribute("aria-label", `${ferme ? "Afficher" : "Replier"} ${nom}`);
-      b.title = `${ferme ? "Afficher" : "Replier"} ${nom}`; b.setAttribute("aria-expanded", String(!ferme));
+      b.setAttribute("aria-label", `${ferme ? "Show" : "Collapse"} ${nom}`);
+      b.title = `${ferme ? "Show" : "Collapse"} ${nom}`; b.setAttribute("aria-expanded", String(!ferme));
     };
     b.addEventListener("click", () => {
       const ferme = racine.classList.toggle(classe);
@@ -109,25 +109,25 @@ export function monter(conteneur, { store, appeler }) {
     try { racine.classList.toggle(classe, localStorage.getItem(`atelier.${classe}`) === "1"); } catch { /* idem */ }
     maj(); zone.append(b);
   };
-  languette("gauche", "sans-outils", "les outils");
-  languette("droite", "sans-panneau", "le panneau");
+  languette("gauche", "sans-outils", "the tools");
+  languette("droite", "sans-panneau", "the panel");
 
   const panneau = el("aside", "panneau");
   const barre = el("div", "barre-action");
   // Mode démo : Effacer et Quitter (appui long) en haut du plateau, rappel de sécurité dans la barre du bas.
   const demoHaut = el("div", "demo-haut"); demoHaut.hidden = true;
-  const bEffacer = el("button", "btn", "Effacer"), bQuitter = el("button", "btn demo-quitter", "Quitter (appui long)");
+  const bEffacer = el("button", "btn", "Clear"), bQuitter = el("button", "btn demo-quitter", "Exit (long press)");
   bEffacer.type = bQuitter.type = "button"; demoHaut.append(bEffacer, bQuitter); zone.append(demoHaut);
   const rappel = el("div", "demo-rappel"); rappel.hidden = true;
-  const rappelTexte = el("b", "", "Zone dégagée confirmée"), rappelRaison = el("small");
-  rappel.append(rappelTexte, el("small", "", "main sur l'arrêt d'urgence"), rappelRaison);
+  const rappelTexte = el("b", "", "Area clear confirmed"), rappelRaison = el("small");
+  rappel.append(rappelTexte, el("small", "", "hand on the emergency stop"), rappelRaison);
   const dlg = el("div", "demo-dialogue"); dlg.hidden = true; dlg.setAttribute("role", "dialog");
   const dlgBoite = el("div", "demo-boite"), dlgCase = el("input"); dlgCase.type = "checkbox";
   const dlgLabel = el("label", "securite"), dlgNote = el("p", "demo-note"), dlgErreur = el("p", "demo-erreur");
-  dlgLabel.append(dlgCase, el("span", "", "Zone dégagée, main sur l'arrêt d'urgence"));
-  const dlgOk = el("button", "btn pri", "Entrer"), dlgAnnuler = el("button", "btn", "Annuler"), dlgBtns = el("div", "demo-boutons");
+  dlgLabel.append(dlgCase, el("span", "", "Area clear, hand on the emergency stop"));
+  const dlgOk = el("button", "btn pri", "Enter"), dlgAnnuler = el("button", "btn", "Cancel"), dlgBtns = el("div", "demo-boutons");
   dlgOk.type = dlgAnnuler.type = "button"; dlgOk.disabled = true; dlgBtns.append(dlgAnnuler, dlgOk);
-  dlgBoite.append(el("h3", "", "Mode démo"), el("p", "", "Le plateau seul s'affiche : le prospect dessine, vous lancez. Pour quitter : appui long sur « Quitter »."),
+  dlgBoite.append(el("h3", "", "Demo mode"), el("p", "", "Only the table is shown: the prospect draws, you run. To exit: long press on “Exit”."),
     dlgLabel, dlgNote, dlgErreur, dlgBtns);
   dlg.append(dlgBoite);
   racine.append(outils, zone, panneau, barre, dlg);
@@ -143,7 +143,7 @@ export function monter(conteneur, { store, appeler }) {
   // ---------------------------------------------------------------- mode démo
   function ouvrirDialogueDemo() {
     dlgCase.checked = false; dlgOk.disabled = true; dlgErreur.textContent = "";
-    dlgNote.textContent = projet.modifie() ? "Le dessin actuel est mis de côté : il revient à la sortie." : "";
+    dlgNote.textContent = projet.modifie() ? "The current drawing is set aside: it comes back when you exit." : "";
     dlg.hidden = false; dlgCase.focus();
   }
   function entrerDemo() {
@@ -174,7 +174,7 @@ export function monter(conteneur, { store, appeler }) {
   });
   bQuitter.addEventListener("pointerdown", () => {
     const ok = peutQuitter({ enCours: barreVue.enCours() });
-    if (!ok.ok) { saisie.message = "Impossible de quitter : " + ok.raison.toLowerCase(); majUI(); return; }
+    if (!ok.ok) { saisie.message = "Cannot exit: " + ok.raison.toLowerCase(); majUI(); return; }
     bQuitter.classList.add("appui"); appuiLong.debut();
   });
   for (const ev of ["pointerup", "pointerleave", "pointercancel"]) bQuitter.addEventListener(ev, finAppui);
@@ -190,13 +190,13 @@ export function monter(conteneur, { store, appeler }) {
     getPlateau: () => plateau, getProjet: () => projet, getVue: () => vue,
     getBrouillon: () => saisie.brouillon, getPosition: position, getNoeud: () => noeudProfil, saisie,
     onChange: () => { majUI(); },
-    onCurseur: ([u, v]) => { puceCurseur.textContent = `Curseur ${decimale(u, 1)} · ${decimale(v, 1)}`; },
+    onCurseur: ([u, v]) => { puceCurseur.textContent = `Cursor ${decimale(u, 1)} · ${decimale(v, 1)}`; },
     onMolette: (facteur, centre) => { if (demo.actif()) return; vue = zoomerAutour(plateau, vue, facteur, centre); majUI(); },
   });
 
   function majUI() {
     const dims = `${decimale(plateau.largeur, 0)} × ${decimale(plateau.profondeur, 0)} mm`;
-    puceTaille.textContent = plateau.calibre ? `Plateau ${dims}` : `Course ${dims} · non calibré`;
+    puceTaille.textContent = plateau.calibre ? `Table ${dims}` : `Travel ${dims} · not calibrated`;
     for (const [id, b] of boutonsOutils) { b.classList.toggle("on", saisie.outil === id); b.setAttribute("aria-pressed", String(saisie.outil === id)); }
     bNaviguer.setAttribute("aria-pressed", String(saisie.mode === "naviguer")); bDessiner.setAttribute("aria-pressed", String(saisie.mode === "dessiner"));
     bNaviguer.classList.toggle("on", saisie.mode === "naviguer");
@@ -272,7 +272,7 @@ export function monter(conteneur, { store, appeler }) {
     const { z_depot_mm: zd, z_deplacement_mm: zp } = projet.etat().recette;
     if (zd === r.appliquer.z_depot_mm && zp === r.appliquer.z_deplacement_mm) return false;
     projet.modifierRecette(r.appliquer);
-    saisie.message = `Hauteurs mises à jour d'après le Banc : Z dépôt ${decimale(r.appliquer.z_depot_mm)} mm, Z déplacement ${decimale(r.appliquer.z_deplacement_mm)} mm.`;
+    saisie.message = `Heights updated from the Bench: dispense Z ${decimale(r.appliquer.z_depot_mm)} mm, travel Z ${decimale(r.appliquer.z_deplacement_mm)} mm.`;
     return true;
   }
 

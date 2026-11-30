@@ -1,4 +1,4 @@
-// Nombres à la française : virgule décimale, une décimale par défaut.
+// Numbers: decimal point, one decimal by default.
 export function decimale(valeur, n = 1) {
-  return valeur.toFixed(n).replace(".", ",");
+  return valeur.toFixed(n);
 }

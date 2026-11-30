@@ -33,7 +33,7 @@ test("422 pydantic : les messages de la liste detail sont réunis", async () => 
 test("fetch qui lève : code reseau avec une aide", async () => {
   await assert.rejects(appeler("/x", {}, async () => { throw new TypeError("Failed to fetch"); }), (e) => {
     assert.equal(e.code, "reseau");
-    assert.equal(e.message, "Serveur injoignable");
+    assert.equal(e.message, "Server unreachable");
     assert.ok(e.aide && e.aide.length > 10);
     return true;
   });

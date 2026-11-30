@@ -79,7 +79,7 @@ def test_acquitter_refuse_tant_que_ca_clignote_puis_accepte():
     d, t, appels = doseur_surveille(clignote)
     avancer(d, t, 2.0)
     assert d.defaut_actif
-    with pytest.raises(RuntimeError, match="clignote"):
+    with pytest.raises(RuntimeError, match="blinking"):
         d.acquitter_defaut()
     clignote[0] = False
     avancer(d, t, 2.5)

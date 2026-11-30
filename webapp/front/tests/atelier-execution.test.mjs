@@ -54,16 +54,16 @@ test("boutons actifs quand tout est réuni", () => {
 
 test("raisons d'inactivité : serveur, robot, armement, doseur, défaut, calibration, éléments, zone, exécution", () => {
   const cas = [
-    [{ etatServeur: null }, /injoignable/i],
+    [{ etatServeur: null }, /unreachable/i],
     [{ etatServeur: { ...OK, robot: { connecte: false, arme: false } } }, /robot.*connect/i],
-    [{ etatServeur: { ...OK, robot: { connecte: true, arme: false } } }, /armé/i],
-    [{ etatServeur: { ...OK, doseur: { connecte: false, defaut: false } } }, /doseur/i],
-    [{ etatServeur: { ...OK, doseur: { connecte: true, defaut: true } } }, /défaut/i],
+    [{ etatServeur: { ...OK, robot: { connecte: true, arme: false } } }, /armed/i],
+    [{ etatServeur: { ...OK, doseur: { connecte: false, defaut: false } } }, /dispenser/i],
+    [{ etatServeur: { ...OK, doseur: { connecte: true, defaut: true } } }, /fault/i],
     [{ calibre: false }, /calibr/i],
-    [{ etatServeur: { ...OK, robot: { connecte: true, arme: true, execution: "retour_origine" } } }, /action robot/i],
-    [{ nbElements: 0 }, /élément/i],
-    [{ zoneDegagee: false }, /zone/i],
-    [{ enCours: true }, /en cours/i],
+    [{ etatServeur: { ...OK, robot: { connecte: true, arme: true, execution: "retour_origine" } } }, /robot action/i],
+    [{ nbElements: 0 }, /run/i],
+    [{ zoneDegagee: false }, /area/i],
+    [{ enCours: true }, /in progress/i],
   ];
   for (const [patch, motif] of cas) {
     const b = etatBoutons({ ...base, ...patch });
@@ -74,8 +74,8 @@ test("raisons d'inactivité : serveur, robot, armement, doseur, défaut, calibra
 });
 
 test("libellé de progression", () => {
-  assert.equal(libelleProgression({ index: 2, total: 7, kind: "cordon" }), "Élément 3 / 7 · Cordon");
-  assert.equal(libelleProgression({ index: 0, total: 1, kind: "point" }), "Élément 1 / 1 · Point");
+  assert.equal(libelleProgression({ index: 2, total: 7, kind: "cordon" }), "Element 3 / 7 · Bead");
+  assert.equal(libelleProgression({ index: 0, total: 1, kind: "point" }), "Element 1 / 1 · Dot");
 });
 
 test("construireRequete : recette_id seulement s'il est fourni", async () => {

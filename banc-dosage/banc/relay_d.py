@@ -51,21 +51,21 @@ class RelayD:
         for v in voisins:
             if etat[v - 1]:
                 raise InterlockRelais(
-                    f"voie {ch} refusée : la voie {v} est fermée (dosage et retrait ne doivent jamais être "
-                    "fermés en même temps)")
+                    f"channel {ch} refused: channel {v} is closed (dispensing and suck-back must never be "
+                    "closed at the same time)")
 
     # ------------------------------------------------------------------ outils
     def _voie(self, ch: int) -> int:
         """Convertit un numéro de voie 1-8 en index 0-7."""
         if not 1 <= ch <= self.NB_VOIES:
-            raise ValueError(f"voie {ch} invalide (1 à {self.NB_VOIES})")
+            raise ValueError(f"invalid channel {ch} (1 to {self.NB_VOIES})")
         return ch - 1
 
     @staticmethod
     def _duree_en_dixiemes(duree_s: float) -> int:
         dixiemes = round(duree_s * 10)
         if not 1 <= dixiemes <= 0x7FFF:
-            raise ValueError("durée entre 0,1 s et 3276,7 s")
+            raise ValueError("duration between 0.1 s and 3276.7 s")
         return dixiemes
 
     # ------------------------------------------------------------------ lecture
@@ -102,7 +102,7 @@ class RelayD:
 
     def tout_allumer(self) -> None:
         if self._exclusifs:
-            raise InterlockRelais("tout_allumer refusé : il fermerait des voies exclusives "
+            raise InterlockRelais("tout_allumer refused: it would close exclusive channels "
                                   f"({sorted(self._exclusifs)})")
         self.bus.write_single_coil(self.adresse, 0x00FF, ON)
 
@@ -119,12 +119,12 @@ class RelayD:
     def flash_off(self, ch: int, duree_s: float) -> None:
         """Ouvre le relais puis le referme seul après `duree_s`."""
         if ch in self._exclusifs:          # il se refermerait plus tard sans qu'on puisse contrôler la voie exclusive
-            raise InterlockRelais(f"flash_off refusé sur la voie {ch} : voie verrouillée avec {self._exclusifs[ch]}")
+            raise InterlockRelais(f"flash_off refused on channel {ch}: channel interlocked with {self._exclusifs[ch]}")
         self.bus.write_single_coil(self.adresse, 0x0400 + self._voie(ch),
                                    self._duree_en_dixiemes(duree_s))
 
     def regler_mode(self, ch: int, mode: str) -> None:
         if mode not in MODES_PAR_NOM:
-            raise ValueError(f"mode inconnu : {mode} ({', '.join(MODES_PAR_NOM)})")
+            raise ValueError(f"unknown mode: {mode} ({', '.join(MODES_PAR_NOM)})")
         self.bus.write_single_register(self.adresse, 0x1000 + self._voie(ch),
                                        MODES_PAR_NOM[mode])

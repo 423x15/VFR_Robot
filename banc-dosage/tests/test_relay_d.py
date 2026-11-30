@@ -79,7 +79,7 @@ def test_voie_invalide(relay):
 
 def test_mauvaise_adresse_pas_de_reponse(faux):
     autre = RelayD(ModbusRTU(ser=faux), adresse=2)
-    with pytest.raises(ModbusError, match="pas de réponse"):
+    with pytest.raises(ModbusError, match="no answer"):
         autre.relais()
 
 
@@ -94,7 +94,7 @@ def relay_verrouille(faux):
 
 def test_interlock_refuse_de_fermer_ch2_si_ch1_ferme(relay_verrouille, faux):
     relay_verrouille.allumer(1)
-    with pytest.raises(InterlockRelais, match="voie 1"):
+    with pytest.raises(InterlockRelais, match="channel 1"):
         relay_verrouille.allumer(2)
     assert faux.relais[1] is False
     relay_verrouille.eteindre(1)

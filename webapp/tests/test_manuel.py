@@ -134,7 +134,7 @@ def test_dosage_coupe_apres_duree_maximale(robot, doseur):
     try:
         m.doseur_maintenu(5.0)
         assert attendre(lambda: (m.battement() or True) and m.etat()["doseur"] is None, 2.0)
-        assert "durée maximale" in (m.etat()["erreur"] or "")
+        assert "maximum duration" in (m.etat()["erreur"] or "")
         assert doseur.relay.relais()[0] is False
     finally:
         m.arreter()
@@ -286,7 +286,7 @@ def test_suivi_relache_arrete_apres_le_pas_en_cours(manuel_suivi, robot):
 
 def test_suivi_refuse_un_jog_et_inversement(manuel_suivi, robot):
     manuel_suivi.suivre(100.0, 0.0)
-    with pytest.raises(RuntimeError, match="suivi"):
+    with pytest.raises(RuntimeError, match="follow"):
         robot.jog_demarrer("X", 1, 0)
     manuel_suivi.arreter_suivi()
     assert attendre(lambda: not robot.suivi_actif, 3.0)

@@ -1,11 +1,11 @@
 // Page Recettes : fonctions pures (libellés, filtre, vignette). Aucun accès au DOM ni au réseau.
 
 const STATUTS = {
-  teste_reel: { texte: "Testé en réel", classe: "b-ok" },
-  simulation: { texte: "Simulation seulement", classe: "b-warn" },
+  teste_reel: { texte: "Tested on the real robot", classe: "b-ok" },
+  simulation: { texte: "Simulation only", classe: "b-warn" },
 };
 export function libelleStatut(statut) {
-  return STATUTS[statut] ? { ...STATUTS[statut] } : { texte: "Importée · non testée", classe: "b-idle" };
+  return STATUTS[statut] ? { ...STATUTS[statut] } : { texte: "Imported · not tested", classe: "b-idle" };
 }
 
 const sansAccent = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -19,7 +19,7 @@ export function filtrer(resumes, { texte = "", categorie = "toutes" } = {}) {
 
 export function meta(r) {
   const n = r.nb_elements;
-  return `${n} ${n > 1 ? "éléments" : "élément"} · ${Math.round(r.duree_s)} s`;
+  return `${n} ${n > 1 ? "elements" : "element"} · ${Math.round(r.duree_s)} s`;
 }
 
 const L = 320, H = 300;                       // taille de la vignette, comme la maquette

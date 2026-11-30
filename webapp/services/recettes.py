@@ -44,7 +44,7 @@ def _maintenant() -> str:
 
 def _chemin(id_: str, dossier: Path | None) -> Path:
     if not isinstance(id_, str) or not _ID.fullmatch(id_):
-        raise RecetteIntrouvable("Recette introuvable.")
+        raise RecetteIntrouvable("Recipe not found.")
     return _dossier(dossier) / f"{id_}.json"
 
 
@@ -62,7 +62,7 @@ def _fini(v) -> bool:
 def _verifier_nombres(valeur, chemin="") -> None:
     """Refuse tout nombre non fini (NaN, infini) n'importe où dans la structure."""
     if isinstance(valeur, float) and not math.isfinite(valeur):
-        raise ErreurRecette(f"Nombre non valide dans la recette ({chemin or 'racine'}).")
+        raise ErreurRecette(f"Invalid number in the recipe ({chemin or 'root'}).")
     if isinstance(valeur, dict):
         for k, v in valeur.items():
             _verifier_nombres(v, f"{chemin}.{k}")
@@ -77,39 +77,39 @@ def _coord(v) -> bool:
 
 def _valider_element(e) -> None:
     if not isinstance(e, dict) or e.get("type") not in ("point", "cordon"):
-        raise ErreurRecette("Élément inconnu : seuls « point » et « cordon » sont acceptés.")
+        raise ErreurRecette("Unknown element: only “point” and “cordon” are accepted.")
     if e["type"] == "point":
         if not (_coord(e.get("x")) and _coord(e.get("y"))):
-            raise ErreurRecette("Point mal formé : x et y doivent être des nombres raisonnables (mm).")
+            raise ErreurRecette("Malformed dot: x and y must be reasonable numbers (mm).")
         return
     chemin = e.get("chemin")
     if (not isinstance(chemin, list) or len(chemin) < 2
             or not all(isinstance(p, list) and len(p) == 2 and _coord(p[0]) and _coord(p[1]) for p in chemin)):
-        raise ErreurRecette("Cordon mal formé : le chemin doit avoir au moins 2 points [u, v] raisonnables (mm).")
+        raise ErreurRecette("Malformed bead: the path must have at least 2 reasonable points [u, v] (mm).")
 
 
 def _valider(corps) -> dict:
     if not isinstance(corps, dict):
-        raise ErreurRecette("Recette mal formée.")
+        raise ErreurRecette("Malformed recipe.")
     nom = corps.get("nom")
     if not isinstance(nom, str) or not nom.strip():
-        raise ErreurRecette("Le nom de la recette est obligatoire.")
+        raise ErreurRecette("The recipe name is required.")
     if len(nom.strip()) > NOM_MAX:
-        raise ErreurRecette(f"Le nom ne doit pas dépasser {NOM_MAX} caractères.")
+        raise ErreurRecette(f"The name must not exceed {NOM_MAX} characters.")
     materiau = corps.get("materiau", "")
     if not isinstance(materiau, str) or len(materiau) > 80:
-        raise ErreurRecette("Le matériau doit être un texte de 80 caractères au plus.")
+        raise ErreurRecette("The material must be text of at most 80 characters.")
     reglages = corps.get("reglages")
     if not isinstance(reglages, dict):
-        raise ErreurRecette("Les réglages de la recette sont absents.")
+        raise ErreurRecette("The recipe settings are missing.")
     for cle in _REGLAGES:
         if not _fini(reglages.get(cle)):
-            raise ErreurRecette(f"Réglage « {cle} » absent ou non numérique.")
+            raise ErreurRecette(f"Setting “{cle}” missing or not numeric.")
     elements = corps.get("elements")
     if not isinstance(elements, list):
-        raise ErreurRecette("La liste d'éléments est absente.")
+        raise ErreurRecette("The element list is missing.")
     if len(elements) > NB_ELEMENTS_MAX:
-        raise ErreurRecette(f"Trop d'éléments (maximum {NB_ELEMENTS_MAX}).")
+        raise ErreurRecette(f"Too many elements (maximum {NB_ELEMENTS_MAX}).")
     for e in elements:
         _valider_element(e)
     _verifier_nombres(elements, "elements")
@@ -130,12 +130,12 @@ def _charger(chemin: Path) -> dict:
     try:
         recette = json.loads(chemin.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        raise RecetteIntrouvable("Recette introuvable.") from None
+        raise RecetteIntrouvable("Recipe not found.") from None
     except (OSError, ValueError):
-        raise ErreurRecette("Fichier de recette illisible.") from None
+        raise ErreurRecette("Recipe file unreadable.") from None
     if (not isinstance(recette, dict) or not isinstance(recette.get("elements"), list)
             or not all(isinstance(e, dict) for e in recette["elements"])):
-        raise ErreurRecette("Fichier de recette illisible.")
+        raise ErreurRecette("Recipe file unreadable.")
     recette["id"] = chemin.stem                      # l'identité vient du nom de fichier, jamais du contenu
     return recette
 
@@ -172,7 +172,7 @@ def supprimer(id_: str, dossier: Path | None = None) -> None:
         try:
             chemin.unlink()
         except FileNotFoundError:
-            raise RecetteIntrouvable("Recette introuvable.") from None
+            raise RecetteIntrouvable("Recipe not found.") from None
 
 
 def marquer_teste(id_: str, version: int, dossier: Path | None = None) -> bool:

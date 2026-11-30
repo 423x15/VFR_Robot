@@ -9,6 +9,6 @@ test("trois coins numériques : complet", () =>
   assert.equal(coinsComplets({ arriere_gauche: [0, 0], arriere_droit: [320, 0], avant_gauche: [0, 300] }), true));
 test("un coin non numérique : incomplet", () =>
   assert.equal(coinsComplets({ arriere_gauche: [0, 0], arriere_droit: [320, "x"], avant_gauche: [0, 300] }), false));
-test("résumé sans calibration", () => assert.equal(resumeCalibration(null), "Aucune calibration enregistrée"));
+test("résumé sans calibration", () => assert.equal(resumeCalibration(null), "No calibration saved"));
 test("résumé avec calibration", () =>
-  assert.match(resumeCalibration({ largeur_mm: 320, profondeur_mm: 300 }), /Plateau calibré · 320,0 × 300,0 mm/));
+  assert.match(resumeCalibration({ largeur_mm: 320, profondeur_mm: 300 }), /Table calibrated · 320.0 × 300.0 mm/));

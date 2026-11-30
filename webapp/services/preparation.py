@@ -46,11 +46,11 @@ def ping(ip: str, essais: int = 4, delai_ms: int = 1000) -> dict:
         sortie = subprocess.run(cmd, capture_output=True, text=True, errors="replace",
                                 timeout=essais * delai_ms / 1000 + 5).stdout
     except (OSError, subprocess.TimeoutExpired) as exc:
-        return {"ok": False, "recus": 0, "envoyes": essais, "detail": f"ping impossible : {exc}"}
+        return {"ok": False, "recus": 0, "envoyes": essais, "detail": f"ping failed: {exc}"}
     recus = sortie.upper().count("TTL=")
     return {"ok": recus == essais, "partiel": 0 < recus < essais,
             "recus": recus, "envoyes": essais,
-            "detail": f"{recus}/{essais} réponses de {ip}"}
+            "detail": f"{recus}/{essais} replies from {ip}"}
 
 
 # ------------------------------------------------------------------ assemblage des étapes
@@ -68,118 +68,118 @@ def construire_etapes(ip_robot: str, dernier_ping: dict | None, service, doseur_
     # 1. réseau du PC
     source = ip_source_vers(ip_robot)
     if simulation:
-        etapes.append(_etape("reseau", "Réseau du PC", "ok", "Mode simulation : réseau non vérifié."))
-        etapes.append(_etape("ping", "Le robot répond au ping", "ok", "Mode simulation : pas de ping."))
+        etapes.append(_etape("reseau", "PC network", "ok", "Simulation mode: network not checked."))
+        etapes.append(_etape("ping", "Robot answers ping", "ok", "Simulation mode: no ping."))
         source = None
     prefixe = ".".join(ip_robot.split(".")[:3]) + "."
     if simulation:
         pass
     elif source and source.startswith(prefixe):
-        etapes.append(_etape("reseau", "Réseau du PC", "ok", f"PC en {source}, même réseau que le robot."))
+        etapes.append(_etape("reseau", "PC network", "ok", f"PC on {source}, same network as the robot."))
     else:
         etapes.append(_etape(
-            "reseau", "Réseau du PC", "ko",
-            f"Le PC ne passe pas par le réseau {prefixe}x (adresse utilisée : {source or 'aucune'}). "
-            f"Mettre une IP statique 192.168.200.250 / 255.255.255.0 sur la carte Ethernet "
-            f"(invite administrateur : netsh interface ip set address name=\"Ethernet\" static "
-            f"192.168.200.250 255.255.255.0). Vérifier aussi que le câble est branché au port LAN du robot "
-            f"et que le robot est allumé (carte Ethernet « câble débranché » sinon).",
-            "reseau", "Revérifier"))
+            "reseau", "PC network", "ko",
+            f"The PC does not use the {prefixe}x network (address used: {source or 'none'}). "
+            f"Set a static IP 192.168.200.250 / 255.255.255.0 on the Ethernet adapter "
+            f"(administrator prompt: netsh interface ip set address name=\"Ethernet\" static "
+            f"192.168.200.250 255.255.255.0). Also check that the cable is plugged into the robot LAN port "
+            f"and that the robot is powered on (otherwise the Ethernet adapter shows “cable unplugged”).",
+            "reseau", "Check again"))
 
     # 2. ping
     if simulation:
         pass
     elif dernier_ping is None:
-        etapes.append(_etape("ping", "Le robot répond au ping", "attente",
-                             "Robot allumé, pendant en External Run Mode et Start Channel = Ethernet : "
-                             "lancer le test.", "ping", "Lancer le ping"))
+        etapes.append(_etape("ping", "Robot answers ping", "attente",
+                             "Robot on, pendant in External Run Mode and Start Channel = Ethernet: "
+                             "run the test.", "ping", "Run ping"))
     elif dernier_ping["ok"]:
-        etapes.append(_etape("ping", "Le robot répond au ping", "ok", dernier_ping["detail"],
-                             "ping", "Refaire"))
+        etapes.append(_etape("ping", "Robot answers ping", "ok", dernier_ping["detail"],
+                             "ping", "Repeat"))
     else:
-        conseil = ("Liaison instable : vérifier le câble et attendre la fin du démarrage du robot. "
+        conseil = ("Unstable link: check the cable and wait for the robot to finish starting. "
                    if dernier_ping.get("partiel") else
-                   "Aucune réponse : robot éteint ou en cours de démarrage, câble RJ45, "
-                   "External Run Mode et Start Channel = Ethernet au pendant. ")
-        etapes.append(_etape("ping", "Le robot répond au ping", "ko",
-                             f"{dernier_ping['detail']}. {conseil}", "ping", "Refaire le ping"))
+                   "No answer: robot off or still starting, RJ45 cable, "
+                   "External Run Mode and Start Channel = Ethernet on the pendant. ")
+        etapes.append(_etape("ping", "Robot answers ping", "ko",
+                             f"{dernier_ping['detail']}. {conseil}", "ping", "Ping again"))
 
     # 3. connexion
     statut = None
     if service is None:
-        etapes.append(_etape("connexion", "Connexion au robot", "attente",
-                             "Ouvre la liaison TCP (le robot n'accepte qu'UNE connexion : fermer toute "
-                             "console robot_console.py).", "connecter", "Se connecter"))
+        etapes.append(_etape("connexion", "Robot connection", "attente",
+                             "Opens the TCP link (the robot accepts only ONE connection: close any "
+                             "robot_console.py console).", "connecter", "Connect"))
     else:
         statut = service.statut()
         if "erreur" in statut:
-            etapes.append(_etape("connexion", "Connexion au robot", "ko",
-                                 f"Liaison ouverte mais le robot ne répond pas : {statut['erreur']}",
-                                 "connecter", "Se reconnecter"))
+            etapes.append(_etape("connexion", "Robot connection", "ko",
+                                 f"Link open but the robot does not answer: {statut['erreur']}",
+                                 "connecter", "Reconnect"))
         else:
-            etapes.append(_etape("connexion", "Connexion au robot", "ok", f"Connecté à {ip_robot}."))
+            etapes.append(_etape("connexion", "Robot connection", "ok", f"Connected to {ip_robot}."))
 
     # 4. mode du robot
     if statut is None or "erreur" in statut:
-        etapes.append(_etape("mode", "Mode External Run + canal Ethernet", "attente",
-                             "Disponible une fois connecté."))
+        etapes.append(_etape("mode", "External Run mode + Ethernet channel", "attente",
+                             "Available once connected."))
     elif statut.get("mode") == "02" and statut.get("canal") == "04":
-        etapes.append(_etape("mode", "Mode External Run + canal Ethernet", "ok",
-                             "Mode Run (externe), canal de départ Ethernet."))
+        etapes.append(_etape("mode", "External Run mode + Ethernet channel", "ok",
+                             "Run mode (external), start channel Ethernet."))
     else:
         etapes.append(_etape(
-            "mode", "Mode External Run + canal Ethernet", "ko",
-            f"B1 indique mode {statut.get('mode')} / canal {statut.get('canal')} (attendu 02 / 04). "
-            "Au pendant : MODE → External Run Mode, puis Administration → Administration Settings Mode → "
-            "Start Channel = Ethernet. Sans ça le robot refuse les départs.",
-            "recontrole", "Relire le statut"))
+            "mode", "External Run mode + Ethernet channel", "ko",
+            f"B1 reports mode {statut.get('mode')} / channel {statut.get('canal')} (expected 02 / 04). "
+            "On the pendant: MODE → External Run Mode, then Administration → Administration Settings Mode → "
+            "Start Channel = Ethernet. Without this the robot refuses starts.",
+            "recontrole", "Re-read status"))
 
     # 5. armement (R0 exige le robot armé)
     if service is None:
-        etapes.append(_etape("arme", "Armer le robot", "attente", "Disponible une fois connecté."))
+        etapes.append(_etape("arme", "Arm the robot", "attente", "Available once connected."))
     elif service.arme:
-        etapes.append(_etape("arme", "Armer le robot", "ok", "Mouvements autorisés.",
-                             "desarmer", "Désarmer"))
+        etapes.append(_etape("arme", "Arm the robot", "ok", "Movements allowed.",
+                             "desarmer", "Disarm"))
     else:
-        etapes.append(_etape("arme", "Armer le robot", "attente",
-                             "Autorise les mouvements depuis la webapp. Opérateur présent, zone dégagée, "
-                             "main sur l'arrêt d'urgence. L'arrêt d'urgence matériel reste la seule vraie sécurité.",
-                             "armer", "Armer"))
+        etapes.append(_etape("arme", "Arm the robot", "attente",
+                             "Allows movements from the webapp. Operator present, area clear, "
+                             "hand on the emergency stop. The hardware emergency stop remains the only real safety.",
+                             "armer", "Arm"))
 
     # 6. initialisation mécanique
     code = (statut or {}).get("code_etat")
     exec_ = service.execution() if service is not None else {}
     if statut is None or "erreur" in statut:
-        etapes.append(_etape("init", "Initialisation mécanique (R0)", "attente", "Disponible une fois connecté."))
+        etapes.append(_etape("init", "Mechanical initialisation (R0)", "attente", "Available once connected."))
     elif exec_.get("en_cours") and exec_.get("action") == "init":
-        etapes.append(_etape("init", "Initialisation mécanique (R0)", "en_cours",
-                             "Le robot cherche ses origines, ne pas toucher…"))
+        etapes.append(_etape("init", "Mechanical initialisation (R0)", "en_cours",
+                             "The robot is searching for its origins, do not touch…"))
     elif code == ETAT_INIT_EN_COURS:
-        etapes.append(_etape("init", "Initialisation mécanique (R0)", "en_cours", "Initialisation en cours."))
+        etapes.append(_etape("init", "Mechanical initialisation (R0)", "en_cours", "Initialisation in progress."))
     elif code == ETAT_ATTENTE_INIT:
-        etapes.append(_etape("init", "Initialisation mécanique (R0)", "attente",
-                             "Le robot n'est pas initialisé (robot armé à l'étape précédente). ⚠ Il va BOUGER vers ses butées : zone dégagée, "
-                             "main sur l'arrêt d'urgence.", "initialiser", "Initialiser le robot"))
+        etapes.append(_etape("init", "Mechanical initialisation (R0)", "attente",
+                             "The robot is not initialised (armed in the previous step). ⚠ It will MOVE to its end stops: area clear, "
+                             "hand on the emergency stop.", "initialiser", "Initialise the robot"))
     elif code == ETAT_ARRET_TEMPORAIRE:
-        etapes.append(_etape("init", "Initialisation mécanique (R0)", "ko",
-                             "Robot en arrêt temporaire (après un arrêt). Il va retourner à son point de "
-                             "départ en bougeant : zone dégagée.", "annuler", "Ramener au départ"))
+        etapes.append(_etape("init", "Mechanical initialisation (R0)", "ko",
+                             "Robot in temporary stop (after a stop). It will return to its start "
+                             "point, moving: area clear.", "annuler", "Return to start"))
     elif exec_.get("erreur"):
-        etapes.append(_etape("init", "Initialisation mécanique (R0)", "ko",
-                             f"Erreur : {exec_['erreur']}", "initialiser", "Réessayer"))
+        etapes.append(_etape("init", "Mechanical initialisation (R0)", "ko",
+                             f"Error: {exec_['erreur']}", "initialiser", "Retry"))
     else:
-        etapes.append(_etape("init", "Initialisation mécanique (R0)", "ok",
-                             f"Robot initialisé ({(statut or {}).get('etat_nom', code)})."))
+        etapes.append(_etape("init", "Mechanical initialisation (R0)", "ok",
+                             f"Robot initialised ({(statut or {}).get('etat_nom', code)})."))
 
     # 7. doseur
     if doseur_connecte:
-        sur = f"sur {port_doseur}" if port_doseur else "en simulation"
-        etapes.append(_etape("doseur", "Doseur (EC200 2.0)", "ok", f"Doseur connecté {sur}. Pour changer de port ou passer de la simulation au vrai doseur : choisir le port et reconnecter.",
+        sur = f"on {port_doseur}" if port_doseur else "in simulation"
+        etapes.append(_etape("doseur", "Dispenser (EC200 2.0)", "ok", f"Dispenser connected {sur}. To change port or switch from simulation to the real dispenser: choose the port and reconnect.",
                              "doseur", "Reconnecter"))
     else:
-        etapes.append(_etape("doseur", "Doseur (EC200 2.0)", "attente",
-                             "Choisir le port COM de l'adaptateur RS485 (ou simulation pour essayer sans "
-                             "doseur). Tout est mis à zéro à la connexion.", "doseur", "Connecter le doseur"))
+        etapes.append(_etape("doseur", "Dispenser (EC200 2.0)", "attente",
+                             "Choose the COM port of the RS485 adapter (or simulation to try without a "
+                             "dispenser). Everything is reset to zero on connection.", "doseur", "Connect the dispenser"))
     return etapes
 
 

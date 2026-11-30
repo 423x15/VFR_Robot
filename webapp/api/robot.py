@@ -41,7 +41,7 @@ class ProgrammeBody(BaseModel):
 
 def get_service():
     if _service is None:
-        raise HTTPException(503, "Robot non connecté — appeler POST /robot/connecter")
+        raise HTTPException(503, "Robot not connected — call POST /robot/connecter")
     return _service
 
 
@@ -70,7 +70,7 @@ def connecter(params: ConnexionRobot):
     try:
         _service = ServiceRobot(ip=params.ip, sim=params.sim)
     except (ValueError, OSError) as e:
-        raise HTTPException(400, f"Connexion robot impossible : {e}")
+        raise HTTPException(400, f"Robot connection failed: {e}")
     from api.trajectoire import init_services
     init_services(robot=_service)
     return {"ok": True, "arme": _service.arme}
@@ -134,22 +134,22 @@ def arret():
     return {"ok": True}
 
 
-_NON_VALIDE = "Non validé sur le robot réel : {}"
+_NON_VALIDE = "Not validated on the real robot: {}"
 
 
 @router.post("/home")
 def home():
-    raise HTTPException(501, _NON_VALIDE.format("R2 (retour home) pas encore testé."))
+    raise HTTPException(501, _NON_VALIDE.format("R2 (go home) not tested yet."))
 
 
 @router.post("/aller")
 def aller_a():
-    raise HTTPException(501, _NON_VALIDE.format("M1 (encodage de position) pas encore testé."))
+    raise HTTPException(501, _NON_VALIDE.format("M1 (position encoding) not tested yet."))
 
 
 @router.post("/chemin")
 def executer_chemin():
-    raise HTTPException(501, _NON_VALIDE.format("M1/M2/M3 pas encore validés."))
+    raise HTTPException(501, _NON_VALIDE.format("M1/M2/M3 not validated yet."))
 
 
 # ------------------------------------------------------------------ check-list de démarrage

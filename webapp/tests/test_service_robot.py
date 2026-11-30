@@ -167,7 +167,7 @@ def test_m7_refuse_ajoute_le_contexte_du_troncon(tmp_path, monkeypatch):
     with pytest.raises(JanomeError) as exc:
         s.executer_chemin(pts, 5.0, 10.0, lambda *a: None, __import__("threading").Event(), continu=True)
     msg = str(exc.value)
-    assert "FFFF" in msg and "F2 = 0002" in msg and "plus petit pas" in msg and "robot en (" in msg
+    assert "FFFF" in msg and "F2 = 0002" in msg and "smallest step" in msg and "robot at (" in msg
     sauves = list(tmp_path.glob("m7-refuse-*.json"))                     # le tracé refusé est gardé pour être rejoué
     assert len(sauves) == 1 and '"cibles"' in sauves[0].read_text(encoding="utf-8")
 

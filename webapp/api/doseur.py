@@ -17,7 +17,7 @@ _doseur = None
 def get_doseur():
     global _doseur
     if _doseur is None:
-        raise HTTPException(503, "Doseur non initialisé — appeler POST /doseur/connecter")
+        raise HTTPException(503, "Dispenser not initialised — call POST /doseur/connecter")
     return _doseur
 
 
@@ -86,12 +86,12 @@ def connecter(params: ConnexionParams):
 
 def _arreter_tout(detail: str) -> None:
     """Défaut du doseur : le doseur est déjà coupé ; on arrête aussi le tracé et le robot (R4 / M6)."""
-    print(f"DÉFAUT DOSEUR : {detail}")
+    print(f"DISPENSER FAULT: {detail}")
     try:
         from api import trajectoire
         trajectoire.stop()
     except Exception as exc:                                      # noqa: BLE001
-        print(f"arrêt du robot impossible : {exc}")
+        print(f"cannot stop the robot: {exc}")
 
 
 @router.post("/acquitter")
@@ -142,7 +142,7 @@ def cycle(params: CycleParams):
     import time
     d = get_doseur()
     if params.duree_retrait_s >= params.duree_dosage_s:
-        raise HTTPException(400, "retrait doit être plus court que le dosage")
+        raise HTTPException(400, "suck-back must be shorter than the dispensing time")
     try:
         d.verifier_pret_a_doser()
     except SuckbackEnCours as e:

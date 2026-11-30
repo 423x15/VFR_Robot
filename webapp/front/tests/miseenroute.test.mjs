@@ -13,11 +13,11 @@ test("étape ok : badge OK sans action", () => {
 });
 test("étape en attente : badge À faire (b-warn) avec bouton", () => {
   const v = vueEtape(etape({ etat: "attente", action: "ping", libelle: "Lancer le ping" }));
-  assert.deepEqual(v.badge, { texte: "À faire", classe: "b-warn" });
+  assert.deepEqual(v.badge, { texte: "To do", classe: "b-warn" });
   assert.deepEqual(v.action, { libelle: "Lancer le ping", appel: "ping", exigeConfirmation: false });
 });
-test("étape en cours : badge En cours", () => assert.deepEqual(vueEtape(etape({ etat: "en_cours" })).badge, { texte: "En cours", classe: "b-warn" }));
-test("étape ko : badge À corriger (b-err)", () => assert.deepEqual(vueEtape(etape({ etat: "ko" })).badge, { texte: "À corriger", classe: "b-err" }));
+test("étape en cours : badge En cours", () => assert.deepEqual(vueEtape(etape({ etat: "en_cours" })).badge, { texte: "In progress", classe: "b-warn" }));
+test("étape ko : badge À corriger (b-err)", () => assert.deepEqual(vueEtape(etape({ etat: "ko" })).badge, { texte: "To fix", classe: "b-err" }));
 test("les actions qui bougent le robot exigent la confirmation", () => {
   for (const a of ["armer", "initialiser", "annuler"]) {
     assert.equal(vueEtape(etape({ etat: "attente", action: a, libelle: "x" })).action.exigeConfirmation, true, a);
@@ -27,7 +27,7 @@ test("les actions qui bougent le robot exigent la confirmation", () => {
   }
 });
 test("libellé par défaut si le serveur n'en donne pas", () =>
-  assert.equal(vueEtape(etape({ etat: "attente", action: "ping" })).action.libelle, "Lancer"));
+  assert.equal(vueEtape(etape({ etat: "attente", action: "ping" })).action.libelle, "Run"));
 
 import { portInitial } from "../js/pages/banc/miseenroute.js";
 test("port initial : le premier port réel, jamais la simulation quand un port existe", () => {

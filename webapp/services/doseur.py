@@ -62,7 +62,7 @@ class ServiceDoseur:
             bus_ao   = ModbusRTU(ser=FauxAoB(adresse_ao))
         else:
             if port is None:
-                raise ValueError("port requis en mode matériel réel")
+                raise ValueError("port required in real hardware mode")
             bus_relay = bus_ao = ModbusRTU(port)
 
         self._bus_relay = bus_relay

@@ -67,8 +67,8 @@ class SurveillanceDefaut:
             if not clignote or self.defaut_actif:
                 return
             self.defaut_actif = True
-            self.detail = (f"défaut de l'EC200 2.0 : DI2 clignote ({self._detecteur.changements_recents(maintenant)} "
-                           f"changements en {FENETRE_S:.1f} s) — arrêt de tout")
+            self.detail = (f"EC200 2.0 fault: DI2 is blinking ({self._detecteur.changements_recents(maintenant)} "
+                           f"changes in {FENETRE_S:.1f} s) — everything stopped")
             detail = self.detail
         if self._on_defaut is not None:
             self._on_defaut(detail)
@@ -79,8 +79,8 @@ class SurveillanceDefaut:
                 return
             n = self._detecteur.changements_recents(self._horloge())
             if n > 0:
-                raise RuntimeError(f"DI2 clignote encore ({n} changement(s) récent(s)) : le doseur signale toujours "
-                                   "un défaut — vérifier le fluide et le câble du moteur, couper l'alimentation si besoin")
+                raise RuntimeError(f"DI2 is still blinking ({n} recent change(s)): the dispenser still reports "
+                                   "a fault — check the fluid and the motor cable, cut the power if needed")
             self.defaut_actif = False
             self.detail = None
 

@@ -31,16 +31,16 @@ export function construireRequete(etatProjet, { sansDosage, recetteId = null, re
 // Lancer et Essai à blanc déplacent le robot : mêmes conditions (le serveur exige aussi le doseur, même à blanc).
 export function etatBoutons({ etatServeur, nbElements, zoneDegagee, enCours, calibre }) {
   const raison = (() => {
-    if (enCours) return "Exécution en cours";
-    if (!etatServeur) return "Serveur injoignable";
-    if (!etatServeur.robot.connecte) return "Robot non connecté (écran Banc, Mise en route)";
-    if (etatServeur.robot.execution) return "Action robot en cours (retour au départ, initialisation…) : attendre sa fin";
-    if (!etatServeur.robot.arme) return "Robot non armé (écran Banc, Mise en route)";
-    if (!etatServeur.doseur.connecte) return "Doseur non connecté (écran Banc, Mise en route)";
-    if (etatServeur.doseur.defaut) return "Défaut doseur : l'acquitter (écran Manuel)";
-    if (!calibre) return "Plateau non calibré (écran Banc, Calibration)";
-    if (nbElements < 1) return "Aucun élément à exécuter";
-    if (!zoneDegagee) return "Cocher la case « zone dégagée, main sur l'arrêt d'urgence »";
+    if (enCours) return "Run in progress";
+    if (!etatServeur) return "Server unreachable";
+    if (!etatServeur.robot.connecte) return "Robot not connected (Bench screen, Start-up)";
+    if (etatServeur.robot.execution) return "Robot action in progress (going home, initialisation…): wait for it to finish";
+    if (!etatServeur.robot.arme) return "Robot not armed (Bench screen, Start-up)";
+    if (!etatServeur.doseur.connecte) return "Dispenser not connected (Bench screen, Start-up)";
+    if (etatServeur.doseur.defaut) return "Dispenser fault: acknowledge it (Manual screen)";
+    if (!calibre) return "Table not calibrated (Bench screen, Calibration)";
+    if (nbElements < 1) return "Nothing to run";
+    if (!zoneDegagee) return "Tick “area clear, hand on the emergency stop”";
     return null;
   })();
   const etat = { actif: raison === null, raison: raison || "" };
@@ -53,7 +53,7 @@ export function suiteAppuiLancer({ armee, instantaneArme, instantane }) {
   return instantane === instantaneArme ? "confirmer" : "annuler";
 }
 
-const NOMS = { cordon: "Cordon", point: "Point" };
+const NOMS = { cordon: "Bead", point: "Dot" };
 export function libelleProgression({ index, total, kind }) {
-  return `Élément ${index + 1} / ${total} · ${NOMS[kind] || kind}`;
+  return `Element ${index + 1} / ${total} · ${NOMS[kind] || kind}`;
 }

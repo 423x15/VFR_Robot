@@ -105,8 +105,8 @@ export function creerProjet(recette) {
       return etat.elements.map((e, i) => {
         const resume = resumeElement(e, etat.recette);
         return {
-          id: e.id, numero: i + 1, type: e.type, titre: e.type === "point" ? "Point" : "Cordon",
-          detail: e.type === "point" ? resume.replace(/^Point · /, "") : resume,
+          id: e.id, numero: i + 1, type: e.type, titre: e.type === "point" ? "Dot" : "Bead",
+          detail: e.type === "point" ? resume.replace(/^Dot · /, "") : resume,
           duree_s: dureeElement(e, etat.recette),
         };
       });

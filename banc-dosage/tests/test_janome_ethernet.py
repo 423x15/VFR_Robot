@@ -52,7 +52,7 @@ def test_trame_trop_courte():
 
 
 def test_port_officiel_refuse():
-    with pytest.raises(ValueError, match="réservé"):
+    with pytest.raises(ValueError, match="reserved"):
         JanomeEthernet(ip="192.168.200.180", port=PORT_LOGICIEL_OFFICIEL)
 
 
@@ -93,7 +93,7 @@ def test_brut_autorise(robot):
 
 
 def test_brut_refuse(robot):
-    with pytest.raises(JanomeError, match="refusée"):
+    with pytest.raises(JanomeError, match="refused"):
         robot.brut("R3")
 
 
@@ -211,7 +211,7 @@ def test_r4_pendant_action_interrompt_r3():
     assert not th.is_alive() and not erreurs
     assert sock.recus == ["R3", "R4"]
     assert robot.derniere_action_interrompue is True
-    assert robot.reponses_r4 == ["accusé", "0000"]
+    assert robot.reponses_r4 == ["acknowledged", "0000"]
 
 
 def test_r4_refuse_pendant_action_ne_casse_pas_r3():

@@ -28,10 +28,10 @@ test("normaliserProfil perso : nœuds triés, fractions dans [0,1], deux nœuds 
 });
 
 test("libellés", () => {
-  assert.equal(libelleProfil({ type: "rampe", debut_v: 2, fin_v: 6 }), "rampe 2→6 V");
-  assert.equal(libelleProfil({ type: "constant", debit_v: 3 }), "3,0 V");
-  assert.equal(libelleProfil({ type: "sinus", min_v: 2, max_v: 6, periode_mm: 20 }), "sinus 2–6 V / 20 mm");
-  assert.equal(libelleProfil({ type: "perso", noeuds: [[0, 1], [0.3, 2], [0.6, 3], [1, 4]] }), "perso · 4 nœuds");
+  assert.equal(libelleProfil({ type: "rampe", debut_v: 2, fin_v: 6 }), "ramp 2→6 V");
+  assert.equal(libelleProfil({ type: "constant", debit_v: 3 }), "3.0 V");
+  assert.equal(libelleProfil({ type: "sinus", min_v: 2, max_v: 6, periode_mm: 20 }), "sine 2–6 V / 20 mm");
+  assert.equal(libelleProfil({ type: "perso", noeuds: [[0, 1], [0.3, 2], [0.6, 3], [1, 4]] }), "custom · 4 nodes");
 });
 
 test("bornes de vitesse, durée et Z : vide, NaN, négatif, trop grand", () => {

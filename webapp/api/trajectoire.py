@@ -88,7 +88,7 @@ def lancer_trajectoire(body: TrajectoireBody, background_tasks: BackgroundTasks)
     global _en_cours, _stop_event, _queue, _loop
     with _verrou_lancement:
         if _en_cours or _fil_actif.is_set():
-            raise HTTPException(409, "Un cordon est déjà en cours (ou le robot finit de s'arrêter). Envoyez POST /api/stop d'abord.")
+            raise HTTPException(409, "A bead is already running (or the robot is still stopping). Send POST /api/stop first.")
         _stop_event = threading.Event()
         _queue = asyncio.Queue()
         _en_cours = True
@@ -106,7 +106,7 @@ def lancer_execution(body: ExecutionBody, background_tasks: BackgroundTasks):
     from services.trajectoire import valider_projet
 
     if _robot is None or _doseur is None:
-        raise HTTPException(503, "Robot et doseur doivent être connectés (écran Banc, Mise en route).")
+        raise HTTPException(503, "Robot and dispenser must be connected (Bench screen, Start-up).")
     try:
         _robot.verifier_pret_a_tracer()                 # armé, libre (ni action de fond, ni JOG), en standby
     except PermissionError as e:
@@ -120,9 +120,9 @@ def lancer_execution(body: ExecutionBody, background_tasks: BackgroundTasks):
         raise HTTPException(422, erreur)
     with _verrou_lancement:                             # test et prise de l'état d'un seul tenant
         if _en_cours:
-            raise HTTPException(409, "Une exécution est déjà en cours. Envoyez POST /api/stop d'abord.")
+            raise HTTPException(409, "A run is already in progress. Send POST /api/stop first.")
         if _fil_actif.is_set():
-            raise HTTPException(409, "Arrêt en cours : le robot finit de s'arrêter, attendre quelques secondes avant de relancer.")
+            raise HTTPException(409, "Stop in progress: the robot is still stopping, wait a few seconds before running again.")
         _jeton += 1
         jeton, arret = _jeton, threading.Event()
         _stop_event = arret
@@ -184,7 +184,7 @@ def _executer_projet_en_fond(elements: list[dict], z_deplacement_mm: float, sans
             _doseur.arret_urgence()
         except Exception:
             pass
-        terminer({"type": "erreur", "msg": f"exécution interrompue : {exc}"})
+        terminer({"type": "erreur", "msg": f"run interrupted: {exc}"})
     finally:
         _fil_actif.clear()
 
@@ -232,7 +232,7 @@ def _lancer_cordon_en_fond(points, tensions, sans_dosage, cfg) -> None:
         _put_event({"type": "erreur", "msg": msg})
 
     if _robot is None or _doseur is None:
-        on_erreur("services non initialisés (robot/doseur) — démarrer avec --sim ou --ip")
+        on_erreur("services not initialised (robot/dispenser) — start with --sim or --ip")
         return
 
     executer_cordon(points, _robot, _doseur, cfg, on_point, on_fin, on_erreur, _stop_event, tensions,
@@ -255,7 +255,7 @@ def stop():
     if _robot is not None:                       # R4 dans un thread : la requête HTTP ne l'attend pas
         threading.Thread(target=_robot.arret_urgence, daemon=True, name="arret-r4").start()
     if etait_en_cours:
-        _put_event({"type": "erreur", "msg": "arrêt d'urgence"})
+        _put_event({"type": "erreur", "msg": "emergency stop"})
     return {"ok": True}
 
 
@@ -285,7 +285,7 @@ async def events():
 def armer():
     """Autorise les mouvements robot (hardware). Doit être appelé explicitement par l'opérateur."""
     if _robot is None:
-        raise HTTPException(503, "Service robot non initialisé.")
+        raise HTTPException(503, "Robot service not initialised.")
     _robot.armer()
     return {"ok": True, "arme": True}
 
@@ -293,7 +293,7 @@ def armer():
 @router.post("/desarmer")
 def desarmer():
     if _robot is None:
-        raise HTTPException(503, "Service robot non initialisé.")
+        raise HTTPException(503, "Robot service not initialised.")
     _robot.desarmer()
     return {"ok": True, "arme": False}
 
@@ -301,7 +301,7 @@ def desarmer():
 @router.get("/robot/position")
 def robot_position():
     if _robot is None:
-        raise HTTPException(503, "Service robot non initialisé.")
+        raise HTTPException(503, "Robot service not initialised.")
     return _robot.position()
 
 

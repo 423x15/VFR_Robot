@@ -49,7 +49,7 @@ def _executer(manuel: ServiceManuel, msg: dict) -> None:
     elif t == "stop":
         manuel.arreter()
     else:
-        raise ValueError(f"message inconnu : {t!r}")
+        raise ValueError(f"unknown message: {t!r}")
 
 
 @router.websocket("/ws/manuel")
@@ -63,7 +63,7 @@ async def ws_manuel(ws: WebSocket) -> None:
     await ws.accept()
     robot = api_robot._service
     if robot is None:
-        await ws.send_json({"type": "erreur", "msg": "robot non connecté — voir la page Configuration"})
+        await ws.send_json({"type": "erreur", "msg": "robot not connected — see Bench › Start-up"})
         await ws.close()
         return
     manuel = ServiceManuel(robot, api_doseur._doseur)
@@ -81,11 +81,11 @@ async def ws_manuel(ws: WebSocket) -> None:
             try:
                 await asyncio.to_thread(_executer, manuel, msg)
             except (KeyError, ValueError, TypeError) as exc:
-                await ws.send_json({"type": "erreur", "msg": f"commande invalide : {exc}"})
+                await ws.send_json({"type": "erreur", "msg": f"invalid command: {exc}"})
             except (RuntimeError, PermissionError) as exc:
                 await ws.send_json({"type": "erreur", "msg": str(exc)})
             except Exception as exc:                                       # noqa: BLE001  (JanomeError, liaison…)
-                await ws.send_json({"type": "erreur", "msg": f"robot : {exc}"})
+                await ws.send_json({"type": "erreur", "msg": f"robot: {exc}"})
     except WebSocketDisconnect:
         pass
     finally:

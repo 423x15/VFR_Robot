@@ -36,9 +36,9 @@ logging.getLogger("uvicorn.access").addFilter(_SansSondageEtat())
 
 auth.initialiser(os.environ.get("VFR_PIN"))
 if auth.actif():
-    print(f"\n=== Code PIN d'accès à la webapp : {auth.PIN} ===\n", flush=True)
+    print(f"\n=== Webapp access PIN code: {auth.PIN} ===\n", flush=True)
 else:
-    print("\n!!! VFR_PIN=aucun : AUCUN code d'accès (usage local uniquement) !!!\n", flush=True)
+    print("\n!!! VFR_PIN=none: NO access code (local use only) !!!\n", flush=True)
 
 @app.middleware("http")
 async def exiger_pin(request: Request, call_next):
@@ -47,7 +47,7 @@ async def exiger_pin(request: Request, call_next):
     if auth.actif() and not auth.est_public(chemin) and not auth.session_valide(request.cookies.get(auth.COOKIE)):
         if chemin in ("/", "/app") or chemin.endswith(("/", ".html")):
             return RedirectResponse(auth.page_login(chemin), status_code=303)
-        return JSONResponse({"detail": "code PIN requis : se connecter sur /login.html"}, status_code=401)
+        return JSONResponse({"detail": "PIN code required: sign in at /login.html"}, status_code=401)
     return await call_next(request)
 
 
@@ -56,7 +56,7 @@ async def refuser_ecritures_inter_sites(request: Request, call_next):
     """Les requêtes d'écriture venant d'une autre origine web sont refusées (voir api/securite.py)."""
     if request.method not in ("GET", "HEAD", "OPTIONS") and not origine_autorisee(
             request.headers.get("origin"), request.headers.get("host")):
-        return JSONResponse({"detail": "origine refusée : requête d'une autre page web"}, status_code=403)
+        return JSONResponse({"detail": "origin refused: request from another web page"}, status_code=403)
     return await call_next(request)
 
 

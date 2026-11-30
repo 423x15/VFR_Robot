@@ -12,7 +12,7 @@ export class ErreurApi extends Error {
 function messageDepuis(detail, statut) {
   if (typeof detail === "string" && detail) return detail;
   if (Array.isArray(detail) && detail.length) return detail.map((d) => d.msg || String(d)).join(" ; ");
-  return "Erreur " + statut;
+  return "Error " + statut;
 }
 
 export async function appeler(url, options = {}, fetchImpl = globalThis.fetch) {
@@ -32,9 +32,9 @@ export async function appeler(url, options = {}, fetchImpl = globalThis.fetch) {
     reponse = await fetchImpl(url, init);
   } catch (e) {
     if (minuteur) clearTimeout(minuteur);
-    throw new ErreurApi("Serveur injoignable", {
+    throw new ErreurApi("Server unreachable", {
       code: "reseau",
-      aide: "Vérifier que le serveur tourne et que l'appareil est sur le même réseau.",
+      aide: "Check that the server is running and that this device is on the same network.",
     });
   }
   if (minuteur) clearTimeout(minuteur);
@@ -43,7 +43,7 @@ export async function appeler(url, options = {}, fetchImpl = globalThis.fetch) {
   if (reponse.ok) return corps;
   if (reponse.status === 401) {
     throw new ErreurApi(messageDepuis(corps && corps.detail, 401), {
-      code: "acces", aide: "Se reconnecter avec le code d'accès.", statut: 401,
+      code: "acces", aide: "Sign in again with the access code.", statut: 401,
     });
   }
   throw new ErreurApi(messageDepuis(corps && corps.detail, reponse.status), {

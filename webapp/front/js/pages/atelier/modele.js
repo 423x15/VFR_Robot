@@ -4,8 +4,8 @@ import { decimale } from "../../format.js";
 import { libelleProfil } from "./profils.js";
 
 const NOMS_FORMES = {
-  libre: "Cordon libre", ligne: "Ligne", rectangle: "Rectangle",
-  cercle: "Cercle", spirale: "Spirale", sinusoide: "Sinusoïde",
+  libre: "Freehand bead", ligne: "Line", rectangle: "Rectangle",
+  cercle: "Circle", spirale: "Spiral", sinusoide: "Sine wave",
 };
 
 export function creerElementPoint({ id, x, y }) {
@@ -42,9 +42,9 @@ function libelleDebit(element, recette) {
 export function resumeElement(element, recette) {
   if (element.type === "point") {
     const r = reglagesEffectifs(element, recette);
-    return `Point · ${decimale(r.duree_s, 2)} s · ${decimale(r.debit_v, 1)} V`;
+    return `Dot · ${decimale(r.duree_s, 2)} s · ${decimale(r.debit_v, 1)} V`;
   }
-  const nom = NOMS_FORMES[element.forme] || "Cordon";
+  const nom = NOMS_FORMES[element.forme] || "Bead";
   const taille = element.forme === "cercle" && element.params && element.params.rayon
     ? `Ø ${Math.round(element.params.rayon * 2)} mm`
     : `${Math.round(longueurChemin(element.chemin))} mm`;

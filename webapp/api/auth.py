@@ -34,13 +34,13 @@ router = APIRouter()
 
 def choisir_pin(valeur: str | None) -> str | None:
     """Interprète `VFR_PIN` : 'aucun' -> None ; absent/vide -> PIN aléatoire à 6 chiffres ; sinon 4-12 chiffres."""
-    if valeur is not None and valeur.strip().lower() == "aucun":
+    if valeur is not None and valeur.strip().lower() in ("aucun", "none"):
         return None
     if not valeur or not valeur.strip():
         return f"{secrets.randbelow(1_000_000):06d}"
     v = valeur.strip()
     if not v.isdigit() or not 4 <= len(v) <= 12:
-        raise ValueError("VFR_PIN doit contenir 4 à 12 chiffres (ou « aucun » pour désactiver le code)")
+        raise ValueError("VFR_PIN must contain 4 to 12 digits (or “none” / “aucun” to disable the code)")
     return v
 
 
@@ -91,10 +91,10 @@ def login(body: LoginBody, request: Request, response: Response) -> dict:
     ip = request.client.host if request.client else "inconnue"
     maintenant = time.time()
     if len(_echecs_recents(ip, maintenant)) >= MAX_ECHECS:
-        raise HTTPException(429, "trop d'essais : réessayer dans quelques minutes")
+        raise HTTPException(429, "too many attempts: try again in a few minutes")
     if PIN is None or not secrets.compare_digest(body.pin, PIN):
         ECHECS[ip].append(maintenant)
-        raise HTTPException(401, "code incorrect")
+        raise HTTPException(401, "wrong code")
     ECHECS.pop(ip, None)
     jeton = secrets.token_urlsafe(32)
     SESSIONS.add(jeton)

@@ -137,22 +137,22 @@ def point(x, y, **kw):
 
 
 @pytest.mark.parametrize("elements, z_dep, cfg, attendu", [
-    ([], 46.0, CFG_CAL, "aucun élément"),
+    ([], 46.0, CFG_CAL, "nothing to run"),
     ([point(10, 10)], 46.0, CFG, "calibr"),                                    # plateau non calibré : refusé
-    ([point(10, 10)], 56.0, CFG_CAL, "plus petit"),                            # Z de déplacement = Z de dépôt
-    ([point(10, 10)], 60.0, CFG_CAL, "plus petit"),
-    ([point(10, 10)], -2.0, CFG_CAL, "Z de déplacement"),
-    ([point(10, 10, z_depot_mm=120.0)], 46.0, CFG_CAL, "Z de dépôt"),          # hors course Z
-    ([cordon([(10, 10), (20, 10)], tensions=[3.0, 11.0])], 46.0, CFG_CAL, "tension"),
-    ([cordon([(10, 10), (20, 10)], tensions=[3.0])], 46.0, CFG_CAL, "tension"),
-    ([cordon([(10, 10)])], 46.0, CFG_CAL, "au moins 2 points"),
-    ([cordon([(10, 10), (20, 10)], vitesse_mm_s=0.0)], 46.0, CFG_CAL, "vitesse"),
-    ([cordon([(10, 10), (20, 10)], vitesse_mm_s=150.0)], 46.0, CFG_CAL, "vitesse"),
-    ([point(10, 10, duree_s=0.0)], 46.0, CFG_CAL, "durée"),
-    ([point(10, 10, duree_s=0.05)], 46.0, CFG_CAL, "durée"),                   # le relais travaille au dixième : 0,05 s → 0 → erreur en plein tracé
-    ([point(10, 10, duree_s=100.0)], 46.0, CFG_CAL, "durée"),
-    ([point(10, 10, debit_v=-1.0)], 46.0, CFG_CAL, "débit"),
-    ([point(10, 10), point(20, 20), point(305, 10)], 46.0, CFG_CAL, "élément 3"),   # hors course, 3e élément
+    ([point(10, 10)], 56.0, CFG_CAL, "smaller"),                            # Z de déplacement = Z de dépôt
+    ([point(10, 10)], 60.0, CFG_CAL, "smaller"),
+    ([point(10, 10)], -2.0, CFG_CAL, "travel Z"),
+    ([point(10, 10, z_depot_mm=120.0)], 46.0, CFG_CAL, "dispense Z"),          # hors course Z
+    ([cordon([(10, 10), (20, 10)], tensions=[3.0, 11.0])], 46.0, CFG_CAL, "voltage"),
+    ([cordon([(10, 10), (20, 10)], tensions=[3.0])], 46.0, CFG_CAL, "voltage"),
+    ([cordon([(10, 10)])], 46.0, CFG_CAL, "at least 2 points"),
+    ([cordon([(10, 10), (20, 10)], vitesse_mm_s=0.0)], 46.0, CFG_CAL, "speed"),
+    ([cordon([(10, 10), (20, 10)], vitesse_mm_s=150.0)], 46.0, CFG_CAL, "speed"),
+    ([point(10, 10, duree_s=0.0)], 46.0, CFG_CAL, "duration"),
+    ([point(10, 10, duree_s=0.05)], 46.0, CFG_CAL, "duration"),                   # le relais travaille au dixième : 0,05 s → 0 → erreur en plein tracé
+    ([point(10, 10, duree_s=100.0)], 46.0, CFG_CAL, "duration"),
+    ([point(10, 10, debit_v=-1.0)], 46.0, CFG_CAL, "flow"),
+    ([point(10, 10), point(20, 20), point(305, 10)], 46.0, CFG_CAL, "element 3"),   # hors course, 3e élément
 ])
 def test_valider_projet_refuse(elements, z_dep, cfg, attendu):
     from services.trajectoire import valider_projet
@@ -206,7 +206,7 @@ def test_projet_a_blanc_ne_dose_jamais():
 def test_projet_invalide_ne_bouge_rien():
     j = Journal()
     ev = _lancer([point(10, 10), point(305, 10)], j)
-    assert j == [] and ev["fin"] == 0 and len(ev["erreurs"]) == 1 and "élément 2" in ev["erreurs"][0]
+    assert j == [] and ev["fin"] == 0 and len(ev["erreurs"]) == 1 and "element 2" in ev["erreurs"][0]
 
 
 def test_projet_arret_pendant_le_premier_element_pas_de_suite_pas_de_fin():
@@ -252,7 +252,7 @@ class FauxRobotArme(FauxRobot):
         if self.occupe_message:
             raise RuntimeError(self.occupe_message)
         if self.code_etat != "00000008":
-            raise RuntimeError("robot pas en standby — le ramener au départ d'abord")
+            raise RuntimeError("robot not in standby — send it back to the start first")
 
 
 @pytest.fixture
@@ -303,9 +303,9 @@ def test_route_execution_422_corps_mal_forme(route):
 def test_route_execution_422_refus_avec_message(route):
     client, mod, j, evts = route
     r = client.post("/api/execution", json=corps(z=60.0))
-    assert r.status_code == 422 and "plus petit" in r.json()["detail"]
+    assert r.status_code == 422 and "smaller" in r.json()["detail"]
     r = client.post("/api/execution", json=corps([point(10, 10), point(305, 10)]))
-    assert r.status_code == 422 and "élément 2" in r.json()["detail"]
+    assert r.status_code == 422 and "element 2" in r.json()["detail"]
     assert j == [] and mod._en_cours is False                       # rien n'a bougé, pas d'exécution « fantôme »
 
 
@@ -394,7 +394,7 @@ def test_deplacer_a_ne_lance_pas_la_2e_branche_apres_un_arret():
 
 def test_deplacer_a_leve_si_le_robot_a_ete_interrompu_sans_stop_event():
     r, appels = _robot_sim_avec_ligne_a(lambda rob: setattr(rob._robot, "derniere_action_interrompue", True))
-    with pytest.raises(RuntimeError, match="interrompu"):
+    with pytest.raises(RuntimeError, match="interrupted"):
         r.deplacer_a(10.0, 20.0, 5.0, 30.0, z_en_dernier=False)
     assert len(appels) == 1
 
@@ -409,7 +409,7 @@ def test_route_execution_409_robot_pas_pret_pause_ou_occupe(route):
     client, mod, j, _ = route
     mod._robot.code_etat = "00000028"                       # pause après R4
     r = client.post("/api/execution", json=corps())
-    assert r.status_code == 409 and "ramener" in r.json()["detail"]
+    assert r.status_code == 409 and "back to the start" in r.json()["detail"]
     mod._robot.code_etat = "00000008"
     mod._robot.occupe_message = "une action robot est déjà en cours"      # « ↩ 0/0/0 », JOG, init…
     assert client.post("/api/execution", json=corps()).status_code == 409
@@ -423,7 +423,7 @@ def test_route_execution_409_tant_que_le_fil_precedent_n_a_pas_fini_apres_arret(
     mod._fil_actif.set()
     try:
         r = client.post("/api/execution", json=corps())
-        assert r.status_code == 409 and "arrêt" in r.json()["detail"].lower()
+        assert r.status_code == 409 and "stop" in r.json()["detail"].lower()
         assert j == []
     finally:
         mod._fil_actif.clear()
@@ -450,9 +450,9 @@ def test_robot_refuse_une_commande_manuelle_pendant_un_trace():
     from services.robot import ServiceRobot
     r = ServiceRobot(sim=True)
     r.trace_en_cours = lambda: True
-    with pytest.raises(RuntimeError, match="tracé"):
+    with pytest.raises(RuntimeError, match="path"):
         r.retour_origine()
-    with pytest.raises(RuntimeError, match="tracé"):
+    with pytest.raises(RuntimeError, match="path"):
         r.jog_demarrer("X", 1, 0)
 
 

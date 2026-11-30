@@ -40,7 +40,7 @@ def test_arreter_envoie_m6_meme_si_la_coupure_du_doseur_echoue():
     doseur.arret_urgence = bus_tombe
     m.arreter()                                       # ne doit pas lever
     assert not robot.jog_actif and m.etat()["jog"] is None
-    assert "doseur" in (m.derniere_erreur or "")
+    assert "dispenser" in (m.derniere_erreur or "")
 
 
 # ---- 2. durée maximale d'un JOG continu (keyup perdu côté navigateur)
@@ -53,7 +53,7 @@ def test_jog_continu_coupe_apres_la_duree_maximale_malgre_les_battements():
         m.battement()                                  # le navigateur croit la touche tenue
         time.sleep(0.05)
     assert m.etat()["jog"] is None and not robot.jog_actif
-    assert "durée maximale" in (m.derniere_erreur or "")
+    assert "maximum duration" in (m.derniere_erreur or "")
 
 
 # ---- 3. WebSocket et requêtes d'écriture : refus des autres origines

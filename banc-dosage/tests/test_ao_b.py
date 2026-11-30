@@ -57,5 +57,5 @@ def test_version(ao):
 
 def test_mauvaise_adresse_pas_de_reponse(faux):
     autre = AoB(ModbusRTU(ser=faux), adresse=3)
-    with pytest.raises(ModbusError, match="pas de réponse"):
+    with pytest.raises(ModbusError, match="no answer"):
         autre.lire(1)

@@ -10,15 +10,15 @@ const etat = (robot, doseur) => ({
 
 test("état null : serveur injoignable pour les deux", () => {
   const b = badgesDepuis(null);
-  assert.deepEqual(b.robot, { texte: "Serveur injoignable", classe: "b-err" });
-  assert.deepEqual(b.doseur, { texte: "Serveur injoignable", classe: "b-err" });
+  assert.deepEqual(b.robot, { texte: "Server unreachable", classe: "b-err" });
+  assert.deepEqual(b.doseur, { texte: "Server unreachable", classe: "b-err" });
 });
-test("robot déconnecté", () => assert.deepEqual(badgesDepuis(etat({}, {})).robot, { texte: "Robot déconnecté", classe: "b-idle" }));
-test("robot connecté non armé", () => assert.deepEqual(badgesDepuis(etat({ connecte: true }, {})).robot, { texte: "Robot connecté", classe: "b-warn" }));
-test("robot armé", () => assert.deepEqual(badgesDepuis(etat({ connecte: true, arme: true }, {})).robot, { texte: "Robot armé", classe: "b-ok" }));
-test("défaut doseur", () => assert.deepEqual(badgesDepuis(etat({}, { connecte: true, defaut: true })).doseur, { texte: "Défaut doseur", classe: "b-err" }));
-test("doseur prêt", () => assert.deepEqual(badgesDepuis(etat({}, { connecte: true })).doseur, { texte: "Doseur prêt", classe: "b-ok" }));
-test("doseur déconnecté", () => assert.deepEqual(badgesDepuis(etat({}, {})).doseur, { texte: "Doseur déconnecté", classe: "b-idle" }));
+test("robot déconnecté", () => assert.deepEqual(badgesDepuis(etat({}, {})).robot, { texte: "Robot disconnected", classe: "b-idle" }));
+test("robot connecté non armé", () => assert.deepEqual(badgesDepuis(etat({ connecte: true }, {})).robot, { texte: "Robot connected", classe: "b-warn" }));
+test("robot armé", () => assert.deepEqual(badgesDepuis(etat({ connecte: true, arme: true }, {})).robot, { texte: "Robot armed", classe: "b-ok" }));
+test("défaut doseur", () => assert.deepEqual(badgesDepuis(etat({}, { connecte: true, defaut: true })).doseur, { texte: "Doser fault", classe: "b-err" }));
+test("doseur prêt", () => assert.deepEqual(badgesDepuis(etat({}, { connecte: true })).doseur, { texte: "Doser ready", classe: "b-ok" }));
+test("doseur déconnecté", () => assert.deepEqual(badgesDepuis(etat({}, {})).doseur, { texte: "Doser disconnected", classe: "b-idle" }));
 
 const faux = () => {
   const m = { creations: 0, arrete: false, fn: null };
@@ -85,6 +85,6 @@ test("pas de chevauchement : un appel en cours bloque les suivants", async () =>
 });
 test("badges : robot et doseur simulés sont signalés", () => {
   const b = badgesDepuis(etat({ connecte: true, arme: true, simule: true }, { connecte: true, simule: true }));
-  assert.deepEqual(b.robot, { texte: "Robot simulé", classe: "b-warn" });
-  assert.deepEqual(b.doseur, { texte: "Doseur simulé", classe: "b-warn" });
+  assert.deepEqual(b.robot, { texte: "Robot simulated", classe: "b-warn" });
+  assert.deepEqual(b.doseur, { texte: "Doser simulated", classe: "b-warn" });
 });

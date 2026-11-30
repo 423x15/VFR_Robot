@@ -27,7 +27,7 @@ test("Dessiner + souris + cordon libre : le trait devient un brouillon valide", 
   assert.equal(s.mode, "dessiner");
   trait(s, "mouse", [[10, 10], [20, 10], [30, 10], [40, 10]]);
   assert.equal(s.brouillon.points.length, 4);
-  assert.equal(s.texteBandeau(), "Cordon libre en cours · 4 points");
+  assert.equal(s.texteBandeau(), "Freehand bead in progress · 4 points");
   const r = s.validerBrouillon();
   assert.equal(r.ok, true);
   assert.equal(r.elements[0].type, "cordon");
@@ -140,7 +140,7 @@ test("outil Point : trois appuis = un brouillon de 3 points", () => {
   s.choisirOutil("point");
   for (const [u, v] of [[10, 10], [20, 20], [30, 30]]) { s.pointeur(ev("down", 1, "pen", u, v)); s.pointeur(ev("up", 1, "pen", u, v)); }
   assert.equal(s.brouillon.nb, 3);
-  assert.equal(s.texteBandeau(), "Point · 3 points");
+  assert.equal(s.texteBandeau(), "Dot · 3 dots");
   const r = s.validerBrouillon();
   assert.equal(r.elements.length, 3);
   assert.deepEqual(r.elements[0], { type: "point", x: 10, y: 10 });
@@ -171,7 +171,7 @@ test("point hors plateau : refus nommant les points, brouillon conservé", () =>
   trait(s, "mouse", [[10, 10], [200, 10], [321, 10], [330, 10]]);
   const r = s.validerBrouillon();
   assert.equal(r.ok, false);
-  assert.match(r.message, /tracé hors plateau : points n° 3, 4 \(plateau 320 × 300 mm\)/);
+  assert.match(r.message, /path outside the table: points no. 3, 4 \(table 320 × 300 mm\)/);
   assert.notEqual(s.brouillon, null);
 });
 
@@ -181,7 +181,7 @@ test("changer d'outil avec un brouillon l'annule ; Sélectionner passe en Navigu
   trait(s, "mouse", [[10, 10], [20, 10]]);
   s.choisirOutil("ligne");
   assert.equal(s.brouillon, null);
-  assert.equal(s.message, "Tracé annulé");
+  assert.equal(s.message, "Path cancelled");
   s.choisirOutil("selection");
   assert.equal(s.mode, "naviguer");
 });
@@ -262,7 +262,7 @@ test("démo : un trait qui sort du plateau n'ajoute rien et le dit", () => {
   s.activerDemo(true);
   trait(s, "pen", [[10, 10], [400, 10]]);
   assert.equal(j.ajouts.length, 0);
-  assert.match(s.message, /hors plateau/);
+  assert.match(s.message, /outside the table/);
   assert.equal(s.brouillon, null);
 });
 

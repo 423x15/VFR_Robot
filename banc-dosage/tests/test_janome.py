@@ -120,7 +120,7 @@ def test_brut_autorise(robot):
 
 
 def test_brut_refuse(robot):
-    with pytest.raises(JanomeError, match="refusée"):
+    with pytest.raises(JanomeError, match="refused"):
         robot.brut("R3")   # commande d'action non autorisée en brut
 
 

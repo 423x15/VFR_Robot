@@ -23,25 +23,25 @@ def calculer_calibration(coins: dict[str, tuple[float, float]], limites_robot: d
     si les coins sont mal placés ; si `limites_robot` est donné, les quatre coins doivent être dans la course."""
     manquants = [c for c in COINS if c not in coins]
     if manquants:
-        raise ValueError(f"coins manquants : {', '.join(manquants)}")
+        raise ValueError(f"missing corners: {', '.join(manquants)}")
     ag, ad, avg = (tuple(map(float, coins[c])) for c in COINS)
     largeur = math.dist(ag, ad)
     profondeur = math.dist(ag, avg)
     if largeur < LARGEUR_MIN_MM or profondeur < LARGEUR_MIN_MM:
-        raise ValueError(f"coins trop proches ou confondus (largeur {largeur:.1f} mm, profondeur {profondeur:.1f} mm, "
-                         f"minimum {LARGEUR_MIN_MM:.0f} mm) : placer trois coins distincts du plateau")
+        raise ValueError(f"corners too close or merged (width {largeur:.1f} mm, depth {profondeur:.1f} mm, "
+                         f"minimum {LARGEUR_MIN_MM:.0f} mm): place three distinct corners of the table")
     eu = ((ad[0] - ag[0]) / largeur, (ad[1] - ag[1]) / largeur)
     ev = ((avg[0] - ag[0]) / profondeur, (avg[1] - ag[1]) / profondeur)
     angle = math.degrees(math.acos(max(-1.0, min(1.0, eu[0] * ev[0] + eu[1] * ev[1]))))
     if abs(angle - 90.0) > TOLERANCE_ANGLE_DEG:
-        raise ValueError(f"les côtés ne sont pas perpendiculaires (angle {angle:.1f}° au lieu de 90° ±"
-                         f"{TOLERANCE_ANGLE_DEG:.0f}°) : revoir la position des coins")
+        raise ValueError(f"the sides are not perpendicular (angle {angle:.1f}° instead of 90° ±"
+                         f"{TOLERANCE_ANGLE_DEG:.0f}°): check the corner positions")
     quatrieme = (ad[0] + avg[0] - ag[0], ad[1] + avg[1] - ag[1])
     if limites_robot is not None:
-        for nom, (x, y) in zip(("arrière-gauche", "arrière-droit", "avant-gauche", "avant-droit"),
+        for nom, (x, y) in zip(("rear-left", "rear-right", "front-left", "front-right"),
                                (ag, ad, avg, quatrieme)):
             if not (_dans(x, limites_robot["x"]) and _dans(y, limites_robot["y"])):
-                raise ValueError(f"le coin {nom} ({x:.1f}; {y:.1f}) est hors de la course du robot "
+                raise ValueError(f"the {nom} corner ({x:.1f}; {y:.1f}) is outside the robot travel "
                                  f"(X {limites_robot['x']}, Y {limites_robot['y']})")
     return {"origine": [ag[0], ag[1]], "eu": [eu[0], eu[1]], "ev": [ev[0], ev[1]],
             "largeur_mm": largeur, "profondeur_mm": profondeur,

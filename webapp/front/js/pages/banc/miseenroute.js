@@ -3,9 +3,9 @@ import { el } from "../../dom.js";
 
 const BADGES = {
   ok: { texte: "OK", classe: "b-ok" },
-  attente: { texte: "À faire", classe: "b-warn" },
-  en_cours: { texte: "En cours", classe: "b-warn" },
-  ko: { texte: "À corriger", classe: "b-err" },
+  attente: { texte: "To do", classe: "b-warn" },
+  en_cours: { texte: "In progress", classe: "b-warn" },
+  ko: { texte: "To fix", classe: "b-err" },
 };
 // Actions qui font bouger le robot : bloquées tant que la case de sécurité n'est pas cochée.
 const ACTIONS_MOUVEMENT = new Set(["initialiser", "armer", "annuler"]);
@@ -29,20 +29,20 @@ export function vueEtape(etape) {
     detail: etape.detail,
     badge: BADGES[etape.etat] || BADGES.attente,
     action: etape.action
-      ? { libelle: etape.libelle || "Lancer", appel: etape.action, exigeConfirmation: ACTIONS_MOUVEMENT.has(etape.action) }
+      ? { libelle: etape.libelle || "Run", appel: etape.action, exigeConfirmation: ACTIONS_MOUVEMENT.has(etape.action) }
       : null,
   };
 }
 
 export function monter(conteneur, { appeler }) {
   const carte = el("div", "carte pad24");
-  carte.append(el("h3", "", "Mise en route"));
+  carte.append(el("h3", "", "Start-up"));
   const options = el("div", "options");
-  const champIp = el("input", "val"); champIp.placeholder = "IP du robot"; champIp.setAttribute("aria-label", "Adresse IP du robot");
+  const champIp = el("input", "val"); champIp.placeholder = "Robot IP"; champIp.setAttribute("aria-label", "Robot IP address");
   const caseSim = el("input"); caseSim.type = "checkbox";
   const caseSecu = el("input"); caseSecu.type = "checkbox";
-  const lblSim = el("label"); lblSim.append(caseSim, "Simulation (sans matériel)");
-  const lblSecu = el("label"); lblSecu.append(caseSecu, "Opérateur présent, zone dégagée, main sur l'arrêt d'urgence");
+  const lblSim = el("label"); lblSim.append(caseSim, "Simulation (no hardware)");
+  const lblSecu = el("label"); lblSecu.append(caseSecu, "Operator present, area clear, hand on the emergency stop");
   options.append(champIp, lblSim, lblSecu);
   const bandeau = el("div", "alerte");
   const liste = el("div", "");
@@ -81,7 +81,7 @@ export function monter(conteneur, { appeler }) {
   async function remplirPorts(select) {
     try {
       const { ports } = await appeler("/doseur/ports");
-      select.replaceChildren(new Option("Simulation (sans doseur)", ""));
+      select.replaceChildren(new Option("Simulation (no dispenser)", ""));
       for (const p of ports) select.append(new Option(p.port + (p.description ? " — " + p.description : ""), p.port));
       if (!portChoisi) {
         // Doseur déjà connecté : on affiche le port RÉELLEMENT utilisé (pas le premier de la liste).
@@ -126,7 +126,7 @@ export function monter(conteneur, { appeler }) {
     if (!champIp.value) champIp.value = prep.ip;
     const ok = prep.etapes.filter((e) => e.etat === "ok").length;
     bandeau.className = "alerte " + (prep.pret ? "ok" : "warn");
-    bandeau.textContent = prep.pret ? "Tout est prêt." : `${ok} / ${prep.etapes.length} étapes validées.`;
+    bandeau.textContent = prep.pret ? "Everything is ready." : `${ok} / ${prep.etapes.length} steps validated.`;
   }
 
   async function rafraichir() {

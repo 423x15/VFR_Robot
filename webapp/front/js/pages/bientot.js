@@ -4,7 +4,7 @@ export function monterBientot(conteneur, titre) {
   carte.className = "carte pad24 bientot";
   const h = document.createElement("h3"); h.textContent = titre;
   const p = document.createElement("p"); p.className = "hint";
-  p.textContent = "Cet écran sera construit dans un prochain plan. En attendant, utiliser les anciennes pages.";
+  p.textContent = "This screen will be built in a later plan. Meanwhile, use the old pages.";
   carte.append(h, p);
   conteneur.replaceChildren(carte);
   return () => conteneur.replaceChildren();

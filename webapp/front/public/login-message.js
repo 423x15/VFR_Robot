@@ -1,7 +1,7 @@
-// Message d'erreur de la page de code d'accès (logique pure). statut 0 = le serveur n'a pas répondu.
+// Error message of the access code page (pure logic). status 0 = the server did not answer.
 export function messageDepuisReponse(statut, corps) {
-  if (statut === 0) return "Serveur injoignable : vérifier que l'appareil est sur le même réseau que le banc.";
-  if (statut === 429) return "Trop d'essais : attendre quelques minutes avant de réessayer.";
-  if (statut === 401) return "Code incorrect.";
-  return (corps && corps.detail) || "Erreur " + statut;
+  if (statut === 0) return "Server unreachable: check that this device is on the same network as the bench.";
+  if (statut === 429) return "Too many attempts: wait a few minutes before trying again.";
+  if (statut === 401) return "Wrong code.";
+  return (corps && corps.detail) || "Error " + statut;
 }

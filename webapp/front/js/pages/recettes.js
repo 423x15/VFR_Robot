@@ -10,7 +10,7 @@ import { demander } from "./recettes/intention.js";
 import { libelleStatut, filtrer, meta, vignetteSvg } from "./recettes/modele.js";
 
 const DELAI_CONFIRMATION_MS = 4000;
-const CATEGORIES = [["toutes", "Toutes"], ["cordons", "Cordons"], ["potting", "Potting"]];
+const CATEGORIES = [["toutes", "All"], ["cordons", "Beads"], ["potting", "Potting"]];
 
 export function monter(conteneur, { store, appeler }) {
   let liste = [], config = null, texte = "", categorie = "toutes", erreur = "", message = "", charge = false, demonte = false;
@@ -23,15 +23,15 @@ export function monter(conteneur, { store, appeler }) {
   conteneur.replaceChildren(racine);
 
   // Barre : recherche, filtres, Nouvelle recette
-  const recherche = el("input", "val"); recherche.type = "search"; recherche.placeholder = "Rechercher une recette…";
-  recherche.setAttribute("aria-label", "Rechercher une recette");
+  const recherche = el("input", "val"); recherche.type = "search"; recherche.placeholder = "Search recipes…";
+  recherche.setAttribute("aria-label", "Search recipes");
   const seg = el("div", "seg"), boutonsCat = new Map();
   for (const [id, nom] of CATEGORIES) {
     const b = el("button", "", nom); b.type = "button";
     b.addEventListener("click", () => { categorie = id; rendre(); });
     boutonsCat.set(id, b); seg.append(b);
   }
-  const bNouvelle = el("button", "btn pri", "Nouvelle recette"); bNouvelle.type = "button";
+  const bNouvelle = el("button", "btn pri", "New recipe"); bNouvelle.type = "button";
   const info = el("span", "hint info-recettes"); info.setAttribute("role", "status");
   barre.append(recherche, seg, info, el("div", "espace"), bNouvelle);
   recherche.addEventListener("input", () => { texte = recherche.value; rendre(); });
@@ -54,7 +54,7 @@ export function monter(conteneur, { store, appeler }) {
   function versAtelier(intention) { demander(intention); sauvegarder(projet); location.hash = hashPour("atelier"); }
 
   async function ouvrir(id, intention) {
-    if (enCours()) { message = "Une exécution est en cours : attendre sa fin avant d'ouvrir une autre recette."; rendre(); return; }
+    if (enCours()) { message = "A run is in progress: wait for it to finish before opening another recipe."; rendre(); return; }
     try {
       const r = await appeler(`/api/recettes/${id}`);
       projet.charger({ id: r.id, version: r.version, recette: { ...recetteInitiale(config), ...r.reglages, nom: r.nom, materiau: r.materiau }, elements: r.elements });
@@ -62,8 +62,8 @@ export function monter(conteneur, { store, appeler }) {
     } catch (e) { message = e.message || String(e); rendre(); }
   }
 
-  deuxTemps(bNouvelle, "Abandonner le dessin non enregistré ?", () => {
-    if (enCours()) { message = "Une exécution est en cours : attendre sa fin."; rendre(); return; }
+  deuxTemps(bNouvelle, "Discard the unsaved drawing?", () => {
+    if (enCours()) { message = "A run is in progress: wait for it to finish."; rendre(); return; }
     projet.nouveau(recetteInitiale(config)); versAtelier(null);
   }, dessinAPerdre);
 
@@ -72,7 +72,7 @@ export function monter(conteneur, { store, appeler }) {
       await appeler(`/api/recettes/${r.id}`, { methode: "DELETE" });
       const s = projet.source();
       if (s && s.id === r.id) { const { recette, elements } = projet.etat(); projet.charger({ id: null, recette, elements }); sauvegarder(projet); }
-      message = `Recette « ${r.nom} » supprimée`;
+      message = `Recipe “${r.nom}” deleted`;
       await recharger();
     } catch (e) { message = e.message || String(e); rendre(); }
   }
@@ -84,19 +84,19 @@ export function monter(conteneur, { store, appeler }) {
     const st = libelleStatut(r.statut);
     const badge = el("span", `badge ${st.classe}`, st.texte);
     const liens = el("div", "liens");
-    const exporter = el("a", "lien", "Exporter"); exporter.href = `/api/recettes/${r.id}/export`; exporter.download = `${r.id}.json`;
-    const bSuppr = el("button", "lien", "Supprimer"); bSuppr.type = "button";
-    deuxTemps(bSuppr, "Confirmer la suppression", () => supprimer(r));
+    const exporter = el("a", "lien", "Export"); exporter.href = `/api/recettes/${r.id}/export`; exporter.download = `${r.id}.json`;
+    const bSuppr = el("button", "lien", "Delete"); bSuppr.type = "button";
+    deuxTemps(bSuppr, "Confirm deletion", () => supprimer(r));
     liens.append(exporter, bSuppr);
     const ligne = el("div", "ligne-statut"); ligne.append(badge, liens);
     cb.append(el("h3", "", r.nom), el("div", "meta", `${meta(r)}${r.materiau ? " · " + r.materiau : ""}`), ligne);
     const ca = el("div", "ca");
     const action = (libelle, classe, intention) => {
       const b = el("button", `btn sm ${classe}`.trim(), libelle); b.type = "button";
-      deuxTemps(b, "Remplacer ?", () => ouvrir(r.id, intention), dessinAPerdre);   // le dessin non enregistré ne se perd jamais sans confirmation
+      deuxTemps(b, "Replace?", () => ouvrir(r.id, intention), dessinAPerdre);   // le dessin non enregistré ne se perd jamais sans confirmation
       return b;
     };
-    ca.append(action("Ouvrir", "", null), action("Simuler", "", "simuler"), action("Lancer", "pri", "lancer"));
+    ca.append(action("Open", "", null), action("Simulate", "", "simuler"), action("Run", "pri", "lancer"));
     c.append(vig, cb, ca);
     return c;
   }
@@ -107,13 +107,13 @@ export function monter(conteneur, { store, appeler }) {
     info.textContent = message;
     const vues = filtrer(liste, { texte, categorie });
     if (erreur) {
-      const bloc = el("div", "vide alerte err", erreur), re = el("button", "btn sm", "Réessayer"); re.type = "button";
+      const bloc = el("div", "vide alerte err", erreur), re = el("button", "btn sm", "Retry"); re.type = "button";
       re.addEventListener("click", recharger); bloc.append(re);
       grille.replaceChildren(bloc);
     } else if (charge && !liste.length) {
-      grille.replaceChildren(el("div", "vide hint", "Aucune recette. Dessiner dans l'Atelier, puis « Enregistrer dans Recettes »."));
+      grille.replaceChildren(el("div", "vide hint", "No recipes. Draw in the Workshop, then “Save to Recipes”."));
     } else if (charge && !vues.length) {
-      grille.replaceChildren(el("div", "vide hint", "Aucune recette ne correspond à la recherche."));
+      grille.replaceChildren(el("div", "vide hint", "No recipe matches the search."));
     } else {
       grille.replaceChildren(...vues.map(carte));
     }
@@ -122,7 +122,7 @@ export function monter(conteneur, { store, appeler }) {
   async function recharger() {
     erreur = "";
     try { liste = await appeler("/api/recettes"); charge = true; }
-    catch (e) { erreur = e.message || "Recettes illisibles"; }
+    catch (e) { erreur = e.message || "Recipes unreadable"; }
     rendre();
   }
 

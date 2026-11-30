@@ -18,7 +18,7 @@ export function outilDepuisTouche(e) {
 
 const SEUIL_PX = 5;      // en dessous, un appui qui tremble reste un appui (pas de translation ni de déplacement de vue)
 
-const NOMS = { libre: "Cordon libre", ligne: "Ligne", rectangle: "Rectangle", cercle: "Cercle", spirale: "Spirale", sinusoide: "Sinusoïde" };
+const NOMS = { libre: "Freehand bead", ligne: "Line", rectangle: "Rectangle", cercle: "Circle", spirale: "Spiral", sinusoide: "Sine wave" };
 const FORMES = ["ligne", "rectangle", "cercle", "spirale", "sinusoide"];
 
 export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {}, onDeplacer = () => {}, onPoignee = () => {}, onAjouter = () => {} }) {
@@ -141,7 +141,7 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
 
   s.choisirOutil = (outil) => {
     if (s.demo || !OUTILS.includes(outil)) return;
-    s.message = s.brouillon ? "Tracé annulé" : "";
+    s.message = s.brouillon ? "Path cancelled" : "";
     s.brouillon = null; abandonnerDessins();
     s.outil = outil;
     s.mode = outil === "selection" ? "naviguer" : "dessiner";
@@ -163,22 +163,22 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
 
   s.validerBrouillon = () => {
     const b = s.brouillon;
-    if (!b) return { ok: false, message: "Aucun tracé à valider" };
+    if (!b) return { ok: false, message: "No path to confirm" };
     let points = b.points, elements;
     if (b.outil === "point") {
       elements = points.map(([x, y]) => ({ type: "point", x, y }));
     } else if (b.outil === "libre") {
-      if (points.length < 2 || longueurChemin(points) < 1) return { ok: false, message: "Tracé trop court : tracer au moins 1 mm" };
+      if (points.length < 2 || longueurChemin(points) < 1) return { ok: false, message: "Path too short: draw at least 1 mm" };
       elements = [{ type: "cordon", forme: "libre", chemin: points, params: {} }];
     } else {
-      if (!b.forme) return { ok: false, message: "Tracé trop court : tracer au moins 1 mm" };
+      if (!b.forme) return { ok: false, message: "Path too short: draw at least 1 mm" };
       points = b.forme.chemin;
       elements = [{ type: "cordon", forme: b.forme.forme, chemin: b.forme.chemin, params: b.forme.params }];
     }
     const hors = pointsHorsPlateau(points, s.plateau.largeur, s.plateau.profondeur);
     if (hors.length) {
       const liste = hors.slice(0, 10).map((i) => i + 1).join(", ") + (hors.length > 10 ? " …" : "");
-      return { ok: false, message: `tracé hors plateau : points n° ${liste} (plateau ${Math.round(s.plateau.largeur)} × ${Math.round(s.plateau.profondeur)} mm)` };
+      return { ok: false, message: `path outside the table: points no. ${liste} (table ${Math.round(s.plateau.largeur)} × ${Math.round(s.plateau.profondeur)} mm)` };
     }
     s.brouillon = null; abandonnerDessins();
     s.message = "";
@@ -188,9 +188,9 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
   s.texteBandeau = () => {
     const b = s.brouillon;
     if (!b) return "";
-    if (b.outil === "point") return `Point · ${b.nb} point${b.nb > 1 ? "s" : ""}`;
-    if (b.outil === "libre") return `${NOMS.libre} en cours · ${b.nb} points`;
-    return `${NOMS[b.outil]} en cours`;
+    if (b.outil === "point") return `Dot · ${b.nb} dot${b.nb > 1 ? "s" : ""}`;
+    if (b.outil === "libre") return `${NOMS.libre} in progress · ${b.nb} points`;
+    return `${NOMS[b.outil]} in progress`;
   };
 
   return s;

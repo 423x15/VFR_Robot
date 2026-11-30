@@ -4,9 +4,9 @@ import { resumeCalibration } from "./calibration.js";
 
 export function validerZone(l) {
   const v = [l.x_min, l.x_max, l.y_min, l.y_max];
-  if (!v.every((n) => typeof n === "number" && Number.isFinite(n))) return "Saisir des nombres pour les quatre limites.";
-  if (l.x_min >= l.x_max) return "X min doit être plus petit que X max.";
-  if (l.y_min >= l.y_max) return "Y min doit être plus petit que Y max.";
+  if (!v.every((n) => typeof n === "number" && Number.isFinite(n))) return "Enter numbers for the four limits.";
+  if (l.x_min >= l.x_max) return "X min must be smaller than X max.";
+  if (l.y_min >= l.y_max) return "Y min must be smaller than Y max.";
   return null;
 }
 
@@ -30,20 +30,20 @@ function apercu(zone, plateau) {
 
 export function monter(conteneur, { appeler }) {
   const carte = el("div", "carte pad24");
-  carte.append(el("h3", "", "Zone de travail"));
+  carte.append(el("h3", "", "Work area"));
   const deux = el("div", "deux");
   const gauche = el("div", "");
   const zoneApercu = el("div", "");
-  const bandeau = el("div", "alerte warn", "Aucune calibration : zone limitée par les valeurs ci-dessous.");
+  const bandeau = el("div", "alerte warn", "No calibration: area limited by the values below.");
   bandeau.style.marginBottom = "12px";
   const champs = {
     x_min: champNombre("X min", "", "mm", "1"), x_max: champNombre("X max", "", "mm", "1"),
     y_min: champNombre("Y min", "", "mm", "1"), y_max: champNombre("Y max", "", "mm", "1"),
   };
-  const btn = el("button", "btn sm pri", "Enregistrer"); btn.type = "button";
+  const btn = el("button", "btn sm pri", "Save"); btn.type = "button";
   const msg = el("div", "alerte"); msg.style.cssText = "display:none;margin-top:12px";
   gauche.append(bandeau, ...Object.values(champs).map((c) => c.ligne), btn,
-    el("p", "hint", "Réduire la zone limite le dessin et les tracés, par exemple pour un plateau plus petit. La calibration reste la référence."), msg);
+    el("p", "hint", "Reducing the area limits drawing and paths, for example for a smaller table. The calibration remains the reference."), msg);
   deux.append(gauche, zoneApercu);
   carte.append(deux);
   conteneur.replaceChildren(carte);
@@ -69,7 +69,7 @@ export function monter(conteneur, { appeler }) {
     const z = lire();
     const erreur = validerZone(z);
     if (erreur) { montrer(erreur); return; }
-    try { await appeler("/api/config", { methode: "PUT", corps: { limites: z } }); montrer("Zone enregistrée.", true); }
+    try { await appeler("/api/config", { methode: "PUT", corps: { limites: z } }); montrer("Area saved.", true); }
     catch (e) { montrer(e.message); }
   });
   return () => {};

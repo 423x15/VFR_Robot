@@ -8,7 +8,7 @@ Logiciel Python qui pilote depuis un PC Windows :
 - un **robot de table Janome JR3303N-BC** (trajectoires), plus tard.
 
 Usage : démos clients ViscoTec France et essais de dosage (points, cordons, suivi de forme).
-Langue du projet : **français** (interface, messages, commentaires, noms métier). Identifiants Python en français quand c'est du vocabulaire métier (`allumer`, `entrees`, `debit`), en anglais pour le reste si plus clair.
+Langue du projet : **français** (commentaires, documentation, noms métier) ; **l'interface et les messages affichés à l'utilisateur sont en anglais** (depuis le 2026-11-30, décision d'Alexis : app webapp, erreurs serveur, diagnostics, `Lancer-VFR-Robot.bat`). Les anciennes pages `webapp/static/` et les consoles `*_console.py` restent en français (legacy). Glossaire : Atelier=Workshop, Banc=Bench, Cordon=Bead, Plateau=Table, Doseur=Dispenser, Retrait=Suck-back, Essai à blanc=Dry run. Identifiants Python en français quand c'est du vocabulaire métier (`allumer`, `entrees`, `debit`), en anglais pour le reste si plus clair.
 
 ## Documentation détaillée
 **Voir [`docs/README.md`](docs/README.md)** (architecture, protocole Janome incl. M7, comportements constatés, doseur, pipeline de tracé, API, démarrage,

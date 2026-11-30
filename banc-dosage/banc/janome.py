@@ -27,7 +27,7 @@ except ImportError:  # pragma: no cover
 # Observé : "02 00 04 00 0001 00000008" = Run, canal Ethernet, programme 1, standby.
 MODES_B1 = {
     "00": "Teaching",
-    "02": "Run (externe)",
+    "02": "Run (external)",
     "04": "Test Run",
     "05": "Point Run",
     "06": "Admin",
@@ -39,13 +39,13 @@ CANAUX_B1 = {
 # Codes d'état sur 8 car. Observés : 00000002 (attente init), 00000008 (standby).
 # Les autres viennent de la documentation (NotebookLM / manuel), pas encore vus sur le robot.
 ETATS_B1 = {
-    "00000002": "attente init mécanique",
-    "00000003": "init mécanique en cours",
-    "00000008": "standby / prêt",
-    "00000028": "arrêt temporaire",
-    "00000029": "en mouvement",
-    "00000068": "en mouvement, attente condition entrée",
-    "00001100": "ARRÊT D'URGENCE",
+    "00000002": "waiting for mechanical init",
+    "00000003": "mechanical init in progress",
+    "00000008": "standby / ready",
+    "00000028": "temporary stop",
+    "00000029": "moving",
+    "00000068": "moving, waiting for input condition",
+    "00001100": "EMERGENCY STOP",
 }
 
 
@@ -90,9 +90,9 @@ def analyser_trame(raw: bytes) -> ReponseJanome:
     try:
         texte = raw.decode("ascii").strip()
     except (UnicodeDecodeError, AttributeError) as exc:
-        raise ValueError(f"trame non ASCII : {raw!r}") from exc
+        raise ValueError(f"non-ASCII frame: {raw!r}") from exc
     if not texte.startswith("$") or len(texte) < 4:
-        raise ValueError(f"trame invalide : {texte!r}")
+        raise ValueError(f"invalid frame: {texte!r}")
     avec_sum = texte[1:]
     corps = avec_sum[:-2]
     sum_recu = avec_sum[-2:].upper()
@@ -120,7 +120,7 @@ class Janome:
                  ser=None, verbose: bool = False):
         if ser is None:
             if serial is None:
-                raise ImportError("pyserial manquant : pip install pyserial")
+                raise ImportError("pyserial missing: pip install pyserial")
             ser = serial.Serial(port, baudrate=vitesse, bytesize=8,
                                 parity="N", stopbits=1,
                                 timeout=timeout, rtscts=rtscts)
@@ -148,7 +148,7 @@ class Janome:
             b = self._ser.read(1)
             if not b:
                 raise JanomeError(
-                    "timeout : pas de réponse (câble TxD/RxD ? mode Run ? canal COM1 ?)"
+                    "timeout: no answer (TxD/RxD cable? Run mode? COM1 channel?)"
                 )
             buf.extend(b)
             if b == b"\r":
@@ -158,16 +158,16 @@ class Janome:
             print(f"  RX {raw!r}")
         rep = analyser_trame(raw)
         if not rep.ok:
-            raise JanomeError(f"SUM invalide dans la réponse : {raw!r}")
+            raise JanomeError(f"invalid SUM in the answer: {raw!r}")
         if rep.cmd == "e":
             CODES_E = {
-                "0": "erreur de liaison (parité, débordement)",
-                "1": "timeout inter-caractère (> 2 s entre deux octets)",
-                "2": "commande inconnue — différence modèle JR2000N / JR3303N ?",
-                "4": "SUM incorrect dans notre trame",
+                "0": "link error (parity, overrun)",
+                "1": "inter-character timeout (> 2 s between two bytes)",
+                "2": "unknown command — JR2000N / JR3303N model difference?",
+                "4": "wrong SUM in our frame",
             }
             desc = CODES_E.get(rep.sous_cmd, f"code {rep.sous_cmd}")
-            raise JanomeError(f"erreur robot e{rep.sous_cmd} : {desc}")
+            raise JanomeError(f"robot error e{rep.sous_cmd}: {desc}")
         return rep
 
     def _requete(self, cmd: str, sous_cmd: str, donnees: str = "") -> ReponseJanome:
@@ -184,7 +184,7 @@ class Janome:
             rep_tempo = self._lire_trame()
             if rep_tempo.cmd.upper() != cmd:
                 raise JanomeError(
-                    f"réponse temporaire inattendue : {rep_tempo.cmd!r} (attendu {cmd!r})"
+                    f"unexpected temporary answer: {rep_tempo.cmd!r} (expected {cmd!r})"
                 )
             ancien = self._ser.timeout
             self._ser.timeout = timeout_action
@@ -194,8 +194,8 @@ class Janome:
                 self._ser.timeout = ancien
         if rep_finale.donnees.upper().startswith("FFFF"):
             raise JanomeError(
-                "robot a retourné FFFF : vérifier mode External Run, "
-                "canal COM1, départ non inhibé (commande statut ?)"
+                "robot returned FFFF: check External Run mode, "
+                "COM1 channel, start not inhibited (status command?)"
             )
         return rep_finale
 
@@ -256,7 +256,7 @@ class Janome:
         cle = commande[:2].upper()
         if cle not in LISTE_BLANCHE:
             raise JanomeError(
-                f"commande '{cle}' refusée (liste blanche : {sorted(LISTE_BLANCHE)})"
+                f"command '{cle}' refused (allow-list: {sorted(LISTE_BLANCHE)})"
             )
         donnees = commande[2:].upper() if len(commande) > 2 else ""
         rep = self._requete(commande[0].upper(), commande[1].upper(), donnees)
@@ -266,8 +266,8 @@ class Janome:
     def _verif_arme(self) -> None:
         if not self.mouvements_autorises:
             raise JanomeError(
-                "action refusée : taper « armer » dans la console d'abord "
-                "(robot dégagé, main sur l'arrêt d'urgence)"
+                "action refused: type “armer” in the console first "
+                "(robot clear, hand on the emergency stop)"
             )
 
     def servos_on(self) -> None:
@@ -280,7 +280,7 @@ class Janome:
         self._verif_arme()
         rep = self._requete("R", "1", f"{numero:04X}")   # réponse unique, sans tempo
         if rep.donnees.upper() != f"{numero:04X}":
-            raise JanomeError(f"R1 : programme {numero} non confirmé (réponse {rep.donnees!r})")
+            raise JanomeError(f"R1: program {numero} not confirmed (answer {rep.donnees!r})")
 
     def retour_home(self) -> None:
         """R2 : retour à la position de travail de référence (Work Home)."""

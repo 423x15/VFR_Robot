@@ -61,7 +61,7 @@ def test_enregistrer_z_depot_zero_sans_deplacement_configure(client):
 def test_abaisser_z_depot_sous_le_deplacement_configure_refuse(client):
     assert client.put("/api/config", json={"z_depot_mm": 56.6, "z_deplacement_mm": 46.6}).status_code == 200
     r = client.put("/api/config", json={"z_depot_mm": 30.0})
-    assert r.status_code == 422 and "plus petit" in r.text
+    assert r.status_code == 422 and "smaller" in r.text
 
 
 # ---- 7. contournement du PIN par « .. »

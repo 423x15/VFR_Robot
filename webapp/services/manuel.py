@@ -76,7 +76,7 @@ class ServiceManuel:
     def jog(self, axe: str, sens: int, niveau: int = 0) -> None:
         with self._verrou:
             if self._jog is not None:
-                raise RuntimeError("un déplacement manuel est déjà en cours")
+                raise RuntimeError("a manual move is already in progress")
             self._robot.jog_demarrer(axe, sens, niveau)
             self._jog = {"axe": axe, "sens": sens, "niveau": niveau}
             self._jog_debut = self._horloge()
@@ -88,7 +88,7 @@ class ServiceManuel:
 
     def pas(self, axe: str, sens: int, pas_mm: float) -> None:
         if sens not in (1, -1) or not 0 < pas_mm <= 50:
-            raise ValueError(f"pas invalide : sens {sens}, {pas_mm} mm (0 < pas <= 50)")
+            raise ValueError(f"invalid step: direction {sens}, {pas_mm} mm (0 < step <= 50)")
         cfg = self._config()
         limites = {k: tuple(v) for k, v in (cfg.get("limites_robot") or COURSE_DEFAUT).items()}
         vitesse = float(cfg.get("vitesse_approche_mm_s", 30.0))
@@ -100,7 +100,7 @@ class ServiceManuel:
         petits M2, à Z constant, tant que des cibles arrivent (garde : `delai_garde_suivi_s`) ; le dernier ordre est la cible la
         plus récente (pas de file d'attente). Les limites de course bornent toute cible."""
         if not (math.isfinite(x_mm) and math.isfinite(y_mm)):
-            raise ValueError("cible de suivi invalide")
+            raise ValueError("invalid follow target")
         with self._verrou:
             self._suivi_cible = (float(x_mm), float(y_mm))
             self._suivi_dernier = self._horloge()
@@ -127,7 +127,7 @@ class ServiceManuel:
                 if not self._robot.suivi_pas(cible[0], cible[1], float(cfg.get("vitesse_approche_mm_s", 30.0)), limites):
                     time.sleep(PERIODE_SUIVI_S)                           # arrivé : on attend une nouvelle cible
         except Exception as exc:                                          # noqa: BLE001  (liaison, arrêt du robot…)
-            self.derniere_erreur = f"suivi : {exc}"
+            self.derniere_erreur = f"follow: {exc}"
         finally:
             self._robot.suivi_arreter()
             with self._verrou:
@@ -135,9 +135,9 @@ class ServiceManuel:
 
     def doseur_maintenu(self, tension_v: float) -> None:
         if self._doseur is None:
-            raise RuntimeError("doseur non connecté")
+            raise RuntimeError("dispenser not connected")
         if not 0.0 <= tension_v <= 10.0:
-            raise ValueError(f"tension hors plage : {tension_v} V (0 à 10)")
+            raise ValueError(f"voltage out of range: {tension_v} V (0 to 10)")
         with self._verrou:
             self._doseur.verifier_pret_a_doser()          # suck-back en cours : refus AVANT de toucher au débit
             self._doseur.regler_debit(tension_v)
@@ -154,10 +154,10 @@ class ServiceManuel:
 
     def retrait(self) -> None:
         if self._doseur is None:
-            raise RuntimeError("doseur non connecté")
+            raise RuntimeError("dispenser not connected")
         with self._verrou:
             if self._dosage_tension is not None:
-                raise RuntimeError("relâcher le dosage avant le retrait")
+                raise RuntimeError("release dispensing before the suck-back")
             time.sleep(PAUSE_AVANT_RETRAIT_S)
             self._doseur.retraire(DUREE_RETRAIT_S)
 
@@ -169,7 +169,7 @@ class ServiceManuel:
             try:
                 self._couper_doseur()
             except Exception as exc:                                       # noqa: BLE001
-                self.derniere_erreur = f"doseur : coupure impossible ({exc})"
+                self.derniere_erreur = f"dispenser: cannot cut off ({exc})"
             finally:
                 if self._jog is not None:
                     self._jog = None
@@ -226,14 +226,14 @@ class ServiceManuel:
                     self.arreter()                                         # chien de garde
                     return
                 if self._jog is not None and self._horloge() - self._jog_debut > self._duree_max_jog_s:
-                    self.derniere_erreur = (f"JOG arrêté : durée maximale ({self._duree_max_jog_s:.0f} s) atteinte "
-                                            "— relâcher puis réappuyer pour continuer")
+                    self.derniere_erreur = (f"JOG stopped: maximum duration ({self._duree_max_jog_s:.0f} s) reached "
+                                            "— release then press again to continue")
                     self.arreter()
                     return
                 if self._dosage_tension is not None and \
                         self._horloge() - self._dosage_debut > self._duree_max_dosage_s:
-                    self.derniere_erreur = (f"Dosage arrêté : durée maximale ({self._duree_max_dosage_s:.0f} s) "
-                                            "atteinte — relancer pour continuer")
+                    self.derniere_erreur = (f"Dispensing stopped: maximum duration ({self._duree_max_dosage_s:.0f} s) "
+                                            "reached — start again to continue")
                     self.arreter()
                     return
                 try:
@@ -244,7 +244,7 @@ class ServiceManuel:
                         self._doseur.doser(DUREE_FLASH_S)
                         self._dernier_flash = self._horloge()
                 except Exception as exc:                                   # noqa: BLE001
-                    self.derniere_erreur = f"liaison : {exc}"
+                    self.derniere_erreur = f"link: {exc}"
                     self.arreter()
                     return
             time.sleep(PERIODE_JOG_S)

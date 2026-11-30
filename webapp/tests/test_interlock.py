@@ -32,7 +32,7 @@ def test_le_service_cable_le_verrou_sur_ch1_ch2():
 def test_retrait_refuse_pendant_le_dosage():
     d, t = doseur_horloge()
     d.doser(5.0)
-    with pytest.raises(InterlockRelais, match="voie 1"):
+    with pytest.raises(InterlockRelais, match="channel 1"):
         d.retraire(0.1)
     assert d.relay.relais()[ServiceDoseur.CH_RETRAIT - 1] is False
 
@@ -56,7 +56,7 @@ def test_retrait_sans_dosage_recent_n_attend_pas():
 def test_dosage_refuse_pendant_le_retrait():
     d, t = doseur_horloge()
     d.retraire(1.0)
-    with pytest.raises(InterlockRelais, match="voie 2"):
+    with pytest.raises(InterlockRelais, match="channel 2"):
         d.doser(0.5)
     assert d.relay.relais()[ServiceDoseur.CH_DOSAGE - 1] is False
 
@@ -70,7 +70,7 @@ def test_routes_retraire_et_cycle_repondent_409_sur_interlock():
         d.doser(5.0)
         with pytest.raises(HTTPException) as e:
             api_doseur.retraire(api_doseur.DosageParams(duree_s=0.1))
-        assert e.value.status_code == 409 and "voie 1" in e.value.detail
+        assert e.value.status_code == 409 and "channel 1" in e.value.detail
     finally:
         api_doseur._doseur = None
 

@@ -2,20 +2,20 @@
 import { el } from "../../dom.js";
 
 export const ACTIONS = {
-  robot_continu: "Robot : déplacement continu",
-  robot_pas: "Robot : un pas",
-  doseur_maintenu: "Doseur tant que la touche est tenue",
-  dosage_start: "Start dosage",
-  dosage_stop: "Stop dosage",
-  doseur_retrait: "Retrait",
-  debit_plus: "Débit +",
-  debit_moins: "Débit −",
-  niveau_suivant: "Vitesse suivante",
-  pas_suivant: "Mode pas à pas / continu",
+  robot_continu: "Robot: continuous move",
+  robot_pas: "Robot: one step",
+  doseur_maintenu: "Dispense while the key is held",
+  dosage_start: "Start dispensing",
+  dosage_stop: "Stop dispensing",
+  doseur_retrait: "Suck-back",
+  debit_plus: "Flow +",
+  debit_moins: "Flow −",
+  niveau_suivant: "Next speed",
+  pas_suivant: "Step by step / continuous mode",
 };
 
-const NOMS = { Space: "Espace", ArrowUp: "Haut", ArrowDown: "Bas", ArrowLeft: "Gauche", ArrowRight: "Droite",
-  Equal: "+", Minus: "−", PageUp: "Page haut", PageDown: "Page bas", BracketLeft: "[", BracketRight: "]" };
+const NOMS = { Space: "Space", ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right",
+  Equal: "+", Minus: "−", PageUp: "Page up", PageDown: "Page down", BracketLeft: "[", BracketRight: "]" };
 
 export function nomTouche(code) {
   if (NOMS[code]) return NOMS[code];
@@ -25,17 +25,17 @@ export function nomTouche(code) {
 
 export function libelleLiaison({ action, params = {} }) {
   const sens = params.sens > 0 ? "+" : "−";
-  if (action === "robot_continu") return `Robot ${params.axe}${sens} (continu)`;
-  if (action === "robot_pas") return `Robot ${params.axe}${sens} (un pas)`;
-  if (action === "doseur_maintenu") return "Doseur (maintenu)";
+  if (action === "robot_continu") return `Robot ${params.axe}${sens} (continuous)`;
+  if (action === "robot_pas") return `Robot ${params.axe}${sens} (one step)`;
+  if (action === "doseur_maintenu") return "Dispenser (held)";
   return ACTIONS[action] || action;
 }
 
 export function validerBrouillon(touches) {
   const vues = new Set();
   for (const t of touches) {
-    if (t.touche === "Escape") return "La touche Échap est réservée à l'arrêt d'urgence.";
-    if (vues.has(t.touche)) return `La touche ${nomTouche(t.touche)} est déjà utilisée par une autre action.`;
+    if (t.touche === "Escape") return "The Esc key is reserved for the emergency stop.";
+    if (vues.has(t.touche)) return `The ${nomTouche(t.touche)} key is already used by another action.`;
     vues.add(t.touche);
   }
   return null;
@@ -70,7 +70,7 @@ export function monterEditeur(conteneur, { getTouches, setTouches, appeler, paus
     table.replaceChildren();
     brouillon.forEach((l, i) => {
       const ligne = el("div", "editeur-ligne");
-      const b = el("button", "btn sm", capture === i ? "Appuyer sur une touche…" : nomTouche(l.touche)); b.type = "button";
+      const b = el("button", "btn sm", capture === i ? "Press a key…" : nomTouche(l.touche)); b.type = "button";
       b.addEventListener("click", () => { capture = i; pause(true); dessiner(); });
       const a = liste(Object.entries(ACTIONS), l.action, (v) => { l.action = v; l.params = parametresPar(v); dessiner(); });
       ligne.append(b, a);
@@ -88,7 +88,7 @@ export function monterEditeur(conteneur, { getTouches, setTouches, appeler, paus
   const surTouche = (e) => {
     if (capture === null) return;
     if (e.code === "Escape") {                       // Échap n'est jamais avalée : elle déclenche toujours l'ARRÊT
-      montrer("La touche Échap est réservée à l'arrêt d'urgence.");
+      montrer("The Esc key is reserved for the emergency stop.");
     } else { e.preventDefault(); e.stopImmediatePropagation(); brouillon[capture].touche = e.code; montrer(""); }
     capture = null; pause(false); dessiner();
   };
@@ -97,20 +97,20 @@ export function monterEditeur(conteneur, { getTouches, setTouches, appeler, paus
   const bouton = (texte, fn, classe = "btn sm") => { const b = el("button", classe, texte); b.type = "button"; b.addEventListener("click", fn); return b; };
   const actions = el("div", "editeur-actions");
   actions.append(
-    bouton("Ajouter une touche", () => { brouillon.push({ touche: "KeyA", action: "doseur_retrait", params: {} }); dessiner(); }),
-    bouton("Touches par défaut", async () => {
-      try { brouillon = (await appeler("/api/touches/defaut")).touches; dessiner(); montrer("Défauts chargés : Enregistrer pour les appliquer.", true); }
+    bouton("Add a key", () => { brouillon.push({ touche: "KeyA", action: "doseur_retrait", params: {} }); dessiner(); }),
+    bouton("Default keys", async () => {
+      try { brouillon = (await appeler("/api/touches/defaut")).touches; dessiner(); montrer("Defaults loaded: Save to apply them.", true); }
       catch (e) { montrer(e.message); }
     }),
-    bouton("Enregistrer", async () => {
+    bouton("Save", async () => {
       const erreur = validerBrouillon(brouillon);
       if (erreur) { montrer(erreur); return; }
       try {
         await appeler("/api/config", { methode: "PUT", corps: { touches: brouillon } });
-        setTouches(JSON.parse(JSON.stringify(brouillon))); montrer("Touches enregistrées.", true);
+        setTouches(JSON.parse(JSON.stringify(brouillon))); montrer("Keys saved.", true);
       } catch (e) { montrer(e.message); }
     }, "btn sm pri"),
-    bouton("Annuler", () => { brouillon = JSON.parse(JSON.stringify(getTouches())); dessiner(); montrer(""); }),
+    bouton("Cancel", () => { brouillon = JSON.parse(JSON.stringify(getTouches())); dessiner(); montrer(""); }),
   );
   boite.append(table, actions, msg);
   conteneur.replaceChildren(boite);

@@ -38,7 +38,7 @@ class ToucheParams(BaseModel):
     @classmethod
     def _pas_escape(cls, v: str) -> str:
         if v == "Escape":
-            raise ValueError("la touche Échap est réservée à l'arrêt d'urgence")
+            raise ValueError("the Esc key is reserved for the emergency stop")
         return v
 
     @model_validator(mode="after")
@@ -46,13 +46,13 @@ class ToucheParams(BaseModel):
         p = self.params
         if self.action in ("robot_continu", "robot_pas"):
             if p.get("axe") not in ("X", "Y", "Z"):
-                raise ValueError("axe invalide : X, Y ou Z (ce robot n'a pas d'axe R)")
+                raise ValueError("invalid axis: X, Y or Z (this robot has no R axis)")
             if p.get("sens") not in (1, -1):
-                raise ValueError("sens invalide : 1 ou -1")
+                raise ValueError("invalid direction: 1 or -1")
         elif self.action == "doseur_maintenu":
             v = p.get("tension_v")
             if not isinstance(v, (int, float)) or isinstance(v, bool) or not 0.0 <= v <= 10.0:
-                raise ValueError("tension_v invalide : nombre entre 0 et 10 (V)")
+                raise ValueError("invalid tension_v: number between 0 and 10 (V)")
         return self
 
 
@@ -65,7 +65,7 @@ class ConfigParams(BaseModel):
         vues: set[str] = set()
         for t in v:
             if t.touche in vues:
-                raise ValueError(f"la touche {t.touche} est déjà utilisée par une autre action")
+                raise ValueError(f"the {t.touche} key is already used by another action")
             vues.add(t.touche)
         return v
 
@@ -74,7 +74,7 @@ class ConfigParams(BaseModel):
     def _vitesse_bornee(cls, v):
         # même limite de prudence que le service robot (VITESSE_MAX_MM_S) : jamais une vitesse nulle, négative ou démesurée
         if v is not None and not (1.0 <= v <= 100.0):
-            raise ValueError("la vitesse doit être entre 1 et 100 mm/s")
+            raise ValueError("the speed must be between 1 and 100 mm/s")
         return v
 
     robot_ip: str | None = None
@@ -108,16 +108,16 @@ def _valider_coherence(cfg: dict, update: dict) -> None:
     les autres réglages). 422 sans rien écrire."""
     zd, zp = cfg.get("z_depot_mm"), cfg.get("z_deplacement_mm")
     if "z_deplacement_mm" in update and _nombre(zd) and _nombre(zp) and zp >= zd:
-        raise HTTPException(422, "Le Z de déplacement doit être plus petit que le Z de dépôt (Z+ fait descendre la pointe).")
+        raise HTTPException(422, "The travel Z must be smaller than the dispense Z (Z+ lowers the tip).")
     if "z_deplacement_mm" not in update and "z_depot_mm" in update and _nombre(zd) and _nombre(zp) and zp > zd:
-        raise HTTPException(422, "Le Z de dépôt ne peut pas passer sous le Z de déplacement : le Z de déplacement doit être "
-                                 "plus petit que le Z de dépôt (Z+ fait descendre la pointe). Régler d'abord le Z de déplacement.")
+        raise HTTPException(422, "The dispense Z cannot go below the travel Z: the travel Z must be "
+                                 "smaller than the dispense Z (Z+ lowers the tip). Set the travel Z first.")
     if "limites" in update:
         lim = cfg.get("limites", {})
         for axe in ("x", "y"):
             lo, hi = lim.get(f"{axe}_min"), lim.get(f"{axe}_max")
             if not (_nombre(lo) and _nombre(hi)) or lo >= hi:
-                raise HTTPException(422, f"Zone de travail invalide : {axe.upper()} min doit être plus petit que {axe.upper()} max.")
+                raise HTTPException(422, f"Invalid work area: {axe.upper()} min must be smaller than {axe.upper()} max.")
 
 
 @router.put("/config")

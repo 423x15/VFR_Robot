@@ -24,7 +24,7 @@ export function creerDemo(projet) {
   };
 }
 
-const refus = (enCours) => (enCours ? { ok: false, raison: "Exécution en cours" } : { ok: true, raison: "" });
+const refus = (enCours) => (enCours ? { ok: false, raison: "Run in progress" } : { ok: true, raison: "" });
 export const peutEntrer = ({ enCours }) => refus(enCours);
 export const peutQuitter = ({ enCours }) => refus(enCours);
 

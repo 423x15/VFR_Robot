@@ -5,9 +5,9 @@ import { libelleStatut, filtrer, meta, vignetteSvg } from "../js/pages/recettes/
 const plateau = { largeur: 320, profondeur: 300 };
 
 test("libelleStatut : trois cas", () => {
-  assert.deepEqual(libelleStatut("teste_reel"), { texte: "Testé en réel", classe: "b-ok" });
-  assert.deepEqual(libelleStatut("simulation"), { texte: "Simulation seulement", classe: "b-warn" });
-  assert.deepEqual(libelleStatut("importee"), { texte: "Importée · non testée", classe: "b-idle" });
+  assert.deepEqual(libelleStatut("teste_reel"), { texte: "Tested on the real robot", classe: "b-ok" });
+  assert.deepEqual(libelleStatut("simulation"), { texte: "Simulation only", classe: "b-warn" });
+  assert.deepEqual(libelleStatut("importee"), { texte: "Imported · not tested", classe: "b-idle" });
 });
 
 const R = [
@@ -28,9 +28,9 @@ test("filtrer : catégorie", () => {
 });
 
 test("meta : pluriel et durée arrondie", () => {
-  assert.equal(meta({ nb_elements: 7, duree_s: 21.2 }), "7 éléments · 21 s");
-  assert.equal(meta({ nb_elements: 1, duree_s: 2.6 }), "1 élément · 3 s");
-  assert.equal(meta({ nb_elements: 0, duree_s: 0 }), "0 élément · 0 s");
+  assert.equal(meta({ nb_elements: 7, duree_s: 21.2 }), "7 elements · 21 s");
+  assert.equal(meta({ nb_elements: 1, duree_s: 2.6 }), "1 element · 3 s");
+  assert.equal(meta({ nb_elements: 0, duree_s: 0 }), "0 element · 0 s");
 });
 
 test("vignetteSvg : un cercle par point, un chemin par cordon, jamais de NaN", () => {
