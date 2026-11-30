@@ -18,6 +18,7 @@ class MateriauParams(BaseModel):
     tension_debit_V: float | None = None
     duree_retrait_s: float | None = None
     pause_avant_retrait_s: float | None = None
+    pre_dosage_s: float | None = Field(None, ge=0.0, le=2.0)   # avance du dosage sur le départ du robot, propre au produit
 
 
 class LimitesParams(BaseModel):

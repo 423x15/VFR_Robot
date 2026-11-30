@@ -25,12 +25,17 @@ export function monter(conteneur, { appeler }) {
   const depot = champNombre("Dispense Z", "", "mm");
   const deplacement = champNombre("Travel Z", "", "mm");
   const vitesse = champNombre("Travel speed", "", "mm/s");
+  const avance = champNombre("Dispense lead time", "", "s", "0.05");
+  const travail = champNombre("Default work speed", "", "mm/s", "1");
   const btnLire = el("button", "btn sm", "Read Z from the robot"); btnLire.type = "button";
   const btnSauver = el("button", "btn sm pri", "Save"); btnSauver.type = "button";
   const actions = el("div", ""); actions.style.cssText = "display:flex;gap:8px;margin-top:8px";
   actions.append(btnLire, btnSauver);
   const msg = el("div", "alerte"); msg.style.cssText = "display:none;margin-top:12px";
-  gauche.append(depot.ligne, deplacement.ligne, vitesse.ligne,
+  gauche.append(depot.ligne, deplacement.ligne, vitesse.ligne, travail.ligne, avance.ligne,
+    el("p", "hint", "Default work speed: starting speed of bead dispensing for a new drawing in the Workshop (each recipe or element can override it)."),
+    el("p", "hint", "Dispense lead time: how long the dispenser runs before the robot starts a bead (0 to 2 s). " +
+      "Lower it if the product comes out too early; it depends on the product (stored with the material)."),
     el("p", "hint", "Travel speed: robot speed between dispensing moves (approach to each element, Z up and down moves, " +
       "“Go home”). The dispensing speed of a bead is set in the Workshop."),
     actions, msg);
@@ -55,6 +60,8 @@ export function monter(conteneur, { appeler }) {
   appeler("/api/config").then((c) => {
     depot.champ.value = c.z_depot_mm; deplacement.champ.value = c.z_deplacement_mm;
     vitesse.champ.value = c.vitesse_approche_mm_s;
+    travail.champ.value = c.vitesse_avance_mm_s;
+    avance.champ.value = (c.materiau && c.materiau.pre_dosage_s) ?? c.pre_dosage_s ?? 0.2;
   }).catch((e) => montrer(e.message));
 
   btnLire.addEventListener("click", async () => {
@@ -72,9 +79,14 @@ export function monter(conteneur, { appeler }) {
     if (erreur) { montrer(erreur); return; }
     const v = parseFloat(vitesse.champ.value), erreurV = validerVitesseDeplacement(v);
     if (erreurV) { montrer(erreurV); return; }
+    const vt = parseFloat(travail.champ.value), erreurT = validerVitesseDeplacement(vt);
+    if (erreurT) { montrer(erreurT.replace("travel speed", "work speed")); return; }
+    const lead = parseFloat(avance.champ.value);
+    if (!Number.isFinite(lead) || lead < 0 || lead > 2) { montrer("The dispense lead time must be between 0 and 2 s."); return; }
     try {
-      await appeler("/api/config", { methode: "PUT", corps: { z_depot_mm: zd, z_deplacement_mm: zp, vitesse_approche_mm_s: v } });
-      montrer("Heights and travel speed saved (used as defaults in the Workshop).", true);
+      await appeler("/api/config", { methode: "PUT", corps: { z_depot_mm: zd, z_deplacement_mm: zp, vitesse_approche_mm_s: v, vitesse_avance_mm_s: vt,
+        materiau: { pre_dosage_s: lead } } });
+      montrer("Heights, speeds and dispense lead time saved (used as defaults in the Workshop).", true);
     } catch (e) { montrer(e.message); }
   });
   return () => {};

@@ -519,7 +519,8 @@ def executer_cordon(
                       else mat.get("tension_debit_V", 0.0))
         doseur.doser(DUREE_FLASH_S)
         flash_thread.start()
-        time.sleep(max(0.0, float(cfg.get("pre_dosage_s", 0.2))))
+        # latence propre au produit (matériau) ; à défaut, le réglage global
+        time.sleep(max(0.0, float(mat.get("pre_dosage_s", cfg.get("pre_dosage_s", 0.2)))))
 
     _dosage_arrete = threading.Event()
 

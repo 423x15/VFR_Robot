@@ -3,7 +3,7 @@
 import { creerElementPoint, creerElementCordon, resumeElement, dureeElement, dureeTotale, longueurChemin } from "./modele.js";
 import { borner } from "../manuel/debit.js";
 import { restaurer } from "./memoire.js";
-import { normaliserProfil, borneVitesse, borneDuree, borneZ } from "./profils.js";
+import { normaliserProfil, borneVitesse, borneDuree, borneZ, borneLatence } from "./profils.js";
 
 const pointsDe = (e) => (e.type === "point" ? [[e.x, e.y]] : e.chemin);
 const borne = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -15,7 +15,7 @@ const BORNES_ELEMENT = {
 };
 const BORNES_RECETTE = {
   debit_v: (v) => borner(v), vitesse_mm_s: borneVitesse, z_depot_mm: borneZ, z_deplacement_mm: borneZ,
-  duree_point_s: borneDuree, materiau: String, nom: String,
+  duree_point_s: borneDuree, pre_dosage_s: borneLatence, materiau: String, nom: String,
 };
 
 function appliquer(table, patch, base) {

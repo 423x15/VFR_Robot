@@ -70,6 +70,8 @@ export function recetteInitiale(config) {
     z_deplacement_mm: nb(c.z_deplacement_mm, 0),
     debit_v: 3,
     duree_point_s: 0.3,
+    // latence du dosage : celle réglée dans le Banc pour le matériau, sinon 0,2 s
+    pre_dosage_s: nb(c.materiau && c.materiau.pre_dosage_s, nb(c.pre_dosage_s, 0.2)),
   };
 }
 

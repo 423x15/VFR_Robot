@@ -23,6 +23,7 @@ export function construireRequete(etatProjet, { sansDosage, recetteId = null, re
       return { type: "cordon", points: e.chemin.map((p) => [...p]), tensions: tensionsDuCordon(e, recette), vitesse_mm_s: r.vitesse_mm_s, z_depot_mm: r.z_depot_mm };
     }),
     z_deplacement_mm: recette.z_deplacement_mm,
+    pre_dosage_s: recette.pre_dosage_s,
     sans_dosage: !!sansDosage,
     ...(recetteId ? { recette_id: recetteId, recette_version: recetteVersion } : {}),
   };

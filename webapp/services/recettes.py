@@ -24,6 +24,7 @@ COORD_MAX = 5000.0                      # mm : bien au-delà de toute course de 
 _VERROU = threading.RLock()             # lecture → comparaison → écriture d'une recette : un seul fil à la fois
 _ID = re.compile(r"[a-z0-9-]{1,60}")
 _REGLAGES = ("vitesse_mm_s", "z_depot_mm", "z_deplacement_mm", "debit_v", "duree_point_s")
+_REGLAGES_FACULTATIFS = ("pre_dosage_s",)   # absents des recettes anciennes ; bornés 0 à 2 s
 
 
 class ErreurRecette(Exception):
@@ -105,6 +106,9 @@ def _valider(corps) -> dict:
     for cle in _REGLAGES:
         if not _fini(reglages.get(cle)):
             raise ErreurRecette(f"Setting “{cle}” missing or not numeric.")
+    for cle in _REGLAGES_FACULTATIFS:
+        if cle in reglages and not (_fini(reglages[cle]) and 0 <= reglages[cle] <= 2):
+            raise ErreurRecette(f"Setting “{cle}” must be a number between 0 and 2.")
     elements = corps.get("elements")
     if not isinstance(elements, list):
         raise ErreurRecette("The element list is missing.")
@@ -115,7 +119,8 @@ def _valider(corps) -> dict:
     _verifier_nombres(elements, "elements")
     _verifier_nombres(reglages, "reglages")
     return {"nom": nom.strip(), "materiau": materiau.strip(),
-            "reglages": {k: reglages[k] for k in _REGLAGES}, "elements": elements}
+            "reglages": {k: reglages[k] for k in _REGLAGES + tuple(c for c in _REGLAGES_FACULTATIFS if c in reglages)},
+            "elements": elements}
 
 
 def _ecrire(chemin: Path, recette: dict) -> None:

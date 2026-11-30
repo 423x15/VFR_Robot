@@ -43,6 +43,8 @@ export const borneVitesse = (v) => bornerNum(v, 1, 100);
 // Minimum 0,1 s : le relais du doseur travaille au dixième de seconde (0,05 s donnerait 0 → erreur en plein tracé).
 export const borneDuree = (v) => bornerNum(v === "" ? NaN : v, 0.1, 60);
 export const borneZ = (v) => bornerNum(v, 0, Infinity);
+// Avance du dosage sur le départ du robot (s) : 0 = en même temps ; le serveur borne aussi à 0–2 s.
+export const borneLatence = (v) => bornerNum(v === "" ? NaN : v, 0, 2);
 
 // ---------------------------------------------------------------- courbe de débit le long du parcours
 // Abscisse = fraction (0–1) de la longueur du cordon, ordonnée = tension en V.

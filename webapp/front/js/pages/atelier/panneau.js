@@ -165,8 +165,9 @@ export function monterPanneau(racine, { projet, onNoeud = () => {} }) {
       ajouter(champ("Speed", { unite: "mm/s", pas: "1", lire: () => r().vitesse_mm_s, ecrire: (v) => maj({ vitesse_mm_s: v }) }));
       ajouter(champ("Flow", { unite: "V", lire: () => r().debit_v, ecrire: (v) => maj({ debit_v: v }) }));
       ajouter(champ("Dot duration", { unite: "s", pas: "0.1", lire: () => r().duree_point_s, ecrire: (v) => maj({ duree_point_s: v }) }));
+      ajouter(champ("Dispense lead time", { unite: "s", pas: "0.05", lire: () => r().pre_dosage_s, ecrire: (v) => maj({ pre_dosage_s: v }) }));
       blocRecette.append(Object.assign(el("div", "alerte warn"), { hidden: true, id: "alerte-z" }));
-      blocRecette.append(el("p", "hint", "“Recipe” values apply to every element without its own setting."));
+      blocRecette.append(el("p", "hint", "“Recipe” values apply to every element without its own setting. Dispense lead time: how long the dispenser runs before the robot starts a bead (0 = together); lower it if the product comes out too early."));
     }
     actualisationsRecette.forEach((f) => f());
     const { z_depot_mm: zd, z_deplacement_mm: zp } = projet.etat().recette;

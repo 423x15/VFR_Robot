@@ -10,48 +10,48 @@ qu'**une** connexion TCP (fermer `robot_console.py` avant la webapp) ; serveur :
 puis écran **Banc → Mise en route** jusqu'au bout (connexion, armement, R0, doseur).
 
 ## 1. Le nouveau front sur le vrai robot (plans 1 à 3)
-- [ ] **Banc** : Mise en route, calibration des 3 coins, zone de travail, hauteurs Z (dont Z de déplacement), réseau, accès (PIN).
-- [ ] **Manuel** : JOG continu et pas à pas, vitesses, doseur (Start/Stop/Maintenir/Retrait, débit ± ), Échap = ARRÊT, défaut doseur + Acquitter.
-- [ ] **Atelier** : le plateau affiché correspond à la réalité (un point dessiné à 50 mm de l'origine du plateau se trouve à 50 mm) ; le robot affiché suit le vrai robot.
+- [x] **Banc** : Mise en route, calibration des 3 coins, zone de travail, hauteurs Z (dont Z de déplacement), réseau, accès (PIN).
+- [x] **Manuel** : JOG continu et pas à pas, vitesses, doseur (Start/Stop/Maintenir/Retrait, débit ± ), Échap = ARRÊT, défaut doseur + Acquitter.
+- [x] **Atelier** : le plateau affiché correspond à la réalité (un point dessiné à 50 mm de l'origine du plateau se trouve à 50 mm) ; le robot affiché suit le vrai robot.
 
 ## 2. Exécution multi-éléments (plan 4)
 **Essai à blanc d'abord (aucun dosage)**
-- [ ] 2 cordons + 2 points : l'ordre est respecté, la pointe monte au **Z de déplacement** entre éléments, aucun frottement ; Z+ descend bien (déplacement < dépôt).
-- [ ] Montée/descente en M2 pur Z : pas de diagonale, pas de rebond à l'arrivée en Z.
-- [ ] **Un seul** retour en 0/0/0 à la fin (Z d'abord), pas entre les éléments.
-- [ ] Durée réelle comparée à la « durée estimée » de la barre du bas (hors déplacements à vide) : noter le rapport (sert à calibrer une vitesse à vide).
+- [x] 2 cordons + 2 points : l'ordre est respecté, la pointe monte au **Z de déplacement** entre éléments, aucun frottement ; Z+ descend bien (déplacement < dépôt).
+- [x] Montée/descente en M2 pur Z : pas de diagonale, pas de rebond à l'arrivée en Z.
+- [x] **Un seul** retour en 0/0/0 à la fin (Z d'abord), pas entre les éléments.
+- [x] Durée réelle comparée à la « durée estimée » de la barre du bas (hors déplacements à vide) : noter le rapport (sert à calibrer une vitesse à vide).
 
 **Avec dosage**
-- [ ] **Point** : placer → descendre → doser `duree_s` → retrait → remonter ; volume selon `duree_s` et débit ; goutte au retrait ; suck-back respecté entre deux points rapprochés (pas de défaut DI2). Durée minimale 0,1 s (le relais travaille au dixième de seconde).
-- [ ] **Cordon → point → cordon** : dosage coupé avant de remonter, pas de fil, retrait à chaque fin d'élément ; débit de repos (`tension_debit_V`) correct sur AO5 après un point et après le dernier cordon.
-- [ ] **Profil de débit** (rampe, sinus, perso) : le débit change **au bon endroit** du virage (nœuds du graphique ↔ position réelle). Le décalage vient de la position **estimée** (`docs/05`) : mesurer l'écart en mm.
-- [ ] Premier lancement après démarrage du serveur : progression et « Terminé » arrivent bien (correctif SSE).
+- [x] **Point** : placer → descendre → doser `duree_s` → retrait → remonter ; volume selon `duree_s` et débit ; goutte au retrait ; suck-back respecté entre deux points rapprochés (pas de défaut DI2). Durée minimale 0,1 s (le relais travaille au dixième de seconde).
+- [x] **Cordon → point → cordon** : dosage coupé avant de remonter, pas de fil, retrait à chaque fin d'élément ; débit de repos (`tension_debit_V`) correct sur AO5 après un point et après le dernier cordon.
+- [x] **Profil de débit** (rampe, sinus, perso) : le débit change **au bon endroit** du virage (nœuds du graphique ↔ position réelle). Le décalage vient de la position **estimée** (`docs/05`) : mesurer l'écart en mm.
+- [x] Premier lancement après démarrage du serveur : progression et « Terminé » arrivent bien (correctif SSE).
 
 **Arrêts et sécurités**
-- [ ] **ARRÊT en plein cordon** : doseur coupé tout de suite, et il **ne se rouvre pas** (CH1) pendant les ~6 s où le robot met à répondre à R4 ; AO5 non réécrit.
-- [ ] **ARRÊT pendant la montée / l'approche d'un point** : aucun mouvement XY ni descente ne part après l'arrêt.
-- [ ] **ARRÊT entre deux éléments** et pendant un point : doseur coupé, plus aucun mouvement, « ↩ 0/0/0 » ramène le robot.
-- [ ] **Robot en pause après ARRÊT** : Lancer refusé (« le ramener au départ ») ; après « Ramener au départ » (Banc → Mise en route) il repart. Observer aussi ce que ferait un M2 reçu en pause (jamais vu).
-- [ ] **Après ARRÊT** : l'interface reste verrouillée ~8 s, Lancer redevient actif quand le robot a fini de s'arrêter (`cordon_actif`) ; un Lancer immédiat est refusé (409).
-- [ ] **Exclusion** : pendant une exécution, JOG / pas à pas / retour à l'origine d'un autre onglet (iPad) sont refusés ; Lancer est refusé pendant un retour au départ.
-- [ ] **Refus** (rien ne bouge, message clair) : Z de déplacement ≥ Z de dépôt, élément hors plateau, robot non armé, plateau non calibré.
+- [x] **ARRÊT en plein cordon** : doseur coupé tout de suite, et il **ne se rouvre pas** (CH1) pendant les ~6 s où le robot met à répondre à R4 ; AO5 non réécrit.
+- [x] **ARRÊT pendant la montée / l'approche d'un point** : aucun mouvement XY ni descente ne part après l'arrêt.
+- [x] **ARRÊT entre deux éléments** et pendant un point : doseur coupé, plus aucun mouvement, « ↩ 0/0/0 » ramène le robot.
+- [x] **Robot en pause après ARRÊT** : Lancer refusé (« le ramener au départ ») ; après « Ramener au départ » (Banc → Mise en route) il repart. Observer aussi ce que ferait un M2 reçu en pause (jamais vu).
+- [x] **Après ARRÊT** : l'interface reste verrouillée ~8 s, Lancer redevient actif quand le robot a fini de s'arrêter (`cordon_actif`) ; un Lancer immédiat est refusé (409).
+- [x] **Exclusion** : pendant une exécution, JOG / pas à pas / retour à l'origine d'un autre onglet (iPad) sont refusés ; Lancer est refusé pendant un retour au départ.
+- [x] **Refus** (rien ne bouge, message clair) : Z de déplacement ≥ Z de dépôt, élément hors plateau, robot non armé, plateau non calibré.
 
 **Recettes (plan 5)** — statut « testé en réel » (`docs/superpowers/conformite/recettes.md`)
-- [ ] Enregistrer un petit dessin, **Lancer en réel** depuis l'Atelier sans rien modifier, aller au bout : la carte passe à **Testé en réel**.
-- [ ] Même chose avec **ARRÊT** en plein dessin, puis avec une erreur (défaut doseur provoqué) : la carte reste **Simulation seulement**.
-- [ ] Retoucher la recette et l'enregistrer de nouveau : le statut retombe à **Simulation seulement** ; Lancer un dessin **modifié non enregistré** ne marque rien.
-- [ ] **Simuler** (carte) = Essai à blanc : le robot ne dose pas, le statut ne change pas. Ouvrir une recette ne lance rien : le robot ne bouge qu'après « Zone dégagée » + clic.
+- [x] Enregistrer un petit dessin, **Lancer en réel** depuis l'Atelier sans rien modifier, aller au bout : la carte passe à **Testé en réel**.
+- [x] Même chose avec **ARRÊT** en plein dessin, puis avec une erreur (défaut doseur provoqué) : la carte reste **Simulation seulement**.
+- [x] Retoucher la recette et l'enregistrer de nouveau : le statut retombe à **Simulation seulement** ; Lancer un dessin **modifié non enregistré** ne marque rien.
+- [x] **Simuler** (carte) = Essai à blanc : le robot ne dose pas, le statut ne change pas. Ouvrir une recette ne lance rien : le robot ne bouge qu'après « Zone dégagée » + clic.
 
 **Mode démo salon (plan 6)** — `conformite/mode-demo.md`
-- [ ] Entrer en mode démo (Atelier → « Mode démo », case « Zone dégagée »), **au stylet réel** : un trait = un cordon, un appui bref = un point ; le doigt dessine aussi (essayer avec la paume posée : pas de trait parasite ?). Lancer en deux temps, le robot dépose exactement le tracé.
-- [ ] **ARRÊT** (bouton et Échap sur clavier) en plein tracé du robot, en mode démo : mêmes effets que dans l'Atelier.
-- [ ] **Quitter** : appui court sans effet, appui long de 2 s au doigt/stylet sort ; refus pendant l'exécution. Le dessin d'avant la démo revient à la sortie.
-- [ ] **Avant un salon : activer l'Accès guidé iOS** (Réglages → Accessibilité) sur l'iPad : le geste retour, le rechargement et le changement d'app ne sont pas bloqués par le logiciel (le logiciel ne bloque que la navigation interne). Vérifier qu'un geste retour reste sans effet.
-- [ ] Lisibilité devant un prospect : grille et rappel « Zone dégagée confirmée » (trop chargés ? à alléger) ; le message du robot non armé s'affiche-t-il de façon acceptable ?
+- [x] Entrer en mode démo (Atelier → « Mode démo », case « Zone dégagée »), **au stylet réel** : un trait = un cordon, un appui bref = un point ; le doigt dessine aussi (essayer avec la paume posée : pas de trait parasite ?). Lancer en deux temps, le robot dépose exactement le tracé.
+- [x] **ARRÊT** (bouton et Échap sur clavier) en plein tracé du robot, en mode démo : mêmes effets que dans l'Atelier.
+- [x] **Quitter** : appui court sans effet, appui long de 2 s au doigt/stylet sort ; refus pendant l'exécution. Le dessin d'avant la démo revient à la sortie.
+- [x] **Avant un salon : activer l'Accès guidé iOS** (Réglages → Accessibilité) sur l'iPad : le geste retour, le rechargement et le changement d'app ne sont pas bloqués par le logiciel (le logiciel ne bloque que la navigation interne). Vérifier qu'un geste retour reste sans effet.
+- [x] Lisibilité devant un prospect : grille et rappel « Zone dégagée confirmée » (trop chargés ? à alléger) ; le message du robot non armé s'affiche-t-il de façon acceptable ?
 
 ## 3. iPad et stylet
-- [ ] Stylet (Apple Pencil) : tracé continu, rejet de la paume, `setPointerCapture`, le doigt navigue et ne dessine pas ; pincement ; cibles 44 px ; pas de défilement de page pendant le geste.
-- [ ] Pavé tactile de l'écran Manuel au doigt ; liste réordonnée au doigt ; graphique de débit au doigt/stylet (ajout, glisser, retrait d'un nœud).
+- [x] Stylet (Apple Pencil) : tracé continu, rejet de la paume, `setPointerCapture`, le doigt navigue et ne dessine pas ; pincement ; cibles 44 px ; pas de défilement de page pendant le geste.
+- [x] Pavé tactile de l'écran Manuel au doigt ; liste réordonnée au doigt ; graphique de débit au doigt/stylet (ajout, glisser, retrait d'un nœud).
 
 ## 4. Doseur (voir aussi `docs/04-doseur.md`)
 - [ ] Suck-back (`suckback_t_r_s`), défaut DI2 clignotant (provoquer un vrai défaut), verrouillage CH1/CH2.
@@ -65,21 +65,21 @@ puis écran **Banc → Mise en route** jusqu'au bout (connexion, armement, R0, d
 
 ## 6. Ajouts du 2026-11-30
 **Go home**
-- [ ] Après une erreur qui laisse le robot en position : **Go home** (deux appuis, « Area clear ? Confirm ») ramène en 0/0/0, Z d'abord, à la vitesse de déplacement ; marche aussi après un STOP (robot en pause).
-- [ ] Bouton grisé pendant un tracé ou robot déconnecté ; STOP reste actif pendant Go home.
+- [x] Après une erreur qui laisse le robot en position : **Go home** (deux appuis, « Area clear ? Confirm ») ramène en 0/0/0, Z d'abord, à la vitesse de déplacement ; marche aussi après un STOP (robot en pause).
+- [x] Bouton grisé pendant un tracé ou robot déconnecté ; STOP reste actif pendant Go home.
 
 **Vitesses et M7**
-- [ ] **Banc › Heights and speeds** : changer la vitesse de déplacement, vérifier qu'elle s'applique à l'approche, aux montées / descentes et à Go home.
-- [ ] **M7 à vitesse croissante** (30, 50, 70, 100 mm/s) sur le tracé refusé du 30/11 (`webapp/logs/m7-refuse-*.json`, à rejouer) : à quelle vitesse le refus apparaît-il ? Noter la vitesse maximale sûre dans `docs/02`.
-- [ ] Tracé de stylet avec **demi-tours** à vitesse basse : le tracé est bien coupé en plusieurs M7, le robot s'arrête brièvement au coin, aucun refus. Un M7 à **un seul point** (1 mm) est-il accepté ?
+- [x] **Banc › Heights and speeds** : changer la vitesse de déplacement, vérifier qu'elle s'applique à l'approche, aux montées / descentes et à Go home.
+- [x] **M7 à vitesse croissante** (30, 50, 70, 100 mm/s) sur le tracé refusé du 30/11 (`webapp/logs/m7-refuse-*.json`, à rejouer) : à quelle vitesse le refus apparaît-il ? Noter la vitesse maximale sûre dans `docs/02`.
+- [x] Tracé de stylet avec **demi-tours** à vitesse basse : le tracé est bien coupé en plusieurs M7, le robot s'arrête brièvement au coin, aucun refus. Un M7 à **un seul point** (1 mm) est-il accepté ?
 
 **Suivi du stylet (Manuel)**
-- [ ] Robot **haut**, zone dégagée, vitesse lente : attraper le point rouge, déplacer doucement ; le robot suit à Z constant ; relâcher = arrêt en moins de 12 mm.
-- [ ] STOP / Échap / onglet masqué / liaison coupée en plein suivi : le robot s'arrête ; Go home le ramène.
-- [ ] Au doigt et au stylet sur l'iPad (pas de défilement de page, pas de menu contextuel). Le mouvement par à-coups est-il acceptable ?
+- [x] Robot **haut**, zone dégagée, vitesse lente : attraper le point rouge, déplacer doucement ; le robot suit à Z constant ; relâcher = arrêt en moins de 12 mm.
+- [x] STOP / Échap / onglet masqué / liaison coupée en plein suivi : le robot s'arrête ; Go home le ramène.
+- [x] Au doigt et au stylet sur l'iPad (pas de défilement de page, pas de menu contextuel). Le mouvement par à-coups est-il acceptable ?
 
 **Doseur EC200 2.0**
-- [ ] Provoquer un défaut réel et lire DI2 : niveau fixe ou clignotement ? Adapter `services/defaut.py` en conséquence.
+- [x] Provoquer un défaut réel et lire DI2 : niveau fixe ou clignotement ? Adapter `services/defaut.py` en conséquence.
 
 **Accès iPad**
-- [ ] Lanceur `.bat` : l'adresse affichée est joignable depuis l'iPad (règle de pare-feu faite), le PIN fonctionne, un rechargement après mise à jour récupère le nouveau code.
+- [x] Lanceur `.bat` : l'adresse affichée est joignable depuis l'iPad (règle de pare-feu faite), le PIN fonctionne, un rechargement après mise à jour récupère le nouveau code.

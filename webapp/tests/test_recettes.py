@@ -276,3 +276,22 @@ def test_pas_de_marquage_si_doseur_simule(rec):
     mod._doseur.simule = True
     client.post("/api/execution", json=corps_exec(recette_id=r["id"], recette_version=r["version"]))
     assert _statut(r["id"]) == "simulation"
+
+
+# ------------------------------------------------------------------ latence du dosage (pre_dosage_s)
+
+def test_pre_dosage_s_conserve_et_facultatif(dossier):
+    c = corps()
+    c["reglages"]["pre_dosage_s"] = 0.05
+    r = R.creer(c, dossier)
+    assert R.lire(r["id"], dossier)["reglages"]["pre_dosage_s"] == 0.05
+    ancienne = R.creer(corps("Ancienne"), dossier)           # recette sans le champ : toujours acceptée
+    assert "pre_dosage_s" not in R.lire(ancienne["id"], dossier)["reglages"]
+
+
+@pytest.mark.parametrize("valeur", [-0.1, 2.5, "x", float("nan")])
+def test_pre_dosage_s_hors_bornes_refuse(dossier, valeur):
+    c = corps()
+    c["reglages"]["pre_dosage_s"] = valeur
+    with pytest.raises(R.ErreurRecette):
+        R.creer(c, dossier)

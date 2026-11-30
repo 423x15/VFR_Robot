@@ -76,6 +76,7 @@ class ElementPoint(BaseModel):
 class ExecutionBody(BaseModel):
     elements: list[Annotated[Union[ElementCordon, ElementPoint], Field(discriminator="type")]] = Field(min_length=1)
     z_deplacement_mm: float
+    pre_dosage_s: float | None = Field(None, ge=0.0, le=2.0)   # latence du dosage de la recette (sinon celle du matériau / de la config)
     sans_dosage: bool = False                    # essai à blanc : mêmes mouvements, aucun dosage
     recette_version: int | None = None           # version de la recette que l'Atelier a sous les yeux (doit être celle du disque)
     recette_id: str | None = None                # recette enregistrée dont c'est le Lancer (statut « testé en réel »)
@@ -114,6 +115,9 @@ def lancer_execution(body: ExecutionBody, background_tasks: BackgroundTasks):
     except RuntimeError as e:
         raise HTTPException(409, str(e))
     cfg = read_config()
+    if body.pre_dosage_s is not None:                   # la recette ouverte prime sur le réglage du Banc
+        cfg = {**cfg, "pre_dosage_s": body.pre_dosage_s,
+               "materiau": {**cfg.get("materiau", {}), "pre_dosage_s": body.pre_dosage_s}}
     elements = [e.model_dump() for e in body.elements]
     erreur = valider_projet(elements, body.z_deplacement_mm, cfg)
     if erreur:
