@@ -286,6 +286,34 @@ def _geometrie_arc(debut, milieu, fin):
     return (ux, uy), r, a0, _ecart_angle(a0, am) + _ecart_angle(am, a1)
 
 
+def _tangentes(debut, seg):
+    """(tangente au début, tangente à la fin) d'un segment produit par segmenter_chemin, vecteurs unitaires ; None si le
+    segment est de longueur nulle."""
+    if seg["type"] == "arc":
+        g = _geometrie_arc(debut, seg["milieu"], seg["fin"])
+        if g is not None:
+            (_, _), _, a0, balayage = g
+            s = 1.0 if balayage > 0 else -1.0
+            tan = lambda a: (-s * math.sin(a), s * math.cos(a))          # noqa: E731
+            return tan(a0), tan(a0 + balayage)
+    dx, dy = seg["fin"][0] - debut[0], seg["fin"][1] - debut[1]
+    n = math.hypot(dx, dy)
+    if n < 1e-9:
+        return None
+    u = (dx / n, dy / n)
+    return u, u
+
+
+def angle_virage_deg(debut_a, seg_a, seg_b) -> float:
+    """Changement de direction (0 = tout droit, 180 = demi-tour) au point où `seg_b` prend la suite de `seg_a`
+    (`debut_a` = point de départ de `seg_a`)."""
+    ta, tb = _tangentes(debut_a, seg_a), _tangentes(seg_a["fin"], seg_b)
+    if ta is None or tb is None:
+        return 0.0
+    c = ta[1][0] * tb[0][0] + ta[1][1] * tb[0][1]
+    return math.degrees(math.acos(max(-1.0, min(1.0, c))))
+
+
 def longueur_segment(debut, seg) -> float:
     """Longueur (mm) d'un segment produit par segmenter_chemin, parcouru depuis `debut`."""
     if seg["type"] == "arc":

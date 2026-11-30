@@ -30,6 +30,7 @@ from banc.janome import JanomeError  # noqa: E402
 ETAT_STANDBY = "00000008"
 ETAT_ARRET_TEMPORAIRE = "00000028"
 POSITION_INITIALE = (0.0, 0.0, 0.0)   # X, Y, Z mm : position après R0, pièce dégagée
+ANGLE_COIN_M7_MAX_DEG = 110.0   # au-delà, le chemin continu M7 est coupé (arrêt bref au coin) ; les angles droits restent enchaînés
 DOSSIER_LOGS = Path(__file__).parent.parent / "logs"      # tracés M7 refusés par le robot (voir _sauver_m7_refuse)
 VITESSE_MAX_MM_S = 100.0  # limite logicielle de prudence (validé seulement à 10 mm/s)
 
@@ -351,7 +352,7 @@ class ServiceRobot:
                         fin_dosage=(None, 0.0)) -> None:
         """M7 : tout le chemin (ou des tronçons de 249 points max) sans arrêt entre segments.
         Arrêt (stop_event) : R4 immédiat, car on ne peut pas s'arrêter « à la fin du segment »."""
-        from services.trajectoire import longueur_segment
+        from services.trajectoire import angle_virage_deg, longueur_segment
         R = self._robot
         max_cibles = R.M7_POINTS_MAX - 1
         i = 0
@@ -365,6 +366,11 @@ class ServiceRobot:
                 seg = segments[i]
                 n = 2 if seg["type"] == "arc" else 1
                 if cout + n > max_cibles:
+                    break
+                # Virage trop serré (presque un demi-tour) : on termine le tronçon ICI (le robot s'arrête brièvement, comme avec
+                # M2/M3) au lieu de lui faire enchaîner le coin en continu — un tracé de stylet avec des demi-tours a été
+                # refusé par le robot (FFFF, aucun code d'erreur) ; le comportement aux coins en M7 n'est pas documenté.
+                if troncon and angle_virage_deg(*troncon[-1], seg) > ANGLE_COIN_M7_MAX_DEG:
                     break
                 if seg["type"] == "arc":
                     cibles.append((*seg["milieu"], z_mm, R.M7_ARC))

@@ -170,3 +170,42 @@ def test_m7_refuse_ajoute_le_contexte_du_troncon(tmp_path, monkeypatch):
     assert "FFFF" in msg and "F2 = 0002" in msg and "plus petit pas" in msg and "robot en (" in msg
     sauves = list(tmp_path.glob("m7-refuse-*.json"))                     # le tracé refusé est gardé pour être rejoué
     assert len(sauves) == 1 and '"cibles"' in sauves[0].read_text(encoding="utf-8")
+
+
+def _appels_m7(points, vitesse=10.0):
+    """Lance un tracé continu en simulation et renvoie la liste des tronçons M7 envoyés (cibles de chacun)."""
+    import threading
+    from services.robot import ServiceRobot
+    s = ServiceRobot(sim=True)
+    s.armer()
+    envoyes = []
+    vrai = s._robot.chemin_continu
+
+    def espion(cibles, v, timeout_s=0):
+        envoyes.append(list(cibles))
+        return vrai(cibles, v, timeout_s=timeout_s)
+    s._robot.chemin_continu = espion
+    s.executer_chemin(points, 5.0, vitesse, lambda *a: None, threading.Event(), continu=True)
+    return envoyes
+
+
+def test_m7_un_coin_droit_reste_continu():
+    L = [(10.0 + i, 10.0) for i in range(0, 31)] + [(40.0, 10.0 + i) for i in range(1, 31)]
+    assert len(_appels_m7(L)) == 1
+
+
+def test_m7_un_demi_tour_coupe_le_chemin_en_deux_commandes():
+    """Aller 30 mm puis retour quasi sur place : le virage (~170°) n'est pas enchaîné en continu."""
+    aller = [(10.0 + i, 10.0) for i in range(0, 31)]
+    retour = [(40.0 - i, 10.4) for i in range(1, 31)]
+    appels = _appels_m7(aller + retour)
+    assert len(appels) == 2
+    assert all(c[-1][3] == 2 for c in appels)                     # chaque tronçon se termine par un point FIN
+
+
+def test_angle_virage():
+    from services.trajectoire import angle_virage_deg
+    a = {"type": "ligne", "fin": (10.0, 0.0)}
+    assert angle_virage_deg((0.0, 0.0), a, {"type": "ligne", "fin": (20.0, 0.0)}) == pytest.approx(0.0, abs=1e-6)
+    assert angle_virage_deg((0.0, 0.0), a, {"type": "ligne", "fin": (10.0, 10.0)}) == pytest.approx(90.0, abs=1e-6)
+    assert angle_virage_deg((0.0, 0.0), a, {"type": "ligne", "fin": (0.0, 0.5)}) > 170.0
