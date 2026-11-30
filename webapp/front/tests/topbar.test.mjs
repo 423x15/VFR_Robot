@@ -19,3 +19,14 @@ test("accusé d'arrêt : succès et échec", () => {
   assert.equal(messageArret(null), "Arrêt envoyé");
   assert.match(messageArret(new Error("réseau")), /non confirmé.*réseau.*arrêt d'urgence matériel/);
 });
+
+import { raisonHomeImpossible } from "../js/topbar.js";
+
+test("Go home : possible quand le robot est connecté et libre", () =>
+  assert.equal(raisonHomeImpossible({ robot: { connecte: true }, cordon_en_cours: false, cordon_actif: false }), ""));
+test("Go home : impossible sans serveur, sans robot ou pendant un tracé", () => {
+  assert.match(raisonHomeImpossible(null), /injoignable/);
+  assert.match(raisonHomeImpossible({ robot: { connecte: false } }), /déconnecté/);
+  assert.match(raisonHomeImpossible({ robot: { connecte: true }, cordon_en_cours: true }), /tracé est en cours/);
+  assert.match(raisonHomeImpossible({ robot: { connecte: true }, cordon_actif: true }), /tracé est en cours/);
+});

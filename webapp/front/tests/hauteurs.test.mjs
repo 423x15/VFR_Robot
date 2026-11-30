@@ -23,3 +23,13 @@ test("decimale : virgule et une décimale par défaut", () => {
   assert.equal(decimale(320, 1), "320,0");
   assert.equal(decimale(1.2345, 2), "1,23");
 });
+
+import { validerVitesseDeplacement } from "../js/pages/banc/hauteurs.js";
+
+test("vitesse de déplacement : bornes 1 à 100 mm/s", () => {
+  assert.equal(validerVitesseDeplacement(30), null);
+  assert.equal(validerVitesseDeplacement(100), null);
+  assert.match(validerVitesseDeplacement(0), /entre 1 et 100/);
+  assert.match(validerVitesseDeplacement(101), /entre 1 et 100/);
+  assert.match(validerVitesseDeplacement(NaN), /nombre/);
+});

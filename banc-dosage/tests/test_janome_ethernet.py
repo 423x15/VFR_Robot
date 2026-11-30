@@ -240,15 +240,23 @@ def test_refus_immediat_ffff_leve_tout_de_suite():
     """Constaté sur le robot : R3 refusé -> directement `r3FFFF`, sans accusé `R3`."""
     class SocketRefus(SocketLent):
         def sendall(self, data):
-            self.recus.append(data[6:].decode("ascii"))
-            self._pousser("r", "3", "FFFF")
+            corps = data[6:].decode("ascii")
+            self.recus.append(corps)
+            if corps == "R3":
+                self._pousser("r", "3", "FFFF")
+            elif corps == "B1":                               # relecture de diagnostic : standby, mode 02, canal Ethernet
+                self._pousser("b", "1", "020004000001" "00000008")
+            elif corps in ("F1", "F2"):
+                self._pousser("f", corps[1], "0016")
 
     robot = JanomeEthernet(sock=SocketRefus())
     robot.mouvements_autorises = True
     t0 = time.time()
-    with pytest.raises(JanomeError, match="FFFF"):
+    with pytest.raises(JanomeError, match="FFFF") as exc:
         robot.demarrer()
     assert time.time() - t0 < 1.0
+    # le message dit la vraie cause : état du robot et codes d'erreur relus, pas seulement « vérifier le mode »
+    assert "F1 = 0016" in str(exc.value) and "F2 = 0016" in str(exc.value) and "R3" in str(exc.value)
 
 
 def test_r4_accepte_sans_reponse_finale_termine_l_action(monkeypatch):

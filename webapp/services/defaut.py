@@ -67,7 +67,7 @@ class SurveillanceDefaut:
             if not clignote or self.defaut_actif:
                 return
             self.defaut_actif = True
-            self.detail = (f"défaut du plug'n'dose : DI2 clignote ({self._detecteur.changements_recents(maintenant)} "
+            self.detail = (f"défaut de l'EC200 2.0 : DI2 clignote ({self._detecteur.changements_recents(maintenant)} "
                            f"changements en {FENETRE_S:.1f} s) — arrêt de tout")
             detail = self.detail
         if self._on_defaut is not None:

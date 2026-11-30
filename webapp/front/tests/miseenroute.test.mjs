@@ -34,3 +34,12 @@ test("port initial : le premier port réel, jamais la simulation quand un port e
   assert.equal(portInitial([{ port: "COM5" }, { port: "COM3" }]), "COM5");
 });
 test("port initial : aucun port réel -> simulation (chaîne vide)", () => assert.equal(portInitial([]), ""));
+
+import { portReel } from "../js/pages/banc/miseenroute.js";
+
+test("portReel : le port réellement utilisé par le doseur connecté", () => {
+  assert.equal(portReel({ connecte: true, simule: false, port: "COM5" }), "COM5");
+  assert.equal(portReel({ connecte: true, simule: true, port: null }), "");
+  assert.equal(portReel({ connecte: false, port: null }), null);
+  assert.equal(portReel(undefined), null);
+});

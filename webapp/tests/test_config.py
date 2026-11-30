@@ -163,3 +163,12 @@ def test_defauts_contiennent_s_t_plus_moins(tmp_path):
     assert t["KeyS"] == "dosage_start" and t["KeyT"] == "dosage_stop"
     assert t["Equal"] == "debit_plus" and t["Minus"] == "debit_moins"
     assert t["Space"] == "doseur_maintenu"
+
+
+def test_put_vitesse_de_deplacement_valide_et_bornee(client_config):
+    assert client_config.put("/api/config", json={"vitesse_approche_mm_s": 40.0}).status_code == 200
+    assert client_config.get("/api/config").json()["vitesse_approche_mm_s"] == 40.0
+    for mauvaise in (0, -5, 101, 5000):
+        r = client_config.put("/api/config", json={"vitesse_approche_mm_s": mauvaise})
+        assert r.status_code == 422, mauvaise
+    assert client_config.get("/api/config").json()["vitesse_approche_mm_s"] == 40.0      # rien d'écrit en cas de refus

@@ -18,6 +18,12 @@ header.barre .badge.b-ok { background: rgba(48, 166, 113, .22); color: #7FDDB0; 
 .btn-theme { background: none; border: 1px solid var(--ch-line); color: var(--ch-mut); border-radius: var(--r-sm);
   height: 32px; padding: 0 12px; font-size: 12px; font-weight: 500; }
 .btn-theme:hover { color: var(--ch-tx); background: var(--ch-hover); }
+.go-home { background: none; border: 1px solid var(--ch-line); color: var(--ch-tx); border-radius: var(--r-md); height: 40px;
+  padding: 0 16px; font-weight: 600; flex-shrink: 0; cursor: pointer; }
+.go-home:hover:not(:disabled) { background: var(--ch-hover); }
+.go-home:disabled { opacity: .45; cursor: not-allowed; }
+.go-home.confirme { background: #C68310; border-color: #C68310; color: #fff; }
+@media (max-width: 1180px) { .go-home { padding: 0 10px; font-size: 13px; } }
 .arret { background: #B3262D; color: #fff; border: 0; border-radius: var(--r-md); height: 40px; padding: 0 26px;
   font-weight: 700; letter-spacing: .06em; }
 .arret:hover { background: #8B2328; }

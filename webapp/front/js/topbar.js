@@ -19,6 +19,17 @@ function el(tag, classe, texte) {
 
 export const estToucheArret = (e) => e.code === "Escape";
 
+const LIBELLE_HOME = "⌂ Go home";
+const DELAI_CONFIRMATION_MS = 6000;
+
+// Pourquoi « Go home » est indisponible (texte pour l'infobulle), ou "" s'il est possible. Logique pure, testée.
+export function raisonHomeImpossible(etat) {
+  if (!etat) return "Serveur injoignable";
+  if (!etat.robot || !etat.robot.connecte) return "Robot déconnecté";
+  if (etat.cordon_en_cours || etat.cordon_actif) return "Un tracé est en cours : utiliser ARRÊT d'abord";
+  return "";
+}
+
 // Message du bandeau après un ARRÊT : accusé en cas de succès, rappel de l'arrêt matériel en cas d'échec.
 export function messageArret(erreur) {
   return erreur ? "ARRÊT non confirmé par le serveur : " + erreur.message + " — utiliser l'arrêt d'urgence matériel."
@@ -28,15 +39,17 @@ export function messageArret(erreur) {
 export function monterBarre(conteneur, { store, appeler, theme }) {
   const logo = el("div", "logo");
   const img = el("img"); img.src = "public/logo-viscotec.png"; img.alt = "ViscoTec"; logo.append(img);
-  const titre = el("div", "titre", "Banc de dosage"); titre.append(el("small", "", "plug'n'dose · Janome JR3303N"));
+  const titre = el("div", "titre", "Banc de dosage"); titre.append(el("small", "", "EC200 2.0 · Janome JR3303N"));
   const nav = el("nav", "principale");
   const liens = {};
   for (const p of PAGES) { const a = el("a", "", LIBELLES[p]); a.href = hashPour(p); liens[p] = a; nav.append(a); }
   const badgeRobot = el("span", "badge"), badgeDoseur = el("span", "badge");
   const position = el("span", "position");
   const btnTheme = el("button", "btn-theme"); btnTheme.type = "button";
+  const accueil = el("button", "go-home", LIBELLE_HOME); accueil.type = "button";
+  accueil.title = "Ramener le robot à l'origine (0/0/0) : il se déplace lentement, Z d'abord puis XY";
   const arret = el("button", "arret", "ARRÊT"); arret.type = "button";
-  conteneur.replaceChildren(logo, titre, nav, el("div", "espace"), badgeRobot, badgeDoseur, position, btnTheme, arret);
+  conteneur.replaceChildren(logo, titre, nav, el("div", "espace"), badgeRobot, badgeDoseur, position, btnTheme, accueil, arret);
 
   const bandeau = document.getElementById("bandeau-erreur");
   let minuteurInfo = null;
@@ -53,6 +66,45 @@ export function monterBarre(conteneur, { store, appeler, theme }) {
     badgeRobot.className = "badge " + b.robot.classe; badgeRobot.textContent = b.robot.texte;
     badgeDoseur.className = "badge " + b.doseur.classe; badgeDoseur.textContent = b.doseur.texte;
     position.textContent = formaterPosition(etat && etat.robot.position);
+    majAccueil(etat);
+  });
+
+  // Go home : ramène le robot en 0/0/0 (utile après une erreur, quand il reste en position). Le robot BOUGE : confirmation en
+  // deux appuis (pas de confirm() natif, qui bloquerait la page, ARRÊT compris). Le 2e appui arme le robot si besoin.
+  let minuteurConfirmation = null;
+  const enConfirmation = () => minuteurConfirmation !== null;
+  function annulerConfirmation() {
+    clearTimeout(minuteurConfirmation); minuteurConfirmation = null;
+    accueil.classList.remove("confirme"); accueil.textContent = LIBELLE_HOME;
+  }
+  function majAccueil(etat) {
+    const e = etat || store.courant();
+    const raison = raisonHomeImpossible(e);
+    accueil.disabled = !!raison && !enConfirmation();
+    if (raison && enConfirmation()) annulerConfirmation();
+    accueil.title = raison || "Ramener le robot à l'origine (0/0/0) : il se déplace lentement, Z d'abord puis XY";
+  }
+  async function allerALorigine() {
+    accueil.disabled = true;
+    try {
+      const e = store.courant();
+      if (!(e && e.robot && e.robot.arme)) await appeler("/robot/armer", { methode: "POST" });
+      await appeler("/robot/retour-origine", { methode: "POST" });
+      afficherErreur("Go home : le robot retourne à l'origine (0/0/0)…", true);
+    } catch (err) {
+      afficherErreur("Go home impossible : " + (err && err.message ? err.message : err));
+    } finally {
+      setTimeout(() => majAccueil(), 3000);
+    }
+  }
+  accueil.addEventListener("click", () => {
+    if (!enConfirmation()) {
+      accueil.classList.add("confirme"); accueil.textContent = "Zone dégagée ? Confirmer";
+      minuteurConfirmation = setTimeout(annulerConfirmation, DELAI_CONFIRMATION_MS);
+      return;
+    }
+    annulerConfirmation();
+    allerALorigine();
   });
 
   const libelleTheme = () => (document.documentElement.dataset.theme === "dark" ? "Thème clair" : "Thème sombre");

@@ -41,14 +41,26 @@ class CycleParams(BaseModel):
     debit_v: float | None = Field(None, ge=0.0, le=10.0)
 
 
+VID_INTEL = 0x8087        # ports série internes du PC (Intel AMT / SOL) : jamais un adaptateur RS485
+
+
+def _port_inutilisable(p) -> bool:
+    """Ports qui ne peuvent pas être l'adaptateur RS485 : liaisons internes Intel (COM3/COM4 sur ce PC) et ports
+    série Bluetooth virtuels."""
+    return p.vid == VID_INTEL or "BTHENUM" in (p.hwid or "").upper()
+
+
 @router.get("/ports")
-def ports():
-    """Ports série présents sur le PC (pour choisir celui de l'adaptateur RS485)."""
+def ports(tous: bool = False):
+    """Ports série utilisables sur le PC (pour choisir celui de l'adaptateur RS485). Les ports internes (Intel, Bluetooth)
+    sont masqués ; `?tous=true` les affiche aussi. Le port du doseur connecté est toujours listé."""
     try:
         from serial.tools import list_ports
     except ImportError:
         return {"ports": []}
-    return {"ports": [{"port": p.device, "description": p.description} for p in list_ports.comports()]}
+    utilise = getattr(_doseur, "port", None)
+    return {"ports": [{"port": p.device, "description": p.description}
+                      for p in list_ports.comports() if tous or p.device == utilise or not _port_inutilisable(p)]}
 
 
 @router.post("/connecter")

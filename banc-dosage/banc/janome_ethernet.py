@@ -217,11 +217,34 @@ class JanomeEthernet:
             if self._arret_demande:
                 self.derniere_action_interrompue = True   # interrompue par notre R4
                 return rep_finale
-            raise JanomeError(
-                "robot a retourné FFFF : vérifier mode External Run, "
-                "Start Channel=Ethernet, départ non inhibé (statut ?)"
-            )
+            raise JanomeError(self._message_ffff(cmd, sous_cmd))
         return rep_finale
+
+    def _message_ffff(self, cmd: str, sous_cmd: str) -> str:
+        """`FFFF` = le robot a refusé ou interrompu l'action, sans dire pourquoi. On lui relit tout de suite son état (B1)
+        et ses derniers codes d'erreur (F1 système, F2 cycle) pour que le message dise la vraie cause."""
+        details: list[str] = []
+        mode_ok = canal_ok = True
+        self._sock.settimeout(0.5)                       # lectures de diagnostic : jamais longtemps
+        try:
+            try:
+                st = self.statut()
+                details.append(f"état {st.get('etat_nom', st.get('code_etat', '?'))}, mode {st.get('mode_nom', '?')}, "
+                               f"canal {st.get('canal_nom', '?')}")
+                mode_ok, canal_ok = st.get("mode") == "02", st.get("canal") == "04"
+                details.append(f"erreur système F1 = {self.lire_erreur_systeme() or '—'}")
+                details.append(f"erreur de cycle F2 = {self.lire_erreur_cycle() or '—'}")
+            except (JanomeError, OSError):
+                if not details:
+                    details.append("état du robot illisible")      # la 1re lecture a échoué : on n'insiste pas
+        finally:
+            self._sock.settimeout(self._timeout)
+        if mode_ok and canal_ok:
+            conseil = ("le robot a refusé ou interrompu le mouvement (course, vitesse, arc, point trop proche…) : "
+                       "relever les codes d'erreur ci-dessus")
+        else:
+            conseil = "vérifier mode External Run, Start Channel=Ethernet, départ non inhibé"
+        return f"robot a retourné FFFF sur {cmd}{sous_cmd} ({' ; '.join(details)}) : {conseil}"
 
     # ------------------------------------------------------------------ lecture
     def info(self) -> dict:

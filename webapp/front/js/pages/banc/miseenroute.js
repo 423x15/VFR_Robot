@@ -16,6 +16,12 @@ export function portInitial(ports) {
   return ports.length ? ports[0].port : "";
 }
 
+// Port à afficher pour un doseur déjà connecté ("" = simulation), ou null s'il n'est pas connecté.
+export function portReel(doseur) {
+  if (!doseur || !doseur.connecte) return null;
+  return doseur.simule || !doseur.port ? "" : doseur.port;
+}
+
 // Logique pure : ce qu'on affiche pour une étape renvoyée par le serveur.
 export function vueEtape(etape) {
   return {
@@ -77,7 +83,12 @@ export function monter(conteneur, { appeler }) {
       const { ports } = await appeler("/doseur/ports");
       select.replaceChildren(new Option("Simulation (sans doseur)", ""));
       for (const p of ports) select.append(new Option(p.port + (p.description ? " — " + p.description : ""), p.port));
-      if (!portChoisi) { portDoseur = portInitial(ports); portChoisi = true; }
+      if (!portChoisi) {
+        // Doseur déjà connecté : on affiche le port RÉELLEMENT utilisé (pas le premier de la liste).
+        let reel = null;
+        try { reel = portReel((await appeler("/api/etat")).doseur); } catch (e) { /* état illisible : port proposé par défaut */ }
+        portDoseur = reel !== null ? reel : portInitial(ports); portChoisi = true;
+      }
       select.value = portDoseur;
     } catch (e) { /* liste indisponible : reste sur la simulation */ }
   }

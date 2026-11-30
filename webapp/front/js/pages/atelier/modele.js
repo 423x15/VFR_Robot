@@ -73,6 +73,19 @@ export function recetteInitiale(config) {
   };
 }
 
+// Hauteurs calibrées (Banc › Hauteurs) = valeurs par défaut de l'Atelier. La recette de l'Atelier survit aux rechargements
+// (mémoire locale), donc une nouvelle calibration doit être REPRISE : on compare la config à celle vue la dernière fois
+// (`reference`, mémorisée) et, si elle a changé, on renvoie les Z à appliquer à la recette. Sans changement : rien (un Z
+// ajusté à la main dans l'Atelier n'est pas écrasé à chaque ouverture de la page).
+export function zCalibresChanges(config, reference) {
+  const c = config || {};
+  const fini = (v) => typeof v === "number" && Number.isFinite(v);
+  if (!fini(c.z_depot_mm) || !fini(c.z_deplacement_mm)) return { reference: reference || null, appliquer: null };
+  const z = { z_depot_mm: c.z_depot_mm, z_deplacement_mm: c.z_deplacement_mm };
+  const change = !reference || reference.z_depot_mm !== z.z_depot_mm || reference.z_deplacement_mm !== z.z_deplacement_mm;
+  return { reference: z, appliquer: change ? z : null };
+}
+
 // Réordonnancement par glisser dans la liste : position d'insertion = nombre de lignes (hors celle qu'on déplace)
 // dont le milieu est au-dessus du pointeur.
 export function indexDepuisY(y, milieux) {

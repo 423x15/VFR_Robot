@@ -49,7 +49,8 @@ class ServiceDoseur:
                  horloge: Callable[[], float] = time.monotonic,
                  dormir: Callable[[float], None] = time.sleep):
         self.simule = bool(sim)
-        self.debit_v: float | None = None          # dernière consigne écrite (lue par /api/etat sans toucher au bus)
+        self.port: str | None = None if sim else port   # port série réellement utilisé (None en simulation)
+        self.debit_v: float | None = None        # dernière consigne écrite (lue par /api/etat sans toucher au bus)
         self._t_r_s = float(suckback_t_r_s)
         self._horloge = horloge
         self._dormir = dormir

@@ -61,7 +61,7 @@ def _etape(id_: str, titre: str, etat: str, detail: str, action: str | None = No
 
 
 def construire_etapes(ip_robot: str, dernier_ping: dict | None, service, doseur_connecte: bool,
-                      simulation: bool = False) -> list[dict]:
+                      simulation: bool = False, port_doseur: str | None = None) -> list[dict]:
     """Calcule l'état des 7 étapes. `service` = ServiceRobot connecté, ou None."""
     etapes: list[dict] = []
 
@@ -173,10 +173,11 @@ def construire_etapes(ip_robot: str, dernier_ping: dict | None, service, doseur_
 
     # 7. doseur
     if doseur_connecte:
-        etapes.append(_etape("doseur", "Doseur (plug'n'dose)", "ok", "Doseur connecté. Pour changer de port ou passer de la simulation au vrai doseur : choisir le port et reconnecter.",
+        sur = f"sur {port_doseur}" if port_doseur else "en simulation"
+        etapes.append(_etape("doseur", "Doseur (EC200 2.0)", "ok", f"Doseur connecté {sur}. Pour changer de port ou passer de la simulation au vrai doseur : choisir le port et reconnecter.",
                              "doseur", "Reconnecter"))
     else:
-        etapes.append(_etape("doseur", "Doseur (plug'n'dose)", "attente",
+        etapes.append(_etape("doseur", "Doseur (EC200 2.0)", "attente",
                              "Choisir le port COM de l'adaptateur RS485 (ou simulation pour essayer sans "
                              "doseur). Tout est mis à zéro à la connexion.", "doseur", "Connecter le doseur"))
     return etapes

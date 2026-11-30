@@ -84,14 +84,14 @@ def _robot() -> dict:
 def _doseur() -> dict:
     d = api_doseur._doseur
     if d is None:
-        return {"connecte": False, "defaut": False, "simule": False, "debit_v": None}
+        return {"connecte": False, "defaut": False, "simule": False, "debit_v": None, "port": None}
     defaut = False
     try:
         defaut = bool(d.defaut_actif)
     except Exception:
         pass
     return {"connecte": True, "defaut": defaut, "simule": bool(getattr(d, "simule", False)),
-            "debit_v": getattr(d, "debit_v", None)}
+            "debit_v": getattr(d, "debit_v", None), "port": getattr(d, "port", None)}
 
 
 @router.get("/etat")

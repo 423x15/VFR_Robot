@@ -168,7 +168,9 @@ def preparation(ip: str | None = None, sim: bool = False):
     from api import doseur as api_doseur
     from services.preparation import construire_etapes, tout_pret
     ip = _ip_robot(ip)
-    etapes = construire_etapes(ip, _dernier_ping, _service, api_doseur._doseur is not None, simulation=sim)
+    port_doseur = getattr(api_doseur._doseur, "port", None)
+    etapes = construire_etapes(ip, _dernier_ping, _service, api_doseur._doseur is not None, simulation=sim,
+                               port_doseur=port_doseur)
     return {"ip": ip, "etapes": etapes, "pret": tout_pret(etapes)}
 
 

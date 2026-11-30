@@ -69,6 +69,14 @@ class ConfigParams(BaseModel):
             vues.add(t.touche)
         return v
 
+    @field_validator("vitesse_avance_mm_s", "vitesse_approche_mm_s")
+    @classmethod
+    def _vitesse_bornee(cls, v):
+        # même limite de prudence que le service robot (VITESSE_MAX_MM_S) : jamais une vitesse nulle, négative ou démesurée
+        if v is not None and not (1.0 <= v <= 100.0):
+            raise ValueError("la vitesse doit être entre 1 et 100 mm/s")
+        return v
+
     robot_ip: str | None = None
     z_depot_mm: float | None = None
     z_deplacement_mm: float | None = None

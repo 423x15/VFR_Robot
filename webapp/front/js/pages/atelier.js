@@ -4,7 +4,7 @@ import { el, saisieTexte } from "../dom.js";
 import { decimale } from "../format.js";
 import { monterCanvas } from "./atelier/canvas.js";
 import { projetCourant, projetExiste } from "./atelier/projet.js";
-import { recetteInitiale } from "./atelier/modele.js";
+import { recetteInitiale, zCalibresChanges } from "./atelier/modele.js";
 import { sauvegarder } from "./atelier/memoire.js";
 import { prendre } from "./recettes/intention.js";
 import { plateauDepuisConfig, positionVersPlateau, vueInitiale, boiteVue, zoomerAutour, deplacerVue } from "./atelier/plateau.js";
@@ -260,10 +260,21 @@ export function monter(conteneur, { store, appeler }) {
   }
   majUI();
 
+  // Nouveau Z calibré dans le Banc : il devient le défaut de la recette (sauf recette ouverte depuis « Recettes », qui garde ses Z).
+  function reprendreZCalibres(cfg) {
+    const CLE_Z = "vfr.atelier.zcalibres";
+    let ref = null;
+    try { ref = JSON.parse(localStorage.getItem(CLE_Z)); } catch (_) { /* mémoire illisible : traité comme jamais vu */ }
+    const r = zCalibresChanges(cfg, ref);
+    try { if (r.reference) localStorage.setItem(CLE_Z, JSON.stringify(r.reference)); } catch (_) { /* tant pis */ }
+    if (r.appliquer && !projet.source()) projet.modifierRecette(r.appliquer);
+  }
+
   appeler("/api/config").then((cfg) => {
     if (demonte) return;
     config = cfg; plateau = plateauDepuisConfig(cfg); saisie.plateau = plateau;
     if (nouveau && !projet.restaure) projet.modifierRecette(recetteInitiale(cfg));
+    reprendreZCalibres(cfg);
     majUI();
   }).catch(() => { /* configuration illisible : course par défaut, puce « non calibré » */ });
 

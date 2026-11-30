@@ -4,7 +4,7 @@ import { monterBientot } from "../bientot.js";
 
 const LIBELLES = {
   miseenroute: "Mise en route", calibration: "Calibration", zone: "Zone de travail",
-  hauteurs: "Hauteurs Z", reseau: "Réseau et câblage", acces: "Accès",
+  hauteurs: "Hauteurs et vitesses", reseau: "Réseau et câblage", acces: "Accès",
 };
 // Sous-pages ; une sous-page absente de cette liste affiche le gabarit « bientôt ».
 const MODULES = {

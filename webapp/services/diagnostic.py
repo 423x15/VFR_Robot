@@ -11,7 +11,7 @@ from typing import Callable
 from services.doseur import ServiceDoseur
 from services.robot import ServiceRobot
 
-DI_DEFAUT = 1                 # DI2 (index 1) : défaut du plug'n'dose, clignote à 0,5 s
+DI_DEFAUT = 1                 # DI2 (index 1) : défaut de l'EC200 2.0, clignote à 0,5 s
 LECTURES_DI2 = 11             # 10 intervalles de 150 ms = 1,5 s : au moins un cycle de clignotement à 0,5 s
 PAUSE_DI2_S = 0.15
 CHANGEMENTS_DEFAUT = 2        # 2 changements d'état ou plus en 1,5 s = défaut clignotant
@@ -86,7 +86,7 @@ def diagnostiquer_doseur(doseur: ServiceDoseur) -> list[dict]:
         changements = sum(1 for a, b in zip(valeurs, valeurs[1:]) if a != b)
         if changements >= CHANGEMENTS_DEFAUT:
             raise DefautDoseur(f"DI2 clignote ({changements} changements en {LECTURES_DI2} lectures) : "
-                               "le plug'n'dose signale un défaut")
+                               "l'EC200 2.0 signale un défaut")
         return "DI2 stable (pas de défaut)"
 
     def ao() -> str:
@@ -103,10 +103,10 @@ def diagnostiquer_doseur(doseur: ServiceDoseur) -> list[dict]:
     if res[0]["etat"] == "echec":
         # Le module Relais ne répond pas : les deux tests suivants lisent le même module, inutile de répéter la même erreur.
         raison = "Non testé : le module Relais (adresse 1) ne répond pas, voir le résultat ci-dessus."
-        res += [_non_teste("entrees", "Entrées DI1-DI8", raison), _non_teste("defaut_di2", "Défaut plug'n'dose (DI2)", raison)]
+        res += [_non_teste("entrees", "Entrées DI1-DI8", raison), _non_teste("defaut_di2", "Défaut EC200 2.0 (DI2)", raison)]
     else:
         res += [_resultat("entrees", "Entrées DI1-DI8", entrees, aide_rs485),
-                _resultat("defaut_di2", "Défaut plug'n'dose (DI2)", defaut_di2,
+                _resultat("defaut_di2", "Défaut EC200 2.0 (DI2)", defaut_di2,
                           "Arrêter le dosage, vérifier le fluide et le câble du moteur ; fil rose sur DI2.", aide_liaison=aide_rs485)]
     res.append(_resultat("ao", f"Consigne de débit (AO{ServiceDoseur.AO_DEBIT}, 0 V)", ao, aide_ao))
     return res

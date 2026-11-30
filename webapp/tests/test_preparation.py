@@ -73,3 +73,10 @@ def test_robot_en_pause_propose_de_le_ramener_au_depart():
                             "etat_nom": "arrêt temporaire"}
     e = {x["id"]: x for x in prep.construire_etapes("192.168.200.180", None, robot, True, simulation=True)}
     assert e["init"]["etat"] == "ko" and e["init"]["action"] == "annuler"
+
+
+def test_etape_doseur_dit_le_port_reellement_utilise():
+    e = {x["id"]: x for x in prep.construire_etapes("192.168.200.180", None, None, True, simulation=True, port_doseur="COM5")}
+    assert "COM5" in e["doseur"]["detail"]
+    e = {x["id"]: x for x in prep.construire_etapes("192.168.200.180", None, None, True, simulation=True)}
+    assert "simulation" in e["doseur"]["detail"]

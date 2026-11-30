@@ -84,3 +84,19 @@ test("rayonPoint : plus la dépose est longue, plus le point est gros (9 px à 0
   assert.equal(rayonPoint(0.05), 6.5);
   assert.equal(rayonPoint(60), 20);
 });
+
+import { zCalibresChanges } from "../js/pages/atelier/modele.js";
+
+test("Z calibrés : une nouvelle calibration est reprise, sans changement on n'écrase rien", () => {
+  const cfg = { z_depot_mm: 56.56, z_deplacement_mm: 10 };
+  const premier = zCalibresChanges(cfg, null);
+  assert.deepEqual(premier.appliquer, { z_depot_mm: 56.56, z_deplacement_mm: 10 });
+  assert.deepEqual(zCalibresChanges(cfg, premier.reference).appliquer, null);
+  const apres = zCalibresChanges({ ...cfg, z_depot_mm: 60 }, premier.reference);
+  assert.deepEqual(apres.appliquer, { z_depot_mm: 60, z_deplacement_mm: 10 });
+});
+test("Z calibrés : config illisible ou incomplète -> rien à appliquer, référence conservée", () => {
+  const ref = { z_depot_mm: 5, z_deplacement_mm: 0 };
+  assert.deepEqual(zCalibresChanges(null, ref), { reference: ref, appliquer: null });
+  assert.equal(zCalibresChanges({ z_depot_mm: "x" }, null).appliquer, null);
+});

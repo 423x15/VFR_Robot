@@ -98,3 +98,18 @@ def test_di2_injoignable_donne_l_aide_de_liaison_et_non_celle_du_fluide():
     doseur.relay.entrees = muet                      # relais lisibles, mais DI illisibles
     res = {r["id"]: r for r in diagnostiquer_doseur(doseur)}
     assert res["defaut_di2"]["etat"] == "echec" and "fluide" not in res["defaut_di2"]["aide"]
+
+
+def test_ports_masque_les_ports_internes_sauf_celui_utilise(monkeypatch):
+    import types
+    from api import doseur as api_doseur
+    import serial.tools.list_ports as lp
+
+    def faux(device, vid=None, hwid=""):
+        return types.SimpleNamespace(device=device, description=device, vid=vid, hwid=hwid)
+    monkeypatch.setattr(lp, "comports", lambda: [faux("COM3", 0x8087), faux("COM4", 0x8087), faux("COM5", 0x1A86),
+                                                 faux("COM9", None, "BTHENUM_xyz")])
+    assert [p["port"] for p in api_doseur.ports()["ports"]] == ["COM5"]
+    assert [p["port"] for p in api_doseur.ports(tous=True)["ports"]] == ["COM3", "COM4", "COM5", "COM9"]
+    monkeypatch.setattr(api_doseur, "_doseur", types.SimpleNamespace(port="COM3"))        # port utilisé : jamais caché
+    assert "COM3" in [p["port"] for p in api_doseur.ports()["ports"]]
