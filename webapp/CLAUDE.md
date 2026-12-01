@@ -67,7 +67,7 @@ webapp/
 - Repère : l axe Y du robot est inversé par rapport au canvas (`inverser_y: true`, confirmé au banc) ; arrêt du dosage à l arrivée estimée (`decalage_arret_dosage_s`), confirmé efficace.
 
 ## Mises à jour du 2026-11-30
-- **Interface et messages en anglais** (front, erreurs serveur et pilotes, lanceur) ; code, commentaires et docs en français. Certains messages servent de condition dans le code : modifier texte et test ensemble.
+- **Interface et messages en anglais** (front, erreurs serveur et pilotes, lanceur) ; code, commentaires et docs en français. **Règle permanente pour toute nouvelle fonctionnalité : voir « Règle permanente » dans `../CLAUDE.md`.** Certains messages servent de condition dans le code : modifier texte et test ensemble.
 - **Suivi du stylet** : WebSocket `/ws/manuel` (`suivi`, `suivi_stop`) → `ServiceManuel.suivre` → `ServiceRobot.suivi_demarrer / suivi_pas / suivi_arreter` (petits M2, Z constant, 12 mm, 40 mm/s, garde 0,6 s). Exclusif avec JOG et tracés.
 - **M7** : coupé aux virages > 110° (`ANGLE_COIN_M7_MAX_DEG`, `angle_virage_deg` dans `services/trajectoire.py`) ; refus `FFFF` enrichi (`B1`, `F1`, `F2`) ; tronçon refusé enregistré dans `webapp/logs/`.
 - **Config** : `vitesse_avance_mm_s` / `vitesse_approche_mm_s` bornées 1 à 100 mm/s côté serveur ; `GET /doseur/ports` masque les ports internes ; `GET /api/etat` donne `doseur.port` et n'est plus dans le journal d'accès.

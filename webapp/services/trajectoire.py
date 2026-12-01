@@ -649,7 +649,7 @@ def valider_projet(elements: list[dict], z_deplacement_mm, cfg: dict) -> str | N
             return pre + f"dispense Z {z!r} out of range ({zmin} to {zmax} mm)"
         if z_deplacement_mm >= z:
             return (pre + f"the travel Z ({z_deplacement_mm:g} mm) must be smaller than the dispense Z ({z:g} mm): "
-                    "Z+ fait descendre la pointe")
+                    "on this robot, Z+ moves the tip down")
         if e.get("type") == "point":
             if not (DUREE_POINT_MIN_S <= e.get("duree_s", 0) <= DUREE_POINT_MAX_S):
                 return pre + f"dot duration out of limits ({DUREE_POINT_MIN_S} to {DUREE_POINT_MAX_S:g} s)"

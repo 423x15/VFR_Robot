@@ -28,7 +28,7 @@ _REGLAGES_FACULTATIFS = ("pre_dosage_s",)   # absents des recettes anciennes ; b
 
 
 class ErreurRecette(Exception):
-    """Recette invalide (message en français, affiché tel quel)."""
+    """Recette invalide (message in English, shown as is)."""
 
 
 class RecetteIntrouvable(ErreurRecette):

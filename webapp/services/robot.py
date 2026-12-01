@@ -343,7 +343,7 @@ class ServiceRobot:
         from services.trajectoire import segmenter_chemin
 
         if not 0 < vitesse_mm_s <= VITESSE_MAX_MM_S:
-            raise ValueError(f"vitesse {vitesse_mm_s} mm/s hors limite (0 < v <= {VITESSE_MAX_MM_S})")
+            raise ValueError(f"speed {vitesse_mm_s} mm/s out of limits (0 < v <= {VITESSE_MAX_MM_S})")
         if not points:
             return
         segments = segmenter_chemin(points, tolerance_mm=tolerance_arc_mm)
