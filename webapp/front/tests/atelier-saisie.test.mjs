@@ -196,8 +196,8 @@ test("annulerBrouillon vide le brouillon", () => {
 
 import { outilDepuisTouche } from "../js/pages/atelier/saisie.js";
 
-test("raccourcis V P C L R O S N ; modificateurs et Échap ignorés (Échap = ARRÊT global)", () => {
-  const attendu = { KeyV: "selection", KeyP: "point", KeyC: "libre", KeyL: "ligne", KeyR: "rectangle", KeyO: "cercle", KeyS: "spirale", KeyN: "sinusoide" };
+test("raccourcis V P C U L R O S N B ; modificateurs et Échap ignorés (Échap = ARRÊT global)", () => {
+  const attendu = { KeyV: "selection", KeyP: "point", KeyC: "libre", KeyL: "ligne", KeyR: "rectangle", KeyO: "cercle", KeyS: "spirale", KeyN: "sinusoide", KeyU: "courbe", KeyB: "pinceau" };
   for (const [code, outil] of Object.entries(attendu)) assert.equal(outilDepuisTouche({ code }), outil, code);
   assert.equal(outilDepuisTouche({ code: "KeyC", ctrlKey: true }), null);
   assert.equal(outilDepuisTouche({ code: "KeyC", metaKey: true }), null);
@@ -384,4 +384,31 @@ test("outil de tracé actif : un appui sur une poignée (hors brouillon) la sais
   s.pointeur(ev("down", 2, "mouse", 10, 10, { cible: "e1#1" }));     // brouillon en cours : cela ajoute un point
   s.pointeur(ev("up", 2, "mouse", 10, 10, { cible: "e1#1" }));
   assert.equal(s.brouillon.pointsCles.length, 2);
+});
+
+test("pinceau : souris sur un cordon sélectionné émet down/move/up avec la cible ; un doigt ne peint pas", () => {
+  const j = { peintures: [], selections: [] };
+  const s = creerSaisie({ plateau, onPeindre: (m) => j.peintures.push(m), onSelection: (id) => j.selections.push(id) });
+  s.choisirOutil("pinceau");
+  assert.equal(s.mode, "dessiner");
+  s.pointeur(ev("down", 1, "mouse", 10, 10, { cible: "e3", mm: 0.4 }));
+  s.pointeur(ev("move", 1, "mouse", 20, 10, { mm: 0.4, px: 20 }));
+  s.pointeur(ev("up", 1, "mouse", 20, 10, { mm: 0.4, px: 20 }));
+  assert.deepEqual(j.peintures.map((m) => [m.phase, m.id]), [["down", "e3"], ["move", "e3"], ["up", "e3"]]);
+  assert.deepEqual(j.selections, ["e3"]);
+  s.pointeur(ev("down", 2, "touch", 10, 10, { cible: "e3" }));
+  s.pointeur(ev("up", 2, "touch", 10, 10, { cible: "e3" }));
+  assert.equal(j.peintures.length, 3);
+});
+test("pinceau : sans cible, il peint l'élément déjà sélectionné ; indisponible en démo", () => {
+  const j = { peintures: [] };
+  const s = creerSaisie({ plateau, onPeindre: (m) => j.peintures.push(m) });
+  s.choisirOutil("pinceau");
+  s.selection = "e7";
+  s.pointeur(ev("down", 1, "mouse", 10, 10));
+  assert.equal(j.peintures[0].id, "e7");
+  const d = creerSaisie({ plateau });
+  d.activerDemo(true);
+  d.choisirOutil("pinceau");
+  assert.equal(d.outil, "libre");
 });

@@ -90,6 +90,7 @@ export function profilPersoDepuis(profil, longueurMm, debitV) {
   if (profil.type === "perso") return profil;
   if (profil.type === "constant") return { type: "perso", noeuds: [[0, profil.debit_v], [1, profil.debit_v]] };
   if (profil.type === "rampe") return { type: "perso", noeuds: [[0, profil.debut_v], [1, profil.fin_v]] };
+  if (profil.type === "peinture") return { type: "perso", noeuds: courbe(profil, longueurMm, 24).map(([f, v]) => [f, borner(v)]) };
   const segments = Math.min(40, Math.max(8, Math.ceil((longueurMm / profil.periode_mm) * 8)));
   return { type: "perso", noeuds: courbe(profil, longueurMm, segments).map(([f, v]) => [f, borner(v)]) };
 }

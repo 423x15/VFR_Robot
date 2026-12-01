@@ -84,3 +84,13 @@ test("profil peinture : interpolation, bornes, libellé, pas de nœuds", () => {
   assert.equal(libelleProfil(p), "painted");
   assert.deepEqual(poigneesProfil(p), []);
 });
+
+import { profilPersoDepuis } from "../js/pages/atelier/profils.js";
+test("passer de « peinture » à « perso » échantillonne 25 nœuds sans NaN", () => {
+  const p = creerTrait(creerPeinture(constant(5), 100, 5), PINCEAU, 100).poser(0.5);
+  const perso = profilPersoDepuis(p, 100, 5);
+  assert.equal(perso.type, "perso");
+  assert.equal(perso.noeuds.length, 25);
+  assert.ok(perso.noeuds.every(([f, v]) => Number.isFinite(f) && Number.isFinite(v)));
+  proche(perso.noeuds[12][1], 3, 0.01);
+});

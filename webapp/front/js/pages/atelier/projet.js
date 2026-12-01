@@ -1,7 +1,8 @@
 // Magasin du projet de dessin de l'Atelier : éléments, sélection, recette. Singleton de module (survit au changement
 // de page, perdu au rechargement : l'enregistrement durable est le plan Recettes).
 import { amplitudeDepuisPosition, periodesDepuisPosition } from "./formes.js";
-import { creerElementPoint, dureeDepuisPosition, creerElementCordon, recalculerChemin, resumeElement, dureeElement, dureeTotale, longueurChemin } from "./modele.js";
+import { creerPeinture, creerTrait, projeterSurChemin, borneesPinceau } from "./peinture.js";
+import { reglagesEffectifs, creerElementPoint, dureeDepuisPosition, creerElementCordon, recalculerChemin, resumeElement, dureeElement, dureeTotale, longueurChemin } from "./modele.js";
 import { borner } from "../manuel/debit.js";
 import { RAYON_MAX_MM, rayonDepuisPosition } from "./courbe.js";
 import { restaurer } from "./memoire.js";
@@ -38,6 +39,8 @@ export function creerProjet(recette) {
   let compteur = 0;
   let source = null;                     // recette enregistrée dont vient le projet : {id, instantane}
   let abonnes = [];
+  let trait = null;                      // trait de pinceau en cours (voir debutTrait)
+  const pileTraits = [];                 // profils d'avant chaque trait, pour « Undo stroke » (20 au plus)
   const changer = (suite) => { etat = { ...etat, ...suite }; for (const fn of abonnes) fn(etat); };
   const indexDe = (id) => etat.elements.findIndex((e) => e.id === id);
   const remplacer = (id, fn) => changer({ elements: etat.elements.map((e) => (e.id === id ? fn(e) : e)) });
@@ -135,6 +138,44 @@ export function creerProjet(recette) {
         return { ...p, ...(type === "lisse" || type === "coin" ? { type } : {}),
           ...(Number.isFinite(rayon_mm) ? { rayon_mm: borne(rayon_mm, 0, RAYON_MAX_MM) } : {}) };
       }))));
+    },
+    // ---- Pinceau de débit : un trait = debutTrait, des poserTrait (positions en mm sur le plateau), finTrait.
+    debutTrait(id, parametres) {
+      const e = etat.elements[indexDe(id)];
+      trait = null;
+      if (!e || e.type !== "cordon") return;
+      const p = borneesPinceau(parametres), L = longueurChemin(e.chemin);
+      const base = reglagesEffectifs(e, etat.recette).debit_v;
+      const courant = e.profil || { type: "constant", debit_v: base };
+      const peint = courant.type === "peinture" ? courant : creerPeinture(courant, L, base);
+      trait = { id, avant: e.profil, p, L, derniereF: null, applique: false,
+        pinceau: creerTrait(peint, { v: p.gomme ? peint.base_v : p.v, tailleMm: p.tailleMm, durete: p.durete, force: p.force }, L) };
+    },
+    poserTrait(id, u, v, mmParPixel = 0.5) {
+      if (!trait || trait.id !== id) return;
+      const e = etat.elements[indexDe(id)];
+      if (!e) return;
+      const pr = projeterSurChemin(e.chemin, u, v);
+      if (pr.distanceMm > Math.max(trait.p.tailleMm / 2, 12 * mmParPixel)) { trait.derniereF = null; return; }   // hors cordon : trait interrompu
+      const pas = Math.max(trait.p.tailleMm / 4, 0.5) / Math.max(trait.L, 1e-9);
+      const fs = [];
+      if (trait.derniereF === null) fs.push(pr.f);
+      else {
+        const n = Math.max(1, Math.ceil(Math.abs(pr.f - trait.derniereF) / pas));
+        for (let k = 1; k <= n; k++) fs.push(trait.derniereF + ((pr.f - trait.derniereF) * k) / n);
+      }
+      let profil = null;
+      for (const f of fs) profil = trait.pinceau.poser(f);
+      trait.derniereF = pr.f; trait.applique = true;
+      remplacer(id, (el) => ({ ...el, profil }));
+    },
+    finTrait() {
+      if (trait && trait.applique) { pileTraits.push({ id: trait.id, avant: trait.avant }); if (pileTraits.length > 20) pileTraits.shift(); }
+      trait = null;
+    },
+    annulerTrait() {
+      const dernier = pileTraits.pop();
+      if (dernier) remplacer(dernier.id, (el) => ({ ...el, profil: dernier.avant }));
     },
     basculerPointCle(id, index) {
       remplacer(id, (el) => (!estCourbe(el) || !el.params.points_cles[index] ? el

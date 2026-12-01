@@ -309,3 +309,62 @@ test("point : tirer la poignée de durée donne une durée propre au point", () 
   p.deplacerPoignee("e1", "d", 100 + 6 + 30 * 2, 100, plateau);
   assert.ok(Math.abs(p.etat().elements[0].duree_s - 4) < 0.051);
 });
+
+import { tensionA } from "../js/pages/atelier/profils.js";
+const PINC = { v: 3, tailleMm: 10, durete: 1, force: 1, gomme: false };
+const cordon100 = () => { const p = creerProjet({ ...recetteInitiale(null), debit_v: 5 }); p.ajouter([{ type: "cordon", forme: "libre", chemin: [[0, 0], [100, 0]], params: {} }]); return p; };
+
+test("pinceau : un trait fait passer le profil en « peinture » sans toucher au chemin", () => {
+  const p = cordon100();
+  const chemin = JSON.stringify(el1(p).chemin);
+  p.debutTrait("e1", PINC);
+  p.poserTrait("e1", 50, 2, 0.5);
+  p.finTrait();
+  assert.equal(el1(p).profil.type, "peinture");
+  assert.equal(JSON.stringify(el1(p).chemin), chemin);
+  assert.ok(Math.abs(tensionA(el1(p).profil, 0.5, 100) - 3) < 1e-6);
+  assert.ok(Math.abs(tensionA(el1(p).profil, 0.9, 100) - 5) < 1e-6);
+});
+test("pinceau : en glissant, les gouttes sont interpolées (pas de trous)", () => {
+  const p = cordon100();
+  p.debutTrait("e1", PINC);
+  p.poserTrait("e1", 20, 0, 0.5);
+  p.poserTrait("e1", 80, 0, 0.5);
+  p.finTrait();
+  for (const f of [0.2, 0.35, 0.5, 0.65, 0.8]) assert.ok(Math.abs(tensionA(el1(p).profil, f, 100) - 3) < 1e-6, `f=${f}`);
+  assert.ok(Math.abs(tensionA(el1(p).profil, 0.1, 100) - 5) < 1e-6);
+});
+test("pinceau : un pointeur trop loin du cordon ne peint pas et casse la continuité du trait", () => {
+  const p = cordon100();
+  p.debutTrait("e1", PINC);
+  p.poserTrait("e1", 20, 0, 0.5);
+  p.poserTrait("e1", 60, 500, 0.5);           // très loin : ignoré
+  p.poserTrait("e1", 80, 0, 0.5);
+  p.finTrait();
+  assert.ok(Math.abs(tensionA(el1(p).profil, 0.5, 100) - 5) < 1e-6);      // pas de pont entre 20 et 80
+  assert.ok(Math.abs(tensionA(el1(p).profil, 0.8, 100) - 3) < 1e-6);
+});
+test("pinceau : gomme = débit de base ; annulation restaure le profil d'avant, pile de 20", () => {
+  const p = cordon100();
+  p.debutTrait("e1", PINC); p.poserTrait("e1", 50, 0, 0.5); p.finTrait();
+  p.debutTrait("e1", { ...PINC, gomme: true }); p.poserTrait("e1", 50, 0, 0.5); p.finTrait();
+  assert.ok(Math.abs(tensionA(el1(p).profil, 0.5, 100) - 5) < 1e-6);
+  p.annulerTrait();
+  assert.ok(Math.abs(tensionA(el1(p).profil, 0.5, 100) - 3) < 1e-6);
+  p.annulerTrait();
+  assert.equal(el1(p).profil, null);
+  p.annulerTrait();                                     // pile vide : sans effet
+  assert.equal(el1(p).profil, null);
+  for (let i = 0; i < 25; i++) { p.debutTrait("e1", PINC); p.poserTrait("e1", 10 + i, 0, 0.5); p.finTrait(); }
+  for (let i = 0; i < 20; i++) p.annulerTrait();
+  assert.equal(el1(p).profil.type, "peinture");           // 25 traits - 20 annulés : les 5 plus anciens restent
+  const apres = JSON.stringify(el1(p).profil);
+  p.annulerTrait();                                       // pile de 20 épuisée : sans effet
+  assert.equal(JSON.stringify(el1(p).profil), apres);
+});
+test("pinceau : sur un élément qui n'est pas un cordon, rien ne se passe", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.ajouter([pt(10, 10)]);
+  p.debutTrait("e1", PINC); p.poserTrait("e1", 10, 10, 0.5); p.finTrait();
+  assert.equal(p.etat().elements[0].profil, undefined);
+});
