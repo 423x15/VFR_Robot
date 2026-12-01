@@ -153,3 +153,8 @@ test("normaliserPointsCles : retire le type, borne le rayon au plafond, garde z_
   proche(n[0].rayon_mm, 5);
   assert.equal(n[0].z_mm, 40);
 });
+test("normaliserPointsCles : un rayon ramené au plafond est arrondi au dixième, sans le dépasser", () => {
+  const n = normaliserPointsCles([P(40, 200), P(100, 250, 113.6), P(160, 200)], false);
+  assert.equal(n[1].rayon_mm, 46.8);
+  assert.equal(normaliserPointsCles([P(40, 200), P(100, 250, 12.34), P(160, 200)], false)[1].rayon_mm, 12.34);   // sous le plafond : intact
+});

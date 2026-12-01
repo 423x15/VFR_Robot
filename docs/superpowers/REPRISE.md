@@ -1,6 +1,6 @@
 # Reprise de travail — lire en premier (mis à jour le 2026-12-01)
 
-> **Corrections demandées par Alexis avant la PR : [`CORRECTIONS-A-FAIRE.md`](CORRECTIONS-A-FAIRE.md)** (ergonomie à simplifier : outils de gauche, panneau Robot, rayon des rectangles, assistant de hauteur point par point).
+> **Corrections demandées par Alexis avant la PR : [`CORRECTIONS-A-FAIRE.md`](CORRECTIONS-A-FAIRE.md)** — ✅ faites en simulation le 2026-12-01 (Atelier simplifié, voir la section en bas). Prochaine étape : les montrer à Alexis, puis PR.
 
 Ce fichier permet de reprendre sans le contexte des conversations. L'historique détaillé est dans `git log` ; les designs dans `specs/` ; les preuves dans `conformite/`.
 
@@ -101,3 +101,13 @@ Retours d'Alexis après essais sur le PC Windows du salon : voir la conception `
 - **Lisibilité** : réarranger les panneaux, réduire les gros textes explicatifs (les passer en **infobulles au survol**, notamment dans « Flow brush »).
 - **Annuler / rétablir (Ctrl+Z / Ctrl+Maj+Z) pour tout le dessin**, y compris « tout effacer » par erreur (aujourd'hui seule l'annulation des traits de pinceau existe).
 - Dans le panneau d'un coin, le champ « Radius » peut afficher une valeur plus grande que le plafond géométrique d'un ancien dessin ; à normaliser au chargement.
+
+## Session du 2026-12-01 (suite) : Atelier simplifié
+Conception validée avec Alexis : `specs/2026-12-01-atelier-simplifie-design.md` ; plan : `plans/2026-12-01-atelier-simplifie.md`. Principe : **on crée à gauche, on règle à droite, et à droite on ne voit que l'élément touché.**
+- **Barre de gauche** : Select, Dot, Bead, Curve, Line, Shape ▸ (Rectangle, Circle, Spiral, Sine wave). Plus d'outils Flow brush (B = bascule « Paint » de l'élément sélectionné) ni Height (H ne fait plus rien).
+- **Panneau de droite** (`atelier/panneau.js`) : vue liste (éléments + recette repliée) ou vue élément (Flow : graphe + Paint + profil ; Height : résumé + Check with robot ; Shape ; réglages par défaut repliés). Juste après un dessin, « Check with robot » est mis en avant.
+- **Courbes** : plus de Smooth/Corner, **un rayon par point** (0 = coin vif), plafond 50 % du segment voisin, arrondi au dixième inférieur ; anciennes courbes migrées au chargement et à l'ajout (`normaliserPointsCles`). Un appui sur un point le choisit (réglages à droite).
+- **Rectangle** : `params.modele === "rectangle"` → un seul rayon pour les 4 coins ; un sommet déplacé seul, un point ajouté ou retiré → courbe ordinaire.
+- **Assistant** (`atelier/assistant-z.js`) : arrêts calculés (sommets / milieux d'arcs, bouts de ligne, 4 points du cercle, ~50 mm sinon), case Area clear obligatoire pour Go / Previous / Next, pavé Z seul (`monterPave({axes: "z"})`), Save Z here. Ancien panneau Robot (`apprentissage.js`, Go here / Set Z / Add point at robot / Mark robot position, repères posés au clic) **supprimé**.
+- **Annuler / rétablir** (`projet.annuler/retablir`, Ctrl/Cmd+Z, Ctrl/Cmd+Maj+Z, Ctrl+Y ; touches lues par `e.key` pour l'AZERTY) : un glisser ou un trait = une étape ; « New » de Recettes annulable ; mises à jour automatiques (Z du Bench) hors historique.
+- Reste (non planifié) : poignées du cercle / de la spirale, curseur « dureté » du pinceau, toucher iPad ; essais réels : `BANC-A-TESTER.md`, dernière section.

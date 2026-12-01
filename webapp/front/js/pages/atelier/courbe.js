@@ -149,5 +149,7 @@ export function pointSurChemin(pointsCles, ferme, index) {
 // Points clés « propres » : sans `type` (ancien modèle), rayon borné à [0, plafond géométrique], autres champs gardés.
 export function normaliserPointsCles(pointsCles, ferme) {
   const pts = (pointsCles || []).map(({ type, ...reste }) => ({ ...reste, rayon_mm: Math.max(0, Number(reste.rayon_mm) || 0) }));
-  return pts.map((p, i) => ({ ...p, rayon_mm: Math.min(p.rayon_mm, rayonMaxPoint(pts, ferme, i)) }));
+  // Au-delà du plafond : ramené au plafond arrondi au dixième INFÉRIEUR (lisible dans le champ, jamais au-dessus).
+  const plafond = (i) => Math.floor(rayonMaxPoint(pts, ferme, i) * 10 + 1e-6) / 10;
+  return pts.map((p, i) => ({ ...p, rayon_mm: p.rayon_mm > plafond(i) ? plafond(i) : p.rayon_mm }));
 }

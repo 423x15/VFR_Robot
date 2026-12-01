@@ -193,7 +193,7 @@ test("courbe : rayon borné au plafond géométrique (50 % du segment voisin), p
   const p = courbe();
   p.reglerPointCle("e1", 1, { type: "coin", rayon_mm: 9999 });
   assert.equal("type" in el1(p).params.points_cles[1], false);
-  assert.ok(Math.abs(el1(p).params.points_cles[1].rayon_mm - 0.5 * Math.hypot(40, 40)) < 0.06);
+  assert.equal(el1(p).params.points_cles[1].rayon_mm, Math.floor(0.5 * Math.hypot(40, 40) * 10) / 10);   // plafond arrondi au dixième inférieur
   p.reglerPointCle("e1", 1, { rayon_mm: -4 });
   assert.equal(el1(p).params.points_cles[1].rayon_mm, 0);
 });
