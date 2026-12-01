@@ -8,8 +8,8 @@ import { formeDepuisGeste, echantillonner, pointsHorsPlateau } from "./formes.js
 import { longueurChemin } from "./modele.js";
 import { echantillonnerCourbe } from "./courbe.js";
 
-export const OUTILS = ["selection", "point", "libre", "courbe", "pinceau", "hauteur", "ligne", "rectangle", "cercle", "spirale", "sinusoide"];
-const TOUCHES = { KeyV: "selection", KeyP: "point", KeyC: "libre", KeyL: "ligne", KeyR: "rectangle", KeyO: "cercle", KeyS: "spirale", KeyN: "sinusoide", KeyU: "courbe", KeyB: "pinceau", KeyH: "hauteur" };
+export const OUTILS = ["selection", "point", "libre", "courbe", "ligne", "rectangle", "cercle", "spirale", "sinusoide"];
+const TOUCHES = { KeyV: "selection", KeyP: "point", KeyC: "libre", KeyL: "ligne", KeyR: "rectangle", KeyO: "cercle", KeyS: "spirale", KeyN: "sinusoide", KeyU: "courbe" };
 
 // Outil lié à une touche (sans modificateur) ; Échap n'y figure jamais : elle est réservée à l'ARRÊT.
 export function outilDepuisTouche(e) {
@@ -19,11 +19,13 @@ export function outilDepuisTouche(e) {
 
 const SEUIL_PX = 5;      // en dessous, un appui qui tremble reste un appui (pas de translation ni de déplacement de vue)
 
-const NOMS = { libre: "Freehand bead", courbe: "Curve", pinceau: "Flow brush", hauteur: "Height", ligne: "Line", rectangle: "Rectangle", cercle: "Circle", spirale: "Spiral", sinusoide: "Sine wave" };
+const NOMS = { libre: "Freehand bead", courbe: "Curve", ligne: "Line", rectangle: "Rectangle", cercle: "Circle", spirale: "Spiral", sinusoide: "Sine wave" };
 const FORMES = ["ligne", "rectangle", "cercle", "spirale", "sinusoide"];
 
-export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {}, onDeplacer = () => {}, onPoignee = () => {}, onBasculer = () => {}, onStation = () => {}, onHauteur = () => {}, onPeindre = () => {}, onAjouter = () => {}, onGeste = () => {} }) {
-  const s = { plateau, demo: false, outil: "selection", mode: "naviguer", brouillon: null, message: "", selection: null };
+export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {}, onDeplacer = () => {}, onPoignee = () => {}, onPointCle = () => {}, onPeindre = () => {}, onAjouter = () => {}, onGeste = () => {} }) {
+  // peinture : bouton « Paint » de l'élément sélectionné (le pinceau de débit n'est plus un outil) ; toute souris / stylet
+  // posé sur le plateau peint alors CET élément, sans sélectionner ni déplacer.
+  const s = { plateau, demo: false, outil: "selection", mode: "naviguer", brouillon: null, message: "", selection: null, peinture: false };
   const actifs = new Map();
   let distancePincement = null;
 
@@ -81,20 +83,14 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
       return;
     }
     const cible = e.cible || null;
-    // Une poignée d'élément saisie hors brouillon prime sur l'outil de tracé (sinon on ajouterait un point par erreur).
-    if (!s.demo && cible && cible.includes("#") && !s.brouillon) { p.role = "poignee"; p.cible = cible; p.mm = e.mm; onGeste("debut"); return; }
-    if (s.outil === "hauteur" && !s.demo && e.type !== "touch") {                       // outil Height : le cordon visé reçoit un repère Z
-      p.role = "hauteur";
-      onHauteur({ phase: "down", id: cible && !cible.includes("#") ? cible : null, u: e.u, v: e.v, mm: e.mm });
-      return;
-    }
-    if (s.outil === "pinceau" && !s.demo && e.type !== "touch") {                       // pinceau de débit : peint le cordon visé
-      const visee = cible && !cible.includes("#") ? cible : null;
-      if (visee && visee !== s.selection) { s.selection = visee; onSelection(visee); }
-      p.role = "peinture"; p.cible = visee || s.selection; p.mm = e.mm;
+    if (s.peinture && !s.demo && e.type !== "touch") {                                 // peinture : prime sur les poignées (peindre près d'un point ne le déplace pas)
+      if (!s.selection) return;
+      p.role = "peinture"; p.cible = s.selection; p.mm = e.mm;
       onPeindre({ phase: "down", id: p.cible, u: e.u, v: e.v, mm: e.mm });
       return;
     }
+    // Une poignée d'élément saisie hors brouillon prime sur l'outil de tracé (sinon on ajouterait un point par erreur).
+    if (!s.demo && cible && cible.includes("#") && !s.brouillon) { p.role = "poignee"; p.cible = cible; p.mm = e.mm; onGeste("debut"); return; }
     if ((e.type !== "touch" || s.demo) && s.mode === "dessiner") { p.role = "dessin"; debutDessin(p, e); return; }
     if (e.type === "touch" && s.mode === "dessiner") return;          // le doigt ne dessine jamais : il navigue
     if (cible && cible.includes("#")) { p.role = "poignee"; p.cible = cible; p.mm = e.mm; onGeste("debut"); return; }
@@ -150,8 +146,7 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
       onPeindre({ phase: "up", id: p.cible, u: e.u, v: e.v, mm: e.mm || p.mm });
     } else if (p.role === "poignee" && !annule && !p.depasse) {
       const [id, cle] = p.cible.split("#");
-      if (s.outil === "hauteur") onStation(id, cle);              // outil Height : l'appui choisit le repère (rien n'est basculé)
-      else if (/^\d+$/.test(cle)) onBasculer(id, Number(cle));    // sinon : bascule lisse / coin (courbes)
+      if (/^\d+$/.test(cle)) onPointCle(id, Number(cle));         // appui bref sur un point clé : il est choisi (réglages à droite)
     } else if (p.role === "nav" && !annule && !p.depasse && s.mode === "naviguer") {
       s.selection = null; onSelection(null);
     }
@@ -178,7 +173,7 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
     if (s.demo || !OUTILS.includes(outil)) return;
     s.message = s.brouillon ? "Path cancelled" : "";
     s.brouillon = null; abandonnerDessins();
-    s.outil = outil;
+    s.outil = outil; s.peinture = false;
     s.mode = outil === "selection" ? "naviguer" : "dessiner";
   };
   s.choisirMode = (mode) => {
@@ -194,13 +189,7 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
     s.message = "";
   };
 
-  // « Mark robot position » : un point clé lisse, avec le Z lu sur le robot, ajouté à la courbe en cours.
-  s.ajouterPointCleBrouillon = ({ u, v, z_mm }) => {
-    if (s.outil !== "courbe" || s.demo || !Number.isFinite(u) || !Number.isFinite(v)) return;
-    const point = { u, v, type: "lisse", rayon_mm: 0, ...(Number.isFinite(z_mm) ? { z_mm } : {}) };
-    const pointsCles = [...(s.brouillon ? s.brouillon.pointsCles : []), point];
-    s.brouillon = majCourbe({ outil: "courbe", pointsCles, ferme: s.brouillon ? s.brouillon.ferme : false });
-  };
+
 
   // Courbe en cours : fermer (3 points au moins) / ouvrir, et retirer le dernier point.
   s.fermerBrouillon = (ferme) => {

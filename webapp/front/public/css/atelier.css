@@ -240,3 +240,7 @@
 .atelier svg .hd.station.sel { stroke: var(--text); stroke-width: 2px; }
 .atelier .champ .robot-z { margin-left: 6px; padding: 0 8px; flex: none; white-space: nowrap; }
 .atelier .champ input.val { min-width: 64px; }
+
+/* Barre de gauche réduite (2026-12-01) : « Shape ▸ » déplie les formes sous lui, en retrait. */
+.atelier .sous-formes { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 4px 12px; padding-left: 6px; border-left: 2px solid var(--ch-line); }
+.atelier .sous-formes[hidden] { display: none; }

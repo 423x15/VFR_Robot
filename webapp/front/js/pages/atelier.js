@@ -10,8 +10,6 @@ import { prendre } from "./recettes/intention.js";
 import { plateauDepuisConfig, positionVersPlateau, vueInitiale, boiteVue, zoomerAutour, deplacerVue } from "./atelier/plateau.js";
 import { creerSaisie, outilDepuisTouche } from "./atelier/saisie.js";
 import { borneesPinceau } from "./atelier/peinture.js";
-import { monterApprentissage } from "./atelier/apprentissage.js";
-import { fractionDepuisClic, stationsZ, reperesZ, zA, courbeZ, alerteHauteur } from "./atelier/hauteur.js";
 import { zDepuisPosition } from "./banc/hauteurs.js";
 import { monterPanneau } from "./atelier/panneau.js";
 import { monterBarre } from "./atelier/barre.js";
@@ -19,14 +17,11 @@ import { couleurTension } from "./atelier/debit-trace.js";
 import { definirGarde } from "../garde.js";
 import { creerDemo, peutEntrer, peutQuitter, creerAppuiLong } from "./atelier/demo.js";
 
-// [outil, libellé, raccourci] par section, dans l'ordre de la maquette.
-const SECTIONS = [
-  ["Selection", [["selection", "Select", "V"]]],
-  ["Dispensing", [["point", "Dot", "P"], ["libre", "Freehand bead", "C"], ["courbe", "Curve", "U"]]],
-  ["Shapes", [["ligne", "Line", "L"], ["rectangle", "Rectangle", "R"], ["cercle", "Circle", "O"], ["spirale", "Spiral", "S"], ["sinusoide", "Sine wave", "N"]]],
-  ["Flow", [["pinceau", "Flow brush", "B"]]],
-  ["Height", [["hauteur", "Height", "H"]]],
-];
+// Barre de gauche : on CRÉE à gauche, on règle à droite. [outil, libellé, raccourci, infobulle].
+const OUTILS_PRINCIPAUX = [["selection", "Select", "V", "Select and move elements"], ["point", "Dot", "P", "Dispensing dot"],
+  ["libre", "Bead", "C", "Freehand bead"], ["courbe", "Curve", "U", "Curve through points (tap to add a point)"], ["ligne", "Line", "L", "Straight line"]];
+// Formes rangées sous « Shape ▸ » (leurs touches marchent toujours directement).
+const FORMES = [["rectangle", "Rectangle", "R"], ["cercle", "Circle", "O"], ["spirale", "Spiral", "S"], ["sinusoide", "Sine wave", "N"]];
 
 export function monter(conteneur, { store, appeler }) {
   let positionDirecte = null;                         // position du robot reçue pendant une exécution (plateau, mm)
@@ -37,25 +32,10 @@ export function monter(conteneur, { store, appeler }) {
   const nettoyages = [];
   const demo = creerDemo(projet);
 
-  let station = null;                                  // repère Z choisi : { id, ref, cle } (outil Height)
-  const refDepuisCle = (cle) => (/^z\d+$/.test(cle) ? { i: Number(cle.slice(1)) } : { index: Number(cle) });
+  let pointChoisi = null;                              // point clé de courbe touché sur le plateau : { id, index }
   const pinceau = { v: 3, tailleMm: 10, durete: 0.5, force: 1, gomme: false };     // réglages du pinceau de débit
   const saisie = creerSaisie({
     plateau,
-    onStation: (id, cle) => { projet.selectionner(id); station = { id, ref: refDepuisCle(cle), cle: `${id}#${cle}` }; majUI(); },
-    onHauteur: (m) => {                               // outil Height : un clic sur un cordon (hors courbe) y pose un repère Z
-      if (!m.id) return;
-      projet.selectionner(m.id);
-      const e = projet.etat().elements.find((x) => x.id === m.id);
-      if (!e || e.type !== "cordon" || e.forme === "courbe") { majUI(); return; }
-      const f = fractionDepuisClic(e, m.u, m.v, Math.max(6, 12 * (m.mm || 0.5)));
-      if (f === null) { majUI(); return; }
-      projet.marquerZ(m.id, { f }, zA(reperesZ(e), f, reglagesEffectifs(e, projet.etat().recette).z_depot_mm));
-      const apres = projet.etat().elements.find((x) => x.id === m.id);
-      const i = apres.profil_z.reperes.findIndex(([g]) => Math.abs(g - f) <= 0.005);
-      station = { id: m.id, ref: { i }, cle: `${m.id}#z${i}` };
-      majUI();
-    },
     onPeindre: (m) => {
       if (!m.id) return;
       if (m.phase === "down") { projet.debutTrait(m.id, pinceau); projet.poserTrait(m.id, m.u, m.v, m.mm); }
@@ -71,23 +51,40 @@ export function monter(conteneur, { store, appeler }) {
     onSelection: (id) => projet.selectionner(id),
     onDeplacer: (id, du, dv) => projet.deplacer(id, du, dv, plateau),
     onPoignee: (id, i, u, v, mm) => projet.deplacerPoignee(id, i, u, v, plateau, mm),
-    onBasculer: () => {},
-    onGeste: (g) => (g === "debut" ? projet.debutGeste() : projet.finGeste()),                             // plus de bascule lisse / coin (remplacé par onPointCle, tâche 4)
+    onPointCle: (id, index) => { projet.selectionner(id); pointChoisi = { id, index }; majUI(); },
+    onGeste: (g) => (g === "debut" ? projet.debutGeste() : projet.finGeste()),
   });
 
   // ---------------------------------------------------------------- DOM
   const racine = el("div", "atelier");
   const outils = el("aside", "outils");
   const boutonsOutils = new Map();
-  for (const [titre, liste] of SECTIONS) {
-    outils.append(el("h4", "", titre));
-    for (const [id, nom, touche] of liste) {
-      const b = el("button", "outil", nom); b.type = "button";
-      b.append(el("kbd", "", touche));
-      b.addEventListener("click", () => { saisie.choisirOutil(id); majUI(); });
-      boutonsOutils.set(id, b); outils.append(b);
-    }
+  const boutonOutil = (id, nom, touche, info) => {
+    const b = el("button", "outil", nom); b.type = "button";
+    b.append(el("kbd", "", touche));
+    b.setAttribute("aria-label", nom);                 // le libellé visible reste le nom accessible ; l'infobulle complète
+    if (info) b.title = info;
+    b.addEventListener("click", () => { saisie.choisirOutil(id); majUI(); });
+    boutonsOutils.set(id, b);
+    return b;
+  };
+  outils.append(el("h4", "", "Create"));
+  for (const [id, nom, touche, info] of OUTILS_PRINCIPAUX) outils.append(boutonOutil(id, nom, touche, info));
+  // « Shape ▸ » : choisit la dernière forme utilisée et déplie / replie la liste des formes.
+  let derniereForme = "rectangle";
+  const bForme = el("button", "outil outil-forme"); bForme.type = "button";
+  bForme.setAttribute("aria-haspopup", "true");
+  const sousFormes = el("div", "sous-formes"); sousFormes.hidden = true;
+  for (const [id, nom, touche] of FORMES) {
+    const b = boutonOutil(id, nom, touche);
+    b.addEventListener("click", () => { derniereForme = id; sousFormes.hidden = true; });
+    sousFormes.append(b);
   }
+  bForme.addEventListener("click", () => {
+    if (!FORMES.some(([id]) => id === saisie.outil)) saisie.choisirOutil(derniereForme);
+    sousFormes.hidden = !sousFormes.hidden; majUI();
+  });
+  outils.append(bForme, sousFormes);
   // Palette du pinceau de débit (visible seulement avec l'outil « Flow brush ») : débit, taille, dureté, intensité, gomme.
   const palette = el("div", "palette-pinceau"); palette.hidden = true;
   const reglages = [
@@ -112,12 +109,9 @@ export function monter(conteneur, { store, appeler }) {
   palette.append(gomme, bAnnulerTrait, el("p", "hint", "Paint along a bead. Size = length of the transition; Hardness = sharpness of its edge; Strength = how far the flow moves toward the chosen value."));
   outils.append(palette);
 
-  outils.append(el("h4", "", "Import"));
-  const importer = el("button", "outil", "Image · SVG · 3D"); importer.type = "button"; importer.disabled = true;
-  importer.title = "Out of scope for this version"; outils.append(importer);
 
   const bDemo = el("button", "outil outil-demo", "Demo mode"); bDemo.type = "button";
-  bDemo.title = "Table only, to hand the iPad to a prospect"; outils.append(el("h4", "", "Presentation"), bDemo);
+  bDemo.title = "Table only, to hand the iPad to a prospect"; bDemo.setAttribute("aria-label", "Demo mode"); outils.append(el("h4", "", "Presentation"), bDemo);
 
   const zone = el("div", "zone"), cadre = el("div", "cadre"), plateauEl = el("div", "plateau");
   cadre.append(plateauEl); zone.append(cadre);
@@ -198,55 +192,12 @@ export function monter(conteneur, { store, appeler }) {
   racine.append(outils, zone, panneau, barre, dlg);
   conteneur.replaceChildren(racine);
   const elementChoisi = () => projet.etat().elements.find((x) => x.id === projet.etat().selection) || null;
-  const positionStation = (e) => {                      // où « Go here » envoie le robot : repère choisi, sinon début du cordon / point
-    if (e.type === "point") return [e.x, e.y];
-    const st = station && station.id === e.id ? stationsZ(e).find((x) => x.cle === station.cle) : null;
-    if (st) return [st.u, st.v];
-    if (station && station.id === e.id && e.forme === "courbe") { const k = e.params.points_cles[station.ref.index]; if (k) return [k.u, k.v]; }
-    return e.chemin[0];
-  };
   const lirePositionRobot = async () => {
-    const pos = appren.position() || await appeler("/api/robot/position");
+    const pos = await appeler("/api/robot/position");
     const z = zDepuisPosition(pos);
     if (z.erreur) throw new Error(z.erreur);
     return { z: z.z, pos };
   };
-  const appren = monterApprentissage(el("div"), { store, actions: {
-    allerIci: async () => {
-      const e = elementChoisi(); if (!e) throw new Error("Select an element first.");
-      const [u, v] = positionStation(e);
-      await appeler("/api/aller-a", { methode: "POST", corps: { u, v, z_deplacement_mm: projet.etat().recette.z_deplacement_mm } });
-      return "The robot is moving above the point.";
-    },
-    definirZ: async () => {
-      const e = elementChoisi(); if (!e) throw new Error("Select an element first.");
-      const { z } = await lirePositionRobot();
-      if (e.type === "point") { projet.modifierElement(e.id, { z_depot_mm: z }); return `Dispense Z of the dot set to ${decimale(z, 1)} mm.`; }
-      if (e.forme === "courbe") {
-        if (!station || station.id !== e.id) throw new Error("Tap a point of the curve first.");
-        projet.marquerZ(e.id, station.ref, z);
-      } else if (station && station.id === e.id) projet.marquerZ(e.id, { f: stationsZ(e)[station.ref.i].f }, z);
-      else projet.marquerZ(e.id, { f: 0 }, z);
-      return `Z ${decimale(z, 1)} mm stored.`;
-    },
-    effacerZ: async () => { if (station) { projet.effacerZ(station.id, station.ref); station = null; } },
-    ajouterPoint: async () => {
-      const e = elementChoisi(); if (!e || e.forme !== "courbe") throw new Error("Select a curve first.");
-      const { pos } = await lirePositionRobot();
-      const uv = positionVersPlateau(config && config.calibration, pos);
-      if (!uv) throw new Error("Robot position unavailable.");
-      projet.ajouterPointCleAuRobot(e.id, { u: uv[0], v: uv[1], z_mm: pos.z_mm }, plateau);
-      return "Point added at the robot's position.";
-    },
-    marquerBrouillon: async () => {
-      const { pos } = await lirePositionRobot();
-      const uv = positionVersPlateau(config && config.calibration, pos);
-      if (!uv) throw new Error("Robot position unavailable.");
-      saisie.ajouterPointCleBrouillon({ u: uv[0], v: uv[1], z_mm: pos.z_mm }); majUI();
-      return "Point added at the robot's position.";
-    },
-  } });
-  nettoyages.push(() => appren.demonter());
   const panneauVue = monterPanneau(panneau, { projet, lireZRobot: async () => (await lirePositionRobot()).z, onNoeud: (i) => { noeudProfil = i; canvas.rendre(); } }), barreVue = monterBarre(barre, {
     projet, store, appeler, getCalibre: () => plateau.calibre,
     onVerrou: (v) => { racine.classList.toggle("verrou", v); if (v) { saisie.annulerBrouillon(); finAppui(); } majUI(); },
@@ -303,7 +254,7 @@ export function monter(conteneur, { store, appeler }) {
   };
   const canvas = monterCanvas(plateauEl, {
     getPlateau: () => plateau, getProjet: () => projet, getVue: () => vue,
-    getBrouillon: () => saisie.brouillon, getHauteur: () => ({ actif: saisie.outil === "hauteur", station: station && station.cle }), getPinceau: () => (saisie.outil === "pinceau" ? { rayonMm: pinceau.tailleMm / 2 } : null), getPosition: position, getNoeud: () => noeudProfil, saisie,
+    getBrouillon: () => saisie.brouillon, getHauteur: () => ({ actif: false, station: null }), getPinceau: () => (saisie.peinture ? { rayonMm: pinceau.tailleMm / 2 } : null), getPosition: position, getNoeud: () => noeudProfil, saisie,
     onChange: () => { majUI(); },
     onCurseur: ([u, v]) => { puceCurseur.textContent = `Cursor ${decimale(u, 1)} · ${decimale(v, 1)}`; },
     onMolette: (facteur, centre) => { if (demo.actif()) return; vue = zoomerAutour(plateau, vue, facteur, centre); majUI(); },
@@ -313,22 +264,23 @@ export function monter(conteneur, { store, appeler }) {
     const dims = `${decimale(plateau.largeur, 0)} × ${decimale(plateau.profondeur, 0)} mm`;
     puceTaille.textContent = plateau.calibre ? `Table ${dims}` : `Travel ${dims} · not calibrated`;
     for (const [id, b] of boutonsOutils) { b.classList.toggle("on", saisie.outil === id); b.setAttribute("aria-pressed", String(saisie.outil === id)); }
+    {
+      const forme = FORMES.find(([id]) => id === saisie.outil);
+      if (forme) derniereForme = forme[0];
+      const [, nomForme, toucheForme] = FORMES.find(([id]) => id === derniereForme);
+      bForme.replaceChildren(document.createTextNode(`${nomForme} ▸`), el("kbd", "", toucheForme));
+      bForme.title = "Shapes: Rectangle, Circle, Spiral, Sine wave"; bForme.setAttribute("aria-label", `Shape: ${nomForme}`);
+      bForme.classList.toggle("on", !!forme); bForme.setAttribute("aria-expanded", String(!sousFormes.hidden));
+      if (pointChoisi && pointChoisi.id !== projet.etat().selection) pointChoisi = null;
+      const sel = elementChoisi();
+      if (saisie.peinture && (!sel || sel.type !== "cordon")) saisie.peinture = false;
+    }
     bNaviguer.setAttribute("aria-pressed", String(saisie.mode === "naviguer")); bDessiner.setAttribute("aria-pressed", String(saisie.mode === "dessiner"));
     bNaviguer.classList.toggle("on", saisie.mode === "naviguer");
     bDessiner.classList.toggle("on", saisie.mode === "dessiner");
     bDessiner.disabled = saisie.outil === "selection";
     bUndo.disabled = !projet.peutAnnuler() || demo.actif(); bRedo.disabled = !projet.peutRetablir() || demo.actif();
-    palette.hidden = saisie.outil !== "pinceau";
-    {
-      if (!appren.racine.isConnected) panneau.insertBefore(appren.racine, panneau.lastElementChild);   // avant le bloc « Recipe »
-      const e = elementChoisi();
-      if (station && (!e || station.id !== e.id)) station = null;
-      const stations = e && e.type === "cordon" ? stationsZ(e) : [];
-      appren.maj({ visible: !demo.actif() && (saisie.outil === "courbe" || saisie.outil === "hauteur"), outil: saisie.outil,
-        type: e ? e.type : null, courbe: !!(e && e.forme === "courbe"), station: !!(station && e && station.id === e.id),
-        courbeZ: e && e.type === "cordon" ? courbeZ(e, projet.etat().recette) : null, stations,
-        alerte: alerteHauteur(stations.map((x) => [x.f, x.z]), projet.etat().recette.z_deplacement_mm) });
-    }
+    palette.hidden = !saisie.peinture;
     const brouillon = !!saisie.brouillon;
     puceTrace.hidden = bAnnuler.hidden = bValider.hidden = !brouillon;
     const courbe = brouillon && saisie.brouillon.outil === "courbe";          // boutons propres à la courbe en cours
@@ -354,6 +306,12 @@ export function monter(conteneur, { store, appeler }) {
     if (r.ok) projet.ajouter(r.elements); else saisie.message = r.message;
     majUI();
   });
+  // « Paint » : le pinceau de débit agit sur le cordon sélectionné (le plateau peint au lieu de déplacer).
+  function basculerPeinture(actif = !saisie.peinture) {
+    const e = elementChoisi();
+    saisie.peinture = !!actif && !!e && e.type === "cordon" && !demo.actif();
+    majUI();
+  }
   const zoomBouton = (facteur) => () => {
     const b = boiteVue(plateau, vue);
     vue = zoomerAutour(plateau, vue, facteur, [b.x + b.w / 2, b.y + b.h / 2]); majUI();
@@ -378,6 +336,7 @@ export function monter(conteneur, { store, appeler }) {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const outil = outilDepuisTouche(e);
     if (outil) { e.preventDefault(); saisie.choisirOutil(outil); majUI(); return; }
+    if (e.code === "KeyB") { e.preventDefault(); basculerPeinture(); return; }       // B : bascule « Paint » sur le cordon sélectionné
     if ((e.code === "Delete" || e.code === "Backspace") && projet.etat().selection) {
       e.preventDefault(); projet.supprimer(projet.etat().selection);
     }
