@@ -67,8 +67,16 @@ webapp/
 - Repère : l axe Y du robot est inversé par rapport au canvas (`inverser_y: true`, confirmé au banc) ; arrêt du dosage à l arrivée estimée (`decalage_arret_dosage_s`), confirmé efficace.
 
 ## Mises à jour du 2026-11-30
-- **Interface et messages en anglais** (front, erreurs serveur et pilotes, lanceur) ; code, commentaires et docs en français. Certains messages servent de condition dans le code : modifier texte et test ensemble.
+- **Interface et messages en anglais** (front, erreurs serveur et pilotes, lanceur) ; code, commentaires et docs en français. **Règle permanente pour toute nouvelle fonctionnalité : voir « Règle permanente » dans `../CLAUDE.md`.** Certains messages servent de condition dans le code : modifier texte et test ensemble.
 - **Suivi du stylet** : WebSocket `/ws/manuel` (`suivi`, `suivi_stop`) → `ServiceManuel.suivre` → `ServiceRobot.suivi_demarrer / suivi_pas / suivi_arreter` (petits M2, Z constant, 12 mm, 40 mm/s, garde 0,6 s). Exclusif avec JOG et tracés.
 - **M7** : coupé aux virages > 110° (`ANGLE_COIN_M7_MAX_DEG`, `angle_virage_deg` dans `services/trajectoire.py`) ; refus `FFFF` enrichi (`B1`, `F1`, `F2`) ; tronçon refusé enregistré dans `webapp/logs/`.
 - **Config** : `vitesse_avance_mm_s` / `vitesse_approche_mm_s` bornées 1 à 100 mm/s côté serveur ; `GET /doseur/ports` masque les ports internes ; `GET /api/etat` donne `doseur.port` et n'est plus dans le journal d'accès.
 - **Go home** (barre du haut) = `POST /robot/retour-origine`, après `POST /robot/armer` si besoin.
+
+## Mises à jour du 2026-12-01
+- **Bench** : calibration guidée avec le pavé `front/js/pages/manuel/pave.js` (autorisation pure `autorisationPave`, mêmes règles que Manuel) ; sous-page « Work area » supprimée (`limites` n'est plus que le repli de `_repere` sans calibration) ; « Heights and speeds » = valeurs par défaut du Workshop. Détail : `docs/superpowers/plans/2026-12-01-bench-nettoyage.md`.
+- Suite prévue : courbes (chantier 2) puis Z par points `profil_z` (chantier 3), voir `docs/superpowers/specs/2026-12-01-retours-salon-courbes-z3d-design.md`.
+- **Courbes (Workshop)** : outil « Curve » ; modèle et géométrie dans `front/js/pages/atelier/courbe.js` / `modele.js` ; sinusoïde réglable. Détail : `docs/superpowers/plans/2026-12-01-courbes-workshop.md`.
+- **Manipulation directe (Workshop)** : poignées sur le plateau (rayon des coins, sinusoïde, durée d'un point) et pinceau de débit (`atelier/peinture.js`, profil `peinture`). Ids de poignées `"<id>#<clé>"` : `#<i>` point clé, `#r<i>` rayon, `#a`/`#p` sinusoïde, `#d` durée. Détail : `docs/superpowers/plans/2026-12-01-manipulation-directe.md`.
+- **Z par point** : `z_mm` (un Z par point) dans `POST /api/execution`, tracé en lignes seulement (`segmenter_chemin(arcs=False)`, `executer_chemin(..., sans_arcs=True)`) ; `POST /api/aller-a` (Go here). Front : `atelier/hauteur.js` (repères) ; le panneau Robot d'origine a été remplacé le soir même par l'assistant (ligne suivante). Détail : `docs/05-trace-cordon.md`.
+- **Atelier simplifié (soir du 2026-12-01)** : barre de gauche réduite (menu Shape), panneau liste ↔ élément (`atelier/panneau.js`), courbes à un rayon par point (plus de `type` lisse/coin, migration au chargement), rectangle à rayon commun, assistant « Check with robot » (`atelier/assistant-z.js`, réutilise `POST /api/aller-a` et `manuel/pave.js` en mode Z seul), annuler/rétablir global dans `projet.js`. `apprentissage.js` et l'outil Height sont supprimés. Détail : `docs/superpowers/plans/2026-12-01-atelier-simplifie.md`.

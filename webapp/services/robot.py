@@ -32,6 +32,11 @@ ETAT_ARRET_TEMPORAIRE = "00000028"
 POSITION_INITIALE = (0.0, 0.0, 0.0)   # X, Y, Z mm : position après R0, pièce dégagée
 ANGLE_COIN_M7_MAX_DEG = 110.0   # au-delà, le chemin continu M7 est coupé (arrêt bref au coin) ; les angles droits restent enchaînés
 DOSSIER_LOGS = Path(__file__).parent.parent / "logs"      # tracés M7 refusés par le robot (voir _sauver_m7_refuse)
+def _z_en(z_mm, i: int) -> float:
+    """Z du point d'indice i : `z_mm` est un nombre (Z constant) ou une liste (un Z par point du chemin)."""
+    return z_mm[i] if isinstance(z_mm, (list, tuple)) else z_mm
+
+
 VITESSE_MAX_MM_S = 100.0  # limite logicielle de prudence (validé seulement à 10 mm/s)
 # Suivi du pointeur (Manuel) : petits M2 successifs, vitesse plafonnée, Z constant
 VITESSE_SUIVI_MAX_MM_S = 40.0
@@ -235,6 +240,12 @@ class ServiceRobot:
 
         self._lancer_fond("retour_origine", None, sequence)
 
+    def aller_au_dessus(self, x: float, y: float, z: float, vitesse_mm_s: float) -> None:
+        """Amène la pointe au-dessus du point (x, y) (repère robot), à la hauteur `z` (Z de déplacement) : Z d'abord, puis XY,
+        lentement. Le robot BOUGE. Non bloquant (action de fond). Sert à vérifier visuellement un point avant d'y descendre."""
+        self._exiger_pret()
+        self._lancer_fond("aller_au_dessus", None, lambda: self._deplacer_doucement(x, y, z, vitesse_mm_s, z_en_dernier=False))
+
     def arreter(self) -> None:
         """R4 : arrêt temporaire. Toujours permis. Annule le cycle (le robot repart au départ)."""
         self._robot.arret_temporaire()
@@ -331,9 +342,11 @@ class ServiceRobot:
         continu: bool = True,
         arret_dosage: Callable[[], None] | None = None,
         decalage_arret_dosage_s: float = 0.0,
+        sans_arcs: bool = False,
     ) -> None:
         """Trace le chemin : approche du 1er point en M1 (PTP, sans dosage), `au_depart()` (démarrage
-        du dosage), puis lignes M2 et arcs M3 à `vitesse_mm_s` (altitude Z constante = z_mm).
+        du dosage), puis lignes M2 et arcs M3 à `vitesse_mm_s` (altitude Z constante = z_mm, ou une liste : un Z par point du chemin ;
+        avec `sans_arcs=True` il n'y a que des lignes, obligatoire pour un Z variable).
 
         continu=True : M7 (aucun arrêt entre segments, trame à valider sur le robot) ; False : un M2/M3 par
         segment (le robot s'arrête brièvement entre deux).
@@ -343,15 +356,15 @@ class ServiceRobot:
         from services.trajectoire import segmenter_chemin
 
         if not 0 < vitesse_mm_s <= VITESSE_MAX_MM_S:
-            raise ValueError(f"vitesse {vitesse_mm_s} mm/s hors limite (0 < v <= {VITESSE_MAX_MM_S})")
+            raise ValueError(f"speed {vitesse_mm_s} mm/s out of limits (0 < v <= {VITESSE_MAX_MM_S})")
         if not points:
             return
-        segments = segmenter_chemin(points, tolerance_mm=tolerance_arc_mm)
+        segments = segmenter_chemin(points, tolerance_mm=tolerance_arc_mm, arcs=not sans_arcs)
 
         x0, y0 = points[0]
         if stop_event.is_set():
             return
-        self._deplacer_doucement(x0, y0, z_mm, vitesse_approche_mm_s, z_en_dernier=True, stop_event=stop_event)   # approche, sans dosage
+        self._deplacer_doucement(x0, y0, _z_en(z_mm, 0), vitesse_approche_mm_s, z_en_dernier=True, stop_event=stop_event)   # approche, sans dosage
         callback(0, x0, y0)
         if self._robot.derniere_action_interrompue or stop_event.is_set():
             return
@@ -386,10 +399,11 @@ class ServiceRobot:
                                               *(fin_dosage if dernier_seg else (None, 0.0)))
             try:
                 if seg["type"] == "ligne":
-                    self._robot.ligne_a(x, y, z_mm, vitesse_mm_s)
+                    self._robot.ligne_a(x, y, _z_en(z_mm, seg["i_fin"]), vitesse_mm_s)
                 else:
                     mx, my = seg["milieu"]
-                    self._robot.arc_par((mx, my, z_mm), (x, y, z_mm), vitesse_mm_s)
+                    z_seg = _z_en(z_mm, seg["i_fin"])
+                    self._robot.arc_par((mx, my, z_seg), (x, y, z_seg), vitesse_mm_s)
             finally:
                 fin_suivi.set()
             if progression is not None:
@@ -424,9 +438,10 @@ class ServiceRobot:
                 # refusé par le robot (FFFF, aucun code d'erreur) ; le comportement aux coins en M7 n'est pas documenté.
                 if troncon and angle_virage_deg(*troncon[-1], seg) > ANGLE_COIN_M7_MAX_DEG:
                     break
+                z_seg = _z_en(z_mm, seg["i_fin"])
                 if seg["type"] == "arc":
-                    cibles.append((*seg["milieu"], z_mm, R.M7_ARC))
-                cibles.append((*seg["fin"], z_mm, R.M7_PASSAGE))
+                    cibles.append((*seg["milieu"], z_seg, R.M7_ARC))
+                cibles.append((*seg["fin"], z_seg, R.M7_PASSAGE))
                 troncon.append((debut_seg, seg))
                 debut_seg = seg["fin"]
                 cout += n

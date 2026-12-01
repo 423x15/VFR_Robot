@@ -196,8 +196,8 @@ test("annulerBrouillon vide le brouillon", () => {
 
 import { outilDepuisTouche } from "../js/pages/atelier/saisie.js";
 
-test("raccourcis V P C L R O S N ; modificateurs et Échap ignorés (Échap = ARRÊT global)", () => {
-  const attendu = { KeyV: "selection", KeyP: "point", KeyC: "libre", KeyL: "ligne", KeyR: "rectangle", KeyO: "cercle", KeyS: "spirale", KeyN: "sinusoide" };
+test("raccourcis V P C U L R O S N ; modificateurs et Échap ignorés (Échap = ARRÊT global)", () => {
+  const attendu = { KeyV: "selection", KeyP: "point", KeyC: "libre", KeyL: "ligne", KeyR: "rectangle", KeyO: "cercle", KeyS: "spirale", KeyN: "sinusoide", KeyU: "courbe" };
   for (const [code, outil] of Object.entries(attendu)) assert.equal(outilDepuisTouche({ code }), outil, code);
   assert.equal(outilDepuisTouche({ code: "KeyC", ctrlKey: true }), null);
   assert.equal(outilDepuisTouche({ code: "KeyC", metaKey: true }), null);
@@ -282,4 +282,152 @@ test("sortie de démo : retour à Sélectionner / Naviguer", () => {
   assert.equal(s.demo, false);
   assert.equal(s.outil, "selection");
   assert.equal(s.mode, "naviguer");
+});
+
+const clic = (s, type, u, v, id = 1) => { s.pointeur(ev("down", id, type, u, v)); s.pointeur(ev("up", id, type, u, v)); };
+
+test("outil Curve : chaque appui souris ajoute un point clé (coin vif), le brouillon porte un chemin", () => {
+  const { s } = creer();
+  s.choisirOutil("courbe");
+  assert.equal(s.mode, "dessiner");
+  clic(s, "mouse", 20, 20); clic(s, "mouse", 60, 80); clic(s, "mouse", 100, 20);
+  assert.equal(s.brouillon.pointsCles.length, 3);
+  assert.deepEqual(s.brouillon.pointsCles[1], { u: 60, v: 80, rayon_mm: 0 });
+  assert.ok(s.brouillon.points.length > 3);
+  assert.equal(s.texteBandeau(), "Curve in progress · 3 points");
+});
+test("outil Curve : un doigt navigue, il n'ajoute aucun point", () => {
+  const { s } = creer();
+  s.choisirOutil("courbe");
+  clic(s, "touch", 20, 20);
+  assert.equal(s.brouillon, null);
+});
+test("outil Curve : fermer exige 3 points, retirer le dernier point", () => {
+  const { s } = creer();
+  s.choisirOutil("courbe");
+  clic(s, "mouse", 20, 20); clic(s, "mouse", 60, 80);
+  s.fermerBrouillon(true);
+  assert.equal(s.brouillon.ferme, false);
+  clic(s, "mouse", 100, 20);
+  s.fermerBrouillon(true);
+  assert.equal(s.brouillon.ferme, true);
+  s.retirerDernierPointBrouillon();
+  assert.equal(s.brouillon.pointsCles.length, 2);
+  assert.equal(s.brouillon.ferme, false);
+});
+test("outil Curve : valider avec un seul point est refusé", () => {
+  const { s } = creer();
+  s.choisirOutil("courbe");
+  clic(s, "mouse", 20, 20);
+  assert.deepEqual(s.validerBrouillon(), { ok: false, message: "A curve needs at least 2 points" });
+});
+test("outil Curve : valider donne un cordon courbe avec ses params", () => {
+  const { s } = creer();
+  s.choisirOutil("courbe");
+  clic(s, "mouse", 20, 20); clic(s, "mouse", 60, 80); clic(s, "mouse", 100, 20);
+  s.fermerBrouillon(true);
+  const r = s.validerBrouillon();
+  assert.equal(r.ok, true);
+  assert.equal(r.elements[0].forme, "courbe");
+  assert.equal(r.elements[0].params.ferme, true);
+  assert.equal(r.elements[0].params.points_cles.length, 3);
+  assert.equal(s.brouillon, null);
+});
+test("outil Curve : indisponible en mode démo, raccourci U", () => {
+  const { s } = creer();
+  s.activerDemo(true);
+  s.choisirOutil("courbe");
+  assert.equal(s.outil, "libre");
+  assert.equal(outilDepuisTouche({ code: "KeyU" }), "courbe");
+});
+
+test("poignée : un appui sans glisser sur un point clé le choisit (onPointCle), un glissé non", () => {
+  const j = { basc: [], poig: [] };
+  const s = creerSaisie({ plateau, onPointCle: (id, i) => j.basc.push([id, i]), onPoignee: (id, i, u, v) => j.poig.push([id, i, u, v]) });
+  s.pointeur(ev("down", 1, "mouse", 10, 10, { cible: "e1#2" }));
+  s.pointeur(ev("up", 1, "mouse", 10, 10, { cible: "e1#2" }));
+  assert.deepEqual(j.basc, [["e1", 2]]);
+  s.pointeur(ev("down", 2, "mouse", 10, 10, { cible: "e1#2" }));
+  s.pointeur(ev("move", 2, "mouse", 40, 40, { cible: "e1#2", px: 40, py: 40 }));
+  s.pointeur(ev("up", 2, "mouse", 40, 40, { cible: "e1#2", px: 40, py: 40 }));
+  assert.deepEqual(j.basc, [["e1", 2]]);
+  assert.deepEqual(j.poig.at(-1), ["e1", 2, 40, 40]);
+});
+test("poignée de rayon : la clé « r1 » reste une chaîne et ne choisit pas de point", () => {
+  const j = { basc: [], poig: [] };
+  const s = creerSaisie({ plateau, onPointCle: (id, i) => j.basc.push([id, i]), onPoignee: (id, i, u, v) => j.poig.push([id, i, u, v]) });
+  s.pointeur(ev("down", 1, "mouse", 10, 10, { cible: "e1#r1" }));
+  s.pointeur(ev("move", 1, "mouse", 30, 30, { cible: "e1#r1", px: 30, py: 30 }));
+  s.pointeur(ev("up", 1, "mouse", 30, 30, { cible: "e1#r1", px: 30, py: 30 }));
+  assert.deepEqual(j.poig.at(-1), ["e1", "r1", 30, 30]);
+  assert.deepEqual(j.basc, []);
+});
+test("outil de tracé actif : un appui sur une poignée (hors brouillon) la saisit au lieu d'ajouter un point", () => {
+  const j = { poig: [] };
+  const s = creerSaisie({ plateau, onPoignee: (id, i, u, v) => j.poig.push([id, i, u, v]) });
+  s.choisirOutil("courbe");
+  s.pointeur(ev("down", 1, "mouse", 10, 10, { cible: "e1#1" }));
+  s.pointeur(ev("move", 1, "mouse", 20, 20, { cible: "e1#1", px: 20, py: 20 }));
+  s.pointeur(ev("up", 1, "mouse", 20, 20, { cible: "e1#1", px: 20, py: 20 }));
+  assert.equal(s.brouillon, null);
+  assert.deepEqual(j.poig.at(-1), ["e1", 1, 20, 20]);
+  clic(s, "mouse", 50, 50);                        // pas de poignée : un point clé s'ajoute
+  s.pointeur(ev("down", 2, "mouse", 10, 10, { cible: "e1#1" }));     // brouillon en cours : cela ajoute un point
+  s.pointeur(ev("up", 2, "mouse", 10, 10, { cible: "e1#1" }));
+  assert.equal(s.brouillon.pointsCles.length, 2);
+});
+
+test("peinture (bouton Paint) : la souris peint l'élément sélectionné sans changer la sélection ; un doigt ne peint pas", () => {
+  const j = { peintures: [], selections: [], deplacements: [] };
+  const s = creerSaisie({ plateau, onPeindre: (m) => j.peintures.push(m), onSelection: (id) => j.selections.push(id), onDeplacer: (...a) => j.deplacements.push(a) });
+  s.selection = "e3"; s.peinture = true;
+  s.pointeur(ev("down", 1, "mouse", 10, 10, { cible: "e5", mm: 0.4 }));
+  s.pointeur(ev("move", 1, "mouse", 20, 10, { mm: 0.4, px: 20 }));
+  s.pointeur(ev("up", 1, "mouse", 20, 10, { mm: 0.4, px: 20 }));
+  assert.deepEqual(j.peintures.map((m) => [m.phase, m.id]), [["down", "e3"], ["move", "e3"], ["up", "e3"]]);
+  assert.deepEqual(j.selections, []);
+  assert.deepEqual(j.deplacements, []);
+  s.pointeur(ev("down", 2, "touch", 10, 10, { cible: "e3" }));
+  s.pointeur(ev("up", 2, "touch", 10, 10, { cible: "e3" }));
+  assert.equal(j.peintures.length, 3);
+});
+test("peinture : sans sélection rien n'est peint ; choisir un outil coupe la peinture ; indisponible en démo", () => {
+  const j = { peintures: [] };
+  const s = creerSaisie({ plateau, onPeindre: (m) => j.peintures.push(m) });
+  s.peinture = true;
+  s.pointeur(ev("down", 1, "mouse", 10, 10));
+  s.pointeur(ev("up", 1, "mouse", 10, 10));
+  assert.equal(j.peintures.length, 0);
+  s.choisirOutil("ligne");
+  assert.equal(s.peinture, false);
+  const d = creerSaisie({ plateau, onPeindre: (m) => j.peintures.push(m) });
+  d.activerDemo(true); d.selection = "e1"; d.peinture = true;
+  d.pointeur(ev("down", 1, "mouse", 10, 10));
+  assert.equal(j.peintures.length, 0);
+});
+test("outils Flow brush et Height retirés : B et H ne choisissent rien", () => {
+  assert.equal(outilDepuisTouche({ code: "KeyB" }), null);
+  assert.equal(outilDepuisTouche({ code: "KeyH" }), null);
+  const s = creerSaisie({ plateau });
+  s.choisirOutil("pinceau"); assert.equal(s.outil, "selection");
+  s.choisirOutil("hauteur"); assert.equal(s.outil, "selection");
+});
+
+test("glisser un élément ou une poignée appelle onGeste debut puis fin (une seule étape d'annulation)", () => {
+  const gestes = [];
+  const s = creerSaisie({ plateau, onGeste: (g) => gestes.push(g) });
+  s.pointeur(ev("down", 1, "mouse", 10, 10, { cible: "e1" }));
+  s.pointeur(ev("move", 1, "mouse", 40, 40, { px: 40, py: 40, du: 30, dv: 30 }));
+  s.pointeur(ev("up", 1, "mouse", 40, 40));
+  s.pointeur(ev("down", 2, "mouse", 10, 10, { cible: "e1#r0" }));
+  s.pointeur(ev("up", 2, "mouse", 10, 10));
+  assert.deepEqual(gestes, ["debut", "fin", "debut", "fin"]);
+});
+test("un pincement qui commence sur un élément termine le geste (pas d'étape d'annulation bloquée ouverte)", () => {
+  const gestes = [];
+  const s = creerSaisie({ plateau, onGeste: (g) => gestes.push(g) });
+  s.pointeur(ev("down", 1, "touch", 10, 10, { cible: "e1" }));
+  s.pointeur(ev("down", 2, "touch", 50, 50));
+  s.pointeur(ev("up", 1, "touch", 10, 10)); s.pointeur(ev("up", 2, "touch", 50, 50));
+  assert.deepEqual(gestes, ["debut", "fin"]);
 });

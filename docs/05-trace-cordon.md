@@ -62,3 +62,11 @@ But : attraper le point rouge (position du robot) au doigt ou au stylet et le ro
 
 ## Valeurs par défaut de l'Atelier
 La recette de l'Atelier est mémorisée dans le navigateur (`vfr.atelier.projet`) ; ses Z viennent de `config.json` (Banc › Heights and speeds). Quand le Z calibré change, `zCalibresChanges` (`pages/atelier/modele.js`) le détecte (comparaison avec `vfr.atelier.zcalibres`) et l'Atelier le reprend, même pour un projet issu d'une recette enregistrée (il devient « non enregistré »). Les éléments qui ont leur propre Z de dépôt le gardent. La **vitesse de déplacement** (`vitesse_approche_mm_s`) s'applique à l'approche, aux montées / descentes en Z, au retour 0/0/0 et à Go home.
+
+
+## Z variable le long d'un cordon — 2026-12-01, simulation seulement
+- **Modèle (front)** : des *repères* `[fraction de la longueur, Z mm]`. Courbe : `points_cles[i].z_mm` (le Z suit le point) ; autres cordons : `profil_z.reperes`. `reperesZ` / `zA` / `zParPoint` (`atelier/hauteur.js`) : interpolation linéaire, constant avant le premier et après le dernier, sans repère = Z de dépôt de la recette (comportement d'avant).
+- **Requête** : `POST /api/execution` accepte, pour un cordon, `z_mm` (un Z par point de `points`) en plus de `z_depot_mm`. Le serveur refuse (422, avant tout mouvement) une longueur différente, une valeur non finie, hors course Z, ou **≤ Z de déplacement** (Z+ fait descendre la pointe).
+- **Tracé** : le Z est interpolé sur le chemin ré-échantillonné comme les tensions ; **lignes seulement, aucun arc M3** (`segmenter_chemin(arcs=False)`), un Z par cible M7 / par `ligne_a`. L'approche se fait à Z de déplacement puis descend à `z[0]`.
+- **Jamais essayé au robot réel** : M7 avec un Z qui change. Voir `superpowers/BANC-A-TESTER.md`.
+- **Aller au-dessus d'un point** (« Go here ») : `POST /api/aller-a` `{u, v, z_deplacement_mm?}` (plateau calibré obligatoire) ; Z d'abord puis XY, lentement ; 403 non armé, 409 occupé / pas en standby, 422 cible refusée, 503 robot absent.

@@ -1,4 +1,6 @@
-# Reprise de travail — lire en premier (mis à jour le 2026-11-30)
+# Reprise de travail — lire en premier (mis à jour le 2026-12-01)
+
+> **Corrections demandées par Alexis avant la PR : [`CORRECTIONS-A-FAIRE.md`](CORRECTIONS-A-FAIRE.md)** — ✅ faites en simulation le 2026-12-01 (Atelier simplifié, voir la section en bas). Prochaine étape : les montrer à Alexis, puis PR.
 
 Ce fichier permet de reprendre sans le contexte des conversations. L'historique détaillé est dans `git log` ; les designs dans `specs/` ; les preuves dans `conformite/`.
 
@@ -80,3 +82,33 @@ Front JS natif sans build (phase B de refonte à confirmer à la fin) · ordre d
 - **Dépôt** : README racine, CI (`.github/workflows/tests.yml`), `.gitattributes`, `.mailmap`, `config.json` sorti du suivi, captures dans `docs/img/`.
 
 - **Session du 2026-11-30** : suivi du stylet par à-coups (pas d'essai réel) ; détection de défaut du doseur écrite pour l'ancien contrôleur (clignotement de DI2), à revoir pour l'EC200 2.0 ; M7 à haute vitesse non caractérisé (`docs/10`) ; anciennes pages `webapp/static/` (français) encore atteignables ; `GET /robot/preparation` confond « pas de route » et « robot muet » (voir `docs/12`, cas d'étude 3) ; pas de licence.
+
+## Session du 2026-12-01 : retours du salon (branche `feature/retours-bench`)
+Retours d'Alexis après essais sur le PC Windows du salon : voir la conception `specs/2026-12-01-retours-salon-courbes-z3d-design.md` (trois chantiers) et le plan `plans/2026-12-01-bench-nettoyage.md`.
+- ✅ **Chantier 1 (Bench) livré en simulation** : calibration guidée (pavé de déplacement `manuel/pave.js`, coins pris sur la même page), « Work area » supprimée (`limites` reste le repli sans calibration), « Heights and speeds » en deux blocs « par défaut », libellé du réseau du PC. La page Manuel garde son propre pavé (volontairement).
+- ✅ **Chantier 2 (courbes) livré en simulation** (branche `feature/retours-courbes`, plan `plans/2026-12-01-courbes-workshop.md`) : outil « Curve » (touche U), points Smooth / Corner avec rayon, courbe ouverte ou fermée, poignées sur le plateau, sinusoïde réglable (Amplitude, Periods). Reporté : poignée de rayon sur le plateau, insertion d'un point par clic sur la courbe (bouton « Add point after » à la place).
+- ✅ **Chantier 2b (manipulation directe) livré en simulation** (plan `plans/2026-12-01-manipulation-directe.md`) : flèche de rayon sur chaque coin (tirer = arrondi en direct, plafonné à 45 % du côté), Rectangle = courbe fermée à 4 coins, un appui sur un point le bascule Smooth/Corner, poignées de la sinusoïde (↔ période, ◇ amplitude), durée d'un point en tirant, **pinceau de débit** (touche B : débit, taille, dureté, intensité, gomme, annulation) stocké comme profil `peinture` (échantillons par fraction de longueur ; serveur inchangé).
+- ✅ **Chantier 3 (Z par points) livré en simulation** (branche `feature/retours-z`, plan `plans/2026-12-01-z-par-points.md`) : serveur (`z_mm` par point, tracé en lignes seulement, `POST /api/aller-a`), front (outil Height touche H : repères Z glissables, panneau Robot avec pavé, Go here, Set Z, Add point at robot ; Curve : « Mark robot position » ; boutons « Robot Z » à côté des champs Z). **M7 à Z variable jamais essayé au robot réel.**
+- (ancien intitulé) Chantier 3 (Z par points, `profil_z`, mode « Teach by robot ») : plans à rédiger, dans cet ordre.
+- **Règle permanente** : tout texte visible par l'utilisateur est en anglais (voir `CLAUDE.md`).
+- Reste à valider au robot réel : `BANC-A-TESTER.md`, section « Retours du salon ». M7 avec Z variable (chantier 3) jamais essayé.
+
+- Courbe = cordon `forme: "courbe"`, `params: {points_cles: [{u, v, type: "lisse"|"coin", rayon_mm}], ferme}` ; `chemin` DÉRIVÉ (`atelier/courbe.js`). Un élément déplacé translate aussi `points_cles`. La sinusoïde se régénère depuis les extrémités de son chemin (`recalculerChemin`).
+
+## À faire plus tard — retours d'Alexis du 2026-12-01 (finitions, non planifiées)
+- **Pinceau** : aligner proprement tous les réglages de la palette ; **curseur** qui montre la dureté (anneau à dégradé : plateau plein + fondu) pour voir ce qu'on va peindre sans appuyer.
+- **Cercle et spirale** : modifier après coup la taille du cercle et le **nombre de tours** de la spirale (poignées, comme la sinusoïde).
+- **Lisibilité** : réarranger les panneaux, réduire les gros textes explicatifs (les passer en **infobulles au survol**, notamment dans « Flow brush »).
+- **Annuler / rétablir (Ctrl+Z / Ctrl+Maj+Z) pour tout le dessin**, y compris « tout effacer » par erreur (aujourd'hui seule l'annulation des traits de pinceau existe).
+- Dans le panneau d'un coin, le champ « Radius » peut afficher une valeur plus grande que le plafond géométrique d'un ancien dessin ; à normaliser au chargement.
+
+## Session du 2026-12-01 (suite) : Atelier simplifié
+Conception validée avec Alexis : `specs/2026-12-01-atelier-simplifie-design.md` ; plan : `plans/2026-12-01-atelier-simplifie.md`. Principe : **on crée à gauche, on règle à droite, et à droite on ne voit que l'élément touché.**
+- **Barre de gauche** : Select, Dot, Bead, Curve, Line, Shape ▸ (Rectangle, Circle, Spiral, Sine wave). Plus d'outils Flow brush (B = bascule « Paint » de l'élément sélectionné) ni Height (H ne fait plus rien).
+- **Panneau de droite** (`atelier/panneau.js`) : vue liste (éléments + recette repliée) ou vue élément (Flow : graphe + Paint + profil ; Height : résumé + Check with robot ; Shape ; réglages par défaut repliés). Juste après un dessin, « Check with robot » est mis en avant.
+- **Courbes** : plus de Smooth/Corner, **un rayon par point** (0 = coin vif), plafond 50 % du segment voisin, arrondi au dixième inférieur ; anciennes courbes migrées au chargement et à l'ajout (`normaliserPointsCles`). Un appui sur un point le choisit (réglages à droite).
+- **Rectangle** : `params.modele === "rectangle"` → un seul rayon pour les 4 coins ; un sommet déplacé seul, un point ajouté ou retiré → courbe ordinaire.
+- **Assistant** (`atelier/assistant-z.js`) : arrêts calculés (sommets / milieux d'arcs, bouts de ligne, 4 points du cercle, ~50 mm sinon), case Area clear obligatoire pour Go / Previous / Next, pavé Z seul (`monterPave({axes: "z"})`), Save Z here. Ancien panneau Robot (`apprentissage.js`, Go here / Set Z / Add point at robot / Mark robot position, repères posés au clic) **supprimé**.
+- **Annuler / rétablir** (`projet.annuler/retablir`, Ctrl/Cmd+Z, Ctrl/Cmd+Maj+Z, Ctrl+Y ; touches lues par `e.key` pour l'AZERTY) : un glisser ou un trait = une étape ; « New » de Recettes annulable ; mises à jour automatiques (Z du Bench) hors historique.
+- **Cercle / spirale** réglables après coup (`params.centre`, `rayon`, `tours` ; `projet.reglerForme`, poignée « #R ») ; **curseur du pinceau** = disque plein jusqu'à la dureté puis fondu.
+- Reste : toucher iPad ; essais réels : `BANC-A-TESTER.md`, dernière section.

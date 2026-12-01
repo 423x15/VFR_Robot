@@ -83,3 +83,31 @@ puis écran **Banc → Mise en route** jusqu'au bout (connexion, armement, R0, d
 
 **Accès iPad**
 - [x] Lanceur `.bat` : l'adresse affichée est joignable depuis l'iPad (règle de pare-feu faite), le PIN fonctionne, un rechargement après mise à jour récupère le nouveau code.
+
+## Retours du salon (2026-12-01) — chantier 1 : Bench
+- [ ] **Calibration avec les flèches** (robot réel, zone dégagée, vitesse lente) : cliquer « Rear-left corner », amener la pointe au coin avec le pavé de la page, « Record corner » ; idem pour les deux autres coins puis « Apply calibration ». Comparer avec la calibration enregistrée avant : mêmes coins à quelques dixièmes de mm ?
+- [ ] Le pavé de la calibration s'arrête bien (robot immobile) quand on change de page, appuie sur STOP ou cache l'onglet en tenant une flèche.
+- [ ] **Heights and speeds** : « Read from the robot » pour Travel Z et Dispense Z, enregistrer, vérifier dans le Workshop que les valeurs par défaut suivent.
+
+## Retours du salon (2026-12-01) — chantier 2 : courbes
+- [ ] **Courbe fermée à coins vifs** (ex. carré dessiné avec l'outil Curve, rayon 0 partout) : le M7 est coupé aux virages > 110° ; le robot doit s'arrêter brièvement à chaque coin sans refus (`FFFF`).
+- [ ] **Même courbe à coins arrondis** (rayon 5 à 10 mm) : tracé continu plus fluide ? Comparer le dépôt aux coins (surplus de matière, arrêt).
+- [ ] Courbe à 5 points avec des arrondis (depuis le 2026-12-01 il n'y a plus de points « lisses ») : le robot suit le tracé affiché.
+- [ ] Sinusoïde avec amplitude et nombre de périodes modifiés : vitesse constante, pas de refus.
+
+## Retours du salon (2026-12-01) — chantier 2b : débit peint
+- [ ] **Débit peint** : carré à coins arrondis, 5 V sur les côtés et 2 V dans les angles (pinceau de 10 à 20 mm) : le débit suit-il la transition sans à-coup (le doseur réagit-il assez vite à vitesse de travail normale) ? Ajuster la taille / dureté du pinceau si la transition est trop brusque.
+- [ ] Un point dont la durée a été étirée à l'écran (ex. 2 s) : la durée réelle du dépôt correspond.
+
+## Retours du salon (2026-12-01) — chantier 3 : Z par points
+- [ ] **M7 avec Z variable** (le plus important) : un cordon à pente douce (ex. 5 mm de dénivelé sur 100 mm), vitesse lente (≤ 20 mm/s), robot dégagé, main sur l'arrêt d'urgence. Le robot accepte-t-il le tracé (pas de `FFFF`) ? Le Z suit-il la pente ? Si refus : noter le fichier `webapp/logs/m7-refuse-*.json` ; repli à étudier = M2 par segment (`trace_continu_m7: false`).
+- [ ] **Go here** (robot réel, zone dégagée) : le robot monte à Z de déplacement puis se place au-dessus du point, sans descendre ; arrêt par STOP possible ; refus propre si non armé.
+- [ ] ~~Set Z / Add point at robot / Mark robot position~~ : retirés le 2026-12-01, remplacés par l'assistant ci-dessous.
+- [ ] **Robot Z** dans les champs (Travel Z, Dispense Z) : valeur lue = valeur du pendant.
+
+## Atelier simplifié (2026-12-01) — assistant « Check with robot »
+Livré en simulation seulement. Robot dégagé, main sur l'arrêt d'urgence.
+- [ ] **Scénario du téléphone** : téléphone posé, Shape › Rectangle autour, Corner radius 6 mm, « Check with robot » : case Area clear, Go to point → le robot vient au-dessus du coin 1 **sans descendre** ; ▼ Down (Slow) jusqu'au bon niveau ; Save Z here ; Next → le robot **remonte** à Z de déplacement puis va au coin 2 ; etc. jusqu'au 4. Puis essai à blanc : la pointe suit les Z enregistrés (M7 à Z variable, voir chantier 3).
+- [ ] Sur un coin arrondi, l'arrêt est au **milieu de l'arc** : la pointe tombe-t-elle sur le bord du téléphone ?
+- [ ] JOG Z du pavé réduit (Slow 5 / Fast 47 mm/s) : arrêt au relâchement, chien de garde du serveur (perte de liaison).
+- [ ] STOP pendant un Go / Next : le robot s'arrête ; l'assistant affiche l'erreur et reste utilisable après « Go home ».

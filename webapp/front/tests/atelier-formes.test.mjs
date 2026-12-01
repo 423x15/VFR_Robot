@@ -11,12 +11,18 @@ test("ligne : deux points et la longueur", () => {
   assert.equal(f.params.longueur, 100);
 });
 
-test("rectangle : 5 points fermés sur la diagonale", () => {
+test("rectangle : courbe fermée à 4 coins vifs, premier = dernier = p0", () => {
   const f = formeDepuisGeste("rectangle", [10, 10], [30, 20]);
-  assert.equal(f.chemin.length, 5);
+  assert.equal(f.forme, "courbe");
+  assert.equal(f.params.modele, "rectangle");
+  assert.equal(f.params.ferme, true);
+  assert.deepEqual(f.params.points_cles.map((k) => [k.u, k.v, k.type, k.rayon_mm]),
+    [[10, 10, undefined, 0], [30, 10, undefined, 0], [30, 20, undefined, 0], [10, 20, undefined, 0]]);
   assert.deepEqual(f.chemin[0], [10, 10]);
-  assert.deepEqual(f.chemin[4], [10, 10]);
-  assert.deepEqual(f.chemin[2], [30, 20]);
+  assert.deepEqual(f.chemin[f.chemin.length - 1], [10, 10]);
+  for (const [u, v] of [[30, 10], [30, 20], [10, 20]]) assert.ok(f.chemin.some((p) => Math.hypot(p[0] - u, p[1] - v) < 1e-9));
+  assert.equal(f.params.largeur, 20);
+  assert.equal(f.params.hauteur, 10);
 });
 
 test("cercle : 65 points à égale distance du centre", () => {
@@ -64,4 +70,43 @@ test("échantillonner : ≈ 1 point par mm, premier et dernier conservés", () =
 
 test("pointsHorsPlateau : indices hors plateau, le bord est dedans", () => {
   assert.deepEqual(pointsHorsPlateau([[0, 0], [320, 300], [321, 10], [5, -1]], 320, 300), [2, 3]);
+});
+
+import { cheminSinusoide } from "../js/pages/atelier/formes.js";
+test("sinusoïde : geste par défaut → params amplitude 10 et 4 périodes", () => {
+  const f = formeDepuisGeste("sinusoide", [0, 0], [100, 0]);
+  assert.equal(f.params.amplitude, 10);
+  assert.equal(f.params.periodes, 4);
+});
+test("cheminSinusoide : amplitude et périodes réglables, extrémités exactes", () => {
+  const ch = cheminSinusoide([0, 0], [100, 0], { amplitude: 20, periodes: 2 });
+  assert.deepEqual(ch[0], [0, 0]);
+  const d = ch[ch.length - 1];
+  assert.ok(Math.abs(d[0] - 100) < 1e-9 && Math.abs(d[1]) < 1e-9);
+  assert.ok(Math.abs(Math.max(...ch.map((p) => Math.abs(p[1]))) - 20) < 0.2);
+});
+
+import { poigneesSinusoide, amplitudeDepuisPosition, periodesDepuisPosition } from "../js/pages/atelier/formes.js";
+const sinus = () => formeDepuisGeste("sinusoide", [0, 0], [100, 0]);
+const proche2 = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol, `${a} ≈ ${b}`);
+
+test("poignées de sinusoïde : amplitude sur la première crête, période au bout de la première période", () => {
+  const f = sinus();
+  const h = Object.fromEntries(poigneesSinusoide(f.chemin, f.params).map((x) => [x.id, x]));
+  proche2(h.a.u, 6.25); proche2(h.a.v, 10);
+  proche2(h.p.u, 25); proche2(h.p.v, 0);
+});
+test("amplitudeDepuisPosition : distance à la droite, bornée 0–100", () => {
+  const f = sinus();
+  proche2(amplitudeDepuisPosition(f.chemin, [10, 30]), 30);
+  proche2(amplitudeDepuisPosition(f.chemin, [10, -30]), 30);
+  assert.equal(amplitudeDepuisPosition(f.chemin, [10, 5000]), 100);
+});
+test("periodesDepuisPosition : round(L/λ) borné 1–50", () => {
+  const f = sinus();
+  assert.equal(periodesDepuisPosition(f.chemin, [50, 0]), 2);
+  assert.equal(periodesDepuisPosition(f.chemin, [20, 0]), 5);
+  assert.equal(periodesDepuisPosition(f.chemin, [0.5, 0]), 50);
+  assert.equal(periodesDepuisPosition(f.chemin, [-5, 0]), 50);
+  assert.equal(periodesDepuisPosition(f.chemin, [500, 0]), 1);
 });

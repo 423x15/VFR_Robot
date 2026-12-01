@@ -1,11 +1,13 @@
 // Modèle d'éléments de l'Atelier : logique pure. Repère du plateau : u vers la droite, v vers l'avant, en mm.
 // Un réglage à null sur un élément est hérité de la recette.
 import { decimale } from "../../format.js";
-import { libelleProfil } from "./profils.js";
+import { libelleProfil, borneDuree } from "./profils.js";
+import { echantillonnerCourbe, positionPoigneeRayon } from "./courbe.js";
+import { cheminSinusoide, poigneesSinusoide, cheminCercle, cheminSpirale } from "./formes.js";
 
 const NOMS_FORMES = {
   libre: "Freehand bead", ligne: "Line", rectangle: "Rectangle",
-  cercle: "Circle", spirale: "Spiral", sinusoide: "Sine wave",
+  cercle: "Circle", spirale: "Spiral", sinusoide: "Sine wave", courbe: "Curve",
 };
 
 export function creerElementPoint({ id, x, y }) {
@@ -14,6 +16,73 @@ export function creerElementPoint({ id, x, y }) {
 
 export function creerElementCordon({ id, forme, chemin, params = {} }) {
   return { id, type: "cordon", forme, params, chemin, profil: null, vitesse_mm_s: null, z_depot_mm: null };
+}
+
+// Courbe par points : le chemin est DÉRIVÉ de params.points_cles / params.ferme (voir courbe.js).
+export function creerElementCourbe({ id, pointsCles, ferme }) {
+  const points_cles = pointsCles.map((p) => ({ ...p }));
+  return { ...creerElementCordon({ id, forme: "courbe", chemin: echantillonnerCourbe(points_cles, ferme), params: { points_cles, ferme: !!ferme } }) };
+}
+
+// Régénère le chemin d'un élément dont la forme est paramétrique (courbe, sinusoïde) ; les autres sont rendus tels quels.
+// La sinusoïde repart des extrémités de son chemin actuel : un élément déplacé garde donc sa place.
+export function recalculerChemin(element) {
+  if (element.type !== "cordon") return element;
+  if (element.forme === "courbe") {
+    return { ...element, chemin: echantillonnerCourbe(element.params.points_cles, element.params.ferme) };
+  }
+  const pr = element.params || {}, centreOk = Array.isArray(pr.centre) && pr.centre.every(Number.isFinite) && Number.isFinite(pr.rayon) && pr.rayon > 0;
+  if (element.forme === "cercle" && centreOk) return { ...element, chemin: cheminCercle(pr.centre, pr.rayon) };
+  if (element.forme === "spirale" && centreOk && Number.isFinite(pr.tours) && pr.tours > 0) return { ...element, chemin: cheminSpirale(pr.centre, pr.rayon, pr.tours) };
+  if (element.forme === "sinusoide" && element.params && Number.isFinite(element.params.amplitude) && Number.isFinite(element.params.periodes) && element.chemin.length >= 2) {
+    const p0 = element.chemin[0], p1 = element.chemin[element.chemin.length - 1];
+    if (Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) < 1e-9) return element;
+    return { ...element, chemin: cheminSinusoide(p0, p1, { amplitude: element.params.amplitude, periodes: element.params.periodes }) };
+  }
+  return element;
+}
+
+// Poignées d'un élément : {id, u, v, forme}. Ligne : début/fin (déplaçables, id "<id>#<i>") ; courbe : tous les points clés
+// (forme = "coin" : tout point est un coin, de rayon 0 ou arrondi) ; autres cordons : début/fin non déplaçables (id sans « # », ils sélectionnent seulement).
+// Durée d'un point : poignée à R = 6 + 30√durée à droite du point (tirer = étirer la durée).
+export function poigneePoint(point, recette) {
+  return [point.x + 6 + 30 * Math.sqrt(reglagesEffectifs(point, recette).duree_s), point.y];
+}
+export function dureeDepuisPosition(point, [u, v]) {
+  const r = Math.hypot(u - point.x, v - point.y);
+  const d = Math.max(0, (r - 6) / 30) ** 2;
+  return borneDuree(Math.round(d * 20) / 20);
+}
+
+export function poigneesElement(element, mmParPixel = 0.5, recette = null) {
+  if (element.type === "point") {
+    if (!recette) return [];
+    const [u, v] = poigneePoint(element, recette);
+    return [{ id: `${element.id}#d`, u, v, forme: "duree" }];
+  }
+  if (element.type !== "cordon") return [];
+  if (element.forme === "courbe") {
+    const { points_cles: k, ferme } = element.params;
+    const cles = k.map((p, i) => ({ id: `${element.id}#${i}`, u: p.u, v: p.v, forme: "coin" }));
+    const rayons = [];
+    k.forEach((p, i) => {
+      const pos = positionPoigneeRayon(k, ferme, i, 12 * mmParPixel);
+      if (pos) rayons.push({ id: `${element.id}#r${i}`, u: pos[0], v: pos[1], forme: "rayon" });
+    });
+    return [...cles, ...rayons];
+  }
+  if ((element.forme === "cercle" || element.forme === "spirale") && element.params && Array.isArray(element.params.centre) && Number.isFinite(element.params.rayon)) {
+    // poignée de taille « R » : à droite du cercle, au bout extérieur de la spirale (tirer = plus grand / plus petit)
+    const [cu, cv] = element.params.centre, r = element.params.rayon;
+    const [u, v] = element.forme === "cercle" ? [cu + r, cv] : element.chemin[element.chemin.length - 1];
+    return [{ id: element.id, u: element.chemin[0][0], v: element.chemin[0][1], forme: "debut" }, { id: `${element.id}#R`, u, v, forme: "taille" }];
+  }
+  if (element.forme === "sinusoide" && element.params && Number.isFinite(element.params.amplitude) && Number.isFinite(element.params.periodes)) {
+    return poigneesSinusoide(element.chemin, element.params).map((h) => ({ id: `${element.id}#${h.id}`, u: h.u, v: h.v, forme: h.id === "a" ? "amplitude" : "periode" }));
+  }
+  const dernier = element.chemin.length - 1;
+  return [0, dernier].map((i) => ({ id: element.forme === "ligne" ? `${element.id}#${i}` : element.id,
+    u: element.chemin[i][0], v: element.chemin[i][1], forme: "extremite" }));
 }
 
 export function longueurChemin(chemin) {
@@ -39,12 +108,19 @@ function libelleDebit(element, recette) {
   return `${decimale(reglagesEffectifs(element, recette).debit_v, 1)} V`;
 }
 
+// Nom affiché d'un élément (titre de la vue élément, liste) : un rectangle est une courbe marquée `modele`.
+export function nomElement(element) {
+  if (element.type === "point") return "Dot";
+  if (element.forme === "courbe" && element.params && element.params.modele === "rectangle") return "Rectangle";
+  return NOMS_FORMES[element.forme] || "Bead";
+}
+
 export function resumeElement(element, recette) {
   if (element.type === "point") {
     const r = reglagesEffectifs(element, recette);
     return `Dot · ${decimale(r.duree_s, 2)} s · ${decimale(r.debit_v, 1)} V`;
   }
-  const nom = NOMS_FORMES[element.forme] || "Bead";
+  const nom = nomElement(element);
   const taille = element.forme === "cercle" && element.params && element.params.rayon
     ? `Ø ${Math.round(element.params.rayon * 2)} mm`
     : `${Math.round(longueurChemin(element.chemin))} mm`;

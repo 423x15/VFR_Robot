@@ -1,7 +1,8 @@
 // Canvas de l'Atelier : rendu SVG du plateau, des éléments, du brouillon et du robot.
 // Unités du SVG = mm du plateau ; les marqueurs gardent une taille écran constante grâce à aPixelMm().
 import { boiteVue, graduations } from "./plateau.js";
-import { rayonPoint, reglagesEffectifs, longueurChemin } from "./modele.js";
+import { decimale } from "../../format.js";
+import { rayonPoint, reglagesEffectifs, longueurChemin, poigneesElement, poigneePoint } from "./modele.js";
 import { couleurTension, pointSurChemin, segmentsColores } from "./debit-trace.js";
 import { poigneesProfil } from "./profils.js";
 
@@ -16,7 +17,8 @@ const dChemin = (chemin) => chemin.map(([u, v], i) => `${i ? "L" : "M"}${u.toFix
 const debutDe = (e) => (e.type === "point" ? [e.x, e.y] : e.chemin[0]);
 const finDe = (e) => (e.type === "point" ? [e.x, e.y] : e.chemin[e.chemin.length - 1]);
 
-export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrouillon, getPosition, getNoeud = () => -1, saisie, onChange = () => {}, onCurseur = () => {}, onMolette = () => {} }) {
+export function monterCanvas(plateauEl, { getPinceau = () => null, getArrets = () => null, getPlateau, getProjet, getVue, getBrouillon, getPosition, getNoeud = () => -1, saisie, onChange = () => {}, onCurseur = () => {}, onMolette = () => {} }) {
+  let curseurPlateau = null, anneau = null;      // anneau du pinceau de débit au curseur
   const svg = noeud("svg", { preserveAspectRatio: "xMidYMid meet", role: "img", "aria-label": "Drawing table" });
   plateauEl.append(svg);
 
@@ -34,6 +36,7 @@ export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrou
     plateauEl.style.setProperty("--ratio", String(plateau.largeur / plateau.profondeur));
     svg.setAttribute("viewBox", `${b.x} ${b.y} ${b.w} ${b.h}`);
     svg.replaceChildren();
+    anneau = null;
 
     const defs = noeud("defs");
     const marqueur = noeud("marker", { id: "fl", viewBox: "0 0 10 10", refX: 8, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" });
@@ -71,14 +74,43 @@ export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrou
       }
     }
 
-    // poignées de l'élément sélectionné : début et fin d'un cordon
+    // poignées de l'élément sélectionné : début/fin d'un cordon ; points clés d'une courbe (rond = lisse, carré = coin) et
+    // flèche de rayon des coins (tirer vers l'intérieur = arrondi plus grand)
     const choisi = elements.find((e) => e.id === selection);
+    if (choisi && choisi.type === "point") {                                    // anneau de durée : tirer la poignée = durée plus longue
+      const [hu, hv] = poigneePoint(choisi, recette), t = 12 * px;
+      svg.append(noeud("circle", { cx: choisi.x, cy: choisi.y, r: hu - choisi.x, class: "anneau-duree" }));
+      svg.append(noeud("circle", { cx: hu, cy: hv, r: t * 0.55, class: "hd rayon", "data-id": `${choisi.id}#d` }));
+    }
     if (choisi && choisi.type === "cordon") {
-      const dernier = choisi.chemin.length - 1;
-      for (const i of [0, dernier]) {
-        const [u, v] = choisi.chemin[i], t = 12 * px;
-        svg.append(noeud("rect", { x: u - t / 2, y: v - t / 2, width: t, height: t, class: "hd", "data-id": choisi.forme === "ligne" ? `${choisi.id}#${i}` : choisi.id }));
+      const t = 12 * px;
+      for (const h of poigneesElement(choisi, px)) {
+        if (h.forme === "lisse") svg.append(noeud("circle", { cx: h.u, cy: h.v, r: t / 2, class: "hd", "data-id": h.id }));
+        else if (h.forme === "rayon") {
+          const k = choisi.params.points_cles[Number(h.id.split("#r")[1])];
+          svg.append(noeud("line", { x1: k.u, y1: k.v, x2: h.u, y2: h.v, class: "rayon-lien" }));
+          const a = Math.atan2(k.v - h.v, k.u - h.u);                              // pointe vers le sommet
+          const tri = [[1.1, 0], [-0.8, 0.8], [-0.8, -0.8]].map(([x, y]) => `${h.u + t * 0.6 * (x * Math.cos(a) - y * Math.sin(a))},${h.v + t * 0.6 * (x * Math.sin(a) + y * Math.cos(a))}`).join(" ");
+          svg.append(noeud("polygon", { points: tri, class: "hd rayon", "data-id": h.id }));
+        } else if (h.forme === "amplitude" || h.forme === "periode") {            // losange = amplitude, chevron = période
+          const d = h.forme === "amplitude" ? [[0, -1], [1, 0], [0, 1], [-1, 0]] : [[-0.6, -1], [0.8, 0], [-0.6, 1], [-0.2, 0]];
+          svg.append(noeud("polygon", { points: d.map(([x, y]) => `${h.u + x * t * 0.6},${h.v + y * t * 0.6}`).join(" "), class: "hd rayon", "data-id": h.id }));
+        } else if (h.forme === "taille") {                                          // taille du cercle / de la spirale
+          svg.append(noeud("circle", { cx: h.u, cy: h.v, r: t * 0.6, class: "hd rayon", "data-id": h.id }));
+        } else svg.append(noeud("rect", { x: h.u - t / 2, y: h.v - t / 2, width: t, height: t, class: "hd", "data-id": h.id }));
       }
+    }
+
+    // arrêts de hauteur de l'élément sélectionné : Z enregistré en étiquette ; pendant l'assistant, anneau sur l'arrêt courant
+    const arrets = getArrets();
+    if (arrets) {
+      arrets.liste.forEach((a, i) => {
+        if (i === arrets.courant) {
+          svg.append(noeud("circle", { cx: a.u, cy: a.v, r: 14 * px, class: "arret-courant" }));
+          svg.append(noeud("circle", { cx: a.u, cy: a.v, r: 3 * px, class: "arret-centre" }));
+        } else if (arrets.courant >= 0) svg.append(noeud("circle", { cx: a.u, cy: a.v, r: 4 * px, class: "arret" }));
+        if (a.z !== null) svg.append(noeud("text", { x: a.u + 10 * px, y: a.v - 10 * px, class: "z-label", "font-size": 11 * px }, `Z ${decimale(a.z, 1)}`));
+      });
     }
 
     // repères du profil de débit sur le cordon sélectionné : mêmes numéros que dans le graphique, tension en couleur
@@ -108,6 +140,7 @@ export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrou
     // brouillon (pointillés, rien n'est pris en compte avant la validation)
     const br = getBrouillon();
     if (br) {
+      if (br.outil === "courbe") for (const k of br.pointsCles) svg.append(noeud("circle", { cx: k.u, cy: k.v, r: 5 * px, class: "brouillon-pt" }));
       if (br.outil === "point") for (const [u, v] of br.points) svg.append(noeud("circle", { cx: u, cy: v, r: 9 * px, class: "brouillon-pt" }));
       else if (br.points.length > 1) svg.append(noeud("path", { d: dChemin(br.points), class: "brouillon" }));
       else svg.append(noeud("circle", { cx: br.points[0][0], cy: br.points[0][1], r: 4 * px, class: "brouillon-pt" }));
@@ -140,7 +173,7 @@ export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrou
     saisie.pointeur({
       phase, id: e.pointerId, type: e.pointerType === "pen" ? "pen" : e.pointerType === "touch" ? "touch" : "mouse",
       u, v, du: (coalesce.clientX - avant.x) * mm, dv: (coalesce.clientY - avant.y) * mm,
-      px: coalesce.clientX, py: coalesce.clientY, cible: cible ? cible.getAttribute("data-id") : null,
+      px: coalesce.clientX, py: coalesce.clientY, mm, cible: cible ? cible.getAttribute("data-id") : null,
     });
     dernier.set(e.pointerId, { x: coalesce.clientX, y: coalesce.clientY });
   }
@@ -154,7 +187,33 @@ export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrou
     transmettre("down", e, e);
     onChange();
   });
+  // Curseur du pinceau : il montre ce qu'on va peindre AVANT d'appuyer. Disque plein jusqu'à la dureté (le débit y est
+  // appliqué en entier), puis fondu jusqu'au bord (transition) ; cercle pointillé = limite de la dureté, trait plein = taille.
+  const idDegrade = `degrade-pinceau-${Math.random().toString(36).slice(2, 8)}`;
+  function majAnneau() {
+    const pinceau = getPinceau();
+    if (!pinceau || !curseurPlateau) { if (anneau) { anneau.g.remove(); anneau = null; } return; }
+    if (!anneau || !anneau.g.isConnected) {
+      const g = noeud("g", { class: "curseur-pinceau" }), defs = noeud("defs"), degrade = noeud("radialGradient", { id: idDegrade });
+      const arrets = [0, 1, 2].map(() => noeud("stop", { "stop-color": "currentColor" }));
+      degrade.append(...arrets); defs.append(degrade);
+      const disque = noeud("circle", { fill: `url(#${idDegrade})`, class: "disque-pinceau" });
+      const bord = noeud("circle", { class: "anneau-pinceau" }), durete = noeud("circle", { class: "anneau-durete" });
+      g.append(defs, disque, durete, bord); svg.append(g);
+      anneau = { g, arrets, cercles: [disque, durete, bord] };
+    }
+    const d = Math.min(1, Math.max(0, pinceau.durete ?? 0.5)), [u, v] = curseurPlateau, r = pinceau.rayonMm;
+    const [a0, a1, a2] = anneau.arrets;
+    a0.setAttribute("offset", "0"); a0.setAttribute("stop-opacity", "0.45");
+    a1.setAttribute("offset", String(d)); a1.setAttribute("stop-opacity", "0.45");
+    a2.setAttribute("offset", "1"); a2.setAttribute("stop-opacity", "0");
+    const [disque, cercleDurete, bord] = anneau.cercles;
+    for (const c of [disque, bord, cercleDurete]) { c.setAttribute("cx", u); c.setAttribute("cy", v); }
+    disque.setAttribute("r", r); bord.setAttribute("r", r); cercleDurete.setAttribute("r", Math.max(0.01, d * r));
+    cercleDurete.style.display = d > 0.02 && d < 0.98 ? "" : "none";
+  }
   svg.addEventListener("pointermove", (e) => {
+    curseurPlateau = versPlateau(e); majAnneau();
     onCurseur(versPlateau(e));
     if (!dernier.has(e.pointerId)) return;                     // survol sans appui : seulement le curseur
     const lots = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];
@@ -175,5 +234,5 @@ export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrou
   }, { passive: false });
   svg.addEventListener("contextmenu", (e) => e.preventDefault());
 
-  return { rendre, svg, aPixelMm };
+  return { rendre: () => { rendre(); majAnneau(); }, svg, aPixelMm };
 }

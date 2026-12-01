@@ -295,3 +295,23 @@ def test_pre_dosage_s_hors_bornes_refuse(dossier, valeur):
     c["reglages"]["pre_dosage_s"] = valeur
     with pytest.raises(R.ErreurRecette):
         R.creer(c, dossier)
+
+
+def test_courbe_roundtrip_avec_params_imbriques(dossier):
+    courbe = {"id": "e3", "type": "cordon", "forme": "courbe", "chemin": [[0.0, 0.0], [10.0, 5.0], [20.0, 0.0]],
+              "params": {"ferme": True, "points_cles": [
+                  {"u": 0.0, "v": 0.0, "type": "lisse", "rayon_mm": 0},
+                  {"u": 10.0, "v": 5.0, "type": "coin", "rayon_mm": 3.5},
+                  {"u": 20.0, "v": 0.0, "type": "lisse", "rayon_mm": 0}]}}
+    r = R.creer(corps(elements=[courbe]), dossier)
+    lu = R.lire(r["id"], dossier)
+    assert lu["elements"][0]["params"] == courbe["params"]
+
+
+def test_cordon_peint_roundtrip_avec_profil_peinture(dossier):
+    cordon = {"id": "e1", "type": "cordon", "forme": "courbe", "chemin": [[0.0, 0.0], [100.0, 0.0]],
+              "params": {"ferme": False, "points_cles": [{"u": 0.0, "v": 0.0, "type": "lisse", "rayon_mm": 0},
+                                                         {"u": 100.0, "v": 0.0, "type": "lisse", "rayon_mm": 0}]},
+              "profil": {"type": "peinture", "base_v": 5, "echantillons": [5.0] * 50 + [2.5] * 51}}
+    r = R.creer(corps(elements=[cordon]), dossier)
+    assert R.lire(r["id"], dossier)["elements"][0]["profil"] == cordon["profil"]

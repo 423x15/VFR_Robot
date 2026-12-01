@@ -3,14 +3,13 @@ import { SOUS_PAGES, hashPour } from "../../router.js";
 import { monterBientot } from "../bientot.js";
 
 const LIBELLES = {
-  miseenroute: "Start-up", calibration: "Calibration", zone: "Work area",
+  miseenroute: "Start-up", calibration: "Calibration",
   hauteurs: "Heights and speeds", reseau: "Network and wiring", acces: "Access",
 };
 // Sous-pages ; une sous-page absente de cette liste affiche le gabarit « bientôt ».
 const MODULES = {
   miseenroute: () => import("./miseenroute.js"),
   calibration: () => import("./calibration.js"),
-  zone: () => import("./zone.js"),
   hauteurs: () => import("./hauteurs.js"),
   reseau: () => import("./reseau.js"),
   acces: () => import("./acces.js"),

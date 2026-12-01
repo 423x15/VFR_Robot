@@ -153,11 +153,21 @@ def point(x, y, **kw):
     ([point(10, 10, duree_s=100.0)], 46.0, CFG_CAL, "duration"),
     ([point(10, 10, debit_v=-1.0)], 46.0, CFG_CAL, "flow"),
     ([point(10, 10), point(20, 20), point(305, 10)], 46.0, CFG_CAL, "element 3"),   # hors course, 3e élément
+    ([cordon([(10, 10), (20, 10)], z_mm=[50.0])], 46.0, CFG_CAL, "one per point"),          # Z par point : longueur différente
+    ([cordon([(10, 10), (20, 10)], z_mm=[50.0, float("nan")])], 46.0, CFG_CAL, "Z"),
+    ([cordon([(10, 10), (20, 10)], z_mm=[50.0, 120.0])], 46.0, CFG_CAL, "out of range"),    # hors course Z
+    ([point(10, 10), cordon([(10, 10), (20, 10)], z_mm=[50.0, 46.0])], 46.0, CFG_CAL, "element 2"),   # = Z de déplacement : refusé
+    ([cordon([(10, 10), (20, 10)], z_mm=[50.0, 40.0])], 46.0, CFG_CAL, "smaller"),                    # plus haut que le Z de déplacement
 ])
 def test_valider_projet_refuse(elements, z_dep, cfg, attendu):
     from services.trajectoire import valider_projet
     msg = valider_projet(elements, z_dep, cfg)
     assert msg is not None and attendu in msg, msg
+
+
+def test_valider_projet_accepte_un_cordon_a_z_variable():
+    from services.trajectoire import valider_projet
+    assert valider_projet([cordon([(10, 10), (50, 10), (100, 10)], z_mm=[50.0, 56.0, 70.0])], 46.0, CFG_CAL) is None
 
 
 def test_valider_projet_accepte_une_liste_valide():
@@ -242,6 +252,9 @@ def test_executer_cordon_sans_retour_ni_fin_quand_demande():
 # ---------------------------------------------------------------- Tâche 3 : route POST /api/execution
 
 class FauxRobotArme(FauxRobot):
+    def aller_au_dessus(self, x, y, z, vitesse_mm_s):
+        self.j.append(f"aller_au_dessus({x:g},{y:g},{z:g})")
+
     arme = True
     code_etat = "00000008"
     occupe_message = None
@@ -470,3 +483,60 @@ def test_etat_expose_cordon_actif(route):
         assert client.get("/api/etat").json()["cordon_actif"] is True
     finally:
         mod._fil_actif.clear()
+
+
+class FauxRobotZ(FauxRobot):
+    """Enregistre le Z reçu par executer_chemin (nombre ou liste) et le drapeau sans_arcs."""
+    def executer_chemin(self, points, z_mm, vitesse_mm_s, callback, stop_event, au_depart=None, **kw):
+        self.j.append(("chemin", list(z_mm) if isinstance(z_mm, (list, tuple)) else z_mm, kw.get("sans_arcs", False), len(points)))
+
+
+def test_projet_cordon_a_z_variable_transmet_un_z_par_point_et_interdit_les_arcs():
+    j = Journal()
+    ev = _lancer([cordon([(10, 10), (50, 10), (100, 10)], z_mm=[50.0, 60.0, 70.0])], j, robot=FauxRobotZ(j))
+    assert ev["erreurs"] == [] and ev["fin"] == 1
+    _, z, sans_arcs, n = next(a for a in j if isinstance(a, tuple))
+    assert sans_arcs is True and isinstance(z, list) and len(z) == n
+    assert z[0] == pytest.approx(50.0) and z[-1] == pytest.approx(70.0) and z == sorted(z)
+
+
+def test_projet_cordon_sans_z_mm_garde_le_z_constant_sans_arcs_interdits():
+    j = Journal()
+    _lancer([cordon([(10, 10), (100, 10)])], j, robot=FauxRobotZ(j))
+    _, z, sans_arcs, _ = next(a for a in j if isinstance(a, tuple))
+    assert z == 56.0 and sans_arcs is False
+
+
+# ---------------------------------------------------------------- « aller au-dessus » d'un point (Go here)
+
+def test_route_aller_a_envoie_le_robot_au_dessus_a_z_de_deplacement(route):
+    client, mod, j, _ = route
+    r = client.post("/api/aller-a", json={"u": 50.0, "v": 60.0, "z_deplacement_mm": 12.0})
+    assert r.status_code == 200 and r.json() == {"ok": True}
+    assert j == ["aller_au_dessus(50,60,12)"]
+
+
+def test_route_aller_a_refuse_sans_bouger(route):
+    client, mod, j, _ = route
+    mod._robot.arme = False
+    assert client.post("/api/aller-a", json={"u": 50.0, "v": 60.0, "z_deplacement_mm": 12.0}).status_code == 403
+    mod._robot.arme = True
+    mod._robot.occupe_message = "a robot action is already in progress"
+    assert client.post("/api/aller-a", json={"u": 50.0, "v": 60.0, "z_deplacement_mm": 12.0}).status_code == 409
+    mod._robot.occupe_message = None
+    r = client.post("/api/aller-a", json={"u": 500.0, "v": 60.0, "z_deplacement_mm": 12.0})        # hors plateau
+    assert r.status_code == 422 and "outside" in r.json()["detail"]
+    r = client.post("/api/aller-a", json={"u": 50.0, "v": 60.0, "z_deplacement_mm": 500.0})        # Z hors course
+    assert r.status_code == 422 and "travel Z" in r.json()["detail"]
+    assert j == []
+
+
+def test_route_aller_a_503_sans_robot_et_422_non_calibre(route, monkeypatch):
+    import services.config as cfg_mod
+    client, mod, j, _ = route
+    monkeypatch.setattr(cfg_mod, "read_config", lambda: {**CFG_CAL, "calibration": None})
+    r = client.post("/api/aller-a", json={"u": 50.0, "v": 60.0, "z_deplacement_mm": 12.0})
+    assert r.status_code == 422 and "calibr" in r.json()["detail"]
+    mod._robot = None
+    assert client.post("/api/aller-a", json={"u": 50.0, "v": 60.0}).status_code == 503
+    assert j == []

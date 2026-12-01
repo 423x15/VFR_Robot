@@ -100,3 +100,77 @@ test("Z calibrés : config illisible ou incomplète -> rien à appliquer, réfé
   assert.deepEqual(zCalibresChanges(null, ref), { reference: ref, appliquer: null });
   assert.equal(zCalibresChanges({ z_depot_mm: "x" }, null).appliquer, null);
 });
+
+import { creerElementCourbe, recalculerChemin } from "../js/pages/atelier/modele.js";
+const cle = (u, v, type = "lisse", rayon_mm = 0) => ({ u, v, type, rayon_mm });
+
+test("creerElementCourbe : forme courbe, chemin dérivé, points copiés", () => {
+  const pts = [cle(0, 0), cle(10, 10), cle(20, 0)];
+  const e = creerElementCourbe({ id: "e1", pointsCles: pts, ferme: false });
+  assert.equal(e.forme, "courbe");
+  assert.equal(e.type, "cordon");
+  assert.ok(e.chemin.length > 10);
+  assert.deepEqual(e.params.points_cles, pts);
+  assert.notEqual(e.params.points_cles, pts);
+  assert.equal(e.profil, null);
+});
+test("recalculerChemin : une courbe suit ses params", () => {
+  const e = creerElementCourbe({ id: "e1", pointsCles: [cle(0, 0), cle(10, 0)], ferme: false });
+  const e2 = recalculerChemin({ ...e, params: { ...e.params, points_cles: [cle(0, 0), cle(50, 0)] } });
+  assert.deepEqual(e2.chemin[e2.chemin.length - 1], [50, 0]);
+});
+test("recalculerChemin : élément d'une autre forme inchangé", () => {
+  const e = ligne();
+  assert.equal(recalculerChemin(e), e);
+});
+test("resumeElement : une courbe s'appelle Curve", () => {
+  const e = creerElementCourbe({ id: "e1", pointsCles: [cle(0, 0), cle(10, 0)], ferme: false });
+  assert.match(resumeElement(e, recette), /^Curve · /);
+});
+
+import { poigneesElement } from "../js/pages/atelier/modele.js";
+test("poigneesElement : ligne = début et fin (ids avec #), courbe = tous les points clés, autre = début/fin sans #", () => {
+  const l = ligne();
+  assert.deepEqual(poigneesElement(l).map((h) => h.id), ["e1#0", "e1#1"]);
+  const c = creerElementCourbe({ id: "e2", pointsCles: [cle(0, 0), cle(10, 10, "coin", 2), cle(20, 0), cle(30, 5)], ferme: false });
+  const hc = poigneesElement(c);
+  assert.equal(hc.length, 6);                                   // tout point intérieur a sa poignée de rayon
+  assert.deepEqual(hc.map((h) => h.id), ["e2#0", "e2#1", "e2#2", "e2#3", "e2#r1", "e2#r2"]);
+  assert.equal(hc[4].forme, "rayon");
+  assert.ok(hc.slice(0, 4).every((h) => h.forme === "coin"));
+  assert.deepEqual([hc[2].u, hc[2].v], [20, 0]);
+  const cercle = creerElementCordon({ id: "e3", forme: "cercle", chemin: [[0, 0], [1, 1], [2, 2]], params: {} });
+  assert.deepEqual(poigneesElement(cercle).map((h) => h.id), ["e3", "e3"]);
+  assert.deepEqual(poigneesElement(creerElementPoint({ id: "e4", x: 1, y: 1 })), []);
+});
+
+test("recalculerChemin : sinusoïde sans amplitude/périodes (ancienne recette) : chemin conservé, pas de NaN", () => {
+  const e = creerElementCordon({ id: "e9", forme: "sinusoide", chemin: [[0, 0], [5, 1], [10, 0]], params: { longueur: 10 } });
+  assert.equal(recalculerChemin(e), e);
+});
+
+test("resumeElement : un rectangle garde son nom", () => {
+  const e = creerElementCourbe({ id: "e1", pointsCles: [cle(0, 0, "coin"), cle(10, 0, "coin"), cle(10, 5, "coin"), cle(0, 5, "coin")], ferme: true });
+  e.params.modele = "rectangle";
+  assert.match(resumeElement(e, recette), /^Rectangle · /);
+});
+
+import { poigneePoint, dureeDepuisPosition } from "../js/pages/atelier/modele.js";
+test("poignée de durée d'un point : à R = 6 + 30√durée à droite du point, durée héritée de la recette", () => {
+  const pt = creerElementPoint({ id: "e1", x: 50, y: 40 });
+  const [u, v] = poigneePoint(pt, recette);
+  assert.ok(Math.abs(u - (50 + 6 + 30 * Math.sqrt(0.3))) < 1e-9 && v === 40);
+  const propre = { ...pt, duree_s: 4 };
+  assert.ok(Math.abs(poigneePoint(propre, recette)[0] - (50 + 66)) < 1e-9);
+  assert.deepEqual(poigneesElement(pt, 0.5, recette).map((h) => [h.id, h.forme]), [["e1#d", "duree"]]);
+  assert.deepEqual(poigneesElement(pt), []);
+});
+test("dureeDepuisPosition : inverse arrondi à 0,05 s, borné 0,1–60", () => {
+  const pt = creerElementPoint({ id: "e1", x: 50, y: 40 });
+  for (const d of [0.3, 1, 4]) {
+    const r = 6 + 30 * Math.sqrt(d);
+    assert.ok(Math.abs(dureeDepuisPosition(pt, [50 + r, 40]) - d) < 0.051);
+  }
+  assert.equal(dureeDepuisPosition(pt, [50.5, 40]), 0.1);
+  assert.equal(dureeDepuisPosition(pt, [50 + 5000, 40]), 60);
+});

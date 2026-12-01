@@ -21,3 +21,11 @@
 .options label { display: flex; align-items: center; gap: 6px; color: var(--text-2); }
 .options input.val { width: 160px; }
 .deux { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+
+/* Heights and speeds : deux blocs ; Calibration : étape guidée par coin */
+.bloc-reglages { border: 1px solid var(--border); border-radius: var(--r-sm); padding: 12px 16px; margin-top: 12px; }
+.bloc-reglages h4 { margin: 0 0 8px; font-size: 13px; color: var(--text-2); letter-spacing: .04em; }
+.bloc-reglages .lire-z { display: flex; justify-content: flex-end; margin: -4px 0 6px; }
+.bloc-reglages .lire-z .btn { width: auto; }
+.etape-coin { border: 1.5px solid var(--accent); border-radius: var(--r-sm); padding: 12px; background: var(--surface); }
+.pave-deplacement .pos-ligne { margin-top: 8px; text-align: center; }

@@ -161,3 +161,431 @@ test("source : la version est retenue (charger, marquerEnregistre) et l'instanta
   assert.equal(p.source().version, 4);
   assert.equal(p.modifie(), true);
 });
+
+const cle = (u, v, type = "lisse", rayon_mm = 0) => ({ u, v, type, rayon_mm });
+const courbe = (pts = [cle(10, 10), cle(50, 50), cle(90, 10)], ferme = false) => {
+  const p = creerProjet(recetteInitiale(null));
+  p.ajouter([{ type: "cordon", forme: "courbe", chemin: [[10, 10], [90, 10]], params: { points_cles: pts, ferme } }]);
+  return p;
+};
+const el1 = (p) => p.etat().elements[0];
+
+test("courbe ajoutée : le chemin est dérivé des points clés", () => {
+  const p = courbe();
+  assert.deepEqual(el1(p).chemin[0], [10, 10]);
+  assert.deepEqual(el1(p).chemin[el1(p).chemin.length - 1], [90, 10]);
+});
+test("courbe : deplacer translate points clés ET chemin, puis une retouche ne la fait pas sauter", () => {
+  const p = courbe();
+  p.deplacer("e1", 5, 7, plateau);
+  assert.deepEqual(el1(p).params.points_cles[0], { u: 15, v: 17, rayon_mm: 0 });     // type d'origine retiré à l'ajout
+  p.reglerPointCle("e1", 1, { rayon_mm: 3 });
+  assert.deepEqual(el1(p).chemin[0], [15, 17]);
+});
+test("courbe : deplacerPoignee déplace le point clé, borné au plateau", () => {
+  const p = courbe();
+  p.deplacerPoignee("e1", 1, 60, 70, plateau);
+  assert.deepEqual([el1(p).params.points_cles[1].u, el1(p).params.points_cles[1].v], [60, 70]);
+  p.deplacerPoignee("e1", 1, 9999, -5, plateau);
+  assert.deepEqual([el1(p).params.points_cles[1].u, el1(p).params.points_cles[1].v], [320, 0]);
+});
+test("courbe : rayon borné au plafond géométrique (50 % du segment voisin), plus de type", () => {
+  const p = courbe();
+  p.reglerPointCle("e1", 1, { type: "coin", rayon_mm: 9999 });
+  assert.equal("type" in el1(p).params.points_cles[1], false);
+  assert.equal(el1(p).params.points_cles[1].rayon_mm, Math.floor(0.5 * Math.hypot(40, 40) * 10) / 10);   // plafond arrondi au dixième inférieur
+  p.reglerPointCle("e1", 1, { rayon_mm: -4 });
+  assert.equal(el1(p).params.points_cles[1].rayon_mm, 0);
+});
+test("courbe : supprimer sous 2 points refusé", () => {
+  const p = courbe([cle(0, 0), cle(10, 0)]);
+  p.supprimerPointCle("e1", 0);
+  assert.equal(el1(p).params.points_cles.length, 2);
+  const q = courbe();
+  q.supprimerPointCle("e1", 1);
+  assert.equal(el1(q).params.points_cles.length, 2);
+});
+test("courbe : fermer exige 3 points", () => {
+  const p = courbe([cle(0, 0), cle(10, 0)]);
+  p.fermerCourbe("e1", true);
+  assert.equal(el1(p).params.ferme, false);
+  const q = courbe();
+  q.fermerCourbe("e1", true);
+  assert.equal(el1(q).params.ferme, true);
+  const ch = el1(q).chemin;
+  assert.ok(Math.hypot(ch[0][0] - ch[ch.length - 1][0], ch[0][1] - ch[ch.length - 1][1]) < 1e-9);
+});
+test("courbe : insérer un point au milieu du tronçon ; impossible après le dernier d'une courbe ouverte", () => {
+  const p = courbe([cle(0, 0), cle(20, 0), cle(40, 0)]);
+  p.insererPointCle("e1", 0);
+  const pts = el1(p).params.points_cles;
+  assert.equal(pts.length, 4);
+  assert.deepEqual([pts[1].u, pts[1].v], [10, 0]);
+  p.insererPointCle("e1", 3);
+  assert.equal(el1(p).params.points_cles.length, 4);
+  p.fermerCourbe("e1", true);
+  p.insererPointCle("e1", 3);
+  assert.equal(el1(p).params.points_cles.length, 5);
+});
+test("courbe : aller-retour JSON (recette) sans perte", () => {
+  const p = courbe([cle(0, 0), cle(10, 10, "coin", 3), cle(20, 0)], true);
+  const copie = JSON.parse(JSON.stringify({ recette: p.etat().recette, elements: p.etat().elements }));
+  const q = creerProjet(recetteInitiale(null));
+  q.charger(copie);
+  assert.deepEqual(q.etat().elements, p.etat().elements);
+  assert.equal(q.instantane(), JSON.stringify({ recette: copie.recette, elements: copie.elements }));
+});
+test("sinusoïde : amplitude bornée à 100, périodes entières 1 à 50, départ suit le déplacement", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.ajouter([{ type: "cordon", forme: "sinusoide", chemin: [[0, 0], [100, 0]], params: { longueur: 100, amplitude: 10, periodes: 4 } }]);
+  p.reglerSinusoide("e1", { amplitude: 200, periodes: 2.7 });
+  assert.equal(el1(p).params.amplitude, 100);
+  assert.equal(el1(p).params.periodes, 3);
+  p.reglerSinusoide("e1", { amplitude: 5 });          // petite amplitude : le déplacement n'est pas bridé par le bord du plateau
+  p.deplacer("e1", 20, 30, plateau);
+  p.reglerSinusoide("e1", { amplitude: 6 });
+  assert.deepEqual(el1(p).chemin[0], [20, 30]);
+  const d = el1(p).chemin[el1(p).chemin.length - 1];
+  assert.ok(Math.abs(d[0] - 120) < 1e-6 && Math.abs(d[1] - 30) < 1e-6);
+});
+test("opérations de courbe/sinusoïde sur une ligne : élément inchangé", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.ajouter([{ type: "cordon", forme: "ligne", chemin: [[0, 0], [100, 0]], params: { longueur: 100 } }]);
+  const avant = JSON.stringify(el1(p));
+  p.reglerPointCle("e1", 0, { rayon_mm: 3 }); p.fermerCourbe("e1", true); p.supprimerPointCle("e1", 0);
+  p.insererPointCle("e1", 0); p.reglerSinusoide("e1", { amplitude: 9 });
+  assert.equal(JSON.stringify(el1(p)), avant);
+});
+
+const carre = () => {
+  const p = creerProjet(recetteInitiale(null));
+  const k = [[50, 50], [150, 50], [150, 150], [50, 150]].map(([u, v]) => cle(u, v, "coin", 0));
+  p.ajouter([{ type: "cordon", forme: "courbe", chemin: [[0, 0], [1, 1]], params: { points_cles: k, ferme: true } }]);
+  return p;
+};
+test("coin : tirer la poignée de rayon règle le rayon sans bouger les points", () => {
+  const p = carre();
+  p.deplacerPoignee("e1", "r0", 50 + 10, 50 + 10, plateau, 0.5);
+  const k = el1(p).params.points_cles;
+  assert.ok(k[0].rayon_mm > 0);
+  assert.deepEqual([k[0].u, k[0].v], [50, 50]);
+  assert.equal(k[1].rayon_mm, 0);
+  const avant = k[0].rayon_mm;
+  p.deplacerPoignee("e1", "r0", 50 + 20, 50 + 20, plateau, 0.5);
+  assert.ok(el1(p).params.points_cles[0].rayon_mm > avant);
+});
+test("sinusoïde : tirer la poignée de période à (50, 0) donne 2 périodes sans bouger les extrémités", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.ajouter([{ type: "cordon", forme: "sinusoide", chemin: [[0, 0], [100, 0]], params: { longueur: 100, amplitude: 10, periodes: 4 } }]);
+  p.deplacerPoignee("e1", "p", 50, 0, plateau);
+  assert.equal(el1(p).params.periodes, 2);
+  assert.deepEqual(el1(p).chemin[0], [0, 0]);
+  const d = el1(p).chemin[el1(p).chemin.length - 1];
+  assert.ok(Math.abs(d[0] - 100) < 1e-6 && Math.abs(d[1]) < 1e-6);
+});
+test("sinusoïde : tirer la poignée d'amplitude règle l'amplitude", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.ajouter([{ type: "cordon", forme: "sinusoide", chemin: [[0, 20], [100, 20]], params: { longueur: 100, amplitude: 10, periodes: 4 } }]);
+  p.deplacerPoignee("e1", "a", 6, 50, plateau);
+  assert.equal(el1(p).params.amplitude, 30);
+});
+
+test("point : tirer la poignée de durée donne une durée propre au point", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.ajouter([pt(100, 100)]);
+  p.deplacerPoignee("e1", "d", 100 + 6 + 30 * 2, 100, plateau);
+  assert.ok(Math.abs(p.etat().elements[0].duree_s - 4) < 0.051);
+});
+
+import { tensionA } from "../js/pages/atelier/profils.js";
+const PINC = { v: 3, tailleMm: 10, durete: 1, force: 1, gomme: false };
+const cordon100 = () => { const p = creerProjet({ ...recetteInitiale(null), debit_v: 5 }); p.ajouter([{ type: "cordon", forme: "libre", chemin: [[0, 0], [100, 0]], params: {} }]); return p; };
+
+test("pinceau : un trait fait passer le profil en « peinture » sans toucher au chemin", () => {
+  const p = cordon100();
+  const chemin = JSON.stringify(el1(p).chemin);
+  p.debutTrait("e1", PINC);
+  p.poserTrait("e1", 50, 2, 0.5);
+  p.finTrait();
+  assert.equal(el1(p).profil.type, "peinture");
+  assert.equal(JSON.stringify(el1(p).chemin), chemin);
+  assert.ok(Math.abs(tensionA(el1(p).profil, 0.5, 100) - 3) < 1e-6);
+  assert.ok(Math.abs(tensionA(el1(p).profil, 0.9, 100) - 5) < 1e-6);
+});
+test("pinceau : en glissant, les gouttes sont interpolées (pas de trous)", () => {
+  const p = cordon100();
+  p.debutTrait("e1", PINC);
+  p.poserTrait("e1", 20, 0, 0.5);
+  p.poserTrait("e1", 80, 0, 0.5);
+  p.finTrait();
+  for (const f of [0.2, 0.35, 0.5, 0.65, 0.8]) assert.ok(Math.abs(tensionA(el1(p).profil, f, 100) - 3) < 1e-6, `f=${f}`);
+  assert.ok(Math.abs(tensionA(el1(p).profil, 0.1, 100) - 5) < 1e-6);
+});
+test("pinceau : un pointeur trop loin du cordon ne peint pas et casse la continuité du trait", () => {
+  const p = cordon100();
+  p.debutTrait("e1", PINC);
+  p.poserTrait("e1", 20, 0, 0.5);
+  p.poserTrait("e1", 60, 500, 0.5);           // très loin : ignoré
+  p.poserTrait("e1", 80, 0, 0.5);
+  p.finTrait();
+  assert.ok(Math.abs(tensionA(el1(p).profil, 0.5, 100) - 5) < 1e-6);      // pas de pont entre 20 et 80
+  assert.ok(Math.abs(tensionA(el1(p).profil, 0.8, 100) - 3) < 1e-6);
+});
+test("pinceau : gomme = débit de base ; annuler restaure le profil d'avant, un trait = une étape", () => {
+  const p = cordon100();
+  p.debutTrait("e1", PINC); p.poserTrait("e1", 40, 0, 0.5); p.poserTrait("e1", 50, 0, 0.5); p.finTrait();
+  p.debutTrait("e1", { ...PINC, gomme: true }); p.poserTrait("e1", 50, 0, 0.5); p.finTrait();
+  assert.ok(Math.abs(tensionA(el1(p).profil, 0.5, 100) - 5) < 1e-6);
+  p.annuler();
+  assert.ok(Math.abs(tensionA(el1(p).profil, 0.5, 100) - 3) < 1e-6);
+  p.annuler();
+  assert.equal(el1(p).profil, null);
+  p.annuler();                                          // l'ajout du cordon est annulé à son tour
+  assert.equal(p.etat().elements.length, 0);
+  assert.equal(p.annuler(), false);                     // pile vide : sans effet
+});
+test("pinceau : sur un élément qui n'est pas un cordon, rien ne se passe", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.ajouter([pt(10, 10)]);
+  p.debutTrait("e1", PINC); p.poserTrait("e1", 10, 10, 0.5); p.finTrait();
+  assert.equal(p.etat().elements[0].profil, undefined);
+});
+
+const ligne100 = () => { const p = creerProjet(recetteInitiale(null)); p.ajouter([{ type: "cordon", forme: "ligne", chemin: [[0, 0], [100, 0]], params: { longueur: 100 } }]); return p; };
+
+test("Z : marquer sur une ligne crée profil_z, remarquer au même endroit remplace, effacer le dernier le supprime", () => {
+  const p = ligne100();
+  p.marquerZ("e1", { f: 0.5 }, 30);
+  assert.deepEqual(el1(p).profil_z, { reperes: [[0.5, 30]] });
+  p.marquerZ("e1", { f: 0.501 }, 32);
+  assert.deepEqual(el1(p).profil_z, { reperes: [[0.5, 32]] });
+  p.marquerZ("e1", { f: 0.1 }, 20);
+  assert.deepEqual(el1(p).profil_z.reperes.map((r) => r[0]), [0.1, 0.5]);
+  p.effacerZ("e1", { i: 0 }); p.effacerZ("e1", { i: 0 });
+  assert.equal(el1(p).profil_z, null);
+});
+test("Z : sur une courbe le Z est sur le point clé et le suit quand on le déplace ; supprimer un autre point ne le décale pas", () => {
+  const p = courbe([cle(10, 10), cle(50, 50), cle(90, 10)]);
+  p.marquerZ("e1", { index: 1 }, 33);
+  assert.equal(el1(p).params.points_cles[1].z_mm, 33);
+  p.deplacerPoignee("e1", 1, 60, 70, plateau);
+  assert.equal(el1(p).params.points_cles[1].z_mm, 33);
+  p.supprimerPointCle("e1", 0);
+  assert.equal(el1(p).params.points_cles[0].z_mm, 33);
+  p.effacerZ("e1", { index: 0 });
+  assert.equal(el1(p).params.points_cles[0].z_mm, undefined);
+});
+test("Z : marquerZ sur un point, un Z ≤ 0 ou illisible est refusé (élément inchangé)", () => {
+  const p = ligne100();
+  p.marquerZ("e1", { f: 0.5 }, NaN);
+  assert.equal(el1(p).profil_z, undefined);
+});
+
+test("charger migre les courbes : plus de type, rayons ramenés au plafond, chemin régénéré", () => {
+  const p = creerProjet(recetteInitiale(null));
+  const k = [{ u: 0, v: 0, type: "lisse", rayon_mm: 0 }, { u: 10, v: 0, type: "coin", rayon_mm: 113.6 }, { u: 10, v: 10, type: "lisse", rayon_mm: 0, z_mm: 30 }, { u: 0, v: 10, type: "coin", rayon_mm: 0 }];
+  p.charger({ recette: recetteInitiale(null), elements: [{ id: "e1", type: "cordon", forme: "courbe", chemin: [[0, 0], [1, 1]], params: { points_cles: k, ferme: true } }] });
+  const pts = el1(p).params.points_cles;
+  assert.ok(pts.every((q) => !("type" in q)));
+  assert.ok(Math.abs(pts[1].rayon_mm - 5) < 1e-6);
+  assert.equal(pts[2].z_mm, 30);
+  assert.ok(el1(p).chemin.length > 10);
+});
+
+// ---- Rectangle : un seul rayon pour les 4 coins (2026-12-01).
+import { estRectangle } from "../js/pages/atelier/projet.js";
+import { formeDepuisGeste } from "../js/pages/atelier/formes.js";
+const rectangle = (p1 = [40, 20]) => {
+  const p = creerProjet(recetteInitiale(null));
+  const f = formeDepuisGeste("rectangle", [0, 0], p1);
+  p.ajouter([{ type: "cordon", forme: f.forme, chemin: f.chemin, params: f.params }]);
+  return p;
+};
+const rayons = (p) => el1(p).params.points_cles.map((k) => k.rayon_mm);
+
+test("rayon d'un coin de rectangle = les 4", () => {
+  const p = rectangle();
+  assert.equal(estRectangle(el1(p)), true);
+  p.reglerPointCle("e1", 2, { rayon_mm: 6 });
+  assert.deepEqual(rayons(p), [6, 6, 6, 6]);
+});
+test("poignée de rayon de rectangle = les 4", () => {
+  const p = rectangle();
+  p.deplacerPoignee("e1", "r0", 8, 8, plateau, 0.5);
+  const r = rayons(p);
+  assert.ok(r[0] > 0);
+  assert.ok(r.every((x) => x === r[0]));
+});
+test("rayon commun borné au plus petit plafond", () => {
+  const p = rectangle([40, 6]);
+  p.reglerPointCle("e1", 0, { rayon_mm: 50 });
+  for (const x of rayons(p)) assert.ok(Math.abs(x - 3) < 1e-9, `rayon ${x}`);
+});
+test("rectangle déplacé perd son modèle (sommet seul, insertion, suppression)", () => {
+  const a = rectangle(); a.deplacerPoignee("e1", 1, 50, 0, plateau);
+  assert.equal(estRectangle(el1(a)), false);
+  const b = rectangle(); b.insererPointCle("e1", 0);
+  assert.equal(estRectangle(el1(b)), false);
+  const c = rectangle(); c.supprimerPointCle("e1", 0);
+  assert.equal(estRectangle(el1(c)), false);
+  a.reglerPointCle("e1", 2, { rayon_mm: 3 });
+  assert.deepEqual(rayons(a).map((x) => x > 0), [false, false, true, false]);
+});
+test("déplacer tout le rectangle garde son modèle", () => {
+  const p = rectangle(); p.deplacer("e1", 5, 5, plateau);
+  assert.equal(estRectangle(el1(p)), true);
+});
+
+// ---- Annuler / rétablir global (2026-12-01).
+test("annuler un ajout puis rétablir", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.ajouter([pt(1, 1)]);
+  assert.equal(p.peutAnnuler(), true);
+  assert.equal(p.annuler(), true);
+  assert.equal(p.etat().elements.length, 0);
+  assert.equal(p.etat().selection, null);
+  assert.equal(p.retablir(), true);
+  assert.deepEqual(ids(p), ["e1"]);
+  assert.equal(p.peutRetablir(), false);
+});
+test("annuler une suppression ; tout effacer (Clear) annulable", () => {
+  const p = trois();
+  p.supprimer("e2"); p.annuler();
+  assert.deepEqual(ids(p), ["e1", "e2", "e3"]);
+  p.nouveau(p.etat().recette, { annulable: true });
+  assert.equal(p.etat().elements.length, 0);
+  p.annuler();
+  assert.deepEqual(ids(p), ["e1", "e2", "e3"]);
+  p.nouveau(p.etat().recette);                         // nouveau projet ordinaire : historique vidé
+  assert.equal(p.peutAnnuler(), false);
+});
+test("un glisser = une étape", () => {
+  const p = trois();
+  p.debutGeste();
+  for (let i = 0; i < 10; i++) p.deplacer("e1", 1, 1, plateau);
+  p.finGeste();
+  assert.deepEqual([el1(p).x, el1(p).y], [20, 20]);
+  p.annuler();
+  assert.deepEqual([el1(p).x, el1(p).y], [10, 10]);
+  assert.deepEqual(ids(p), ["e1", "e2", "e3"]);
+});
+test("un geste sans changement ne crée pas d'étape", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.debutGeste(); p.finGeste();
+  assert.equal(p.peutAnnuler(), false);
+});
+test("sélection seule ne crée pas d'étape ; la sélection est gardée si l'élément existe encore", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.selectionner("x");
+  assert.equal(p.peutAnnuler(), false);
+  const q = trois();
+  q.modifierElement("e2", { debit_v: 4 });
+  q.selectionner("e2");
+  q.annuler();
+  assert.equal(q.etat().selection, "e2");
+});
+test("un nouveau changement vide « rétablir » ; pile limitée à 50 ; charger vide l'historique", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.ajouter([pt(1, 1)]); p.annuler(); p.ajouter([pt(2, 2)]);
+  assert.equal(p.peutRetablir(), false);
+  const q = creerProjet(recetteInitiale(null));
+  for (let i = 0; i < 60; i++) q.ajouter([pt(i, i)]);
+  let n = 0; while (q.annuler()) n++;
+  assert.equal(n, 50);
+  assert.equal(q.etat().elements.length, 10);
+  q.charger({ recette: recetteInitiale(null), elements: [] });
+  assert.equal(q.peutAnnuler(), false);
+});
+test("modifier la recette est annulable", () => {
+  const p = creerProjet(recetteInitiale(null));
+  const avant = p.etat().recette.vitesse_mm_s;
+  p.modifierRecette({ vitesse_mm_s: avant + 5 });
+  p.annuler();
+  assert.equal(p.etat().recette.vitesse_mm_s, avant);
+});
+
+// ---- Panneau élément (2026-12-01) : nom de l'élément, « Clear heights » en une étape.
+import { nomElement } from "../js/pages/atelier/modele.js";
+test("nomElement : Dot, Rectangle, Curve, Line, Freehand bead…", () => {
+  const p = trois();
+  assert.equal(nomElement(el1(p)), "Dot");
+  assert.equal(nomElement(el1(rectangle())), "Rectangle");
+  assert.equal(nomElement(el1(courbe())), "Curve");
+  assert.equal(nomElement(el1(ligne100())), "Line");
+});
+test("effacerHauteurs : courbe, cordon et point reviennent au Z de la recette, en une seule étape", () => {
+  const r = rectangle();
+  r.marquerZ("e1", { index: 0 }, 40); r.marquerZ("e1", { index: 2 }, 41);
+  r.effacerHauteurs("e1");
+  assert.ok(el1(r).params.points_cles.every((k) => !("z_mm" in k)));
+  r.annuler();
+  assert.equal(el1(r).params.points_cles[2].z_mm, 41);
+  const l = ligne100(); l.marquerZ("e1", { f: 0 }, 40); l.marquerZ("e1", { f: 1 }, 42);
+  l.effacerHauteurs("e1");
+  assert.equal(el1(l).profil_z, null);
+  const d = trois(); d.modifierElement("e1", { z_depot_mm: 30 });
+  d.effacerHauteurs("e1");
+  assert.equal(el1(d).z_depot_mm, null);
+});
+test("modifierRecette automatique (Z repris du Bench) : pas d'étape d'annulation", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.modifierRecette({ z_depot_mm: 44 }, { historique: false });
+  assert.equal(p.etat().recette.z_depot_mm, 44);
+  assert.equal(p.peutAnnuler(), false);
+});
+test("Ctrl+Z ne défait pas un Z repris automatiquement du Bench", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.modifierRecette({ z_depot_mm: 10 }, { historique: false });
+  p.ajouter([pt(1, 1)]);
+  p.modifierRecette({ z_depot_mm: 12 }, { historique: false });     // recalibration dans le Bench
+  p.annuler();                                                      // annule le point
+  assert.equal(p.etat().elements.length, 0);
+  assert.equal(p.etat().recette.z_depot_mm, 12);
+  p.retablir();
+  assert.equal(p.etat().recette.z_depot_mm, 12);
+  p.modifierRecette({ z_depot_mm: 15 });                            // l'opérateur change lui-même : annulable
+  p.annuler();
+  assert.equal(p.etat().recette.z_depot_mm, 12);
+});
+
+// ---- Cercle et spirale réglables après coup (2026-12-01).
+import { poigneesElement as poignees2 } from "../js/pages/atelier/modele.js";
+const forme2 = (outil, p0, p1) => { const p = creerProjet(recetteInitiale(null)); const f = formeDepuisGeste(outil, p0, p1); p.ajouter([{ type: "cordon", forme: f.forme, chemin: f.chemin, params: f.params }]); return p; };
+const rayonMesure = (e) => Math.max(...e.chemin.map(([u, v]) => Math.hypot(u - e.params.centre[0], v - e.params.centre[1])));
+
+test("cercle : reglerForme change le rayon, le chemin suit, le centre reste", () => {
+  const p = forme2("cercle", [100, 100], [140, 100]);
+  p.reglerForme("e1", { rayon: 25 }, plateau);
+  assert.equal(el1(p).params.rayon, 25);
+  assert.ok(Math.abs(rayonMesure(el1(p)) - 25) < 1e-6);
+  assert.deepEqual(el1(p).params.centre, [100, 100]);
+});
+test("spirale : reglerForme change les tours et la taille ; tours bornés 0,5 à 20 (pas de 0,5)", () => {
+  const p = forme2("spirale", [100, 100], [130, 100]);
+  p.reglerForme("e1", { tours: 5, rayon: 40 }, plateau);
+  assert.equal(el1(p).params.tours, 5);
+  assert.ok(Math.abs(rayonMesure(el1(p)) - 40) < 1e-6);
+  p.reglerForme("e1", { tours: 99 }, plateau); assert.equal(el1(p).params.tours, 20);
+  p.reglerForme("e1", { tours: 2.3 }, plateau); assert.equal(el1(p).params.tours, 2.5);
+});
+test("cercle / spirale : le rayon reste dans le plateau et au moins 1 mm", () => {
+  const p = forme2("cercle", [30, 100], [50, 100]);
+  p.reglerForme("e1", { rayon: 500 }, plateau);
+  assert.equal(el1(p).params.rayon, 30);
+  p.reglerForme("e1", { rayon: 0 }, plateau);
+  assert.equal(el1(p).params.rayon, 1);
+});
+test("cercle : poignée de taille « R » ; la tirer fixe le rayon à la distance au centre", () => {
+  const p = forme2("cercle", [100, 100], [140, 100]);
+  const h = poignees2(el1(p)).find((x) => x.id === "e1#R");
+  assert.ok(h); assert.ok(Math.abs(Math.hypot(h.u - 100, h.v - 100) - 40) < 1e-6);
+  p.deplacerPoignee("e1", "R", 100, 160, plateau);
+  assert.equal(el1(p).params.rayon, 60);
+});
+test("cercle déplacé : le centre suit, une retouche ne le fait pas sauter", () => {
+  const p = forme2("spirale", [100, 100], [130, 100]);
+  p.deplacer("e1", 10, 5, plateau);
+  assert.deepEqual(el1(p).params.centre, [110, 105]);
+  p.reglerForme("e1", { tours: 4 }, plateau);
+  assert.deepEqual(el1(p).chemin[0].map((x) => Math.round(x)), [110, 105]);
+});

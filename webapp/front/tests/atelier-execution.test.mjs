@@ -102,3 +102,26 @@ test("Lancer en deux temps : le dessin modifié entre les deux appuis annule la 
   assert.equal(suiteAppuiLancer({ armee: true, instantaneArme: "A", instantane: "A" }), "confirmer");
   assert.equal(suiteAppuiLancer({ armee: true, instantaneArme: "A", instantane: "B" }), "annuler");
 });
+
+test("cordon peint : les tensions envoyées au serveur sont celles du profil peint", async () => {
+  const { tensionA } = await import("../js/pages/atelier/profils.js");
+  const p = nouveau(); p.ajouter([cordon([[0, 0], [50, 0], [100, 0]])]);
+  p.debutTrait("e1", { v: 2, tailleMm: 20, durete: 1, force: 1, gomme: false });
+  p.poserTrait("e1", 50, 0, 0.5); p.finTrait();
+  const e = p.etat().elements[0];
+  const r = construireRequete(p.etat(), { sansDosage: false });
+  assert.equal(r.elements[0].tensions.length, 3);
+  proche(r.elements[0].tensions[1], tensionA(e.profil, 0.5, 100), 1e-9);
+  proche(r.elements[0].tensions[1], 2, 1e-6);
+  proche(r.elements[0].tensions[0], 3, 1e-6);
+});
+
+test("cordon à Z variable : z_mm de même longueur que points ; sans repère : aucune clé z_mm", () => {
+  const p = nouveau();
+  p.ajouter([{ type: "cordon", forme: "ligne", chemin: [[0, 0], [50, 0], [100, 0]], params: { longueur: 100 } }]);
+  assert.equal("z_mm" in construireRequete(p.etat(), { sansDosage: false }).elements[0], false);
+  p.marquerZ("e1", { f: 0 }, 50); p.marquerZ("e1", { f: 1 }, 60);
+  const r = construireRequete(p.etat(), { sansDosage: false }).elements[0];
+  assert.equal(r.z_mm.length, r.points.length);
+  proche(r.z_mm[0], 50, 1e-6); proche(r.z_mm[1], 55, 1e-6); proche(r.z_mm[2], 60, 1e-6);
+});

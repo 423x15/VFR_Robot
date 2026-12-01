@@ -64,7 +64,7 @@ export function monter(conteneur, { store, appeler }) {
 
   deuxTemps(bNouvelle, "Discard the unsaved drawing?", () => {
     if (enCours()) { message = "A run is in progress: wait for it to finish."; rendre(); return; }
-    projet.nouveau(recetteInitiale(config)); versAtelier(null);
+    projet.nouveau(recetteInitiale(config), { annulable: true }); versAtelier(null);       // Ctrl+Z dans l'Atelier ramène le dessin
   }, dessinAPerdre);
 
   async function supprimer(r) {
