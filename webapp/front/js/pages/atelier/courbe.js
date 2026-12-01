@@ -122,13 +122,15 @@ function geometrieCoin(pointsCles, ferme, index) {
   const phi = Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1])));
   const bis = unitaire([a[0] + b[0], a[1] + b[1]]);
   if (!bis || phi < 1e-3 || phi > Math.PI - 1e-3) return null;
-  return { V, bis, facteur: 1 / Math.sin(phi / 2) - 1 };
+  const cordeMin = Math.min(norme(diff([pointsCles[ip].u, pointsCles[ip].v], V)), norme(diff([pointsCles[is].u, pointsCles[is].v], V)));
+  // Plafond : le raccord n'occupe jamais plus de 45 % d'une corde voisine (même règle que echantillonnerCourbe).
+  return { V, bis, facteur: 1 / Math.sin(phi / 2) - 1, rayonMax: Math.min(RAYON_MAX_MM, RATIO_RACCORD * cordeMin * Math.tan(phi / 2)) };
 }
 
 export function positionPoigneeRayon(pointsCles, ferme, index, decalageMm = 0) {
   const g = geometrieCoin(pointsCles, ferme, index);
   if (!g) return null;
-  const d = decalageMm + Math.max(0, pointsCles[index].rayon_mm || 0) * g.facteur;
+  const d = decalageMm + Math.min(g.rayonMax, Math.max(0, pointsCles[index].rayon_mm || 0)) * g.facteur;
   return [g.V[0] + g.bis[0] * d, g.V[1] + g.bis[1] * d];
 }
 
@@ -136,5 +138,5 @@ export function rayonDepuisPosition(pointsCles, ferme, index, [u, v], decalageMm
   const g = geometrieCoin(pointsCles, ferme, index);
   if (!g) return null;
   const s = (u - g.V[0]) * g.bis[0] + (v - g.V[1]) * g.bis[1] - decalageMm;
-  return Math.min(RAYON_MAX_MM, Math.max(0, s / g.facteur));
+  return Math.min(g.rayonMax, Math.max(0, s / g.facteur));
 }

@@ -16,7 +16,8 @@ const dChemin = (chemin) => chemin.map(([u, v], i) => `${i ? "L" : "M"}${u.toFix
 const debutDe = (e) => (e.type === "point" ? [e.x, e.y] : e.chemin[0]);
 const finDe = (e) => (e.type === "point" ? [e.x, e.y] : e.chemin[e.chemin.length - 1]);
 
-export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrouillon, getPosition, getNoeud = () => -1, saisie, onChange = () => {}, onCurseur = () => {}, onMolette = () => {} }) {
+export function monterCanvas(plateauEl, { getPinceau = () => null, getPlateau, getProjet, getVue, getBrouillon, getPosition, getNoeud = () => -1, saisie, onChange = () => {}, onCurseur = () => {}, onMolette = () => {} }) {
+  let curseurPlateau = null, anneau = null;      // anneau du pinceau de débit au curseur
   const svg = noeud("svg", { preserveAspectRatio: "xMidYMid meet", role: "img", "aria-label": "Drawing table" });
   plateauEl.append(svg);
 
@@ -34,6 +35,7 @@ export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrou
     plateauEl.style.setProperty("--ratio", String(plateau.largeur / plateau.profondeur));
     svg.setAttribute("viewBox", `${b.x} ${b.y} ${b.w} ${b.h}`);
     svg.replaceChildren();
+    anneau = null;
 
     const defs = noeud("defs");
     const marqueur = noeud("marker", { id: "fl", viewBox: "0 0 10 10", refX: 8, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" });
@@ -170,7 +172,14 @@ export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrou
     transmettre("down", e, e);
     onChange();
   });
+  function majAnneau() {
+    const pinceau = getPinceau();
+    if (!pinceau || !curseurPlateau) { if (anneau) { anneau.remove(); anneau = null; } return; }
+    if (!anneau) { anneau = noeud("circle", { class: "anneau-pinceau" }); svg.append(anneau); }
+    anneau.setAttribute("cx", curseurPlateau[0]); anneau.setAttribute("cy", curseurPlateau[1]); anneau.setAttribute("r", pinceau.rayonMm);
+  }
   svg.addEventListener("pointermove", (e) => {
+    curseurPlateau = versPlateau(e); majAnneau();
     onCurseur(versPlateau(e));
     if (!dernier.has(e.pointerId)) return;                     // survol sans appui : seulement le curseur
     const lots = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];
@@ -191,5 +200,5 @@ export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrou
   }, { passive: false });
   svg.addEventListener("contextmenu", (e) => e.preventDefault());
 
-  return { rendre, svg, aPixelMm };
+  return { rendre: () => { rendre(); majAnneau(); }, svg, aPixelMm };
 }

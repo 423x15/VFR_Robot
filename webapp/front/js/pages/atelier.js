@@ -1,6 +1,6 @@
 // Écran Atelier : dessin d'éléments (points, cordons) sur le plateau. Rien ne part au robot dans cette version.
 // La logique est dans pages/atelier/*.js (modules purs testés) ; ce fichier assemble le DOM.
-import { el, saisieTexte } from "../dom.js";
+import { el, saisieTexte, champNombre } from "../dom.js";
 import { decimale } from "../format.js";
 import { monterCanvas } from "./atelier/canvas.js";
 import { projetCourant, projetExiste } from "./atelier/projet.js";
@@ -9,6 +9,7 @@ import { sauvegarder } from "./atelier/memoire.js";
 import { prendre } from "./recettes/intention.js";
 import { plateauDepuisConfig, positionVersPlateau, vueInitiale, boiteVue, zoomerAutour, deplacerVue } from "./atelier/plateau.js";
 import { creerSaisie, outilDepuisTouche } from "./atelier/saisie.js";
+import { borneesPinceau } from "./atelier/peinture.js";
 import { monterPanneau } from "./atelier/panneau.js";
 import { monterBarre } from "./atelier/barre.js";
 import { couleurTension } from "./atelier/debit-trace.js";
@@ -20,6 +21,7 @@ const SECTIONS = [
   ["Selection", [["selection", "Select", "V"]]],
   ["Dispensing", [["point", "Dot", "P"], ["libre", "Freehand bead", "C"], ["courbe", "Curve", "U"]]],
   ["Shapes", [["ligne", "Line", "L"], ["rectangle", "Rectangle", "R"], ["cercle", "Circle", "O"], ["spirale", "Spiral", "S"], ["sinusoide", "Sine wave", "N"]]],
+  ["Flow", [["pinceau", "Flow brush", "B"]]],
 ];
 
 export function monter(conteneur, { store, appeler }) {
@@ -31,8 +33,15 @@ export function monter(conteneur, { store, appeler }) {
   const nettoyages = [];
   const demo = creerDemo(projet);
 
+  const pinceau = { v: 3, tailleMm: 10, durete: 0.5, force: 1, gomme: false };     // réglages du pinceau de débit
   const saisie = creerSaisie({
     plateau,
+    onPeindre: (m) => {
+      if (!m.id) return;
+      if (m.phase === "down") { projet.debutTrait(m.id, pinceau); projet.poserTrait(m.id, m.u, m.v, m.mm); }
+      else if (m.phase === "move") projet.poserTrait(m.id, m.u, m.v, m.mm);
+      else projet.finTrait();
+    },
     onAjouter: (elements) => projet.ajouter(elements),
     onVue: (m) => {
       if (demo.actif()) return;                // en démo la vue est fixe
@@ -58,6 +67,30 @@ export function monter(conteneur, { store, appeler }) {
       boutonsOutils.set(id, b); outils.append(b);
     }
   }
+  // Palette du pinceau de débit (visible seulement avec l'outil « Flow brush ») : débit, taille, dureté, intensité, gomme.
+  const palette = el("div", "palette-pinceau"); palette.hidden = true;
+  const reglages = [
+    ["Flow", "V", "0.1", "v", (x) => x, (x) => x], ["Size", "mm", "1", "tailleMm", (x) => x, (x) => x],
+    ["Hardness", "%", "5", "durete", (x) => x * 100, (x) => x / 100], ["Strength", "%", "5", "force", (x) => x * 100, (x) => x / 100],
+  ];
+  const champsPinceau = [];
+  for (const [nom, unite, pas, cle, afficher, lire] of reglages) {
+    const c = champNombre(nom, afficher(pinceau[cle]), unite, pas);
+    c.champ.addEventListener("change", () => {
+      Object.assign(pinceau, borneesPinceau({ ...pinceau, [cle]: lire(Number(c.champ.value)) }));
+      champsPinceau.forEach((f) => f()); majUI();
+    });
+    champsPinceau.push(() => { c.champ.value = decimale(afficher(pinceau[cle]), cle === "v" ? 1 : 0).replace(/\.0$/, ""); });
+    palette.append(c.ligne);
+  }
+  const gomme = el("label", "securite"), caseGomme = el("input"); caseGomme.type = "checkbox";
+  gomme.append(caseGomme, el("span", "", "Eraser (paints the base flow back)"));
+  caseGomme.addEventListener("change", () => { pinceau.gomme = caseGomme.checked; });
+  const bAnnulerTrait = el("button", "btn sm", "Undo stroke"); bAnnulerTrait.type = "button";
+  bAnnulerTrait.addEventListener("click", () => projet.annulerTrait());
+  palette.append(gomme, bAnnulerTrait, el("p", "hint", "Paint along a bead. Size = length of the transition; Hardness = sharpness of its edge; Strength = how far the flow moves toward the chosen value."));
+  outils.append(palette);
+
   outils.append(el("h4", "", "Import"));
   const importer = el("button", "outil", "Image · SVG · 3D"); importer.type = "button"; importer.disabled = true;
   importer.title = "Out of scope for this version"; outils.append(importer);
@@ -191,7 +224,7 @@ export function monter(conteneur, { store, appeler }) {
   };
   const canvas = monterCanvas(plateauEl, {
     getPlateau: () => plateau, getProjet: () => projet, getVue: () => vue,
-    getBrouillon: () => saisie.brouillon, getPosition: position, getNoeud: () => noeudProfil, saisie,
+    getBrouillon: () => saisie.brouillon, getPinceau: () => (saisie.outil === "pinceau" ? { rayonMm: pinceau.tailleMm / 2 } : null), getPosition: position, getNoeud: () => noeudProfil, saisie,
     onChange: () => { majUI(); },
     onCurseur: ([u, v]) => { puceCurseur.textContent = `Cursor ${decimale(u, 1)} · ${decimale(v, 1)}`; },
     onMolette: (facteur, centre) => { if (demo.actif()) return; vue = zoomerAutour(plateau, vue, facteur, centre); majUI(); },
@@ -205,6 +238,7 @@ export function monter(conteneur, { store, appeler }) {
     bNaviguer.classList.toggle("on", saisie.mode === "naviguer");
     bDessiner.classList.toggle("on", saisie.mode === "dessiner");
     bDessiner.disabled = saisie.outil === "selection";
+    palette.hidden = saisie.outil !== "pinceau";
     const brouillon = !!saisie.brouillon;
     puceTrace.hidden = bAnnuler.hidden = bValider.hidden = !brouillon;
     const courbe = brouillon && saisie.brouillon.outil === "courbe";          // boutons propres à la courbe en cours
@@ -237,7 +271,7 @@ export function monter(conteneur, { store, appeler }) {
   bMoins.addEventListener("click", zoomBouton(1 / 1.5)); bPlus.addEventListener("click", zoomBouton(1.5));
   bPct.addEventListener("click", () => { vue = vueInitiale(); majUI(); });
 
-  // Raccourcis : V P C U L R O S N choisissent l'outil, Suppr / Retour arrière supprime la sélection. Jamais Échap (= ARRÊT).
+  // Raccourcis : V P C U L R O S N B choisissent l'outil, Suppr / Retour arrière supprime la sélection. Jamais Échap (= ARRÊT).
   function touche(e) {
     if (demo.actif() || racine.classList.contains("verrou") || e.repeat || e.defaultPrevented || saisieTexte(e) || e.ctrlKey || e.metaKey || e.altKey) return;
     const outil = outilDepuisTouche(e);

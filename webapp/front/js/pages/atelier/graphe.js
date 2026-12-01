@@ -57,6 +57,7 @@ export function monterGraphe(racine, { lire, ecrire, onChoix = () => {} }) {
     legende.textContent = sel ? `Node ${choisi + 1} · ${Math.round(sel[1] * longueurMm)} mm · ${decimale(sel[2], 1)} V`
       : profil.type === "perso" ? "Touch the curve to add a node, drag to move it."
       : profil.type === "sinus" ? "Sine settings are in the fields below."
+      : profil.type === "peinture" ? "Painted with the Flow brush (key B). Pick “Custom” to edit it as nodes."
       : "Drag the points to set the flow.";
     retirer.hidden = profil.type !== "perso";
     retirer.disabled = !(profil.type === "perso" && choisi > 0 && choisi < profil.noeuds.length - 1 && profil.noeuds.length > 2);

@@ -218,3 +218,6 @@
 .atelier svg .rayon-lien { stroke: var(--accent); stroke-width: 1px; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; pointer-events: none; }
 .atelier svg .hd.rayon { fill: var(--accent); }
 .atelier svg .anneau-duree { fill: none; stroke: var(--accent); stroke-width: 1px; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; pointer-events: none; }
+.atelier svg .anneau-pinceau { fill: rgba(255, 180, 0, .18); stroke: var(--accent); stroke-width: 1.5px; vector-effect: non-scaling-stroke; pointer-events: none; }
+.atelier .palette-pinceau { padding: 8px 4px 4px; }
+.atelier .palette-pinceau .champ { margin-bottom: 6px; }

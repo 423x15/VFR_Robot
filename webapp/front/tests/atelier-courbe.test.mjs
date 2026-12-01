@@ -105,7 +105,9 @@ test("rayonDepuisPosition est l'inverse de positionPoigneeRayon", () => {
 });
 test("rayonDepuisPosition : derrière le sommet 0, très loin borné à 500", () => {
   assert.equal(rayonDepuisPosition(CARRE(0), true, 0, [-5, -5]), 0);
-  assert.equal(rayonDepuisPosition(CARRE(0), true, 0, [5000, 5000]), RAYON_MAX_MM);
+  proche(rayonDepuisPosition(CARRE(0), true, 0, [5000, 5000]), 4.5, 1e-9);       // plafond géométrique : 45 % du côté de 10 mm
+  const grand = [C(0, 0), C(5000, 0), C(5000, 5000), C(0, 5000)];
+  assert.equal(rayonDepuisPosition(grand, true, 0, [5000, 5000]), RAYON_MAX_MM);
 });
 test("poignée de rayon : null pour un point lisse, un voisin confondu, une extrémité ouverte", () => {
   const lisses = [L(0, 0), L(10, 0), L(10, 10)];
@@ -113,4 +115,10 @@ test("poignée de rayon : null pour un point lisse, un voisin confondu, une extr
   assert.equal(rayonDepuisPosition(lisses, true, 1, [1, 1]), null);
   assert.equal(positionPoigneeRayon([C(0, 0), C(0, 0), C(5, 5), C(9, 0)], false, 1), null);
   assert.equal(positionPoigneeRayon([C(0, 0), C(10, 0), C(10, 10)], false, 0), null);
+});
+
+test("poignée de rayon : un rayon stocké plus grand que le plafond géométrique place la poignée au plafond", () => {
+  const p = positionPoigneeRayon(CARRE(1000), true, 0);
+  const plafond = positionPoigneeRayon(CARRE(4.5), true, 0);
+  proche(p[0], plafond[0]); proche(p[1], plafond[1]);
 });

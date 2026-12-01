@@ -132,6 +132,7 @@ export function monterPanneau(racine, { projet, onNoeud = () => {} }) {
         });
         seg.append(b);
       }
+      if (type === "peinture") { const b = el("button", "on", "Painted"); b.type = "button"; b.disabled = true; seg.append(b); }
       blocElement.append(seg);
       const profil = () => courant().profil;
       const zoneGraphe = el("div", "graphe-zone"); blocElement.append(zoneGraphe);
