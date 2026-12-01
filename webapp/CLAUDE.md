@@ -76,3 +76,4 @@ webapp/
 ## Mises à jour du 2026-12-01
 - **Bench** : calibration guidée avec le pavé `front/js/pages/manuel/pave.js` (autorisation pure `autorisationPave`, mêmes règles que Manuel) ; sous-page « Work area » supprimée (`limites` n'est plus que le repli de `_repere` sans calibration) ; « Heights and speeds » = valeurs par défaut du Workshop. Détail : `docs/superpowers/plans/2026-12-01-bench-nettoyage.md`.
 - Suite prévue : courbes (chantier 2) puis Z par points `profil_z` (chantier 3), voir `docs/superpowers/specs/2026-12-01-retours-salon-courbes-z3d-design.md`.
+- **Courbes (Workshop)** : outil « Curve » ; modèle et géométrie dans `front/js/pages/atelier/courbe.js` / `modele.js` ; sinusoïde réglable. Détail : `docs/superpowers/plans/2026-12-01-courbes-workshop.md`.

@@ -88,3 +88,9 @@ puis écran **Banc → Mise en route** jusqu'au bout (connexion, armement, R0, d
 - [ ] **Calibration avec les flèches** (robot réel, zone dégagée, vitesse lente) : cliquer « Rear-left corner », amener la pointe au coin avec le pavé de la page, « Record corner » ; idem pour les deux autres coins puis « Apply calibration ». Comparer avec la calibration enregistrée avant : mêmes coins à quelques dixièmes de mm ?
 - [ ] Le pavé de la calibration s'arrête bien (robot immobile) quand on change de page, appuie sur STOP ou cache l'onglet en tenant une flèche.
 - [ ] **Heights and speeds** : « Read from the robot » pour Travel Z et Dispense Z, enregistrer, vérifier dans le Workshop que les valeurs par défaut suivent.
+
+## Retours du salon (2026-12-01) — chantier 2 : courbes
+- [ ] **Courbe fermée à coins vifs** (ex. carré dessiné avec l'outil Curve, quatre points « Corner », rayon 0) : le M7 est coupé aux virages > 110° ; le robot doit s'arrêter brièvement à chaque coin sans refus (`FFFF`).
+- [ ] **Même courbe à coins arrondis** (rayon 5 à 10 mm) : tracé continu plus fluide ? Comparer le dépôt aux coins (surplus de matière, arrêt).
+- [ ] Courbe lissée à 5 points sur la table calibrée : le robot suit le tracé affiché (pas de dépassement du bord).
+- [ ] Sinusoïde avec amplitude et nombre de périodes modifiés : vitesse constante, pas de refus.

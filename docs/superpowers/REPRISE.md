@@ -84,6 +84,9 @@ Front JS natif sans build (phase B de refonte à confirmer à la fin) · ordre d
 ## Session du 2026-12-01 : retours du salon (branche `feature/retours-bench`)
 Retours d'Alexis après essais sur le PC Windows du salon : voir la conception `specs/2026-12-01-retours-salon-courbes-z3d-design.md` (trois chantiers) et le plan `plans/2026-12-01-bench-nettoyage.md`.
 - ✅ **Chantier 1 (Bench) livré en simulation** : calibration guidée (pavé de déplacement `manuel/pave.js`, coins pris sur la même page), « Work area » supprimée (`limites` reste le repli sans calibration), « Heights and speeds » en deux blocs « par défaut », libellé du réseau du PC. La page Manuel garde son propre pavé (volontairement).
-- ⏳ **Chantier 2** (courbes : outil « Curve », rayons de coin, sinusoïde réglable) puis **chantier 3** (Z par points, `profil_z`, mode « Teach by robot ») : plans à rédiger, dans cet ordre.
+- ✅ **Chantier 2 (courbes) livré en simulation** (branche `feature/retours-courbes`, plan `plans/2026-12-01-courbes-workshop.md`) : outil « Curve » (touche U), points Smooth / Corner avec rayon, courbe ouverte ou fermée, poignées sur le plateau, sinusoïde réglable (Amplitude, Periods). Reporté : poignée de rayon sur le plateau, insertion d'un point par clic sur la courbe (bouton « Add point after » à la place).
+- ⏳ **Chantier 3** (Z par points, `profil_z`, mode « Teach by robot ») : plans à rédiger, dans cet ordre.
 - **Règle permanente** : tout texte visible par l'utilisateur est en anglais (voir `CLAUDE.md`).
 - Reste à valider au robot réel : `BANC-A-TESTER.md`, section « Retours du salon ». M7 avec Z variable (chantier 3) jamais essayé.
+
+- Courbe = cordon `forme: "courbe"`, `params: {points_cles: [{u, v, type: "lisse"|"coin", rayon_mm}], ferme}` ; `chemin` DÉRIVÉ (`atelier/courbe.js`). Un élément déplacé translate aussi `points_cles`. La sinusoïde se régénère depuis les extrémités de son chemin (`recalculerChemin`).
