@@ -100,7 +100,8 @@ export function monterPave(conteneur, { store }) {
   afficherVitesse(); majPosition(null); majEtat(); connecter();
 
   return {
-    position: () => position,
+    // Dernière position reçue, mais null si la liaison est fermée (elle serait périmée : l'appelant relit alors le robot).
+    position: () => (liaison && liaison.ouverte() ? position : null),
     demonter() {
       demonte = true;
       pilote.toutArreter();
