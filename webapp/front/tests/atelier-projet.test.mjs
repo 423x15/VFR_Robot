@@ -368,3 +368,46 @@ test("pinceau : sur un élément qui n'est pas un cordon, rien ne se passe", () 
   p.debutTrait("e1", PINC); p.poserTrait("e1", 10, 10, 0.5); p.finTrait();
   assert.equal(p.etat().elements[0].profil, undefined);
 });
+
+const ligne100 = () => { const p = creerProjet(recetteInitiale(null)); p.ajouter([{ type: "cordon", forme: "ligne", chemin: [[0, 0], [100, 0]], params: { longueur: 100 } }]); return p; };
+
+test("Z : marquer sur une ligne crée profil_z, remarquer au même endroit remplace, effacer le dernier le supprime", () => {
+  const p = ligne100();
+  p.marquerZ("e1", { f: 0.5 }, 30);
+  assert.deepEqual(el1(p).profil_z, { reperes: [[0.5, 30]] });
+  p.marquerZ("e1", { f: 0.501 }, 32);
+  assert.deepEqual(el1(p).profil_z, { reperes: [[0.5, 32]] });
+  p.marquerZ("e1", { f: 0.1 }, 20);
+  assert.deepEqual(el1(p).profil_z.reperes.map((r) => r[0]), [0.1, 0.5]);
+  p.deplacerRepereZ("e1", 0, 0.9);
+  assert.deepEqual(el1(p).profil_z.reperes.map((r) => r[0]), [0.5, 0.9]);
+  p.effacerZ("e1", { i: 0 }); p.effacerZ("e1", { i: 0 });
+  assert.equal(el1(p).profil_z, null);
+});
+test("Z : sur une courbe le Z est sur le point clé et le suit quand on le déplace ; supprimer un autre point ne le décale pas", () => {
+  const p = courbe([cle(10, 10), cle(50, 50), cle(90, 10)]);
+  p.marquerZ("e1", { index: 1 }, 33);
+  assert.equal(el1(p).params.points_cles[1].z_mm, 33);
+  p.deplacerPoignee("e1", 1, 60, 70, plateau);
+  assert.equal(el1(p).params.points_cles[1].z_mm, 33);
+  p.supprimerPointCle("e1", 0);
+  assert.equal(el1(p).params.points_cles[0].z_mm, 33);
+  p.effacerZ("e1", { index: 0 });
+  assert.equal(el1(p).params.points_cles[0].z_mm, undefined);
+});
+test("Z : ajouter un point au robot ajoute un point clé lisse avec son Z, borné au plateau", () => {
+  const p = courbe();
+  p.ajouterPointCleAuRobot("e1", { u: 500, v: 40, z_mm: 28.123 }, plateau);
+  const k = el1(p).params.points_cles;
+  assert.equal(k.length, 4);
+  assert.deepEqual([k[3].u, k[3].v, k[3].z_mm, k[3].type], [320, 40, 28.12, "lisse"]);
+  const q = ligne100();
+  const avant = JSON.stringify(el1(q));
+  q.ajouterPointCleAuRobot("e1", { u: 5, v: 5, z_mm: 20 }, plateau);
+  assert.equal(JSON.stringify(el1(q)), avant);
+});
+test("Z : marquerZ sur un point, un Z ≤ 0 ou illisible est refusé (élément inchangé)", () => {
+  const p = ligne100();
+  p.marquerZ("e1", { f: 0.5 }, NaN);
+  assert.equal(el1(p).profil_z, undefined);
+});

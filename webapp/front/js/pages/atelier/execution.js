@@ -2,6 +2,7 @@
 import { longueurChemin, reglagesEffectifs } from "./modele.js";
 import { tensionA } from "./profils.js";
 import { borner } from "../manuel/debit.js";
+import { zParPoint } from "./hauteur.js";
 
 // Tension (V) à chaque point d'un cordon : profil de débit évalué à la fraction de la distance parcourue.
 function tensionsDuCordon(e, recette) {
@@ -20,7 +21,9 @@ export function construireRequete(etatProjet, { sansDosage, recetteId = null, re
     elements: elements.map((e) => {
       const r = reglagesEffectifs(e, recette);
       if (e.type === "point") return { type: "point", x: e.x, y: e.y, duree_s: r.duree_s, debit_v: r.debit_v, z_depot_mm: r.z_depot_mm };
-      return { type: "cordon", points: e.chemin.map((p) => [...p]), tensions: tensionsDuCordon(e, recette), vitesse_mm_s: r.vitesse_mm_s, z_depot_mm: r.z_depot_mm };
+      const z = zParPoint(e, recette);                  // Z variable : une clé z_mm seulement s'il y a des repères
+      return { type: "cordon", points: e.chemin.map((p) => [...p]), tensions: tensionsDuCordon(e, recette), vitesse_mm_s: r.vitesse_mm_s, z_depot_mm: r.z_depot_mm,
+        ...(z ? { z_mm: z } : {}) };
     }),
     z_deplacement_mm: recette.z_deplacement_mm,
     pre_dosage_s: recette.pre_dosage_s,

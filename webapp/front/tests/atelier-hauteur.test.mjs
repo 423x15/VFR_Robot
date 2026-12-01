@@ -1,0 +1,52 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { reperesZ, zA, zParPoint } from "../js/pages/atelier/hauteur.js";
+import { creerElementCourbe, creerElementCordon, recetteInitiale } from "../js/pages/atelier/modele.js";
+
+const proche = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol, `${a} ≈ ${b}`);
+const recette = { ...recetteInitiale(null), z_depot_mm: 50, z_deplacement_mm: 10 };
+const cle = (u, v, z = undefined) => ({ u, v, type: "lisse", rayon_mm: 0, ...(z === undefined ? {} : { z_mm: z }) });
+
+test("zA : aucun repère → défaut ; un seul → constant", () => {
+  assert.equal(zA([], 0.4, 50), 50);
+  assert.equal(zA([[0.3, 22]], 0, 50), 22);
+  assert.equal(zA([[0.3, 22]], 1, 50), 22);
+});
+test("zA : interpolation linéaire, constant avant et après", () => {
+  const r = [[0.2, 10], [0.8, 20]];
+  proche(zA(r, 0.5, 0), 15); proche(zA(r, 0, 0), 10); proche(zA(r, 1, 0), 20);
+  proche(zA(r, 0.35, 0), 12.5);
+});
+test("reperesZ : repères hors ordre triés, doublons fusionnés, pas de NaN", () => {
+  const e = creerElementCordon({ id: "e1", forme: "ligne", chemin: [[0, 0], [100, 0]], params: {} });
+  e.profil_z = { reperes: [[0.8, 20], [0.2, 10], [0.2, 12], [0.5, 15]] };
+  const r = reperesZ(e);
+  assert.deepEqual(r.map((x) => x[0]), [0.2, 0.5, 0.8]);
+  assert.equal(r[0][1], 12);
+  assert.ok(r.every(([f, z]) => Number.isFinite(f) && Number.isFinite(z)));
+  assert.deepEqual(reperesZ(creerElementCordon({ id: "e2", forme: "ligne", chemin: [[0, 0], [1, 0]], params: {} })), []);
+});
+test("reperesZ d'une courbe : les points clés qui ont un Z, à leur fraction du chemin", () => {
+  const e = creerElementCourbe({ id: "e1", pointsCles: [cle(0, 0, 10), cle(50, 0), cle(100, 0, 30)], ferme: false });
+  const r = reperesZ(e);
+  assert.equal(r.length, 2);
+  proche(r[0][0], 0, 1e-3); proche(r[1][0], 1, 1e-3);
+  assert.deepEqual(r.map((x) => x[1]), [10, 30]);
+});
+test("zParPoint : null sans repère, un Z par point avec", () => {
+  const sans = creerElementCordon({ id: "e1", forme: "ligne", chemin: [[0, 0], [100, 0]], params: {} });
+  assert.equal(zParPoint(sans, recette), null);
+  const e = creerElementCourbe({ id: "e2", pointsCles: [cle(0, 0, 10), cle(50, 0), cle(100, 0, 30)], ferme: false });
+  const z = zParPoint(e, recette);
+  assert.equal(z.length, e.chemin.length);
+  proche(z[0], 10, 1e-6); proche(z[z.length - 1], 30, 1e-6);
+  proche(z[Math.floor(z.length / 2)], 20, 0.5);
+  assert.deepEqual([...z], [...z].sort((a, b) => a - b));
+});
+test("zParPoint : un seul repère = Z constant sur tout le cordon", () => {
+  const e = creerElementCourbe({ id: "e1", pointsCles: [cle(0, 0), cle(50, 0, 22), cle(100, 0)], ferme: false });
+  assert.ok(zParPoint(e, recette).every((z) => z === 22));
+});
+test("zParPoint : un point n'a pas de Z variable", () => {
+  assert.equal(zParPoint({ type: "point", x: 1, y: 1 }, recette), null);
+});

@@ -139,6 +139,50 @@ export function creerProjet(recette) {
           ...(Number.isFinite(rayon_mm) ? { rayon_mm: borne(rayon_mm, 0, RAYON_MAX_MM) } : {}) };
       }))));
     },
+    // ---- Z variable : repères de hauteur (courbe : sur les points clés ; autres cordons : profil_z).
+    marquerZ(id, ref, z_mm) {
+      if (!Number.isFinite(z_mm) || z_mm < 0) return;
+      const z = Math.round(z_mm * 100) / 100;
+      remplacer(id, (el) => {
+        if (el.type !== "cordon") return el;
+        if (el.forme === "courbe") {
+          if (!ref || !el.params.points_cles[ref.index]) return el;
+          return { ...el, params: { ...el.params, points_cles: el.params.points_cles.map((k, i) => (i === ref.index ? { ...k, z_mm: z } : k)) } };
+        }
+        if (!ref || !Number.isFinite(ref.f)) return el;
+        const f = borne(ref.f, 0, 1), reperes = (el.profil_z && el.profil_z.reperes) || [];
+        const proche = reperes.findIndex(([g]) => Math.abs(g - f) <= 0.005);         // déjà un repère ici : on met à jour son Z
+        const nouveaux = proche >= 0 ? reperes.map((r, i) => (i === proche ? [r[0], z] : r)) : [...reperes, [f, z]];
+        return { ...el, profil_z: { reperes: nouveaux.sort((a, b) => a[0] - b[0]) } };
+      });
+    },
+    effacerZ(id, ref) {
+      remplacer(id, (el) => {
+        if (el.type !== "cordon") return el;
+        if (el.forme === "courbe") {
+          if (!ref || !el.params.points_cles[ref.index]) return el;
+          return { ...el, params: { ...el.params, points_cles: el.params.points_cles.map((k, i) => { if (i !== ref.index) return k; const { z_mm, ...reste } = k; return reste; }) } };
+        }
+        const reperes = ((el.profil_z && el.profil_z.reperes) || []).filter((_, i) => i !== (ref && ref.i));
+        return { ...el, profil_z: reperes.length ? { reperes } : null };
+      });
+    },
+    deplacerRepereZ(id, i, f) {
+      remplacer(id, (el) => {
+        if (el.type !== "cordon" || el.forme === "courbe" || !el.profil_z || !el.profil_z.reperes[i] || !Number.isFinite(f)) return el;
+        const reperes = el.profil_z.reperes.map((r, k) => (k === i ? [borne(f, 0, 1), r[1]] : r)).sort((a, b) => a[0] - b[0]);
+        return { ...el, profil_z: { reperes } };
+      });
+    },
+    ajouterPointCleAuRobot(id, { u, v, z_mm }, plateau) {
+      if (!Number.isFinite(u) || !Number.isFinite(v)) return;
+      remplacer(id, (el) => {
+        if (!estCourbe(el)) return el;
+        const point = { u: borne(u, 0, plateau.largeur), v: borne(v, 0, plateau.profondeur), type: "lisse", rayon_mm: 0,
+          ...(Number.isFinite(z_mm) && z_mm >= 0 ? { z_mm: Math.round(z_mm * 100) / 100 } : {}) };
+        return modifierCourbe(el, (k) => [...k, point]);
+      });
+    },
     // ---- Pinceau de débit : un trait = debutTrait, des poserTrait (positions en mm sur le plateau), finTrait.
     debutTrait(id, parametres) {
       const e = etat.elements[indexDe(id)];
