@@ -75,7 +75,7 @@ def construire_etapes(ip_robot: str, dernier_ping: dict | None, service, doseur_
     if simulation:
         pass
     elif source and source.startswith(prefixe):
-        etapes.append(_etape("reseau", "PC network", "ok", f"PC on {source}, same network as the robot."))
+        etapes.append(_etape("reseau", "PC network", "ok", f"This PC's address on the robot network: {source} (robot: {ip_robot}). Same network: OK."))
     else:
         etapes.append(_etape(
             "reseau", "PC network", "ko",

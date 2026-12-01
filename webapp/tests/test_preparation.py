@@ -80,3 +80,12 @@ def test_etape_doseur_dit_le_port_reellement_utilise():
     assert "COM5" in e["doseur"]["detail"]
     e = {x["id"]: x for x in prep.construire_etapes("192.168.200.180", None, None, True, simulation=True)}
     assert "simulation" in e["doseur"]["detail"]
+
+
+def test_etape_reseau_ok_nomme_l_adresse_du_pc_et_celle_du_robot(monkeypatch):
+    monkeypatch.setattr(prep, "ip_source_vers", lambda ip: "192.168.200.250")
+    etapes = prep.construire_etapes("192.168.200.180", None, None, False, simulation=False)
+    reseau = next(e for e in etapes if e["id"] == "reseau")
+    assert reseau["etat"] == "ok"
+    assert "This PC's address on the robot network: 192.168.200.250" in reseau["detail"]
+    assert "robot: 192.168.200.180" in reseau["detail"]
