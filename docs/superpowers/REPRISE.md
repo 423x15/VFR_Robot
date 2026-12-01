@@ -1,4 +1,4 @@
-# Reprise de travail — lire en premier (mis à jour le 2026-11-30)
+# Reprise de travail — lire en premier (mis à jour le 2026-12-01)
 
 Ce fichier permet de reprendre sans le contexte des conversations. L'historique détaillé est dans `git log` ; les designs dans `specs/` ; les preuves dans `conformite/`.
 
@@ -80,3 +80,10 @@ Front JS natif sans build (phase B de refonte à confirmer à la fin) · ordre d
 - **Dépôt** : README racine, CI (`.github/workflows/tests.yml`), `.gitattributes`, `.mailmap`, `config.json` sorti du suivi, captures dans `docs/img/`.
 
 - **Session du 2026-11-30** : suivi du stylet par à-coups (pas d'essai réel) ; détection de défaut du doseur écrite pour l'ancien contrôleur (clignotement de DI2), à revoir pour l'EC200 2.0 ; M7 à haute vitesse non caractérisé (`docs/10`) ; anciennes pages `webapp/static/` (français) encore atteignables ; `GET /robot/preparation` confond « pas de route » et « robot muet » (voir `docs/12`, cas d'étude 3) ; pas de licence.
+
+## Session du 2026-12-01 : retours du salon (branche `feature/retours-bench`)
+Retours d'Alexis après essais sur le PC Windows du salon : voir la conception `specs/2026-12-01-retours-salon-courbes-z3d-design.md` (trois chantiers) et le plan `plans/2026-12-01-bench-nettoyage.md`.
+- ✅ **Chantier 1 (Bench) livré en simulation** : calibration guidée (pavé de déplacement `manuel/pave.js`, coins pris sur la même page), « Work area » supprimée (`limites` reste le repli sans calibration), « Heights and speeds » en deux blocs « par défaut », libellé du réseau du PC. La page Manuel garde son propre pavé (volontairement).
+- ⏳ **Chantier 2** (courbes : outil « Curve », rayons de coin, sinusoïde réglable) puis **chantier 3** (Z par points, `profil_z`, mode « Teach by robot ») : plans à rédiger, dans cet ordre.
+- **Règle permanente** : tout texte visible par l'utilisateur est en anglais (voir `CLAUDE.md`).
+- Reste à valider au robot réel : `BANC-A-TESTER.md`, section « Retours du salon ». M7 avec Z variable (chantier 3) jamais essayé.

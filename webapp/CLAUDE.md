@@ -72,3 +72,7 @@ webapp/
 - **M7** : coupé aux virages > 110° (`ANGLE_COIN_M7_MAX_DEG`, `angle_virage_deg` dans `services/trajectoire.py`) ; refus `FFFF` enrichi (`B1`, `F1`, `F2`) ; tronçon refusé enregistré dans `webapp/logs/`.
 - **Config** : `vitesse_avance_mm_s` / `vitesse_approche_mm_s` bornées 1 à 100 mm/s côté serveur ; `GET /doseur/ports` masque les ports internes ; `GET /api/etat` donne `doseur.port` et n'est plus dans le journal d'accès.
 - **Go home** (barre du haut) = `POST /robot/retour-origine`, après `POST /robot/armer` si besoin.
+
+## Mises à jour du 2026-12-01
+- **Bench** : calibration guidée avec le pavé `front/js/pages/manuel/pave.js` (autorisation pure `autorisationPave`, mêmes règles que Manuel) ; sous-page « Work area » supprimée (`limites` n'est plus que le repli de `_repere` sans calibration) ; « Heights and speeds » = valeurs par défaut du Workshop. Détail : `docs/superpowers/plans/2026-12-01-bench-nettoyage.md`.
+- Suite prévue : courbes (chantier 2) puis Z par points `profil_z` (chantier 3), voir `docs/superpowers/specs/2026-12-01-retours-salon-courbes-z3d-design.md`.

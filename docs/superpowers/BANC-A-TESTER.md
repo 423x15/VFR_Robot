@@ -83,3 +83,8 @@ puis écran **Banc → Mise en route** jusqu'au bout (connexion, armement, R0, d
 
 **Accès iPad**
 - [x] Lanceur `.bat` : l'adresse affichée est joignable depuis l'iPad (règle de pare-feu faite), le PIN fonctionne, un rechargement après mise à jour récupère le nouveau code.
+
+## Retours du salon (2026-12-01) — chantier 1 : Bench
+- [ ] **Calibration avec les flèches** (robot réel, zone dégagée, vitesse lente) : cliquer « Rear-left corner », amener la pointe au coin avec le pavé de la page, « Record corner » ; idem pour les deux autres coins puis « Apply calibration ». Comparer avec la calibration enregistrée avant : mêmes coins à quelques dixièmes de mm ?
+- [ ] Le pavé de la calibration s'arrête bien (robot immobile) quand on change de page, appuie sur STOP ou cache l'onglet en tenant une flèche.
+- [ ] **Heights and speeds** : « Read from the robot » pour Travel Z et Dispense Z, enregistrer, vérifier dans le Workshop que les valeurs par défaut suivent.
