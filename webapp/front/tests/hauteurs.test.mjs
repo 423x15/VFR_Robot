@@ -25,3 +25,13 @@ test("vitesse de déplacement : bornes 1 à 100 mm/s", () => {
   assert.match(validerVitesseDeplacement(101), /between 1 and 100/);
   assert.match(validerVitesseDeplacement(NaN), /number/);
 });
+
+import { zDepuisPosition } from "../js/pages/banc/hauteurs.js";
+test("zDepuisPosition : Z lisible", () => assert.deepEqual(zDepuisPosition({ z_mm: 12.5 }), { z: 12.5 }));
+test("zDepuisPosition : refuse null, erreur, texte, absent", () => {
+  for (const p of [null, undefined, { erreur: "x" }, { z_mm: "1" }, {}, { z_mm: NaN }]) {
+    const r = zDepuisPosition(p);
+    assert.equal(r.z, undefined);
+    assert.match(r.erreur, /^Robot position unreadable/);
+  }
+});

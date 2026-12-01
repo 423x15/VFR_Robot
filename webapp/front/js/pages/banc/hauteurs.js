@@ -1,4 +1,4 @@
-// Banc › Hauteurs et vitesses : Z de dépôt, Z de déplacement, vitesse de déplacement entre les éléments.
+// Banc › Hauteurs et vitesses : valeurs PAR DÉFAUT du Workshop (modifiables par recette et par élément).
 // Sur ce robot Z+ fait DESCENDRE la pointe.
 import { el, champNombre } from "../../dom.js";
 
@@ -16,46 +16,68 @@ export function validerHauteurs(zDepot, zDeplacement) {
   return null;
 }
 
+// Position du robot -> Z à reprendre dans un champ. Rien n'est repris si Z est illisible.
+export function zDepuisPosition(p) {
+  if (!p || p.erreur || !Number.isFinite(p.z_mm)) return { erreur: "Robot position unreadable: " + ((p && p.erreur) || "no Z") };
+  return { z: p.z_mm };
+}
+
+function bloc(titre, ...contenu) {
+  const b = el("section", "bloc-reglages");
+  b.append(el("h4", "", titre), ...contenu);
+  return b;
+}
+
 export function monter(conteneur, { appeler }) {
   const carte = el("div", "carte pad24");
-  carte.append(el("h3", "", "Heights and travel speed"));
-  const deux = el("div", "deux");
-  const gauche = el("div", "");
-  const droite = el("div", "");
-  const depot = champNombre("Dispense Z", "", "mm");
+  carte.append(el("h3", "", "Heights and speeds"));
+  carte.append(el("p", "hint", "Defaults: these values are the starting point for new drawings. " +
+    "You can change them for each recipe and each element in the Workshop."));
+
   const deplacement = champNombre("Travel Z", "", "mm");
   const vitesse = champNombre("Travel speed", "", "mm/s");
-  const avance = champNombre("Dispense lead time", "", "s", "0.05");
+  const depot = champNombre("Dispense Z", "", "mm");
   const travail = champNombre("Default work speed", "", "mm/s", "1");
-  const btnLire = el("button", "btn sm", "Read Z from the robot"); btnLire.type = "button";
-  const btnSauver = el("button", "btn sm pri", "Save"); btnSauver.type = "button";
-  const actions = el("div", ""); actions.style.cssText = "display:flex;gap:8px;margin-top:8px";
-  actions.append(btnLire, btnSauver);
+  const avance = champNombre("Dispense lead time", "", "s", "0.05");
+
   const msg = el("div", "alerte"); msg.style.cssText = "display:none;margin-top:12px";
-  gauche.append(depot.ligne, deplacement.ligne, vitesse.ligne, travail.ligne, avance.ligne,
-    el("p", "hint", "Default work speed: starting speed of bead dispensing for a new drawing in the Workshop (each recipe or element can override it)."),
-    el("p", "hint", "Dispense lead time: how long the dispenser runs before the robot starts a bead (0 to 2 s). " +
-      "Lower it if the product comes out too early; it depends on the product (stored with the material)."),
-    el("p", "hint", "Travel speed: robot speed between dispensing moves (approach to each element, Z up and down moves, " +
-      "“Go home”). The dispensing speed of a bead is set in the Workshop."),
-    actions, msg);
-
-  droite.append(el("div", "hint", "Height profile"));
-  const seg = el("div", "seg"); seg.style.margin = "6px 0 8px";
-  const plan = el("button", "on", "Single plane");
-  const objet = el("button", "", "By object"); objet.disabled = true;
-  const variable = el("button", "", "Variable"); variable.disabled = true;
-  seg.append(plan, objet, variable);
-  droite.append(seg, el("p", "hint", "For now, a single dispensing plane. More profiles will come with 3D parts."));
-  deux.append(gauche, droite);
-  carte.append(deux);
-  conteneur.replaceChildren(carte);
-
   const montrer = (texte, ok = false) => {
     msg.textContent = texte || "";
     msg.className = "alerte " + (ok ? "ok" : "err");
     msg.style.display = texte ? "" : "none";
   };
+  // Un bouton « Read from the robot » par Z : remplit seulement le champ voisin (rien n'est enregistré tout seul).
+  const lireDepuisRobot = (champ, nom) => {
+    const b = el("button", "btn sm", "Read from the robot"); b.type = "button";
+    b.addEventListener("click", async () => {
+      try {
+        const r = zDepuisPosition(await appeler("/api/robot/position"));
+        if (r.erreur) throw new Error(r.erreur);
+        champ.champ.value = r.z;
+        montrer(`${nom} read from the robot: ${r.z} mm (not saved yet).`, true);
+      } catch (e) { montrer(e.message); }
+    });
+    const rangee = el("div", "lire-z"); rangee.append(b);      // sous le champ, alignée à droite
+    return rangee;
+  };
+  const lireDeplacement = lireDepuisRobot(deplacement, "Travel Z");
+  const lireDepot = lireDepuisRobot(depot, "Dispense Z");
+
+  const aide = (t) => el("p", "hint", t);
+  const blocDeplacement = bloc("Travel (between elements)",
+    deplacement.ligne, lireDeplacement, aide("Tip height while moving between elements. Z+ lowers the tip, so this is the smaller value."),
+    vitesse.ligne, aide("Robot speed between elements: approach, Z moves and “Go home”."));
+  const blocDepot = bloc("Dispensing (new drawings)",
+    depot.ligne, lireDepot, aide("Tip height while dispensing."),
+    travail.ligne, aide("Speed while dispensing a bead. Each recipe or element can override it."),
+    avance.ligne, aide("How long the dispenser runs before the robot starts a bead (0 to 2 s). " +
+      "Lower it if the product comes out too early; it depends on the product (stored with the material)."));
+
+  const btnSauver = el("button", "btn sm pri", "Save"); btnSauver.type = "button";
+  const actions = el("div", ""); actions.style.cssText = "display:flex;gap:8px;margin-top:8px";
+  actions.append(btnSauver);
+  carte.append(blocDeplacement, blocDepot, actions, msg);
+  conteneur.replaceChildren(carte);
 
   appeler("/api/config").then((c) => {
     depot.champ.value = c.z_depot_mm; deplacement.champ.value = c.z_deplacement_mm;
@@ -63,15 +85,6 @@ export function monter(conteneur, { appeler }) {
     travail.champ.value = c.vitesse_avance_mm_s;
     avance.champ.value = (c.materiau && c.materiau.pre_dosage_s) ?? c.pre_dosage_s ?? 0.2;
   }).catch((e) => montrer(e.message));
-
-  btnLire.addEventListener("click", async () => {
-    try {
-      const p = await appeler("/api/robot/position");
-      if (p.erreur || typeof p.z_mm !== "number") throw new Error("Robot position unreadable: " + (p.erreur || "no Z"));
-      depot.champ.value = p.z_mm;
-      montrer("Z read from the robot: " + p.z_mm + " mm (not saved).", true);
-    } catch (e) { montrer(e.message); }
-  });
 
   btnSauver.addEventListener("click", async () => {
     const zd = parseFloat(depot.champ.value), zp = parseFloat(deplacement.champ.value);
