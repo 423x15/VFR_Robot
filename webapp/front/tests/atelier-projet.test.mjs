@@ -161,3 +161,98 @@ test("source : la version est retenue (charger, marquerEnregistre) et l'instanta
   assert.equal(p.source().version, 4);
   assert.equal(p.modifie(), true);
 });
+
+const cle = (u, v, type = "lisse", rayon_mm = 0) => ({ u, v, type, rayon_mm });
+const courbe = (pts = [cle(10, 10), cle(50, 50), cle(90, 10)], ferme = false) => {
+  const p = creerProjet(recetteInitiale(null));
+  p.ajouter([{ type: "cordon", forme: "courbe", chemin: [[10, 10], [90, 10]], params: { points_cles: pts, ferme } }]);
+  return p;
+};
+const el1 = (p) => p.etat().elements[0];
+
+test("courbe ajoutée : le chemin est dérivé des points clés", () => {
+  const p = courbe();
+  assert.deepEqual(el1(p).chemin[0], [10, 10]);
+  assert.deepEqual(el1(p).chemin[el1(p).chemin.length - 1], [90, 10]);
+});
+test("courbe : deplacer translate points clés ET chemin, puis une retouche ne la fait pas sauter", () => {
+  const p = courbe();
+  p.deplacer("e1", 5, 7, plateau);
+  assert.deepEqual(el1(p).params.points_cles[0], cle(15, 17));
+  p.reglerPointCle("e1", 1, { rayon_mm: 3 });
+  assert.deepEqual(el1(p).chemin[0], [15, 17]);
+});
+test("courbe : deplacerPoignee déplace le point clé, borné au plateau", () => {
+  const p = courbe();
+  p.deplacerPoignee("e1", 1, 60, 70, plateau);
+  assert.deepEqual([el1(p).params.points_cles[1].u, el1(p).params.points_cles[1].v], [60, 70]);
+  p.deplacerPoignee("e1", 1, 9999, -5, plateau);
+  assert.deepEqual([el1(p).params.points_cles[1].u, el1(p).params.points_cles[1].v], [320, 0]);
+});
+test("courbe : rayon borné à 500, type modifiable", () => {
+  const p = courbe();
+  p.reglerPointCle("e1", 1, { type: "coin", rayon_mm: 9999 });
+  assert.equal(el1(p).params.points_cles[1].type, "coin");
+  assert.equal(el1(p).params.points_cles[1].rayon_mm, 500);
+  p.reglerPointCle("e1", 1, { rayon_mm: -4 });
+  assert.equal(el1(p).params.points_cles[1].rayon_mm, 0);
+});
+test("courbe : supprimer sous 2 points refusé", () => {
+  const p = courbe([cle(0, 0), cle(10, 0)]);
+  p.supprimerPointCle("e1", 0);
+  assert.equal(el1(p).params.points_cles.length, 2);
+  const q = courbe();
+  q.supprimerPointCle("e1", 1);
+  assert.equal(el1(q).params.points_cles.length, 2);
+});
+test("courbe : fermer exige 3 points", () => {
+  const p = courbe([cle(0, 0), cle(10, 0)]);
+  p.fermerCourbe("e1", true);
+  assert.equal(el1(p).params.ferme, false);
+  const q = courbe();
+  q.fermerCourbe("e1", true);
+  assert.equal(el1(q).params.ferme, true);
+  const ch = el1(q).chemin;
+  assert.ok(Math.hypot(ch[0][0] - ch[ch.length - 1][0], ch[0][1] - ch[ch.length - 1][1]) < 1e-9);
+});
+test("courbe : insérer un point au milieu du tronçon ; impossible après le dernier d'une courbe ouverte", () => {
+  const p = courbe([cle(0, 0), cle(20, 0), cle(40, 0)]);
+  p.insererPointCle("e1", 0);
+  const pts = el1(p).params.points_cles;
+  assert.equal(pts.length, 4);
+  assert.deepEqual([pts[1].u, pts[1].v], [10, 0]);
+  p.insererPointCle("e1", 3);
+  assert.equal(el1(p).params.points_cles.length, 4);
+  p.fermerCourbe("e1", true);
+  p.insererPointCle("e1", 3);
+  assert.equal(el1(p).params.points_cles.length, 5);
+});
+test("courbe : aller-retour JSON (recette) sans perte", () => {
+  const p = courbe([cle(0, 0), cle(10, 10, "coin", 3), cle(20, 0)], true);
+  const copie = JSON.parse(JSON.stringify({ recette: p.etat().recette, elements: p.etat().elements }));
+  const q = creerProjet(recetteInitiale(null));
+  q.charger(copie);
+  assert.deepEqual(q.etat().elements, p.etat().elements);
+  assert.equal(q.instantane(), JSON.stringify({ recette: copie.recette, elements: copie.elements }));
+});
+test("sinusoïde : amplitude bornée à 100, périodes entières 1 à 50, départ suit le déplacement", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.ajouter([{ type: "cordon", forme: "sinusoide", chemin: [[0, 0], [100, 0]], params: { longueur: 100, amplitude: 10, periodes: 4 } }]);
+  p.reglerSinusoide("e1", { amplitude: 200, periodes: 2.7 });
+  assert.equal(el1(p).params.amplitude, 100);
+  assert.equal(el1(p).params.periodes, 3);
+  p.reglerSinusoide("e1", { amplitude: 5 });          // petite amplitude : le déplacement n'est pas bridé par le bord du plateau
+  p.deplacer("e1", 20, 30, plateau);
+  p.reglerSinusoide("e1", { amplitude: 6 });
+  assert.deepEqual(el1(p).chemin[0], [20, 30]);
+  const d = el1(p).chemin[el1(p).chemin.length - 1];
+  assert.ok(Math.abs(d[0] - 120) < 1e-6 && Math.abs(d[1] - 30) < 1e-6);
+});
+test("opérations de courbe/sinusoïde sur une ligne : élément inchangé", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.ajouter([{ type: "cordon", forme: "ligne", chemin: [[0, 0], [100, 0]], params: { longueur: 100 } }]);
+  const avant = JSON.stringify(el1(p));
+  p.reglerPointCle("e1", 0, { rayon_mm: 3 }); p.fermerCourbe("e1", true); p.supprimerPointCle("e1", 0);
+  p.insererPointCle("e1", 0); p.reglerSinusoide("e1", { amplitude: 9 });
+  assert.equal(JSON.stringify(el1(p)), avant);
+});

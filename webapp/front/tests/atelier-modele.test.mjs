@@ -100,3 +100,30 @@ test("Z calibrés : config illisible ou incomplète -> rien à appliquer, réfé
   assert.deepEqual(zCalibresChanges(null, ref), { reference: ref, appliquer: null });
   assert.equal(zCalibresChanges({ z_depot_mm: "x" }, null).appliquer, null);
 });
+
+import { creerElementCourbe, recalculerChemin } from "../js/pages/atelier/modele.js";
+const cle = (u, v, type = "lisse", rayon_mm = 0) => ({ u, v, type, rayon_mm });
+
+test("creerElementCourbe : forme courbe, chemin dérivé, points copiés", () => {
+  const pts = [cle(0, 0), cle(10, 10), cle(20, 0)];
+  const e = creerElementCourbe({ id: "e1", pointsCles: pts, ferme: false });
+  assert.equal(e.forme, "courbe");
+  assert.equal(e.type, "cordon");
+  assert.ok(e.chemin.length > 10);
+  assert.deepEqual(e.params.points_cles, pts);
+  assert.notEqual(e.params.points_cles, pts);
+  assert.equal(e.profil, null);
+});
+test("recalculerChemin : une courbe suit ses params", () => {
+  const e = creerElementCourbe({ id: "e1", pointsCles: [cle(0, 0), cle(10, 0)], ferme: false });
+  const e2 = recalculerChemin({ ...e, params: { ...e.params, points_cles: [cle(0, 0), cle(50, 0)] } });
+  assert.deepEqual(e2.chemin[e2.chemin.length - 1], [50, 0]);
+});
+test("recalculerChemin : élément d'une autre forme inchangé", () => {
+  const e = ligne();
+  assert.equal(recalculerChemin(e), e);
+});
+test("resumeElement : une courbe s'appelle Curve", () => {
+  const e = creerElementCourbe({ id: "e1", pointsCles: [cle(0, 0), cle(10, 0)], ferme: false });
+  assert.match(resumeElement(e, recette), /^Curve · /);
+});

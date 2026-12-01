@@ -1,12 +1,17 @@
 // Magasin du projet de dessin de l'Atelier : éléments, sélection, recette. Singleton de module (survit au changement
 // de page, perdu au rechargement : l'enregistrement durable est le plan Recettes).
-import { creerElementPoint, creerElementCordon, resumeElement, dureeElement, dureeTotale, longueurChemin } from "./modele.js";
+import { creerElementPoint, creerElementCordon, recalculerChemin, resumeElement, dureeElement, dureeTotale, longueurChemin } from "./modele.js";
 import { borner } from "../manuel/debit.js";
+import { RAYON_MAX_MM } from "./courbe.js";
 import { restaurer } from "./memoire.js";
 import { normaliserProfil, borneVitesse, borneDuree, borneZ, borneLatence } from "./profils.js";
 
 const pointsDe = (e) => (e.type === "point" ? [[e.x, e.y]] : e.chemin);
 const borne = (v, a, b) => Math.min(b, Math.max(a, v));
+const estCourbe = (el) => el.type === "cordon" && el.forme === "courbe";
+// Nouvelle courbe après modification de ses points clés (et éventuellement de `ferme`) ; le chemin est régénéré.
+const modifierCourbe = (el, fonctionPoints, ferme = el.params.ferme) => recalculerChemin({
+  ...el, params: { ...el.params, points_cles: fonctionPoints(el.params.points_cles), ferme } });
 
 // Valeur d'un champ d'élément : null = hérité de la recette, sinon passée par la borne du champ.
 const BORNES_ELEMENT = {
@@ -44,7 +49,7 @@ export function creerProjet(recette) {
       const crees = brouillons.map((b) => {
         const id = `e${++compteur}`;
         return b.type === "point" ? creerElementPoint({ id, x: b.x, y: b.y })
-          : creerElementCordon({ id, forme: b.forme, chemin: b.chemin.map((p) => [...p]), params: b.params });
+          : recalculerChemin(creerElementCordon({ id, forme: b.forme, chemin: b.chemin.map((p) => [...p]), params: structuredClone(b.params) }));
       });
       changer({ elements: [...etat.elements, ...crees], selection: crees.length ? crees[crees.length - 1].id : etat.selection });
       return crees.map((e) => e.id);
@@ -87,14 +92,57 @@ export function creerProjet(recette) {
       const us = pts.map((p) => p[0]), vs = pts.map((p) => p[1]);
       const dx = borne(du, -Math.min(...us), plateau.largeur - Math.max(...us));
       const dy = borne(dv, -Math.min(...vs), plateau.profondeur - Math.max(...vs));
-      remplacer(id, (el) => (el.type === "point" ? { ...el, x: el.x + dx, y: el.y + dy }
-        : { ...el, chemin: el.chemin.map(([u, v]) => [u + dx, v + dy]) }));
+      remplacer(id, (el) => {
+        if (el.type === "point") return { ...el, x: el.x + dx, y: el.y + dy };
+        const deplace = { ...el, chemin: el.chemin.map(([u, v]) => [u + dx, v + dy]) };
+        if (el.forme === "courbe") deplace.params = { ...el.params, points_cles: el.params.points_cles.map((k) => ({ ...k, u: k.u + dx, v: k.v + dy })) };
+        return deplace;
+      });
     },
     deplacerPoignee(id, index, u, v, plateau) {
       remplacer(id, (el) => {
-        if (el.type !== "cordon" || el.forme !== "ligne" || !el.chemin[index]) return el;
-        const chemin = el.chemin.map((p, i) => (i === index ? [borne(u, 0, plateau.largeur), borne(v, 0, plateau.profondeur)] : p));
+        if (el.type !== "cordon") return el;
+        const [bu, bv] = [borne(u, 0, plateau.largeur), borne(v, 0, plateau.profondeur)];
+        if (el.forme === "courbe") {
+          if (!el.params.points_cles[index]) return el;
+          return modifierCourbe(el, (k) => k.map((p, i) => (i === index ? { ...p, u: bu, v: bv } : p)));
+        }
+        if (el.forme !== "ligne" || !el.chemin[index]) return el;
+        const chemin = el.chemin.map((p, i) => (i === index ? [bu, bv] : p));
         return { ...el, chemin, params: { ...el.params, longueur: longueurChemin(chemin) } };
+      });
+    },
+    // ---- Courbes (points clés) : chaque opération ne fait rien sur un élément qui n'est pas une courbe.
+    reglerPointCle(id, index, { type, rayon_mm } = {}) {
+      remplacer(id, (el) => (!estCourbe(el) || !el.params.points_cles[index] ? el : modifierCourbe(el, (k) => k.map((p, i) => {
+        if (i !== index) return p;
+        return { ...p, ...(type === "lisse" || type === "coin" ? { type } : {}),
+          ...(Number.isFinite(rayon_mm) ? { rayon_mm: borne(rayon_mm, 0, RAYON_MAX_MM) } : {}) };
+      }))));
+    },
+    insererPointCle(id, index) {
+      remplacer(id, (el) => {
+        if (!estCourbe(el)) return el;
+        const k = el.params.points_cles, n = k.length, suivant = el.params.ferme ? (index + 1) % n : index + 1;
+        if (!k[index] || !k[suivant]) return el;
+        const milieu = { u: (k[index].u + k[suivant].u) / 2, v: (k[index].v + k[suivant].v) / 2, type: "lisse", rayon_mm: 0 };
+        return modifierCourbe(el, (liste) => [...liste.slice(0, index + 1), milieu, ...liste.slice(index + 1)]);
+      });
+    },
+    supprimerPointCle(id, index) {
+      remplacer(id, (el) => (!estCourbe(el) || el.params.points_cles.length <= 2 || !el.params.points_cles[index] ? el
+        : modifierCourbe(el, (k) => k.filter((_, i) => i !== index), el.params.points_cles.length - 1 < 3 ? false : undefined)));
+    },
+    fermerCourbe(id, ferme) {
+      remplacer(id, (el) => (!estCourbe(el) || (ferme && el.params.points_cles.length < 3) ? el : modifierCourbe(el, (k) => k, !!ferme)));
+    },
+    reglerSinusoide(id, { amplitude, periodes } = {}) {
+      remplacer(id, (el) => {
+        if (el.type !== "cordon" || el.forme !== "sinusoide") return el;
+        const params = { ...el.params };
+        if (Number.isFinite(amplitude)) params.amplitude = borne(amplitude, 0, 100);
+        if (Number.isFinite(periodes)) params.periodes = borne(Math.round(periodes), 1, 50);
+        return recalculerChemin({ ...el, params });
       });
     },
 

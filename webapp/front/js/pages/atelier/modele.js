@@ -2,10 +2,12 @@
 // Un réglage à null sur un élément est hérité de la recette.
 import { decimale } from "../../format.js";
 import { libelleProfil } from "./profils.js";
+import { echantillonnerCourbe } from "./courbe.js";
+import { cheminSinusoide } from "./formes.js";
 
 const NOMS_FORMES = {
   libre: "Freehand bead", ligne: "Line", rectangle: "Rectangle",
-  cercle: "Circle", spirale: "Spiral", sinusoide: "Sine wave",
+  cercle: "Circle", spirale: "Spiral", sinusoide: "Sine wave", courbe: "Curve",
 };
 
 export function creerElementPoint({ id, x, y }) {
@@ -14,6 +16,27 @@ export function creerElementPoint({ id, x, y }) {
 
 export function creerElementCordon({ id, forme, chemin, params = {} }) {
   return { id, type: "cordon", forme, params, chemin, profil: null, vitesse_mm_s: null, z_depot_mm: null };
+}
+
+// Courbe par points : le chemin est DÉRIVÉ de params.points_cles / params.ferme (voir courbe.js).
+export function creerElementCourbe({ id, pointsCles, ferme }) {
+  const points_cles = pointsCles.map((p) => ({ ...p }));
+  return { ...creerElementCordon({ id, forme: "courbe", chemin: echantillonnerCourbe(points_cles, ferme), params: { points_cles, ferme: !!ferme } }) };
+}
+
+// Régénère le chemin d'un élément dont la forme est paramétrique (courbe, sinusoïde) ; les autres sont rendus tels quels.
+// La sinusoïde repart des extrémités de son chemin actuel : un élément déplacé garde donc sa place.
+export function recalculerChemin(element) {
+  if (element.type !== "cordon") return element;
+  if (element.forme === "courbe") {
+    return { ...element, chemin: echantillonnerCourbe(element.params.points_cles, element.params.ferme) };
+  }
+  if (element.forme === "sinusoide" && element.params && element.chemin.length >= 2) {
+    const p0 = element.chemin[0], p1 = element.chemin[element.chemin.length - 1];
+    if (Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) < 1e-9) return element;
+    return { ...element, chemin: cheminSinusoide(p0, p1, { amplitude: element.params.amplitude, periodes: element.params.periodes }) };
+  }
+  return element;
 }
 
 export function longueurChemin(chemin) {

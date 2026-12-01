@@ -65,3 +65,17 @@ test("échantillonner : ≈ 1 point par mm, premier et dernier conservés", () =
 test("pointsHorsPlateau : indices hors plateau, le bord est dedans", () => {
   assert.deepEqual(pointsHorsPlateau([[0, 0], [320, 300], [321, 10], [5, -1]], 320, 300), [2, 3]);
 });
+
+import { cheminSinusoide } from "../js/pages/atelier/formes.js";
+test("sinusoïde : geste par défaut → params amplitude 10 et 4 périodes", () => {
+  const f = formeDepuisGeste("sinusoide", [0, 0], [100, 0]);
+  assert.equal(f.params.amplitude, 10);
+  assert.equal(f.params.periodes, 4);
+});
+test("cheminSinusoide : amplitude et périodes réglables, extrémités exactes", () => {
+  const ch = cheminSinusoide([0, 0], [100, 0], { amplitude: 20, periodes: 2 });
+  assert.deepEqual(ch[0], [0, 0]);
+  const d = ch[ch.length - 1];
+  assert.ok(Math.abs(d[0] - 100) < 1e-9 && Math.abs(d[1]) < 1e-9);
+  assert.ok(Math.abs(Math.max(...ch.map((p) => Math.abs(p[1]))) - 20) < 0.2);
+});

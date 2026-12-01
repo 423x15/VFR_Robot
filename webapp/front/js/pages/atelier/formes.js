@@ -5,6 +5,19 @@ const TOURS_SPIRALE = 3;
 const PERIODES_SINUS = 4;
 const POINTS_PAR_PERIODE = 40;
 
+// Sinusoïde de p0 à p1 : `periodes` périodes entières, `amplitude` en mm (de part et d'autre de la droite p0-p1).
+export function cheminSinusoide(p0, p1, { amplitude, periodes }) {
+  const dx = p1[0] - p0[0], dy = p1[1] - p0[1], l = Math.hypot(dx, dy);
+  const ex = dx / l, ey = dy / l;
+  const n = periodes * POINTS_PAR_PERIODE;
+  const chemin = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, d = amplitude * Math.sin(2 * Math.PI * periodes * t);
+    chemin.push([p0[0] + dx * t - ey * d, p0[1] + dy * t + ex * d]);
+  }
+  return chemin;
+}
+
 export function formeDepuisGeste(outil, p0, p1) {
   const dx = p1[0] - p0[0], dy = p1[1] - p0[1];
   const l = Math.hypot(dx, dy);
@@ -32,14 +45,8 @@ export function formeDepuisGeste(outil, p0, p1) {
       return { forme: "spirale", chemin, params: { rayon: l, tours: TOURS_SPIRALE, centre: [...p0] } };
     }
     case "sinusoide": {
-      const n = PERIODES_SINUS * POINTS_PAR_PERIODE;
-      const ex = dx / l, ey = dy / l, amplitude = l / 10;
-      const chemin = [];
-      for (let i = 0; i <= n; i++) {
-        const t = i / n, d = amplitude * Math.sin(2 * Math.PI * PERIODES_SINUS * t);
-        chemin.push([p0[0] + dx * t - ey * d, p0[1] + dy * t + ex * d]);
-      }
-      return { forme: "sinusoide", chemin, params: { longueur: l, amplitude, periodes: PERIODES_SINUS } };
+      const amplitude = l / 10;
+      return { forme: "sinusoide", chemin: cheminSinusoide(p0, p1, { amplitude, periodes: PERIODES_SINUS }), params: { longueur: l, amplitude, periodes: PERIODES_SINUS } };
     }
     default:
       return null;
