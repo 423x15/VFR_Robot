@@ -263,3 +263,24 @@ def test_segmenter_sans_arcs_ne_produit_que_des_lignes():
     cercle = [(50.0 + 20 * math.cos(math.pi * i / 40), 50.0 + 20 * math.sin(math.pi * i / 40)) for i in range(41)]
     assert any(s["type"] == "arc" for s in segmenter_chemin(cercle, tolerance_mm=0.5))
     assert all(s["type"] == "ligne" for s in segmenter_chemin(cercle, tolerance_mm=0.5, arcs=False))
+
+
+def test_aller_au_dessus_monte_a_z_puis_se_place_en_xy():
+    import time
+    from services.robot import ServiceRobot
+    s = ServiceRobot(sim=True)
+    s.armer()
+    s.aller_au_dessus(30.0, 40.0, 5.0, 30.0)
+    t0 = time.time()
+    while s.execution()["en_cours"] and time.time() - t0 < 10:
+        time.sleep(0.02)
+    p = s.position()
+    assert (p["x_mm"], p["y_mm"], p["z_mm"]) == (30.0, 40.0, 5.0)
+
+
+def test_aller_au_dessus_refuse_si_non_arme():
+    from services.robot import ServiceRobot
+    s = ServiceRobot(sim=True)
+    s.desarmer()                                   # le robot simulé est armé d'office
+    with pytest.raises(PermissionError):
+        s.aller_au_dessus(30.0, 40.0, 5.0, 30.0)

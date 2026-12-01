@@ -252,6 +252,9 @@ def test_executer_cordon_sans_retour_ni_fin_quand_demande():
 # ---------------------------------------------------------------- Tâche 3 : route POST /api/execution
 
 class FauxRobotArme(FauxRobot):
+    def aller_au_dessus(self, x, y, z, vitesse_mm_s):
+        self.j.append(f"aller_au_dessus({x:g},{y:g},{z:g})")
+
     arme = True
     code_etat = "00000008"
     occupe_message = None
@@ -502,3 +505,38 @@ def test_projet_cordon_sans_z_mm_garde_le_z_constant_sans_arcs_interdits():
     _lancer([cordon([(10, 10), (100, 10)])], j, robot=FauxRobotZ(j))
     _, z, sans_arcs, _ = next(a for a in j if isinstance(a, tuple))
     assert z == 56.0 and sans_arcs is False
+
+
+# ---------------------------------------------------------------- « aller au-dessus » d'un point (Go here)
+
+def test_route_aller_a_envoie_le_robot_au_dessus_a_z_de_deplacement(route):
+    client, mod, j, _ = route
+    r = client.post("/api/aller-a", json={"u": 50.0, "v": 60.0, "z_deplacement_mm": 12.0})
+    assert r.status_code == 200 and r.json() == {"ok": True}
+    assert j == ["aller_au_dessus(50,60,12)"]
+
+
+def test_route_aller_a_refuse_sans_bouger(route):
+    client, mod, j, _ = route
+    mod._robot.arme = False
+    assert client.post("/api/aller-a", json={"u": 50.0, "v": 60.0, "z_deplacement_mm": 12.0}).status_code == 403
+    mod._robot.arme = True
+    mod._robot.occupe_message = "a robot action is already in progress"
+    assert client.post("/api/aller-a", json={"u": 50.0, "v": 60.0, "z_deplacement_mm": 12.0}).status_code == 409
+    mod._robot.occupe_message = None
+    r = client.post("/api/aller-a", json={"u": 500.0, "v": 60.0, "z_deplacement_mm": 12.0})        # hors plateau
+    assert r.status_code == 422 and "outside" in r.json()["detail"]
+    r = client.post("/api/aller-a", json={"u": 50.0, "v": 60.0, "z_deplacement_mm": 500.0})        # Z hors course
+    assert r.status_code == 422 and "travel Z" in r.json()["detail"]
+    assert j == []
+
+
+def test_route_aller_a_503_sans_robot_et_422_non_calibre(route, monkeypatch):
+    import services.config as cfg_mod
+    client, mod, j, _ = route
+    monkeypatch.setattr(cfg_mod, "read_config", lambda: {**CFG_CAL, "calibration": None})
+    r = client.post("/api/aller-a", json={"u": 50.0, "v": 60.0, "z_deplacement_mm": 12.0})
+    assert r.status_code == 422 and "calibr" in r.json()["detail"]
+    mod._robot = None
+    assert client.post("/api/aller-a", json={"u": 50.0, "v": 60.0}).status_code == 503
+    assert j == []

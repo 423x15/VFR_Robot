@@ -240,6 +240,12 @@ class ServiceRobot:
 
         self._lancer_fond("retour_origine", None, sequence)
 
+    def aller_au_dessus(self, x: float, y: float, z: float, vitesse_mm_s: float) -> None:
+        """Amène la pointe au-dessus du point (x, y) (repère robot), à la hauteur `z` (Z de déplacement) : Z d'abord, puis XY,
+        lentement. Le robot BOUGE. Non bloquant (action de fond). Sert à vérifier visuellement un point avant d'y descendre."""
+        self._exiger_pret()
+        self._lancer_fond("aller_au_dessus", None, lambda: self._deplacer_doucement(x, y, z, vitesse_mm_s, z_en_dernier=False))
+
     def arreter(self) -> None:
         """R4 : arrêt temporaire. Toujours permis. Annule le cycle (le robot repart au départ)."""
         self._robot.arret_temporaire()

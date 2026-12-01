@@ -100,6 +100,48 @@ def lancer_trajectoire(body: TrajectoireBody, background_tasks: BackgroundTasks)
     return {"ok": True}
 
 
+class AllerABody(BaseModel):
+    u: float                                        # point du plateau (mm), même repère que le dessin
+    v: float
+    z_deplacement_mm: float | None = None           # hauteur de déplacement (celle de la recette) ; sinon celle de la config
+
+
+@router.post("/aller-a")
+def aller_a(body: AllerABody):
+    """Amène la pointe au-dessus d'un point du plateau, à Z de déplacement (Go here). Le robot bouge, lentement ; refusé
+    (rien ne bouge) si le robot n'est pas armé / prêt, si le plateau n'est pas calibré ou si la cible sort du plateau."""
+    from services.config import read_config
+    from services.trajectoire import _repere
+
+    if _robot is None:
+        raise HTTPException(503, "Robot must be connected (Bench screen, Start-up).")
+    try:
+        _robot.verifier_pret_a_tracer()
+    except PermissionError as e:
+        raise HTTPException(403, str(e))
+    except RuntimeError as e:
+        raise HTTPException(409, str(e))
+    cfg = read_config()
+    if not cfg.get("calibration"):
+        raise HTTPException(422, "table not calibrated: calibrate (Bench screen) first")
+    course = cfg.get("limites_robot") or {"x": [0, 300], "y": [0, 320], "z": [0, 100]}
+    zmin, zmax = course.get("z", [0, 100])
+    z = body.z_deplacement_mm if body.z_deplacement_mm is not None else cfg.get("z_deplacement_mm", 0.0)
+    if not (isinstance(z, (int, float)) and zmin <= z <= zmax):
+        raise HTTPException(422, f"invalid travel Z ({z!r}): must be between {zmin} and {zmax} mm")
+    points, _, erreur = _repere(cfg, [(body.u, body.v)])
+    if erreur:
+        raise HTTPException(422, erreur)
+    x, y = points[0]
+    try:
+        _robot.aller_au_dessus(x, y, float(z), float(cfg.get("vitesse_approche_mm_s", 30.0)))
+    except PermissionError as e:
+        raise HTTPException(403, str(e))
+    except RuntimeError as e:
+        raise HTTPException(409, str(e))
+    return {"ok": True}
+
+
 @router.post("/execution")
 def lancer_execution(body: ExecutionBody, background_tasks: BackgroundTasks):
     """Exécute la liste d'éléments de l'Atelier (cordons et points). Tout est vérifié AVANT le premier mouvement."""
