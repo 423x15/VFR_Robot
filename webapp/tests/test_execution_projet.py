@@ -153,11 +153,21 @@ def point(x, y, **kw):
     ([point(10, 10, duree_s=100.0)], 46.0, CFG_CAL, "duration"),
     ([point(10, 10, debit_v=-1.0)], 46.0, CFG_CAL, "flow"),
     ([point(10, 10), point(20, 20), point(305, 10)], 46.0, CFG_CAL, "element 3"),   # hors course, 3e élément
+    ([cordon([(10, 10), (20, 10)], z_mm=[50.0])], 46.0, CFG_CAL, "one per point"),          # Z par point : longueur différente
+    ([cordon([(10, 10), (20, 10)], z_mm=[50.0, float("nan")])], 46.0, CFG_CAL, "Z"),
+    ([cordon([(10, 10), (20, 10)], z_mm=[50.0, 120.0])], 46.0, CFG_CAL, "out of range"),    # hors course Z
+    ([point(10, 10), cordon([(10, 10), (20, 10)], z_mm=[50.0, 46.0])], 46.0, CFG_CAL, "element 2"),   # = Z de déplacement : refusé
+    ([cordon([(10, 10), (20, 10)], z_mm=[50.0, 40.0])], 46.0, CFG_CAL, "smaller"),                    # plus haut que le Z de déplacement
 ])
 def test_valider_projet_refuse(elements, z_dep, cfg, attendu):
     from services.trajectoire import valider_projet
     msg = valider_projet(elements, z_dep, cfg)
     assert msg is not None and attendu in msg, msg
+
+
+def test_valider_projet_accepte_un_cordon_a_z_variable():
+    from services.trajectoire import valider_projet
+    assert valider_projet([cordon([(10, 10), (50, 10), (100, 10)], z_mm=[50.0, 56.0, 70.0])], 46.0, CFG_CAL) is None
 
 
 def test_valider_projet_accepte_une_liste_valide():

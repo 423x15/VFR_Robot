@@ -667,6 +667,16 @@ def valider_projet(elements: list[dict], z_deplacement_mm, cfg: dict) -> str | N
                 return pre + "flow voltage out of limits (0 to 10 V)"
             if not (0 < e.get("vitesse_mm_s", 0) <= VITESSE_MAX_MM_S):
                 return pre + f"speed out of limits (0 to {VITESSE_MAX_MM_S:g} mm/s)"
+            zs = e.get("z_mm")
+            if zs is not None:                           # Z variable : une valeur par point, dans la course, plus bas que le Z de déplacement
+                if len(zs) != len(pts):
+                    return pre + "heights (Z) must be one per point"
+                for z_i in zs:
+                    if not isinstance(z_i, (int, float)) or not math.isfinite(z_i) or not (zmin <= z_i <= zmax):
+                        return pre + f"height Z {z_i!r} out of range ({zmin} to {zmax} mm)"
+                    if z_deplacement_mm >= z_i:
+                        return (pre + f"the travel Z ({z_deplacement_mm:g} mm) must be smaller than every height Z ({z_i:g} mm): "
+                                "on this robot, Z+ moves the tip down")
         else:
             return pre + f"unknown element type: {e.get('type')!r}"
         _, _, erreur = _repere(cfg, pts)

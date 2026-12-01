@@ -62,6 +62,7 @@ class ElementCordon(BaseModel):
     tensions: list[float]                        # une tension (V) par point, calculée par l'interface
     vitesse_mm_s: float
     z_depot_mm: float
+    z_mm: list[float] | None = None              # Z variable : un Z (mm) par point ; absent = Z constant `z_depot_mm`
 
 
 class ElementPoint(BaseModel):
