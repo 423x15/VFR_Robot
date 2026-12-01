@@ -79,7 +79,7 @@ export function stationsZ(element) {
   });
 }
 
-function pointAFraction(chemin, f, total) {
+export function pointAFraction(chemin, f, total = longueurChemin(chemin)) {
   let reste = f * total;
   for (let i = 1; i < chemin.length; i++) {
     const l = Math.hypot(chemin[i][0] - chemin[i - 1][0], chemin[i][1] - chemin[i - 1][1]);

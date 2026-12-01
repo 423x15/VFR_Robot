@@ -8,6 +8,8 @@ import { creerPilote } from "./pilote.js";
 import { creerLiaison } from "./liaison.js";
 
 const NIVEAUX = [["Slow", 5], ["Medium", 7], ["Fast", 47]];
+// Vitesses proposées : [libellé, mm/s, niveau JOG]. Pavé « Z seul » (assistant de hauteur) : lent et rapide seulement.
+export const niveauxPave = (axes = "xyz") => NIVEAUX.map(([nom, v], i) => [nom, v, i]).filter(([, , i]) => axes !== "z" || i !== 1);
 const robot = (axe, sens) => ({ action: "robot_continu", params: { axe, sens } });
 
 // Autorisation de bouger : pure. `etat` = état du store (etat.robot.connecte / arme / simule), ou null.
@@ -22,7 +24,9 @@ export function autorisationPave({ zoneLibre, etat, liaisonOuverte }) {
 }
 
 // Monte le pavé dans `conteneur`. Renvoie { position(), demonter() }.
-export function monterPave(conteneur, { store }) {
+// axes = "z" : pavé réduit de l'assistant de hauteur (le robot reste au-dessus du point) : ▲ Up / ▼ Down pleine largeur,
+// vitesses Slow / Fast, pas de flèches X/Y.
+export function monterPave(conteneur, { store, axes = "xyz" }) {
   let niveau = 0, liaison = null, position = null, demonte = false;      // vitesse lente par défaut
 
   const pilote = creerPilote({
@@ -49,19 +53,23 @@ export function monterPave(conteneur, { store }) {
     touches.push(b);
     return b;
   }
+  const zSeul = axes === "z";
   const pave = el("div", "pad");
-  pave.append(el("div"), touche("↑", "X−", robot("X", -1)), el("div"),
+  if (!zSeul) pave.append(el("div"), touche("↑", "X−", robot("X", -1)), el("div"),
     touche("←", "Y−", robot("Y", -1)), touche("↓", "X+", robot("X", 1)), touche("→", "Y+", robot("Y", 1)));
-  const paveZ = el("div", "pad-z");
-  paveZ.append(touche("Z + (down)", "", robot("Z", 1)), touche("Z − (up)", "", robot("Z", -1)));
+  const paveZ = el("div", zSeul ? "pad-z pad-z-seul" : "pad-z");
+  if (zSeul) paveZ.append(touche("▲ Up", "", robot("Z", -1)), touche("▼ Down", "", robot("Z", 1)));   // Z+ fait descendre
+  else paveZ.append(touche("Z + (down)", "", robot("Z", 1)), touche("Z − (up)", "", robot("Z", -1)));
   const segVitesse = el("div", "seg");
-  const afficherVitesse = () => segVitesse.replaceChildren(...NIVEAUX.map(([nom, v], i) => {
-    const b = el("button", i === niveau ? "on" : "", `${nom} · ${v} mm/s`); b.type = "button";
+  const afficherVitesse = () => segVitesse.replaceChildren(...niveauxPave(axes).map(([nom, v, i]) => {
+    const b = el("button", i === niveau ? "on" : "", nom); b.type = "button"; b.title = `${v} mm/s`;
+    b.setAttribute("aria-pressed", String(i === niveau));
     b.addEventListener("click", () => { niveau = i; afficherVitesse(); });
     return b;
   }));
   const posLigne = el("div", "pos-ligne mono");
-  racine.append(cote, info, btnReconnecter, pave, paveZ, segVitesse, posLigne);
+  if (zSeul) racine.classList.add("pave-z-seul");
+  racine.append(cote, info, btnReconnecter, ...(zSeul ? [] : [pave]), paveZ, segVitesse, posLigne);
   conteneur.append(racine);
 
   function majPosition(p) {
