@@ -53,30 +53,9 @@ export function zParPoint(element, recette) {
   });
 }
 
-// Fraction du cordon la plus proche d'un clic (u, v), ou null si le clic est à plus de `toleranceMm` du cordon.
-export function fractionDepuisClic(element, u, v, toleranceMm) {
-  const p = projeterSurChemin(element.chemin, u, v);
-  return p.distanceMm <= toleranceMm ? p.f : null;
-}
-
 export function alerteHauteur(reperes, zDeplacement) {
   const trop_haut = reperes.find(([, z]) => z <= zDeplacement);
   return trop_haut ? `Height ${Math.round(trop_haut[1] * 100) / 100} mm is not below the travel Z (${zDeplacement} mm): Z+ lowers the tip.` : null;
-}
-
-// Repères affichables d'un cordon : {ref (pour marquerZ/effacerZ), cle (id de poignée), f, z, u, v}.
-export function stationsZ(element) {
-  if (element.type !== "cordon") return [];
-  if (element.forme === "courbe") {
-    return element.params.points_cles.map((k, i) => ({ k, i })).filter(({ k }) => Number.isFinite(k.z_mm))
-      .map(({ k, i }) => ({ ref: { index: i }, cle: `${element.id}#${i}`, f: projeterSurChemin(element.chemin, k.u, k.v).f, z: k.z_mm, u: k.u, v: k.v }));
-  }
-  const reperes = (element.profil_z && element.profil_z.reperes) || [];
-  const total = longueurChemin(element.chemin);
-  return reperes.map(([f, z], i) => {
-    const [u, v] = pointAFraction(element.chemin, f, total);
-    return { ref: { i }, cle: `${element.id}#z${i}`, f, z, u, v };
-  });
 }
 
 export function pointAFraction(chemin, f, total = longueurChemin(chemin)) {

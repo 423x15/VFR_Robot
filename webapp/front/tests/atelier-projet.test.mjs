@@ -361,8 +361,6 @@ test("Z : marquer sur une ligne crée profil_z, remarquer au même endroit rempl
   assert.deepEqual(el1(p).profil_z, { reperes: [[0.5, 32]] });
   p.marquerZ("e1", { f: 0.1 }, 20);
   assert.deepEqual(el1(p).profil_z.reperes.map((r) => r[0]), [0.1, 0.5]);
-  p.deplacerRepereZ("e1", 0, 0.9);
-  assert.deepEqual(el1(p).profil_z.reperes.map((r) => r[0]), [0.5, 0.9]);
   p.effacerZ("e1", { i: 0 }); p.effacerZ("e1", { i: 0 });
   assert.equal(el1(p).profil_z, null);
 });
@@ -381,14 +379,6 @@ test("Z : marquerZ sur un point, un Z ≤ 0 ou illisible est refusé (élément 
   const p = ligne100();
   p.marquerZ("e1", { f: 0.5 }, NaN);
   assert.equal(el1(p).profil_z, undefined);
-});
-
-test("Z : tirer un repère « z<i> » le long d'une ligne change sa fraction", () => {
-  const p = ligne100();
-  p.marquerZ("e1", { f: 0.2 }, 30);
-  p.deplacerPoignee("e1", "z0", 70, 4, plateau);
-  assert.ok(Math.abs(el1(p).profil_z.reperes[0][0] - 0.7) < 1e-9);
-  assert.equal(el1(p).profil_z.reperes[0][1], 30);
 });
 
 test("charger migre les courbes : plus de type, rayons ramenés au plafond, chemin régénéré", () => {
@@ -536,4 +526,10 @@ test("effacerHauteurs : courbe, cordon et point reviennent au Z de la recette, e
   const d = trois(); d.modifierElement("e1", { z_depot_mm: 30 });
   d.effacerHauteurs("e1");
   assert.equal(el1(d).z_depot_mm, null);
+});
+test("modifierRecette automatique (Z repris du Bench) : pas d'étape d'annulation", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.modifierRecette({ z_depot_mm: 44 }, { historique: false });
+  assert.equal(p.etat().recette.z_depot_mm, 44);
+  assert.equal(p.peutAnnuler(), false);
 });

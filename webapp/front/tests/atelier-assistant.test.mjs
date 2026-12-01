@@ -77,3 +77,13 @@ test("pavé Z seul : deux vitesses Slow / Fast", () => {
   assert.deepEqual(niveauxPave("z"), [["Slow", 5, 0], ["Fast", 47, 2]]);
   assert.deepEqual(niveauxPave("xyz"), [["Slow", 5, 0], ["Medium", 7, 1], ["Fast", 47, 2]]);
 });
+
+import { raisonBloquee } from "../js/pages/atelier/assistant-z.js";
+test("raisonBloquee : non connecté, non armé, occupé, non calibré, case « Area clear » décochée, sinon null", () => {
+  assert.match(raisonBloquee(null, true), /not connected/);
+  assert.match(raisonBloquee({ robot: { connecte: true, arme: false } }, true), /not armed/);
+  assert.match(raisonBloquee({ robot: { connecte: true, arme: true, execution: true } }, true), /busy/);
+  assert.match(raisonBloquee({ robot: { connecte: true, arme: true } }, false), /not calibrated/);
+  assert.match(raisonBloquee({ robot: { connecte: true, arme: true } }, true, false), /Area clear/);
+  assert.equal(raisonBloquee({ robot: { connecte: true, arme: true } }, true, true), null);
+});

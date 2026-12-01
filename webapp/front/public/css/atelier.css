@@ -253,3 +253,16 @@
 @media (pointer: coarse) {
   .atelier .rangee .profil-choix, .atelier .repli { min-height: 44px; }
 }
+
+/* Assistant « Check with robot » (remplace le panneau) et arrêts sur le plateau */
+.atelier .assistant h4 { flex: 1; }
+.atelier .assistant h5 { margin: 14px 0 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); }
+.atelier .assistant .nav-assistant .btn { flex: 1; }
+.atelier .assistant > .btn { width: 100%; margin-top: 8px; padding: 0 12px; }
+.atelier .assistant .alerte { margin-top: 8px; }
+.atelier .pave-z-seul .pad-z-seul { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+.atelier .pave-z-seul .pad-z-seul .touche { min-height: 56px; font-size: 16px; }
+.atelier .pave-z-seul .seg { margin-bottom: 6px; }
+.atelier svg .arret-courant { fill: none; stroke: #ffb400; stroke-width: 3px; vector-effect: non-scaling-stroke; pointer-events: none; }
+.atelier svg .arret-centre { fill: #ffb400; pointer-events: none; }
+.atelier svg .arret { fill: none; stroke: var(--text-2); stroke-width: 1.5px; vector-effect: non-scaling-stroke; pointer-events: none; }

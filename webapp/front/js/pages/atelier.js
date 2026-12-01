@@ -11,6 +11,7 @@ import { plateauDepuisConfig, positionVersPlateau, vueInitiale, boiteVue, zoomer
 import { creerSaisie, outilDepuisTouche } from "./atelier/saisie.js";
 import { zDepuisPosition } from "./banc/hauteurs.js";
 import { monterPanneau } from "./atelier/panneau.js";
+import { monterAssistant, arretsAssistant } from "./atelier/assistant-z.js";
 import { monterBarre } from "./atelier/barre.js";
 import { couleurTension } from "./atelier/debit-trace.js";
 import { definirGarde } from "../garde.js";
@@ -146,6 +147,8 @@ export function monter(conteneur, { store, appeler }) {
   languette("droite", "sans-panneau", "the panel");
 
   const panneau = el("aside", "panneau");
+  const panneauContenu = el("div"), zoneAssistant = el("div");      // le panneau, ou l'assistant de hauteur à sa place
+  panneau.append(panneauContenu, zoneAssistant);
   const barre = el("div", "barre-action");
   // Mode démo : Effacer et Quitter (appui long) en haut du plateau, rappel de sécurité dans la barre du bas.
   const demoHaut = el("div", "demo-haut"); demoHaut.hidden = true;
@@ -173,7 +176,7 @@ export function monter(conteneur, { store, appeler }) {
     return { z: z.z, pos };
   };
   let misEnAvant = null;                               // élément qu'on vient de dessiner : « Check with robot » mis en avant
-  const panneauVue = monterPanneau(panneau, {
+  const panneauVue = monterPanneau(panneauContenu, {
     projet, pinceau, lireZRobot: async () => (await lirePositionRobot()).z,
     getPeinture: () => saisie.peinture, onPeinture: (actif) => basculerPeinture(actif),
     getPointChoisi: () => pointChoisi, onPointChoisi: (index) => { const e = elementChoisi(); pointChoisi = e && index !== null ? { id: e.id, index } : null; majUI(); },
@@ -235,7 +238,10 @@ export function monter(conteneur, { store, appeler }) {
   };
   const canvas = monterCanvas(plateauEl, {
     getPlateau: () => plateau, getProjet: () => projet, getVue: () => vue,
-    getBrouillon: () => saisie.brouillon, getHauteur: () => ({ actif: false, station: null }), getPinceau: () => (saisie.peinture ? { rayonMm: pinceau.tailleMm / 2 } : null), getPosition: position, getNoeud: () => noeudProfil, saisie,
+    getBrouillon: () => saisie.brouillon, getArrets: () => {
+      const e = elementChoisi();
+      return e ? { liste: arretsAssistant(e), courant: assistant ? assistant.index() : -1 } : null;
+    }, getPinceau: () => (saisie.peinture ? { rayonMm: pinceau.tailleMm / 2 } : null), getPosition: position, getNoeud: () => noeudProfil, saisie,
     onChange: () => { majUI(); },
     onCurseur: ([u, v]) => { puceCurseur.textContent = `Cursor ${decimale(u, 1)} · ${decimale(v, 1)}`; },
     onMolette: (facteur, centre) => { if (demo.actif()) return; vue = zoomerAutour(plateau, vue, facteur, centre); majUI(); },
@@ -277,7 +283,9 @@ export function monter(conteneur, { store, appeler }) {
       if (misEnAvant !== saisie.selection) misEnAvant = null;      // la mise en avant ne survit pas à un changement de sélection
       saisie.peinture = false;                                     // « Paint » vaut pour l'élément où on l'a activé
     }
-    panneauVue.rendre(); barreVue.rendre();
+    if (assistant && (demo.actif() || projet.etat().selection !== assistantId)) fermerAssistant();   // démo, autre sélection, élément supprimé
+    if (assistant) assistant.rendre(); else panneauVue.rendre();
+    barreVue.rendre();
     if (demo.actif()) rappelRaison.textContent = barreVue.etatLancer().raison;
     canvas.rendre();
   }
@@ -290,8 +298,23 @@ export function monter(conteneur, { store, appeler }) {
     if (r.ok) { const ids = projet.ajouter(r.elements); misEnAvant = ids.length === 1 ? ids[0] : null; } else saisie.message = r.message;
     majUI();
   });
-  // Assistant de hauteur « Check with robot » (tâche 7).
-  function ouvrirAssistant(id) { misEnAvant = null; saisie.message = "Coming next"; majUI(); }
+  // Assistant de hauteur « Check with robot » : remplace le panneau tant qu'il est ouvert (voir atelier/assistant-z.js).
+  let assistant = null, assistantId = null;
+  function ouvrirAssistant(id) {
+    fermerAssistant();
+    misEnAvant = null; saisie.peinture = false;
+    projet.selectionner(id); assistantId = id;
+    assistant = monterAssistant(zoneAssistant, { store, appeler, projet, id, getCalibre: () => plateau.calibre,
+      onArret: () => canvas.rendre(), onFermer: () => { fermerAssistant(); majUI(); } });
+    panneauContenu.hidden = true;
+    majUI();
+  }
+  function fermerAssistant() {
+    if (!assistant) return;
+    const a = assistant; assistant = null;
+    a.demonter(); panneauContenu.hidden = false;
+  }
+  nettoyages.push(fermerAssistant);
   // « Paint » : le pinceau de débit agit sur le cordon sélectionné (le plateau peint au lieu de déplacer).
   function basculerPeinture(actif = !saisie.peinture) {
     const e = elementChoisi();
@@ -361,7 +384,7 @@ export function monter(conteneur, { store, appeler }) {
     if (!r.appliquer) return false;
     const { z_depot_mm: zd, z_deplacement_mm: zp } = projet.etat().recette;
     if (zd === r.appliquer.z_depot_mm && zp === r.appliquer.z_deplacement_mm) return false;
-    projet.modifierRecette(r.appliquer);
+    projet.modifierRecette(r.appliquer, { historique: false });
     saisie.message = `Heights updated from the Bench: dispense Z ${decimale(r.appliquer.z_depot_mm)} mm, travel Z ${decimale(r.appliquer.z_deplacement_mm)} mm.`;
     return true;
   }
@@ -376,7 +399,7 @@ export function monter(conteneur, { store, appeler }) {
   appeler("/api/config").then((cfg) => {
     if (demonte) return;
     config = cfg; plateau = plateauDepuisConfig(cfg); saisie.plateau = plateau;
-    if (nouveau && !projet.restaure) projet.modifierRecette(recetteInitiale(cfg));
+    if (nouveau && !projet.restaure) projet.modifierRecette(recetteInitiale(cfg), { historique: false });
     reprendreZCalibres(cfg);
     majUI();
   }).catch(() => { /* configuration illisible : course par défaut, puce « non calibré » */ });

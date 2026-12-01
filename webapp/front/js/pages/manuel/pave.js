@@ -110,6 +110,8 @@ export function monterPave(conteneur, { store, axes = "xyz" }) {
   return {
     // Dernière position reçue, mais null si la liaison est fermée (elle serait périmée : l'appelant relit alors le robot).
     position: () => (liaison && liaison.ouverte() ? position : null),
+    zoneLibre: () => zoneLibre.checked,
+    caseZone: cote,                    // la case « Area clear » (l'appelant peut la placer ailleurs : elle garde son effet)
     demonter() {
       demonte = true;
       pilote.toutArreter();

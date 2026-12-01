@@ -4,7 +4,12 @@
 import { longueurChemin } from "./modele.js";
 import { pointSurChemin } from "./courbe.js";
 import { projeterSurChemin } from "./peinture.js";
-import { pointAFraction } from "./hauteur.js";
+import { pointAFraction, courbeZ } from "./hauteur.js";
+import { el } from "../../dom.js";
+import { decimale } from "../../format.js";
+import { monterPave } from "../manuel/pave.js";
+import { zDepuisPosition } from "../banc/hauteurs.js";
+import { nomElement } from "./modele.js";
 
 export const PAS_ARRET_MM = 50;          // cordons longs (spirale, cordon libre, sinusoïde) : un arrêt tous les ~50 mm
 const TOLERANCE_F = 0.005;               // même tolérance que projet.marquerZ pour reconnaître un repère existant
@@ -43,4 +48,133 @@ export function arretsAssistant(element) {
 export function enregistrerZ(projet, element, arret, z_mm) {
   if (arret.ref.point) projet.modifierElement(element.id, { z_depot_mm: z_mm });
   else projet.marquerZ(element.id, arret.ref, z_mm);
+}
+
+// Raison pour laquelle le robot ne peut pas venir (null = il peut). `etat` = état du store ; `calibre` = plateau calibré ;
+// `zoneLibre` = case « Area clear, hand on the emergency stop » cochée (comme pour le pavé : rien ne bouge sans elle).
+export function raisonBloquee(etat, calibre, zoneLibre) {
+  const r = etat && etat.robot;
+  if (!r || !r.connecte) return "Robot not connected (Bench › Start-up).";
+  if (!r.arme) return "Robot not armed (Bench › Start-up).";
+  if (r.execution) return "Robot busy: wait for the current move to finish.";
+  if (!calibre) return "Table not calibrated (Bench › Calibration).";
+  if (!zoneLibre) return "Tick “Area clear” to let the robot move.";
+  return null;
+}
+
+// ---------------------------------------------------------------- DOM
+// Remplace le panneau tant qu'il est ouvert. Rien ne bouge sans appui : Go to point, Previous et Next amènent le robot
+// au-dessus de l'arrêt, au Z de déplacement (le serveur remonte d'abord la pointe) ; le pavé ne fait bouger qu'en Z.
+export function monterAssistant(conteneur, { store, appeler, projet, id, getCalibre, onArret = () => {}, onFermer = () => {} }) {
+  let index = 0, enCours = false, demonte = false, dernierAller = -1;
+  const element = () => projet.etat().elements.find((x) => x.id === id) || null;
+  const racine = el("div", "bloc assistant");
+  const titre = el("h4", "");
+  const bFermer = el("button", "btn sm", "✕ Close"); bFermer.type = "button"; bFermer.setAttribute("aria-label", "Close the height check");
+  const entete = el("div", "entete-el"); entete.append(titre, bFermer);
+  const numero = el("div", "point-titre");
+  const bPrec = el("button", "btn sm", "‹ Previous"), bSuiv = el("button", "btn sm", "Next ›"), bAller = el("button", "btn", "Go to point");
+  for (const b of [bPrec, bSuiv, bAller]) b.type = "button";
+  bPrec.title = "The robot moves to the previous point"; bSuiv.title = "The robot moves to the next point";
+  bAller.title = "The robot comes above this point, at travel height (it does not go down)";
+  const nav = el("div", "rangee nav-assistant"); nav.append(bPrec, bSuiv);
+  const msg = el("div", "alerte"); msg.hidden = true; msg.setAttribute("role", "status");
+  const zonePave = el("div", "zone-pave");
+  const bEnregistrer = el("button", "btn", "Save Z here"); bEnregistrer.type = "button";
+  bEnregistrer.title = "Store the robot's current height for this point";
+  const etatZ = el("div", "resume-z");
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 240 70"); svg.setAttribute("class", "graphe-z"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Height along the path");
+  racine.append(entete, numero, nav, bAller, msg, el("h5", "", "Height"), zonePave, bEnregistrer, etatZ, svg);
+  conteneur.append(racine);
+  const pave = monterPave(zonePave, { store, axes: "z" });
+  racine.insertBefore(pave.caseZone, nav);                 // la case de sécurité en tête : elle autorise Go, Previous, Next ET le pavé
+  pave.caseZone.addEventListener("change", () => rendre());
+
+  function montrer(texte, genre = "ok") { msg.hidden = !texte; msg.textContent = texte || ""; msg.className = "alerte " + genre; }
+
+  async function aller(i) {
+    const e = element(), arrets = arretsAssistant(e);
+    if (!arrets[i] || enCours) return;
+    index = i; onArret(index);
+    const raison = raisonBloquee(store.courant(), getCalibre(), pave.zoneLibre());
+    if (raison) { montrer(raison, "warn"); rendre(); return; }
+    enCours = true; montrer("The robot is moving above the point…", "warn"); rendre();
+    try {
+      await appeler("/api/aller-a", { methode: "POST", corps: { u: arrets[i].u, v: arrets[i].v, z_deplacement_mm: projet.etat().recette.z_deplacement_mm } });
+      if (demonte) return;
+      dernierAller = i;
+      montrer("Above the point. Adjust the object if needed, then lower the tip with ▼ Down.");
+    } catch (err) { if (!demonte) montrer(err.message || String(err), "err"); }
+    finally { enCours = false; if (!demonte) rendre(); }
+  }
+
+  async function enregistrer() {
+    const e = element(), a = arretsAssistant(e)[index];
+    if (!a || enCours) return;
+    try {
+      const pos = pave.position() || await appeler("/api/robot/position");
+      const z = zDepuisPosition(pos);
+      if (z.erreur) throw new Error(z.erreur);
+      enregistrerZ(projet, e, a, z.z);
+      const n = arretsAssistant(element()).length;
+      montrer(index < n - 1 ? `Z ${decimale(z.z, 2)} mm saved. Next point when ready.` : `Z ${decimale(z.z, 2)} mm saved. All points done: close to finish.`);
+    } catch (err) { montrer(err.message || String(err), "err"); }
+    rendre();
+  }
+
+  function rendre() {
+    if (demonte) return;
+    const e = element();
+    if (!e) { onFermer(); return; }                         // élément supprimé (Ctrl+Z, Delete) : l'assistant se ferme
+    const arrets = arretsAssistant(e), n = arrets.length;
+    index = Math.min(index, Math.max(0, n - 1));
+    const a = arrets[index];
+    titre.textContent = `Check with robot · ${nomElement(e)}`;
+    numero.textContent = n > 1 ? `Point ${index + 1} / ${n}` : "Point";
+    const raison = raisonBloquee(store.courant(), getCalibre(), pave.zoneLibre());
+    bPrec.disabled = enCours || index <= 0 || !!raison;
+    bSuiv.disabled = enCours || index >= n - 1 || !!raison;
+    bAller.disabled = enCours || !!raison;
+    nav.hidden = n <= 1;
+    if (!enCours && (msg.hidden || msg.classList.contains("warn"))) montrer(raison || "", "warn");
+    const enregistre = a && a.z !== null;
+    etatZ.textContent = enregistre ? `Saved: ${decimale(a.z, 2)} mm` : "Not saved yet (uses the dispense Z).";
+    bEnregistrer.className = enregistre ? "btn" : "btn pri";
+    bSuiv.className = enregistre && index < n - 1 ? "btn pri" : "btn sm";
+    bAller.className = dernierAller === index ? "btn" : "btn pri";
+    const faits = arrets.filter((x) => x.z !== null);
+    const montrerSvg = e.type === "cordon" && faits.length > 0;
+    svg.toggleAttribute("hidden", !montrerSvg);
+    if (montrerSvg) dessinerProfilZ(svg, courbeZ(e, projet.etat().recette), faits);
+    onArret(index);
+  }
+
+  bFermer.addEventListener("click", () => onFermer());
+  bPrec.addEventListener("click", () => aller(index - 1));
+  bSuiv.addEventListener("click", () => aller(index + 1));
+  bAller.addEventListener("click", () => aller(index));
+  bEnregistrer.addEventListener("click", enregistrer);
+  rendre();
+  return {
+    rendre,
+    index: () => index,
+    demonter() { demonte = true; pave.demonter(); racine.remove(); },
+  };
+}
+
+const creerSvg = (nom, attrs) => { const n = document.createElementNS("http://www.w3.org/2000/svg", nom); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; };
+// Mini-profil de hauteur : Z croissant vers le BAS (la pointe descend quand Z augmente), points enregistrés marqués.
+export function dessinerProfilZ(svg, courbe, faits) {
+  svg.replaceChildren();
+  if (!courbe || !courbe.length) return;
+  const zs = courbe.map(([, z]) => z).concat(faits.map((a) => a.z));
+  const mini = Math.min(...zs), maxi = Math.max(...zs), marge = Math.max(1, (maxi - mini) * 0.15), haut = mini - marge, bas = maxi + marge;
+  const X = (f) => 10 + f * 220, Y = (z) => 6 + ((z - haut) / (bas - haut)) * 50;
+  svg.append(creerSvg("path", { d: courbe.map(([f, z], i) => `${i ? "L" : "M"}${X(f).toFixed(1)} ${Y(z).toFixed(1)}`).join(""), class: "courbe-z" }));
+  for (const a of faits) {
+    svg.append(creerSvg("circle", { cx: X(a.f), cy: Y(a.z), r: 3.5, class: "repere-z" }));
+    const t = creerSvg("text", { x: X(a.f), y: 68, class: "etiquette-z", "text-anchor": "middle" }); t.textContent = decimale(a.z, 1); svg.append(t);
+  }
 }

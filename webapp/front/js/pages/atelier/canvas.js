@@ -3,7 +3,6 @@
 import { boiteVue, graduations } from "./plateau.js";
 import { decimale } from "../../format.js";
 import { rayonPoint, reglagesEffectifs, longueurChemin, poigneesElement, poigneePoint } from "./modele.js";
-import { stationsZ } from "./hauteur.js";
 import { couleurTension, pointSurChemin, segmentsColores } from "./debit-trace.js";
 import { poigneesProfil } from "./profils.js";
 
@@ -18,7 +17,7 @@ const dChemin = (chemin) => chemin.map(([u, v], i) => `${i ? "L" : "M"}${u.toFix
 const debutDe = (e) => (e.type === "point" ? [e.x, e.y] : e.chemin[0]);
 const finDe = (e) => (e.type === "point" ? [e.x, e.y] : e.chemin[e.chemin.length - 1]);
 
-export function monterCanvas(plateauEl, { getPinceau = () => null, getHauteur = () => ({ actif: false, station: null }), getPlateau, getProjet, getVue, getBrouillon, getPosition, getNoeud = () => -1, saisie, onChange = () => {}, onCurseur = () => {}, onMolette = () => {} }) {
+export function monterCanvas(plateauEl, { getPinceau = () => null, getArrets = () => null, getPlateau, getProjet, getVue, getBrouillon, getPosition, getNoeud = () => -1, saisie, onChange = () => {}, onCurseur = () => {}, onMolette = () => {} }) {
   let curseurPlateau = null, anneau = null;      // anneau du pinceau de débit au curseur
   const svg = noeud("svg", { preserveAspectRatio: "xMidYMid meet", role: "img", "aria-label": "Drawing table" });
   plateauEl.append(svg);
@@ -100,22 +99,16 @@ export function monterCanvas(plateauEl, { getPinceau = () => null, getHauteur = 
       }
     }
 
-    // repères de hauteur (outil Height) : losange jaune glissable le long du cordon (courbe : le point clé lui-même) + Z
-    const hauteur = getHauteur();
-    if (hauteur.actif && choisi && choisi.type === "cordon") {
-      const t = 12 * px;
-      for (const st of stationsZ(choisi)) {
-        const courant = hauteur.station === st.cle;
-        if (choisi.forme !== "courbe") {
-          svg.append(noeud("polygon", { points: [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([x, y]) => `${st.u + x * t * 0.6},${st.v + y * t * 0.6}`).join(" "),
-            class: "hd station" + (courant ? " sel" : ""), "data-id": st.cle }));
-        } else if (courant) svg.append(noeud("circle", { cx: st.u, cy: st.v, r: t * 0.9, class: "rayon-lien" }));
-        svg.append(noeud("text", { x: st.u + 9 * px, y: st.v - 9 * px, class: "z-label", "font-size": 11 * px }, `Z ${decimale(st.z, 1)}`));
-      }
-      if (hauteur.station && choisi.forme === "courbe") {
-        const k = choisi.params.points_cles[Number(hauteur.station.split("#")[1])];
-        if (k && !Number.isFinite(k.z_mm)) svg.append(noeud("circle", { cx: k.u, cy: k.v, r: t * 0.9, class: "rayon-lien" }));
-      }
+    // arrêts de hauteur de l'élément sélectionné : Z enregistré en étiquette ; pendant l'assistant, anneau sur l'arrêt courant
+    const arrets = getArrets();
+    if (arrets) {
+      arrets.liste.forEach((a, i) => {
+        if (i === arrets.courant) {
+          svg.append(noeud("circle", { cx: a.u, cy: a.v, r: 14 * px, class: "arret-courant" }));
+          svg.append(noeud("circle", { cx: a.u, cy: a.v, r: 3 * px, class: "arret-centre" }));
+        } else if (arrets.courant >= 0) svg.append(noeud("circle", { cx: a.u, cy: a.v, r: 4 * px, class: "arret" }));
+        if (a.z !== null) svg.append(noeud("text", { x: a.u + 10 * px, y: a.v - 10 * px, class: "z-label", "font-size": 11 * px }, `Z ${decimale(a.z, 1)}`));
+      });
     }
 
     // repères du profil de débit sur le cordon sélectionné : mêmes numéros que dans le graphique, tension en couleur

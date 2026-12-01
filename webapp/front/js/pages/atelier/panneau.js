@@ -10,8 +10,8 @@ import { monterGraphe } from "./graphe.js";
 import { profilParDefaut, profilPersoDepuis } from "./profils.js";
 import { borneesPinceau } from "./peinture.js";
 import { estRectangle } from "./projet.js";
-import { courbeZ } from "./hauteur.js";
-import { arretsAssistant } from "./assistant-z.js";
+import { courbeZ, alerteHauteur } from "./hauteur.js";
+import { arretsAssistant, dessinerProfilZ } from "./assistant-z.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const noeudSvg = (nom, attrs) => { const n = document.createElementNS(NS, nom); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; };
@@ -287,8 +287,9 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     const bCheck = bouton("Check with robot", () => onAssistant(e.id), enAvant ? "btn pri" : "btn sm",
       "The robot comes above each point: adjust the object, lower the tip, save the height.");
     const bClear = bouton("Clear heights", () => projet.effacerHauteurs(e.id), "btn sm", "Back to the dispense Z of the settings");
+    const alerte = el("div", "alerte warn"); alerte.hidden = true;
     if (enAvant) s.append(el("p", "hint en-avant", "Check placement and height with the robot."));
-    s.append(resume, svg, rangee(bCheck, bClear));
+    s.append(resume, svg, alerte, rangee(bCheck, bClear));
     const actualiser = () => {
       const el_ = courant(), arrets = arretsAssistant(el_), faits = arrets.filter((a) => a.z !== null);
       const zDefaut = reglagesEffectifs(el_, projet.etat().recette).z_depot_mm;
@@ -298,6 +299,8 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
         resume.textContent = `Z ${decimale(mini, 1)}${maxi > mini ? `–${decimale(maxi, 1)}` : ""} mm · ${faits.length} / ${arrets.length} points set`;
       }
       bClear.hidden = !faits.length;
+      const texteAlerte = alerteHauteur(faits.map((a) => [a.f, a.z]), projet.etat().recette.z_deplacement_mm);
+      alerte.hidden = !texteAlerte; alerte.textContent = texteAlerte || "";
       const montrer = el_.type === "cordon" && faits.length > 0;
       svg.toggleAttribute("hidden", !montrer);                     // un SVG n'a pas de propriété `hidden` : l'attribut seulement
       if (montrer) dessinerProfilZ(svg, courbeZ(el_, projet.etat().recette), faits);
@@ -359,18 +362,4 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
   }
   rendre();
   return { rendre };
-}
-
-// Mini-profil de hauteur : Z croissant vers le BAS (la pointe descend quand Z augmente), points enregistrés marqués.
-export function dessinerProfilZ(svg, courbe, faits) {
-  svg.replaceChildren();
-  if (!courbe || !courbe.length) return;
-  const zs = courbe.map(([, z]) => z).concat(faits.map((a) => a.z));
-  const mini = Math.min(...zs), maxi = Math.max(...zs), marge = Math.max(1, (maxi - mini) * 0.15), haut = mini - marge, bas = maxi + marge;
-  const X = (f) => 10 + f * 220, Y = (z) => 6 + ((z - haut) / (bas - haut)) * 50;
-  svg.append(noeudSvg("path", { d: courbe.map(([f, z], i) => `${i ? "L" : "M"}${X(f).toFixed(1)} ${Y(z).toFixed(1)}`).join(""), class: "courbe-z" }));
-  for (const a of faits) {
-    svg.append(noeudSvg("circle", { cx: X(a.f), cy: Y(a.z), r: 3.5, class: "repere-z" }));
-    const t = noeudSvg("text", { x: X(a.f), y: 68, class: "etiquette-z", "text-anchor": "middle" }); t.textContent = decimale(a.z, 1); svg.append(t);
-  }
 }

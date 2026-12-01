@@ -51,30 +51,13 @@ test("zParPoint : un point n'a pas de Z variable", () => {
   assert.equal(zParPoint({ type: "point", x: 1, y: 1 }, recette), null);
 });
 
-import { fractionDepuisClic, alerteHauteur, stationsZ, courbeZ } from "../js/pages/atelier/hauteur.js";
+import { alerteHauteur, courbeZ } from "../js/pages/atelier/hauteur.js";
 
-test("fractionDepuisClic : fraction proche du clic, null hors tolérance", () => {
-  const e = creerElementCordon({ id: "e1", forme: "ligne", chemin: [[0, 0], [100, 0]], params: {} });
-  proche(fractionDepuisClic(e, 25, 3, 6), 0.25);
-  assert.equal(fractionDepuisClic(e, 25, 30, 6), null);
-});
 test("alerteHauteur : message anglais si un repère n'est pas sous le Z de déplacement", () => {
   assert.equal(alerteHauteur([[0, 20], [1, 30]], 10), null);
   assert.equal(alerteHauteur([], 10), null);
   assert.match(alerteHauteur([[0, 20], [1, 8]], 10), /^Height 8 mm is not below the travel Z \(10 mm\)/);
   assert.match(alerteHauteur([[0.5, 10]], 10), /not below/);
-});
-test("stationsZ : courbe = points clés marqués (clé de poignée id#i), autre = repères (id#z<i>), avec Z et position", () => {
-  const c = creerElementCourbe({ id: "e1", pointsCles: [cle(0, 0, 10), cle(50, 0), cle(100, 0, 30)], ferme: false });
-  const sc = stationsZ(c);
-  assert.deepEqual(sc.map((s) => [s.cle, s.z, s.ref]), [["e1#0", 10, { index: 0 }], ["e1#2", 30, { index: 2 }]]);
-  assert.deepEqual([sc[1].u, sc[1].v], [100, 0]);
-  const l = creerElementCordon({ id: "e2", forme: "ligne", chemin: [[0, 0], [100, 0]], params: {} });
-  l.profil_z = { reperes: [[0.25, 12], [0.75, 18]] };
-  const sl = stationsZ(l);
-  assert.deepEqual(sl.map((s) => [s.cle, s.z, s.ref]), [["e2#z0", 12, { i: 0 }], ["e2#z1", 18, { i: 1 }]]);
-  proche(sl[0].u, 25); proche(sl[1].u, 75);
-  assert.deepEqual(stationsZ(creerElementCordon({ id: "e3", forme: "ligne", chemin: [[0, 0], [1, 0]], params: {} })), []);
 });
 test("courbeZ : n+1 échantillons [fraction, Z], Z de la recette sans repère", () => {
   const e = creerElementCordon({ id: "e1", forme: "ligne", chemin: [[0, 0], [100, 0]], params: {} });
