@@ -412,3 +412,54 @@ test("pinceau : sans cible, il peint l'élément déjà sélectionné ; indispon
   d.choisirOutil("pinceau");
   assert.equal(d.outil, "libre");
 });
+
+test("outil Height : un appui sur un cordon émet onHauteur ; sur une poignée sans glisser émet onStation (pas de bascule)", () => {
+  const j = { h: [], st: [], basc: [] };
+  const s = creerSaisie({ plateau, onHauteur: (m) => j.h.push(m), onStation: (id, cle) => j.st.push([id, cle]), onBasculer: (id, i) => j.basc.push([id, i]) });
+  s.choisirOutil("hauteur");
+  assert.equal(s.mode, "dessiner");
+  s.pointeur(ev("down", 1, "mouse", 40, 40, { cible: "e2", mm: 0.4 }));
+  s.pointeur(ev("up", 1, "mouse", 40, 40, { cible: "e2", mm: 0.4 }));
+  assert.deepEqual(j.h.map((m) => [m.phase, m.id, m.u, m.v]), [["down", "e2", 40, 40]]);
+  s.pointeur(ev("down", 2, "mouse", 10, 10, { cible: "e2#1" }));
+  s.pointeur(ev("up", 2, "mouse", 10, 10, { cible: "e2#1" }));
+  s.pointeur(ev("down", 3, "mouse", 10, 10, { cible: "e2#z0" }));
+  s.pointeur(ev("up", 3, "mouse", 10, 10, { cible: "e2#z0" }));
+  assert.deepEqual(j.st, [["e2", "1"], ["e2", "z0"]]);
+  assert.deepEqual(j.basc, []);
+});
+test("outil Height : un doigt ne pose rien, indisponible en démo, raccourci H", () => {
+  const j = { h: [] };
+  const s = creerSaisie({ plateau, onHauteur: (m) => j.h.push(m) });
+  s.choisirOutil("hauteur");
+  s.pointeur(ev("down", 1, "touch", 40, 40, { cible: "e2" }));
+  s.pointeur(ev("up", 1, "touch", 40, 40, { cible: "e2" }));
+  assert.equal(j.h.length, 0);
+  const d = creerSaisie({ plateau });
+  d.activerDemo(true);
+  d.choisirOutil("hauteur");
+  assert.equal(d.outil, "libre");
+  assert.equal(outilDepuisTouche({ code: "KeyH" }), "hauteur");
+});
+test("sans l'outil Height, un appui sur un point clé bascule toujours lisse/coin", () => {
+  const j = { basc: [], st: [] };
+  const s = creerSaisie({ plateau, onBasculer: (id, i) => j.basc.push([id, i]), onStation: (id, c) => j.st.push([id, c]) });
+  s.pointeur(ev("down", 1, "mouse", 10, 10, { cible: "e2#1" }));
+  s.pointeur(ev("up", 1, "mouse", 10, 10, { cible: "e2#1" }));
+  assert.deepEqual(j.basc, [["e2", 1]]);
+  assert.deepEqual(j.st, []);
+});
+test("outil Curve : ajouterPointCleBrouillon pose un point clé avec son Z (Mark robot position)", () => {
+  const { s } = creer();
+  s.choisirOutil("courbe");
+  s.ajouterPointCleBrouillon({ u: 30, v: 40, z_mm: 21.5 });
+  s.ajouterPointCleBrouillon({ u: 80, v: 90, z_mm: 25 });
+  assert.deepEqual(s.brouillon.pointsCles.map((k) => [k.u, k.v, k.z_mm, k.type]), [[30, 40, 21.5, "lisse"], [80, 90, 25, "lisse"]]);
+  const r = s.validerBrouillon();
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.elements[0].params.points_cles.map((k) => k.z_mm), [21.5, 25]);
+  const autre = creerSaisie({ plateau });
+  autre.choisirOutil("ligne");
+  autre.ajouterPointCleBrouillon({ u: 1, v: 1, z_mm: 5 });
+  assert.equal(autre.brouillon, null);
+});

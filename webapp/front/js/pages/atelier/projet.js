@@ -108,6 +108,13 @@ export function creerProjet(recette) {
         if (el.type === "point") return index === "d" ? { ...el, duree_s: dureeDepuisPosition(el, [u, v]) } : el;
         if (el.type !== "cordon") return el;
         if (typeof index === "string") {                                   // clés non numériques : "r<i>" rayon d'un coin, "a"/"p" sinusoïde
+          if (el.forme !== "courbe" && /^z\d+$/.test(index)) {                    // repère Z d'un cordon : glisse le long du cordon
+            const i = Number(index.slice(1));
+            if (!el.profil_z || !el.profil_z.reperes[i]) return el;
+            const f = projeterSurChemin(el.chemin, u, v).f;
+            const reperes = el.profil_z.reperes.map((r, k) => (k === i ? [f, r[1]] : r)).sort((a, b) => a[0] - b[0]);
+            return { ...el, profil_z: { reperes } };
+          }
           if (el.forme === "sinusoide" && (index === "a" || index === "p")) {
             const params = { ...el.params };
             if (index === "a") params.amplitude = Math.round(amplitudeDepuisPosition(el.chemin, [u, v]) * 10) / 10;

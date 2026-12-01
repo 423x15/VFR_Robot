@@ -411,3 +411,11 @@ test("Z : marquerZ sur un point, un Z ≤ 0 ou illisible est refusé (élément 
   p.marquerZ("e1", { f: 0.5 }, NaN);
   assert.equal(el1(p).profil_z, undefined);
 });
+
+test("Z : tirer un repère « z<i> » le long d'une ligne change sa fraction", () => {
+  const p = ligne100();
+  p.marquerZ("e1", { f: 0.2 }, 30);
+  p.deplacerPoignee("e1", "z0", 70, 4, plateau);
+  assert.ok(Math.abs(el1(p).profil_z.reperes[0][0] - 0.7) < 1e-9);
+  assert.equal(el1(p).profil_z.reperes[0][1], 30);
+});

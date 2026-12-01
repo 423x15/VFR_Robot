@@ -52,3 +52,48 @@ export function zParPoint(element, recette) {
     return zA(reperes, total > 0 ? cumul / total : 0, defaut);
   });
 }
+
+// Fraction du cordon la plus proche d'un clic (u, v), ou null si le clic est à plus de `toleranceMm` du cordon.
+export function fractionDepuisClic(element, u, v, toleranceMm) {
+  const p = projeterSurChemin(element.chemin, u, v);
+  return p.distanceMm <= toleranceMm ? p.f : null;
+}
+
+export function alerteHauteur(reperes, zDeplacement) {
+  const trop_haut = reperes.find(([, z]) => z <= zDeplacement);
+  return trop_haut ? `Height ${Math.round(trop_haut[1] * 100) / 100} mm is not below the travel Z (${zDeplacement} mm): Z+ lowers the tip.` : null;
+}
+
+// Repères affichables d'un cordon : {ref (pour marquerZ/effacerZ), cle (id de poignée), f, z, u, v}.
+export function stationsZ(element) {
+  if (element.type !== "cordon") return [];
+  if (element.forme === "courbe") {
+    return element.params.points_cles.map((k, i) => ({ k, i })).filter(({ k }) => Number.isFinite(k.z_mm))
+      .map(({ k, i }) => ({ ref: { index: i }, cle: `${element.id}#${i}`, f: projeterSurChemin(element.chemin, k.u, k.v).f, z: k.z_mm, u: k.u, v: k.v }));
+  }
+  const reperes = (element.profil_z && element.profil_z.reperes) || [];
+  const total = longueurChemin(element.chemin);
+  return reperes.map(([f, z], i) => {
+    const [u, v] = pointAFraction(element.chemin, f, total);
+    return { ref: { i }, cle: `${element.id}#z${i}`, f, z, u, v };
+  });
+}
+
+function pointAFraction(chemin, f, total) {
+  let reste = f * total;
+  for (let i = 1; i < chemin.length; i++) {
+    const l = Math.hypot(chemin[i][0] - chemin[i - 1][0], chemin[i][1] - chemin[i - 1][1]);
+    if (reste <= l || i === chemin.length - 1) {
+      const t = l > 0 ? Math.min(1, reste / l) : 0;
+      return [chemin[i - 1][0] + t * (chemin[i][0] - chemin[i - 1][0]), chemin[i - 1][1] + t * (chemin[i][1] - chemin[i - 1][1])];
+    }
+    reste -= l;
+  }
+  return chemin[0];
+}
+
+// Courbe [fraction, Z] pour le petit graphe de hauteur.
+export function courbeZ(element, recette, n = 60) {
+  const reperes = reperesZ(element), defaut = reglagesEffectifs(element, recette).z_depot_mm;
+  return Array.from({ length: n + 1 }, (_, i) => [i / n, zA(reperes, i / n, defaut)]);
+}
