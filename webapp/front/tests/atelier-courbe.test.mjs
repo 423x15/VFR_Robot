@@ -85,3 +85,32 @@ test("dégénérés : confondus, identiques, alignés", () => {
   assert.ok(finis(droite) && droite.every(([, v]) => Math.abs(v) < 1e-9));
   assert.ok(finis(a));
 });
+
+import { positionPoigneeRayon, rayonDepuisPosition, RAYON_MAX_MM } from "../js/pages/atelier/courbe.js";
+const proche = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol, `${a} ≈ ${b}`);
+
+test("poignée de rayon : à rayon 0 elle est à `décalage` du sommet sur la bissectrice", () => {
+  const p = positionPoigneeRayon(CARRE(0), true, 0, 3);
+  proche(p[0], 3 / Math.SQRT2); proche(p[1], 3 / Math.SQRT2);
+});
+test("poignée de rayon : à rayon 2 elle est à 2(√2−1) du sommet", () => {
+  const p = positionPoigneeRayon(CARRE(2), true, 0);
+  proche(Math.hypot(p[0], p[1]), 2 * (Math.SQRT2 - 1));
+});
+test("rayonDepuisPosition est l'inverse de positionPoigneeRayon", () => {
+  for (const r of [1, 2, 4]) {
+    const pts = CARRE(r);
+    proche(rayonDepuisPosition(pts, true, 2, positionPoigneeRayon(pts, true, 2, 3), 3), r, 1e-6);
+  }
+});
+test("rayonDepuisPosition : derrière le sommet 0, très loin borné à 500", () => {
+  assert.equal(rayonDepuisPosition(CARRE(0), true, 0, [-5, -5]), 0);
+  assert.equal(rayonDepuisPosition(CARRE(0), true, 0, [5000, 5000]), RAYON_MAX_MM);
+});
+test("poignée de rayon : null pour un point lisse, un voisin confondu, une extrémité ouverte", () => {
+  const lisses = [L(0, 0), L(10, 0), L(10, 10)];
+  assert.equal(positionPoigneeRayon(lisses, true, 1), null);
+  assert.equal(rayonDepuisPosition(lisses, true, 1, [1, 1]), null);
+  assert.equal(positionPoigneeRayon([C(0, 0), C(0, 0), C(5, 5), C(9, 0)], false, 1), null);
+  assert.equal(positionPoigneeRayon([C(0, 0), C(10, 0), C(10, 10)], false, 0), null);
+});

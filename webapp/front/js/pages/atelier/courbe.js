@@ -107,3 +107,34 @@ export function echantillonnerCourbe(pointsCles, ferme, pasMm = 1) {
   for (const m of morceaux) for (let k = chemin.length ? 1 : 0; k < m.length; k++) chemin.push(m[k]);
   return chemin;
 }
+
+// ---- Poignée de rayon d'un coin : sur la bissectrice intérieure, à `decalageMm + r × (1/sin(φ/2) − 1)` du sommet
+// (φ = angle intérieur ; decalageMm écarte la poignée du point clé tant que le rayon est nul).
+function geometrieCoin(pointsCles, ferme, index) {
+  const n = pointsCles.length, p = pointsCles[index];
+  if (!p || p.type !== "coin") return null;
+  const clos = !!ferme && n >= 3;
+  const ip = clos ? (index + n - 1) % n : index - 1, is = clos ? (index + 1) % n : index + 1;
+  if (ip < 0 || is >= n || !pointsCles[ip] || !pointsCles[is]) return null;
+  const V = [p.u, p.v];
+  const a = unitaire(diff([pointsCles[ip].u, pointsCles[ip].v], V)), b = unitaire(diff([pointsCles[is].u, pointsCles[is].v], V));
+  if (!a || !b) return null;
+  const phi = Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1])));
+  const bis = unitaire([a[0] + b[0], a[1] + b[1]]);
+  if (!bis || phi < 1e-3 || phi > Math.PI - 1e-3) return null;
+  return { V, bis, facteur: 1 / Math.sin(phi / 2) - 1 };
+}
+
+export function positionPoigneeRayon(pointsCles, ferme, index, decalageMm = 0) {
+  const g = geometrieCoin(pointsCles, ferme, index);
+  if (!g) return null;
+  const d = decalageMm + Math.max(0, pointsCles[index].rayon_mm || 0) * g.facteur;
+  return [g.V[0] + g.bis[0] * d, g.V[1] + g.bis[1] * d];
+}
+
+export function rayonDepuisPosition(pointsCles, ferme, index, [u, v], decalageMm = 0) {
+  const g = geometrieCoin(pointsCles, ferme, index);
+  if (!g) return null;
+  const s = (u - g.V[0]) * g.bis[0] + (v - g.V[1]) * g.bis[1] - decalageMm;
+  return Math.min(RAYON_MAX_MM, Math.max(0, s / g.facteur));
+}
