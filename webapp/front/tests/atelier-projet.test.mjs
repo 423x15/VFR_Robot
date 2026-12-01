@@ -406,3 +406,47 @@ test("charger migre les courbes : plus de type, rayons ramenés au plafond, chem
   assert.equal(pts[2].z_mm, 30);
   assert.ok(el1(p).chemin.length > 10);
 });
+
+// ---- Rectangle : un seul rayon pour les 4 coins (2026-12-01).
+import { estRectangle } from "../js/pages/atelier/projet.js";
+import { formeDepuisGeste } from "../js/pages/atelier/formes.js";
+const rectangle = (p1 = [40, 20]) => {
+  const p = creerProjet(recetteInitiale(null));
+  const f = formeDepuisGeste("rectangle", [0, 0], p1);
+  p.ajouter([{ type: "cordon", forme: f.forme, chemin: f.chemin, params: f.params }]);
+  return p;
+};
+const rayons = (p) => el1(p).params.points_cles.map((k) => k.rayon_mm);
+
+test("rayon d'un coin de rectangle = les 4", () => {
+  const p = rectangle();
+  assert.equal(estRectangle(el1(p)), true);
+  p.reglerPointCle("e1", 2, { rayon_mm: 6 });
+  assert.deepEqual(rayons(p), [6, 6, 6, 6]);
+});
+test("poignée de rayon de rectangle = les 4", () => {
+  const p = rectangle();
+  p.deplacerPoignee("e1", "r0", 8, 8, plateau, 0.5);
+  const r = rayons(p);
+  assert.ok(r[0] > 0);
+  assert.ok(r.every((x) => x === r[0]));
+});
+test("rayon commun borné au plus petit plafond", () => {
+  const p = rectangle([40, 6]);
+  p.reglerPointCle("e1", 0, { rayon_mm: 50 });
+  for (const x of rayons(p)) assert.ok(Math.abs(x - 3) < 1e-9, `rayon ${x}`);
+});
+test("rectangle déplacé perd son modèle (sommet seul, insertion, suppression)", () => {
+  const a = rectangle(); a.deplacerPoignee("e1", 1, 50, 0, plateau);
+  assert.equal(estRectangle(el1(a)), false);
+  const b = rectangle(); b.insererPointCle("e1", 0);
+  assert.equal(estRectangle(el1(b)), false);
+  const c = rectangle(); c.supprimerPointCle("e1", 0);
+  assert.equal(estRectangle(el1(c)), false);
+  a.reglerPointCle("e1", 2, { rayon_mm: 3 });
+  assert.deepEqual(rayons(a).map((x) => x > 0), [false, false, true, false]);
+});
+test("déplacer tout le rectangle garde son modèle", () => {
+  const p = rectangle(); p.deplacer("e1", 5, 5, plateau);
+  assert.equal(estRectangle(el1(p)), true);
+});

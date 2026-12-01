@@ -4,13 +4,24 @@ import { amplitudeDepuisPosition, periodesDepuisPosition } from "./formes.js";
 import { creerPeinture, creerTrait, projeterSurChemin, borneesPinceau } from "./peinture.js";
 import { reglagesEffectifs, creerElementPoint, dureeDepuisPosition, creerElementCordon, recalculerChemin, resumeElement, dureeElement, dureeTotale, longueurChemin } from "./modele.js";
 import { borner } from "../manuel/debit.js";
-import { RAYON_MAX_MM, rayonDepuisPosition, normaliserPointsCles } from "./courbe.js";
+import { RAYON_MAX_MM, rayonDepuisPosition, normaliserPointsCles, rayonMaxPoint } from "./courbe.js";
 import { restaurer } from "./memoire.js";
 import { normaliserProfil, borneVitesse, borneDuree, borneZ, borneLatence } from "./profils.js";
 
 const pointsDe = (e) => (e.type === "point" ? [[e.x, e.y]] : e.chemin);
 const borne = (v, a, b) => Math.min(b, Math.max(a, v));
 const estCourbe = (el) => el.type === "cordon" && el.forme === "courbe";
+// Rectangle = courbe fermée à 4 coins marquée `params.modele` : un seul rayon pour les 4 coins. Toute retouche qui casse la
+// forme (sommet déplacé seul, point ajouté ou retiré) retire la marque : l'élément devient une courbe ordinaire.
+export const estRectangle = (el) => !!el && estCourbe(el) && el.params.modele === "rectangle";
+const sansModele = (el) => { const { modele, ...params } = el.params; return { ...el, params }; };
+// Rayon r appliqué à tous les coins (rectangle) ou au seul coin i, borné au plus petit plafond des coins concernés.
+const appliquerRayon = (el, i, r) => modifierCourbe(el, (k) => {
+  const tous = estRectangle(el);
+  const plafond = tous ? Math.min(...k.map((_, j) => rayonMaxPoint(k, el.params.ferme, j))) : RAYON_MAX_MM;
+  const rr = borne(r, 0, Math.min(RAYON_MAX_MM, plafond));
+  return k.map((p, j) => (tous || j === i ? { ...p, rayon_mm: rr } : p));
+});
 // Nouvelle courbe après modification de ses points clés (et éventuellement de `ferme`) ; le chemin est régénéré et chaque
 // rayon est ramené à son plafond géométrique (un point déplacé peut raccourcir un segment voisin).
 const modifierCourbe = (el, fonctionPoints, ferme = el.params.ferme) => recalculerChemin({
@@ -127,14 +138,14 @@ export function creerProjet(recette) {
           if (el.forme === "courbe" && /^r\d+$/.test(index)) {
             const i = Number(index.slice(1)), { points_cles: k, ferme } = el.params;
             const r = rayonDepuisPosition(k, ferme, i, [u, v], 12 * mmParPixel);
-            return r === null ? el : modifierCourbe(el, (liste) => liste.map((p, j) => (j === i ? { ...p, rayon_mm: Math.round(r * 10) / 10 } : p)));
+            return r === null ? el : appliquerRayon(el, i, Math.round(r * 10) / 10);
           }
           return el;
         }
         const [bu, bv] = [borne(u, 0, plateau.largeur), borne(v, 0, plateau.profondeur)];
         if (el.forme === "courbe") {
           if (!el.params.points_cles[index]) return el;
-          return modifierCourbe(el, (k) => k.map((p, i) => (i === index ? { ...p, u: bu, v: bv } : p)));
+          return modifierCourbe(sansModele(el), (k) => k.map((p, i) => (i === index ? { ...p, u: bu, v: bv } : p)));
         }
         if (el.forme !== "ligne" || !el.chemin[index]) return el;
         const chemin = el.chemin.map((p, i) => (i === index ? [bu, bv] : p));
@@ -144,7 +155,7 @@ export function creerProjet(recette) {
     // ---- Courbes (points clés) : chaque opération ne fait rien sur un élément qui n'est pas une courbe.
     reglerPointCle(id, index, { rayon_mm } = {}) {
       remplacer(id, (el) => (!estCourbe(el) || !el.params.points_cles[index] || !Number.isFinite(rayon_mm) ? el
-        : modifierCourbe(el, (k) => k.map((p, i) => (i === index ? { ...p, rayon_mm: borne(rayon_mm, 0, RAYON_MAX_MM) } : p)))));
+        : appliquerRayon(el, index, rayon_mm)));
     },
     // ---- Z variable : repères de hauteur (courbe : sur les points clés ; autres cordons : profil_z).
     marquerZ(id, ref, z_mm) {
@@ -224,12 +235,12 @@ export function creerProjet(recette) {
         const k = el.params.points_cles, n = k.length, suivant = el.params.ferme ? (index + 1) % n : index + 1;
         if (!k[index] || !k[suivant]) return el;
         const milieu = { u: (k[index].u + k[suivant].u) / 2, v: (k[index].v + k[suivant].v) / 2, rayon_mm: 0 };
-        return modifierCourbe(el, (liste) => [...liste.slice(0, index + 1), milieu, ...liste.slice(index + 1)]);
+        return modifierCourbe(sansModele(el), (liste) => [...liste.slice(0, index + 1), milieu, ...liste.slice(index + 1)]);
       });
     },
     supprimerPointCle(id, index) {
       remplacer(id, (el) => (!estCourbe(el) || el.params.points_cles.length <= 2 || !el.params.points_cles[index] ? el
-        : modifierCourbe(el, (k) => k.filter((_, i) => i !== index), el.params.points_cles.length - 1 < 3 ? false : undefined)));
+        : modifierCourbe(sansModele(el), (k) => k.filter((_, i) => i !== index), el.params.points_cles.length - 1 < 3 ? false : undefined)));
     },
     fermerCourbe(id, ferme) {
       remplacer(id, (el) => (!estCourbe(el) || (ferme && el.params.points_cles.length < 3) ? el : modifierCourbe(el, (k) => k, !!ferme)));
