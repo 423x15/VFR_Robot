@@ -211,30 +211,10 @@
 .atelier .demo-erreur { color: var(--err-tx); font-weight: 500; }
 .atelier .demo-boutons { display: flex; justify-content: flex-end; gap: 8px; }
 
-/* Courbe : liste des points clés dans le panneau */
-.atelier .point-cle { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
-.atelier .point-cle .seg { margin: 0; flex: 1; }
-.atelier .actions-point-cle { display: flex; gap: 8px; margin: 6px 0 4px; }
 .atelier svg .rayon-lien { stroke: var(--accent); stroke-width: 1px; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; pointer-events: none; }
 .atelier svg .hd.rayon { fill: var(--accent); }
 .atelier svg .anneau-duree { fill: none; stroke: var(--accent); stroke-width: 1px; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; pointer-events: none; }
 .atelier svg .anneau-pinceau { fill: rgba(255, 180, 0, .18); stroke: var(--accent); stroke-width: 1.5px; vector-effect: non-scaling-stroke; pointer-events: none; }
-.atelier .palette-pinceau { padding: 6px 4px 4px; color: #cfd8dc; }
-.atelier .palette-pinceau .champ { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 6px; margin-bottom: 6px; }
-.atelier .palette-pinceau .champ label { color: #cfd8dc; font-size: 12px; }
-.atelier .palette-pinceau .champ > div { display: flex; align-items: center; gap: 4px; }
-.atelier .palette-pinceau input.val { width: 60px; min-height: 32px; color: var(--text); background: var(--surface); }
-.atelier .palette-pinceau .unite { color: #9fb0b8; font-size: 11px; }
-.atelier .palette-pinceau .securite { display: flex; gap: 6px; align-items: flex-start; color: #cfd8dc; font-size: 12px; margin: 6px 0; }
-.atelier .palette-pinceau .btn { width: 100%; margin-bottom: 6px; }
-.atelier .palette-pinceau .hint { color: #9fb0b8; font-size: 11px; line-height: 1.35; }
-
-/* Panneau Robot (outils Curve / Height) et repères Z */
-.atelier .apprentissage .rangee-boutons { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-.atelier .apprentissage .graphe-z { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-sm); }
-.atelier .apprentissage .courbe-z { fill: none; stroke: var(--accent); stroke-width: 2; }
-.atelier .apprentissage .repere-z { fill: var(--accent); }
-.atelier .apprentissage .etiquette-z { font: 9px var(--mono); fill: var(--text-2); }
 .atelier svg .z-label { font-family: var(--mono); fill: var(--text); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; pointer-events: none; }
 .atelier svg .hd.station { fill: #ffb400; }
 .atelier svg .hd.station.sel { stroke: var(--text); stroke-width: 2px; }
@@ -244,3 +224,32 @@
 /* Barre de gauche réduite (2026-12-01) : « Shape ▸ » déplie les formes sous lui, en retrait. */
 .atelier .sous-formes { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 4px 12px; padding-left: 6px; border-left: 2px solid var(--ch-line); }
 .atelier .sous-formes[hidden] { display: none; }
+
+/* Panneau de droite en deux vues (2026-12-01) : liste ↔ élément, sections Flow / Height / Shape, réglages repliés. */
+.atelier .entete-el { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.atelier .entete-el h4 { margin: 0; color: var(--text); font-size: 15px; }
+.atelier .section-el { padding: 12px 0; border-top: 1px solid var(--border); }
+.atelier .section-el h5 { margin: 0 0 8px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); }
+.atelier .rangee { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.atelier .rangee .profil-choix { flex: 1; min-width: 110px; height: 32px; }
+.atelier .btn.sm.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+.atelier .btn.danger { color: var(--err-tx); }
+.atelier .repli { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 8px; background: none; border: 0;
+  padding: 8px 0; color: var(--text-2); font-size: 12px; cursor: pointer; text-align: left; }
+.atelier .repli-titre { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.atelier .repli-resume { font-family: var(--mono); }
+.atelier .repli-defauts { border-top: 1px solid var(--border); font-family: var(--mono); }
+.atelier .repli-corps { padding: 4px 0 8px; }
+.atelier .resume-z { font-family: var(--mono); font-size: 13px; margin-bottom: 6px; }
+.atelier .en-avant { color: var(--accent-text); font-weight: 500; margin: 0 0 6px; }
+.atelier .point-titre { font-weight: 600; margin: 8px 0 6px; }
+.atelier .graphe-z { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-sm); }
+.atelier .graphe-z .courbe-z { fill: none; stroke: var(--accent); stroke-width: 2; }
+.atelier .graphe-z .repere-z { fill: var(--accent); }
+.atelier .graphe-z .etiquette-z { font: 9px var(--mono); fill: var(--text-2); }
+.atelier .palette-pinceau { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-alt); }
+.atelier .palette-pinceau .champ { grid-template-columns: 1fr 120px; margin-bottom: 4px; }
+.atelier .palette-pinceau .securite { display: flex; gap: 6px; align-items: center; font-size: 13px; margin-top: 4px; }
+@media (pointer: coarse) {
+  .atelier .rangee .profil-choix, .atelier .repli { min-height: 44px; }
+}

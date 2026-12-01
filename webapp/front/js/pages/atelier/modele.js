@@ -99,12 +99,19 @@ function libelleDebit(element, recette) {
   return `${decimale(reglagesEffectifs(element, recette).debit_v, 1)} V`;
 }
 
+// Nom affiché d'un élément (titre de la vue élément, liste) : un rectangle est une courbe marquée `modele`.
+export function nomElement(element) {
+  if (element.type === "point") return "Dot";
+  if (element.forme === "courbe" && element.params && element.params.modele === "rectangle") return "Rectangle";
+  return NOMS_FORMES[element.forme] || "Bead";
+}
+
 export function resumeElement(element, recette) {
   if (element.type === "point") {
     const r = reglagesEffectifs(element, recette);
     return `Dot · ${decimale(r.duree_s, 2)} s · ${decimale(r.debit_v, 1)} V`;
   }
-  const nom = element.forme === "courbe" && element.params && element.params.modele === "rectangle" ? "Rectangle" : (NOMS_FORMES[element.forme] || "Bead");
+  const nom = nomElement(element);
   const taille = element.forme === "cercle" && element.params && element.params.rayon
     ? `Ø ${Math.round(element.params.rayon * 2)} mm`
     : `${Math.round(longueurChemin(element.chemin))} mm`;

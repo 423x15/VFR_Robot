@@ -1,30 +1,49 @@
-// Panneau de droite de l'Atelier : liste d'éléments, propriétés de l'élément sélectionné, recette.
+// Panneau de droite de l'Atelier, en deux vues (comme les Réglages de l'iPad) :
+//  - vue LISTE (rien de sélectionné) : les éléments en lignes compactes, puis la recette repliée en une ligne ;
+//  - vue ÉLÉMENT (un élément touché) : seulement CET élément — Flow (graphe + pinceau), Height (assistant), Shape, puis ses
+//    réglages par défaut repliés en une ligne grise.
 // Les valeurs saisies passent par les bornes du magasin (projet.js) ; un champ en cours d'édition n'est jamais réécrit.
 import { el } from "../../dom.js";
 import { decimale } from "../../format.js";
-import { indexDepuisY, reglagesEffectifs, longueurChemin } from "./modele.js";
+import { indexDepuisY, reglagesEffectifs, longueurChemin, nomElement } from "./modele.js";
 import { monterGraphe } from "./graphe.js";
-import { PROFILS, profilParDefaut, profilPersoDepuis } from "./profils.js";
+import { profilParDefaut, profilPersoDepuis } from "./profils.js";
+import { borneesPinceau } from "./peinture.js";
+import { estRectangle } from "./projet.js";
+import { courbeZ } from "./hauteur.js";
+import { arretsAssistant } from "./assistant-z.js";
 
-const NOMS_PROFILS = { constant: "Constant", rampe: "Ramp", sinus: "Sine", perso: "Custom" };
+const NS = "http://www.w3.org/2000/svg";
+const noeudSvg = (nom, attrs) => { const n = document.createElementNS(NS, nom); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; };
+const NOMS_PROFILS = { constant: "Constant", rampe: "Ramp", sinus: "Sine", perso: "Custom", peinture: "Painted" };
+// Réglages du pinceau : [libellé, unité, pas, clé, affichage, lecture].
+const REGLAGES_PINCEAU = [
+  ["Flow", "V", "0.1", "v", (x) => x, (x) => x], ["Size", "mm", "1", "tailleMm", (x) => x, (x) => x],
+  ["Hardness", "%", "5", "durete", (x) => x * 100, (x) => x / 100], ["Strength", "%", "5", "force", (x) => x * 100, (x) => x / 100],
+];
 
-export function monterPanneau(racine, { projet, onNoeud = () => {}, lireZRobot = null }) {
-  const blocListe = el("div", "bloc"), blocElement = el("div", "bloc"), blocRecette = el("div", "bloc");
+// Options : pinceau (objet modifié en place), getPeinture/onPeinture (bouton Paint), getPointChoisi/onPointChoisi (point clé
+// touché d'une courbe), getMisEnAvant (id de l'élément qu'on vient de dessiner), onAssistant(id), onNoeud, lireZRobot.
+export function monterPanneau(racine, { projet, pinceau, getPeinture = () => false, onPeinture = () => {}, getPointChoisi = () => null,
+  onPointChoisi = () => {}, getMisEnAvant = () => null, onAssistant = () => {}, onNoeud = () => {}, lireZRobot = null }) {
+  const blocListe = el("div", "bloc"), blocElement = el("div", "bloc vue-element"), blocRecette = el("div", "bloc bloc-recette");
   blocRecette.style.borderBottom = "0";
-  racine.replaceChildren(blocListe, blocElement, blocRecette);
+  racine.replaceChildren(blocListe, blocRecette, blocElement);
 
-  let signatureListe = null, cleElement = null, actualisations = [], cleRecette = false, actualisationsRecette = [];
+  let signatureListe = null, cleElement = null, actualisations = [], actualisationsRecette = [];
+  let recetteOuverte = false, defautsOuverts = false, recetteConstruite = false;
 
   // Ligne « libellé + champ + unité » ; `lire()` donne la valeur affichée, `ecrire(v)` la commet (change = Entrée ou sortie du champ).
   function champ(libelle, { lire, ecrire, unite, pas = "0.1", texte = false, heritage = null, robotZ = false }) {
     const ligne = el("div", "champ"), label = el("label", "", libelle);
     const saisie = el("input", "val"); saisie.type = texte ? "text" : "number";
+    saisie.setAttribute("aria-label", libelle);
     if (!texte) saisie.step = pas;
     const droite = el("div"); droite.style.cssText = "display:flex;align-items:center";
     droite.append(saisie); if (unite) droite.append(el("span", "unite", unite));
     let erreurZ = null;
-    if (robotZ && lireZRobot) {                                          // « Use robot Z » : reprend le Z de la pointe du robot
-      const b = el("button", "btn sm robot-z", "Robot Z"); b.type = "button"; b.title = "Use robot Z: read the height of the robot's tip";
+    if (robotZ && lireZRobot) {                                          // « Robot Z » : reprend le Z de la pointe du robot
+      const b = el("button", "btn sm robot-z", "Robot Z"); b.type = "button"; b.title = "Read the height of the robot's tip";
       erreurZ = el("div", "hint err"); erreurZ.hidden = true;
       b.addEventListener("click", async () => {
         try { erreurZ.hidden = true; saisie.value = await lireZRobot(); saisie.dispatchEvent(new Event("change")); }
@@ -33,8 +52,8 @@ export function monterPanneau(racine, { projet, onNoeud = () => {}, lireZRobot =
       droite.append(b);
     }
     ligne.append(label, droite);
-    const pastille = el("span", "heritage", "recipe"); label.append(pastille);
-    const lien = el("button", "lien", "Back to recipe"); lien.type = "button"; lien.hidden = true;
+    const pastille = el("span", "heritage", "default"); pastille.title = "Inherited from the recipe"; label.append(pastille);
+    const lien = el("button", "lien", "Back to default"); lien.type = "button"; lien.hidden = true;
     saisie.addEventListener("change", () => ecrire(texte ? saisie.value : Number(saisie.value)));
     lien.addEventListener("click", () => heritage.revenir());
     const actualiser = () => {
@@ -46,14 +65,16 @@ export function monterPanneau(racine, { projet, onNoeud = () => {}, lireZRobot =
     const noeud = el("div"); noeud.append(ligne); if (erreurZ) noeud.append(erreurZ); if (heritage) noeud.append(lien);
     return { noeud, actualiser };
   }
+  const bouton = (libelle, action, classe = "btn sm", info = "") => {
+    const b = el("button", classe, libelle); b.type = "button";
+    if (info) b.title = info;
+    b.addEventListener("click", action);
+    return b;
+  };
+  const rangee = (...noeuds) => { const r = el("div", "rangee"); r.append(...noeuds); return r; };
+  const section = (titre) => { const s = el("section", "section-el"); s.append(el("h5", "", titre)); return s; };
 
-  function boutons(...defs) {
-    const rang = el("div"); rang.style.cssText = "display:flex;gap:8px;margin-top:12px;flex-wrap:wrap";
-    for (const [libelle, action] of defs) { const b = el("button", "btn sm", libelle); b.type = "button"; b.addEventListener("click", action); rang.append(b); }
-    return rang;
-  }
-
-  // ---------------------------------------------------------------- liste
+  // ---------------------------------------------------------------- vue liste
   function rendreListe() {
     const { selection } = projet.etat();
     const resumes = projet.resumes();
@@ -63,12 +84,13 @@ export function monterPanneau(racine, { projet, onNoeud = () => {}, lireZRobot =
     signatureListe = signature;
     blocListe.replaceChildren(el("h4", "", `Elements · ${resumes.length}`));
     if (!resumes.length) {
-      blocListe.append(el("p", "hint", "No element. Pick a drawing tool and draw on the table."));
+      blocListe.append(el("p", "hint", "Pick a tool on the left and draw on the table."));
       return;
     }
     const liste = el("div", "liste");
+    liste.title = "Run order = list order. Drag the number to reorder.";
     for (const r of resumes) {
-      const ligne = el("div", r.id === selection ? "el on" : "el"); ligne.dataset.id = r.id;
+      const ligne = el("div", "el"); ligne.dataset.id = r.id;
       const num = el("span", "num", String(r.numero)); num.title = "Drag to reorder";
       const texte = el("div", "", r.titre); texte.append(el("small", "", r.detail));
       ligne.append(num, texte, el("span", "hint mono", `${decimale(r.duree_s, 1)} s`));
@@ -76,8 +98,7 @@ export function monterPanneau(racine, { projet, onNoeud = () => {}, lireZRobot =
       glisser(num, ligne, r.id, liste);
       liste.append(ligne);
     }
-    blocListe.append(liste, el("p", "hint", "Run order = drawing order. Drag the number to reorder."));
-    blocListe.lastChild.style.marginTop = "8px";
+    blocListe.append(liste);
   }
 
   function glisser(poignee, ligne, id, liste) {
@@ -100,140 +121,256 @@ export function monterPanneau(racine, { projet, onNoeud = () => {}, lireZRobot =
     poignee.addEventListener("click", (e) => e.stopPropagation());
   }
 
-  // ---------------------------------------------------------------- élément sélectionné
-  function rendreElement(force) {
-    const { elements, selection, recette } = projet.etat();
-    const e = elements.find((x) => x.id === selection);
-    // Une courbe se reconstruit quand ses points clés changent de nombre, de type ou de fermeture (pas pendant la saisie d'un rayon).
-    const formeCourbe = e && e.forme === "courbe" ? `${e.params.ferme}:${e.params.points_cles.map((k) => k.type[0]).join("")}` : "";
-    const cle = e ? [e.id, e.type, e.profil ? e.profil.type : (e.type === "cordon" ? "constant" : "-"), elements.indexOf(e), elements.length, formeCourbe].join("|") : "";
-    if (!force && cle === cleElement) { actualisations.forEach((f) => f()); return; }
-    cleElement = cle; actualisations = [];
-    if (!e) { blocElement.hidden = true; return; }
-    blocElement.hidden = false;
-    const numero = elements.indexOf(e) + 1;
-    blocElement.replaceChildren(el("h4", "", `Element ${numero} · ${e.type === "point" ? "Dot" : "Bead"}`));
-    const ajouter = (c) => { blocElement.append(c.noeud); actualisations.push(c.actualiser); };
-    const maj = (patch) => projet.modifierElement(e.id, patch);
-    const courant = () => projet.etat().elements.find((x) => x.id === e.id);
-    const eff = () => reglagesEffectifs(courant(), projet.etat().recette);
-    const heritable = (cle) => ({ herite: () => courant()[cle] === null, revenir: () => maj({ [cle]: null }) });
-
-    if (e.type === "point") {
-      ajouter(champ("Duration", { unite: "s", pas: "0.1", lire: () => eff().duree_s, ecrire: (v) => maj({ duree_s: v }), heritage: heritable("duree_s") }));
-      ajouter(champ("Flow", { unite: "V", lire: () => eff().debit_v, ecrire: (v) => maj({ debit_v: v }), heritage: heritable("debit_v") }));
-      ajouter(champ("Dispense Z", { unite: "mm", lire: () => eff().z_depot_mm, ecrire: (v) => maj({ z_depot_mm: v }), heritage: heritable("z_depot_mm"), robotZ: true }));
-    } else {
-      if (e.forme === "courbe") rendreCourbe(e, ajouter, courant);
-      if (e.forme === "sinusoide") {
-        const regler = (patch) => projet.reglerSinusoide(e.id, patch);
-        ajouter(champ("Amplitude", { unite: "mm", pas: "1", lire: () => Math.round(courant().params.amplitude * 10) / 10, ecrire: (v) => regler({ amplitude: v }) }));
-        ajouter(champ("Periods", { pas: "1", lire: () => courant().params.periodes, ecrire: (v) => regler({ periodes: v }) }));
-        blocElement.append(el("p", "hint", "Defaults: amplitude = length / 10, 4 periods."));
-      }
-      blocElement.append(Object.assign(el("div", "hint", "Flow"), { style: "margin-bottom:6px" }));
-      const type = e.profil ? e.profil.type : "constant";
-      const seg = el("div", "seg");
-      for (const p of PROFILS) {
-        const b = el("button", p === type ? "on" : "", NOMS_PROFILS[p]); b.type = "button";
-        b.addEventListener("click", () => {
-          if (p === type) return;
-          const L = longueurChemin(courant().chemin);
-          maj({ profil: p === "perso" ? profilPersoDepuis(profil(), L, eff().debit_v) : profilParDefaut(p, eff().debit_v) });
-        });
-        seg.append(b);
-      }
-      if (type === "peinture") { const b = el("button", "on", "Painted"); b.type = "button"; b.disabled = true; seg.append(b); }
-      blocElement.append(seg);
-      const profil = () => courant().profil;
-      const zoneGraphe = el("div", "graphe-zone"); blocElement.append(zoneGraphe);
-      const graphe = monterGraphe(zoneGraphe, {
-        lire: () => ({ profil: profil(), longueurMm: longueurChemin(courant().chemin), debitHerite: eff().debit_v }),
-        ecrire: (nouveau) => maj({ profil: nouveau }),
-        onChoix: onNoeud,
-      });
-      actualisations.push(graphe.rendre);
-      const majProfil = (cle, v) => maj({ profil: { ...(profil() || { type: "constant" }), [cle]: v } });
-      if (type === "constant") {
-        ajouter(champ("Flow", { unite: "V", lire: () => (profil() ? profil().debit_v : eff().debit_v), ecrire: (v) => maj({ profil: { type: "constant", debit_v: v } }),
-          heritage: { herite: () => !profil(), revenir: () => maj({ profil: null }) } }));
-      } else if (type === "rampe") {
-        ajouter(champ("Start", { unite: "V", lire: () => profil().debut_v, ecrire: (v) => majProfil("debut_v", v) }));
-        ajouter(champ("End", { unite: "V", lire: () => profil().fin_v, ecrire: (v) => majProfil("fin_v", v) }));
-      } else if (type === "sinus") {
-        ajouter(champ("Minimum", { unite: "V", lire: () => profil().min_v, ecrire: (v) => majProfil("min_v", v) }));
-        ajouter(champ("Maximum", { unite: "V", lire: () => profil().max_v, ecrire: (v) => majProfil("max_v", v) }));
-        ajouter(champ("Period", { unite: "mm", pas: "1", lire: () => profil().periode_mm, ecrire: (v) => majProfil("periode_mm", v) }));
-      }
-      ajouter(champ("Speed", { unite: "mm/s", pas: "1", lire: () => eff().vitesse_mm_s, ecrire: (v) => maj({ vitesse_mm_s: v }), heritage: heritable("vitesse_mm_s") }));
-      ajouter(champ("Dispense Z", { unite: "mm", lire: () => eff().z_depot_mm, ecrire: (v) => maj({ z_depot_mm: v }), heritage: heritable("z_depot_mm"), robotZ: true }));
-    }
-    blocElement.append(boutons(
-      ["Move up", () => projet.monter(e.id)], ["Move down", () => projet.descendre(e.id)], ["Delete", () => projet.supprimer(e.id)]));
-  }
-
-  // Courbe : ouverte / fermée et liste des points clés (type, rayon du coin, insertion, suppression).
-  function rendreCourbe(e, ajouter, courant) {
-    const ferme = courant().params.ferme, nb = courant().params.points_cles.length;
-    const seg = el("div", "seg");
-    for (const [nom, valeur] of [["Open", false], ["Closed", true]]) {
-      const b = el("button", ferme === valeur ? "on" : "", nom); b.type = "button";
-      b.disabled = valeur && nb < 3 && !ferme;
-      b.addEventListener("click", () => { if (ferme !== valeur) projet.fermerCourbe(e.id, valeur); });
-      seg.append(b);
-    }
-    blocElement.append(seg, el("div", "hint", "Key points"));
-    courant().params.points_cles.forEach((k, i) => {
-      const ligne = el("div", "point-cle");
-      ligne.append(el("span", "num", String(i + 1)));
-      const type = el("div", "seg");
-      for (const [nom, valeur] of [["Smooth", "lisse"], ["Corner", "coin"]]) {
-        const b = el("button", k.type === valeur ? "on" : "", nom); b.type = "button";
-        b.addEventListener("click", () => { if (courant().params.points_cles[i].type !== valeur) projet.reglerPointCle(e.id, i, { type: valeur }); });
-        type.append(b);
-      }
-      ligne.append(type);
-      if (k.type === "coin") {
-        ajouter(champ("Radius", { unite: "mm", pas: "0.5", lire: () => courant().params.points_cles[i].rayon_mm, ecrire: (v) => projet.reglerPointCle(e.id, i, { rayon_mm: v }) }));
-        blocElement.lastChild.classList.add("rayon-point-cle");
-      }
-      const apres = el("button", "btn sm", "Add point after"); apres.type = "button";
-      apres.disabled = !ferme && i === nb - 1;
-      apres.addEventListener("click", () => projet.insererPointCle(e.id, i));
-      const supprimer = el("button", "btn sm", "Delete"); supprimer.type = "button"; supprimer.disabled = nb <= 2;
-      supprimer.addEventListener("click", () => projet.supprimerPointCle(e.id, i));
-      const actions = el("div", "actions-point-cle"); actions.append(apres, supprimer);
-      blocElement.insertBefore(ligne, blocElement.lastChild && k.type === "coin" ? blocElement.lastChild : null);
-      blocElement.append(actions);
-    });
-  }
-
-  // ---------------------------------------------------------------- recette
+  // ---------------------------------------------------------------- recette (vue liste, repliée)
   function rendreRecette() {
-    if (!cleRecette) {
-      cleRecette = true;
-      blocRecette.replaceChildren(el("h4", "", "Recipe"));
+    const r = () => projet.etat().recette;
+    if (!recetteConstruite) {
+      recetteConstruite = true;
+      const entete = el("button", "repli"); entete.type = "button";
+      const titre = el("span", "repli-titre", "Recipe"), resume = el("span", "repli-resume");
+      entete.append(titre, resume);
+      const corps = el("div", "repli-corps");
+      entete.addEventListener("click", () => { recetteOuverte = !recetteOuverte; rendreRecette(); });
       const maj = (patch) => projet.modifierRecette(patch);
-      const r = () => projet.etat().recette;
-      const ajouter = (c) => { blocRecette.append(c.noeud); actualisationsRecette.push(c.actualiser); };
+      const ajouter = (c) => { corps.append(c.noeud); actualisationsRecette.push(c.actualiser); };
       ajouter(champ("Material", { texte: true, lire: () => r().materiau, ecrire: (v) => maj({ materiau: v }) }));
       ajouter(champ("Travel Z", { unite: "mm", lire: () => r().z_deplacement_mm, ecrire: (v) => maj({ z_deplacement_mm: v }), robotZ: true }));
       ajouter(champ("Dispense Z", { unite: "mm", lire: () => r().z_depot_mm, ecrire: (v) => maj({ z_depot_mm: v }), robotZ: true }));
       ajouter(champ("Speed", { unite: "mm/s", pas: "1", lire: () => r().vitesse_mm_s, ecrire: (v) => maj({ vitesse_mm_s: v }) }));
       ajouter(champ("Flow", { unite: "V", lire: () => r().debit_v, ecrire: (v) => maj({ debit_v: v }) }));
       ajouter(champ("Dot duration", { unite: "s", pas: "0.1", lire: () => r().duree_point_s, ecrire: (v) => maj({ duree_point_s: v }) }));
-      ajouter(champ("Dispense lead time", { unite: "s", pas: "0.05", lire: () => r().pre_dosage_s, ecrire: (v) => maj({ pre_dosage_s: v }) }));
-      blocRecette.append(Object.assign(el("div", "alerte warn"), { hidden: true, id: "alerte-z" }));
-      blocRecette.append(el("p", "hint", "“Recipe” values apply to every element without its own setting. Dispense lead time: how long the dispenser runs before the robot starts a bead (0 = together); lower it if the product comes out too early."));
+      const latence = champ("Dispense lead time", { unite: "s", pas: "0.05", lire: () => r().pre_dosage_s, ecrire: (v) => maj({ pre_dosage_s: v }) });
+      latence.noeud.title = "How long the dispenser runs before the robot starts a bead (0 = together). Lower it if the product comes out too early.";
+      ajouter(latence);
+      const alerte = el("div", "alerte warn"); alerte.hidden = true; alerte.dataset.role = "alerte-z";
+      corps.append(alerte);
+      blocRecette.replaceChildren(entete, corps);
+      blocRecette.title = "Recipe values apply to every element without its own setting.";
     }
+    const [entete, corps] = blocRecette.children;
+    entete.setAttribute("aria-expanded", String(recetteOuverte));
+    entete.querySelector(".repli-resume").textContent = `${decimale(r().vitesse_mm_s, 0)} mm/s · Z ${decimale(r().z_depot_mm, 1)} · ${decimale(r().debit_v, 1)} V ${recetteOuverte ? "▾" : "▸"}`;
+    corps.hidden = !recetteOuverte;
     actualisationsRecette.forEach((f) => f());
-    const { z_depot_mm: zd, z_deplacement_mm: zp } = projet.etat().recette;
-    const alerte = blocRecette.querySelector("#alerte-z");
+    const { z_depot_mm: zd, z_deplacement_mm: zp } = r();
+    const alerte = corps.querySelector("[data-role=alerte-z]");
     alerte.hidden = zp < zd;
     alerte.textContent = "Z+ lowers the tip: the travel Z must be smaller than the dispense Z.";
   }
 
-  function rendre() { rendreListe(); rendreElement(false); rendreRecette(); }
+  // ---------------------------------------------------------------- vue élément
+  function rendreElement(force) {
+    const { elements, selection } = projet.etat();
+    const e = elements.find((x) => x.id === selection);
+    const pc = getPointChoisi();
+    const pointIndex = e && pc && pc.id === e.id ? pc.index : -1;
+    const formeCourbe = e && e.forme === "courbe" ? `${e.params.ferme}:${e.params.points_cles.length}:${estRectangle(e)}` : "";
+    const cle = e ? [e.id, e.type, e.profil ? e.profil.type : "-", elements.indexOf(e), elements.length, formeCourbe,
+      getPeinture(), pointIndex, getMisEnAvant() === e.id, defautsOuverts].join("|") : "";
+    if (!force && cle === cleElement) { actualisations.forEach((f) => f()); return; }
+    cleElement = cle; actualisations = [];
+    if (!e) { blocElement.replaceChildren(); return; }
+
+    const courant = () => projet.etat().elements.find((x) => x.id === e.id) || e;
+    const eff = () => reglagesEffectifs(courant(), projet.etat().recette);
+    const maj = (patch) => projet.modifierElement(e.id, patch);
+    const heritable = (k) => ({ herite: () => courant()[k] === null, revenir: () => maj({ [k]: null }) });
+    const dans = (conteneur) => (c) => { conteneur.append(c.noeud); actualisations.push(c.actualiser); };
+
+    const entete = el("div", "entete-el");
+    entete.append(bouton("‹ Back", () => projet.selectionner(null), "btn sm retour", "Back to the list of elements"),
+      el("h4", "", `${elements.indexOf(e) + 1} · ${nomElement(e)}`));
+    blocElement.replaceChildren(entete);
+
+    // ---- FLOW
+    const sFlow = section("Flow");
+    if (e.type === "point") {
+      dans(sFlow)(champ("Duration", { unite: "s", pas: "0.1", lire: () => eff().duree_s, ecrire: (v) => maj({ duree_s: v }), heritage: heritable("duree_s") }));
+      dans(sFlow)(champ("Flow", { unite: "V", lire: () => eff().debit_v, ecrire: (v) => maj({ debit_v: v }), heritage: heritable("debit_v") }));
+    } else rendreFlow(e, sFlow, courant, eff, maj, dans(sFlow));
+    blocElement.append(sFlow);
+
+    // ---- HEIGHT
+    blocElement.append(rendreHauteur(e, courant));
+
+    // ---- SHAPE
+    const sForme = rendreForme(e, courant, pointIndex, dans);
+    if (sForme) blocElement.append(sForme);
+
+    // ---- réglages par défaut, repliés en une ligne grise
+    const defauts = el("button", "repli repli-defauts"); defauts.type = "button";
+    defauts.setAttribute("aria-expanded", String(defautsOuverts));
+    const resumeDefauts = () => {
+      const r = eff();
+      const t = e.type === "point" ? `Z ${decimale(r.z_depot_mm, 1)}` : `${decimale(r.vitesse_mm_s, 0)} mm/s · Z ${decimale(r.z_depot_mm, 1)}`;
+      defauts.textContent = `Settings: ${t} ${defautsOuverts ? "▾" : "▸ Edit"}`;
+    };
+    resumeDefauts(); actualisations.push(resumeDefauts);
+    defauts.title = "Speed and dispense height of this element (inherited from the recipe unless changed)";
+    defauts.addEventListener("click", () => { defautsOuverts = !defautsOuverts; rendreElement(true); });
+    blocElement.append(defauts);
+    if (defautsOuverts) {
+      const corps = el("div", "repli-corps");
+      if (e.type !== "point") dans(corps)(champ("Speed", { unite: "mm/s", pas: "1", lire: () => eff().vitesse_mm_s, ecrire: (v) => maj({ vitesse_mm_s: v }), heritage: heritable("vitesse_mm_s") }));
+      dans(corps)(champ("Dispense Z", { unite: "mm", lire: () => eff().z_depot_mm, ecrire: (v) => maj({ z_depot_mm: v }), heritage: heritable("z_depot_mm") }));
+      blocElement.append(corps);
+    }
+    blocElement.append(rangee(bouton("Move up", () => projet.monter(e.id)), bouton("Move down", () => projet.descendre(e.id)),
+      bouton("Delete", () => projet.supprimer(e.id), "btn sm danger", "Delete this element (Ctrl+Z to undo)")));
+  }
+
+  // Débit d'un cordon : graphe (nœuds retouchables), Paint (pinceau), profil et ses réglages.
+  function rendreFlow(e, sFlow, courant, eff, maj, ajouter) {
+    const profil = () => courant().profil;
+    const type = e.profil ? e.profil.type : "constant";
+    const zoneGraphe = el("div", "graphe-zone"); sFlow.append(zoneGraphe);
+    const graphe = monterGraphe(zoneGraphe, {
+      lire: () => ({ profil: profil(), longueurMm: longueurChemin(courant().chemin), debitHerite: eff().debit_v }),
+      ecrire: (nouveau) => maj({ profil: nouveau }),
+      onChoix: onNoeud,
+    });
+    actualisations.push(graphe.rendre);
+
+    // Paint + profil sur une rangée
+    const peinture = getPeinture();
+    const bPaint = bouton(peinture ? "Painting…" : "Paint", () => onPeinture(!peinture), peinture ? "btn sm on" : "btn sm",
+      "Paint the flow along this bead on the table (key B). Ctrl+Z undoes a stroke.");
+    bPaint.setAttribute("aria-pressed", String(peinture)); bPaint.setAttribute("aria-label", "Paint");
+    const choix = el("select", "val profil-choix"); choix.setAttribute("aria-label", "Flow profile");
+    for (const p of ["constant", "rampe", "sinus", "perso", ...(type === "peinture" ? ["peinture"] : [])]) {
+      const o = el("option", "", NOMS_PROFILS[p]); o.value = p; o.selected = p === type; o.disabled = p === "peinture"; choix.append(o);
+    }
+    choix.title = "Flow profile. Custom: tap the graph to add a node, drag to move it.";
+    choix.addEventListener("change", () => {
+      const p = choix.value, L = longueurChemin(courant().chemin);
+      maj({ profil: p === "perso" ? profilPersoDepuis(profil(), L, eff().debit_v) : profilParDefaut(p, eff().debit_v) });
+    });
+    sFlow.append(rangee(bPaint, choix));
+
+    if (peinture) sFlow.append(palettePinceau());
+    const majProfil = (k, v) => maj({ profil: { ...(profil() || { type: "constant" }), [k]: v } });
+    if (type === "constant") {
+      ajouter(champ("Flow", { unite: "V", lire: () => (profil() ? profil().debit_v : eff().debit_v), ecrire: (v) => maj({ profil: { type: "constant", debit_v: v } }),
+        heritage: { herite: () => !profil(), revenir: () => maj({ profil: null }) } }));
+    } else if (type === "rampe") {
+      ajouter(champ("Start", { unite: "V", lire: () => profil().debut_v, ecrire: (v) => majProfil("debut_v", v) }));
+      ajouter(champ("End", { unite: "V", lire: () => profil().fin_v, ecrire: (v) => majProfil("fin_v", v) }));
+    } else if (type === "sinus") {
+      ajouter(champ("Minimum", { unite: "V", lire: () => profil().min_v, ecrire: (v) => majProfil("min_v", v) }));
+      ajouter(champ("Maximum", { unite: "V", lire: () => profil().max_v, ecrire: (v) => majProfil("max_v", v) }));
+      ajouter(champ("Period", { unite: "mm", pas: "1", lire: () => profil().periode_mm, ecrire: (v) => majProfil("periode_mm", v) }));
+    }
+  }
+
+  // Réglages du pinceau, alignés en grille (visibles seulement pendant « Paint »).
+  function palettePinceau() {
+    const palette = el("div", "palette-pinceau");
+    palette.title = "Size = length of the transition; Hardness = sharpness of its edge; Strength = how far the flow moves toward the chosen value.";
+    for (const [nom, unite, pas, k, afficher, lire] of REGLAGES_PINCEAU) {
+      const c = champ(nom, { unite, pas, lire: () => decimale(afficher(pinceau[k]), k === "v" ? 1 : 0).replace(/\.0$/, ""),
+        ecrire: (v) => { Object.assign(pinceau, borneesPinceau({ ...pinceau, [k]: lire(v) })); actualisations.forEach((f) => f()); } });
+      palette.append(c.noeud); actualisations.push(c.actualiser);
+    }
+    const gomme = el("label", "securite"), caseGomme = el("input"); caseGomme.type = "checkbox"; caseGomme.checked = !!pinceau.gomme;
+    gomme.append(caseGomme, el("span", "", "Eraser"));
+    gomme.title = "Paints the base flow back";
+    caseGomme.addEventListener("change", () => { pinceau.gomme = caseGomme.checked; });
+    palette.append(gomme);
+    return palette;
+  }
+
+  // Hauteur : résumé, mini-profil de Z, « Check with robot » (mis en avant juste après le dessin), « Clear heights ».
+  function rendreHauteur(e, courant) {
+    const s = section("Height");
+    const resume = el("div", "resume-z"), svg = noeudSvg("svg", { viewBox: "0 0 240 70", class: "graphe-z", role: "img", "aria-label": "Height along the path" });
+    const enAvant = getMisEnAvant() === e.id;
+    const bCheck = bouton("Check with robot", () => onAssistant(e.id), enAvant ? "btn pri" : "btn sm",
+      "The robot comes above each point: adjust the object, lower the tip, save the height.");
+    const bClear = bouton("Clear heights", () => projet.effacerHauteurs(e.id), "btn sm", "Back to the dispense Z of the settings");
+    if (enAvant) s.append(el("p", "hint en-avant", "Check placement and height with the robot."));
+    s.append(resume, svg, rangee(bCheck, bClear));
+    const actualiser = () => {
+      const el_ = courant(), arrets = arretsAssistant(el_), faits = arrets.filter((a) => a.z !== null);
+      const zDefaut = reglagesEffectifs(el_, projet.etat().recette).z_depot_mm;
+      if (!faits.length) resume.textContent = `Z ${decimale(zDefaut, 1)} mm everywhere`;
+      else {
+        const zs = faits.map((a) => a.z), mini = Math.min(...zs), maxi = Math.max(...zs);
+        resume.textContent = `Z ${decimale(mini, 1)}${maxi > mini ? `–${decimale(maxi, 1)}` : ""} mm · ${faits.length} / ${arrets.length} points set`;
+      }
+      bClear.hidden = !faits.length;
+      const montrer = el_.type === "cordon" && faits.length > 0;
+      svg.toggleAttribute("hidden", !montrer);                     // un SVG n'a pas de propriété `hidden` : l'attribut seulement
+      if (montrer) dessinerProfilZ(svg, courbeZ(el_, projet.etat().recette), faits);
+    };
+    actualiser(); actualisations.push(actualiser);
+    return s;
+  }
+
+  // Forme : rayon commun (rectangle), amplitude / périodes (sinusoïde), ouverte / fermée et point touché (courbe).
+  function rendreForme(e, courant, pointIndex, dans) {
+    if (e.type !== "cordon") return null;
+    if (estRectangle(e)) {
+      const s = section("Shape");
+      dans(s)(champ("Corner radius", { unite: "mm", pas: "0.5", lire: () => courant().params.points_cles[0].rayon_mm,
+        ecrire: (v) => projet.reglerPointCle(e.id, 0, { rayon_mm: v }) }));
+      s.lastChild.title = "Same radius for the 4 corners (you can also drag a corner's arrow on the table)";
+      return s;
+    }
+    if (e.forme === "sinusoide") {
+      const s = section("Shape"), regler = (patch) => projet.reglerSinusoide(e.id, patch);
+      dans(s)(champ("Amplitude", { unite: "mm", pas: "1", lire: () => Math.round(courant().params.amplitude * 10) / 10, ecrire: (v) => regler({ amplitude: v }) }));
+      dans(s)(champ("Periods", { pas: "1", lire: () => courant().params.periodes, ecrire: (v) => regler({ periodes: v }) }));
+      return s;
+    }
+    if (e.forme !== "courbe") return null;
+    const s = section("Shape");
+    const ferme = e.params.ferme, nb = e.params.points_cles.length;
+    const seg = el("div", "seg");
+    for (const [nom, valeur] of [["Open", false], ["Closed", true]]) {
+      const b = el("button", ferme === valeur ? "on" : "", nom); b.type = "button";
+      b.setAttribute("aria-pressed", String(ferme === valeur));
+      b.disabled = valeur && nb < 3 && !ferme;
+      b.addEventListener("click", () => { if (courant().params.ferme !== valeur) projet.fermerCourbe(e.id, valeur); });
+      seg.append(b);
+    }
+    s.append(seg);
+    if (pointIndex < 0 || pointIndex >= nb) {
+      s.append(el("p", "hint", "Tap a point on the table to edit it."));
+      return s;
+    }
+    s.append(el("div", "point-titre", `Point ${pointIndex + 1} / ${nb}`));
+    dans(s)(champ("Radius", { unite: "mm", pas: "0.5", lire: () => (courant().params.points_cles[pointIndex] || {}).rayon_mm ?? 0,
+      ecrire: (v) => projet.reglerPointCle(e.id, pointIndex, { rayon_mm: v }) }));
+    s.lastChild.title = "0 = sharp corner. The radius is limited by the length of the neighbouring segments.";
+    const apres = bouton("Add point after", () => { projet.insererPointCle(e.id, pointIndex); onPointChoisi(pointIndex + 1); });
+    apres.disabled = !ferme && pointIndex === nb - 1;
+    const suppr = bouton("Delete point", () => { projet.supprimerPointCle(e.id, pointIndex); onPointChoisi(null); });
+    suppr.disabled = nb <= 2;
+    s.append(rangee(apres, suppr));
+    return s;
+  }
+
+  function rendre() {
+    const vueElement = !!projet.etat().selection && projet.etat().elements.some((x) => x.id === projet.etat().selection);
+    blocListe.hidden = blocRecette.hidden = vueElement;
+    blocElement.hidden = !vueElement;
+    if (vueElement) rendreElement(false);
+    else { cleElement = null; blocElement.replaceChildren(); rendreListe(); rendreRecette(); }
+  }
   rendre();
   return { rendre };
+}
+
+// Mini-profil de hauteur : Z croissant vers le BAS (la pointe descend quand Z augmente), points enregistrés marqués.
+export function dessinerProfilZ(svg, courbe, faits) {
+  svg.replaceChildren();
+  if (!courbe || !courbe.length) return;
+  const zs = courbe.map(([, z]) => z).concat(faits.map((a) => a.z));
+  const mini = Math.min(...zs), maxi = Math.max(...zs), marge = Math.max(1, (maxi - mini) * 0.15), haut = mini - marge, bas = maxi + marge;
+  const X = (f) => 10 + f * 220, Y = (z) => 6 + ((z - haut) / (bas - haut)) * 50;
+  svg.append(noeudSvg("path", { d: courbe.map(([f, z], i) => `${i ? "L" : "M"}${X(f).toFixed(1)} ${Y(z).toFixed(1)}`).join(""), class: "courbe-z" }));
+  for (const a of faits) {
+    svg.append(noeudSvg("circle", { cx: X(a.f), cy: Y(a.z), r: 3.5, class: "repere-z" }));
+    const t = noeudSvg("text", { x: X(a.f), y: 68, class: "etiquette-z", "text-anchor": "middle" }); t.textContent = decimale(a.z, 1); svg.append(t);
+  }
 }

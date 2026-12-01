@@ -223,6 +223,17 @@ export function creerProjet(recette) {
         return { ...el, profil_z: reperes.length ? { reperes } : null };
       });
     },
+    // « Clear heights » : tous les Z propres de l'élément retirés d'un coup (une étape d'annulation).
+    effacerHauteurs(id) {
+      remplacer(id, (el) => {
+        if (el.type === "point") return el.z_depot_mm === null ? el : { ...el, z_depot_mm: null };
+        if (estCourbe(el)) {
+          if (!el.params.points_cles.some((k) => "z_mm" in k)) return el;
+          return { ...el, params: { ...el.params, points_cles: el.params.points_cles.map(({ z_mm, ...k }) => k) } };
+        }
+        return el.profil_z ? { ...el, profil_z: null } : el;
+      });
+    },
     deplacerRepereZ(id, i, f) {
       remplacer(id, (el) => {
         if (el.type !== "cordon" || el.forme === "courbe" || !el.profil_z || !el.profil_z.reperes[i] || !Number.isFinite(f)) return el;

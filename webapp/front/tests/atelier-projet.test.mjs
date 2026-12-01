@@ -513,3 +513,27 @@ test("modifier la recette est annulable", () => {
   p.annuler();
   assert.equal(p.etat().recette.vitesse_mm_s, avant);
 });
+
+// ---- Panneau élément (2026-12-01) : nom de l'élément, « Clear heights » en une étape.
+import { nomElement } from "../js/pages/atelier/modele.js";
+test("nomElement : Dot, Rectangle, Curve, Line, Freehand bead…", () => {
+  const p = trois();
+  assert.equal(nomElement(el1(p)), "Dot");
+  assert.equal(nomElement(el1(rectangle())), "Rectangle");
+  assert.equal(nomElement(el1(courbe())), "Curve");
+  assert.equal(nomElement(el1(ligne100())), "Line");
+});
+test("effacerHauteurs : courbe, cordon et point reviennent au Z de la recette, en une seule étape", () => {
+  const r = rectangle();
+  r.marquerZ("e1", { index: 0 }, 40); r.marquerZ("e1", { index: 2 }, 41);
+  r.effacerHauteurs("e1");
+  assert.ok(el1(r).params.points_cles.every((k) => !("z_mm" in k)));
+  r.annuler();
+  assert.equal(el1(r).params.points_cles[2].z_mm, 41);
+  const l = ligne100(); l.marquerZ("e1", { f: 0 }, 40); l.marquerZ("e1", { f: 1 }, 42);
+  l.effacerHauteurs("e1");
+  assert.equal(el1(l).profil_z, null);
+  const d = trois(); d.modifierElement("e1", { z_depot_mm: 30 });
+  d.effacerHauteurs("e1");
+  assert.equal(el1(d).z_depot_mm, null);
+});

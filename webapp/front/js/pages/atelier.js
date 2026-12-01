@@ -9,7 +9,6 @@ import { sauvegarder } from "./atelier/memoire.js";
 import { prendre } from "./recettes/intention.js";
 import { plateauDepuisConfig, positionVersPlateau, vueInitiale, boiteVue, zoomerAutour, deplacerVue } from "./atelier/plateau.js";
 import { creerSaisie, outilDepuisTouche } from "./atelier/saisie.js";
-import { borneesPinceau } from "./atelier/peinture.js";
 import { zDepuisPosition } from "./banc/hauteurs.js";
 import { monterPanneau } from "./atelier/panneau.js";
 import { monterBarre } from "./atelier/barre.js";
@@ -85,31 +84,6 @@ export function monter(conteneur, { store, appeler }) {
     sousFormes.hidden = !sousFormes.hidden; majUI();
   });
   outils.append(bForme, sousFormes);
-  // Palette du pinceau de débit (visible seulement avec l'outil « Flow brush ») : débit, taille, dureté, intensité, gomme.
-  const palette = el("div", "palette-pinceau"); palette.hidden = true;
-  const reglages = [
-    ["Flow", "V", "0.1", "v", (x) => x, (x) => x], ["Size", "mm", "1", "tailleMm", (x) => x, (x) => x],
-    ["Hardness", "%", "5", "durete", (x) => x * 100, (x) => x / 100], ["Strength", "%", "5", "force", (x) => x * 100, (x) => x / 100],
-  ];
-  const champsPinceau = [];
-  for (const [nom, unite, pas, cle, afficher, lire] of reglages) {
-    const c = champNombre(nom, afficher(pinceau[cle]), unite, pas);
-    c.champ.addEventListener("change", () => {
-      Object.assign(pinceau, borneesPinceau({ ...pinceau, [cle]: lire(Number(c.champ.value)) }));
-      champsPinceau.forEach((f) => f()); majUI();
-    });
-    champsPinceau.push(() => { c.champ.value = decimale(afficher(pinceau[cle]), cle === "v" ? 1 : 0).replace(/\.0$/, ""); });
-    palette.append(c.ligne);
-  }
-  const gomme = el("label", "securite"), caseGomme = el("input"); caseGomme.type = "checkbox";
-  gomme.append(caseGomme, el("span", "", "Eraser (paints the base flow back)"));
-  caseGomme.addEventListener("change", () => { pinceau.gomme = caseGomme.checked; });
-  const bAnnulerTrait = el("button", "btn sm", "Undo stroke"); bAnnulerTrait.type = "button";
-  bAnnulerTrait.addEventListener("click", () => projet.annuler());
-  palette.append(gomme, bAnnulerTrait, el("p", "hint", "Paint along a bead. Size = length of the transition; Hardness = sharpness of its edge; Strength = how far the flow moves toward the chosen value."));
-  outils.append(palette);
-
-
   const bDemo = el("button", "outil outil-demo", "Demo mode"); bDemo.type = "button";
   bDemo.title = "Table only, to hand the iPad to a prospect"; bDemo.setAttribute("aria-label", "Demo mode"); outils.append(el("h4", "", "Presentation"), bDemo);
 
@@ -198,7 +172,14 @@ export function monter(conteneur, { store, appeler }) {
     if (z.erreur) throw new Error(z.erreur);
     return { z: z.z, pos };
   };
-  const panneauVue = monterPanneau(panneau, { projet, lireZRobot: async () => (await lirePositionRobot()).z, onNoeud: (i) => { noeudProfil = i; canvas.rendre(); } }), barreVue = monterBarre(barre, {
+  let misEnAvant = null;                               // élément qu'on vient de dessiner : « Check with robot » mis en avant
+  const panneauVue = monterPanneau(panneau, {
+    projet, pinceau, lireZRobot: async () => (await lirePositionRobot()).z,
+    getPeinture: () => saisie.peinture, onPeinture: (actif) => basculerPeinture(actif),
+    getPointChoisi: () => pointChoisi, onPointChoisi: (index) => { const e = elementChoisi(); pointChoisi = e && index !== null ? { id: e.id, index } : null; majUI(); },
+    getMisEnAvant: () => misEnAvant, onAssistant: (id) => ouvrirAssistant(id),
+    onNoeud: (i) => { noeudProfil = i; canvas.rendre(); },
+  }), barreVue = monterBarre(barre, {
     projet, store, appeler, getCalibre: () => plateau.calibre,
     onVerrou: (v) => { racine.classList.toggle("verrou", v); if (v) { saisie.annulerBrouillon(); finAppui(); } majUI(); },
     onPosition: (p) => { positionDirecte = p; canvas.rendre(); },
@@ -280,7 +261,6 @@ export function monter(conteneur, { store, appeler }) {
     bDessiner.classList.toggle("on", saisie.mode === "dessiner");
     bDessiner.disabled = saisie.outil === "selection";
     bUndo.disabled = !projet.peutAnnuler() || demo.actif(); bRedo.disabled = !projet.peutRetablir() || demo.actif();
-    palette.hidden = !saisie.peinture;
     const brouillon = !!saisie.brouillon;
     puceTrace.hidden = bAnnuler.hidden = bValider.hidden = !brouillon;
     const courbe = brouillon && saisie.brouillon.outil === "courbe";          // boutons propres à la courbe en cours
@@ -292,7 +272,11 @@ export function monter(conteneur, { store, appeler }) {
     alerteZone.textContent = saisie.message;
     bPct.textContent = `${Math.round(boiteVue(plateau, vue).w ? (plateau.largeur / boiteVue(plateau, vue).w) * 100 : 100)} %`;
     saisie.selection = projet.etat().selection;
-    if (saisie.selection !== derniereSelection) { derniereSelection = saisie.selection; noeudProfil = -1; }
+    if (saisie.selection !== derniereSelection) {
+      derniereSelection = saisie.selection; noeudProfil = -1;
+      if (misEnAvant !== saisie.selection) misEnAvant = null;      // la mise en avant ne survit pas à un changement de sélection
+      saisie.peinture = false;                                     // « Paint » vaut pour l'élément où on l'a activé
+    }
     panneauVue.rendre(); barreVue.rendre();
     if (demo.actif()) rappelRaison.textContent = barreVue.etatLancer().raison;
     canvas.rendre();
@@ -303,9 +287,11 @@ export function monter(conteneur, { store, appeler }) {
   bAnnuler.addEventListener("click", () => { saisie.annulerBrouillon(); saisie.message = ""; majUI(); });
   bValider.addEventListener("click", () => {
     const r = saisie.validerBrouillon();
-    if (r.ok) projet.ajouter(r.elements); else saisie.message = r.message;
+    if (r.ok) { const ids = projet.ajouter(r.elements); misEnAvant = ids.length === 1 ? ids[0] : null; } else saisie.message = r.message;
     majUI();
   });
+  // Assistant de hauteur « Check with robot » (tâche 7).
+  function ouvrirAssistant(id) { misEnAvant = null; saisie.message = "Coming next"; majUI(); }
   // « Paint » : le pinceau de débit agit sur le cordon sélectionné (le plateau peint au lieu de déplacer).
   function basculerPeinture(actif = !saisie.peinture) {
     const e = elementChoisi();
