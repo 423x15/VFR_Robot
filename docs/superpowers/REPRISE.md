@@ -1,5 +1,7 @@
 # Reprise de travail — lire en premier (mis à jour le 2026-12-01)
 
+> **Corrections demandées par Alexis avant la PR : [`CORRECTIONS-A-FAIRE.md`](CORRECTIONS-A-FAIRE.md)** (ergonomie à simplifier : outils de gauche, panneau Robot, rayon des rectangles, assistant de hauteur point par point).
+
 Ce fichier permet de reprendre sans le contexte des conversations. L'historique détaillé est dans `git log` ; les designs dans `specs/` ; les preuves dans `conformite/`.
 
 ## Le plan principal (refonte du front)
