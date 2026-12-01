@@ -29,6 +29,11 @@ export function normaliserProfil(profil) {
     while (noeuds.length < 2) noeuds.push(noeuds.length ? [1, noeuds[0][1]] : [0, 0]);
     return { type: "perso", noeuds };
   }
+  if (profil.type === "peinture") {
+    const echantillons = (profil.echantillons || []).map((v) => borner(fini(v)));
+    if (echantillons.length < 2) return { type: "constant", debit_v: borner(fini(profil.base_v)) };
+    return { type: "peinture", base_v: borner(fini(profil.base_v)), echantillons };
+  }
   return { type: "constant", debit_v: borner(fini(profil.debit_v)) };
 }
 
@@ -36,6 +41,7 @@ export function libelleProfil(profil) {
   if (profil.type === "rampe") return `ramp ${nombre(profil.debut_v)}→${nombre(profil.fin_v)} V`;
   if (profil.type === "sinus") return `sine ${nombre(profil.min_v)}–${nombre(profil.max_v)} V / ${nombre(profil.periode_mm)} mm`;
   if (profil.type === "perso") return `custom · ${profil.noeuds.length} nodes`;
+  if (profil.type === "peinture") return "painted";
   return `${decimale(profil.debit_v, 1)} V`;
 }
 
@@ -55,6 +61,10 @@ export function tensionA(profil, f, longueurMm) {
   if (profil.type === "sinus") {
     const milieu = (profil.min_v + profil.max_v) / 2, amplitude = (profil.max_v - profil.min_v) / 2;
     return milieu + amplitude * Math.sin((2 * Math.PI * f * longueurMm) / profil.periode_mm);
+  }
+  if (profil.type === "peinture") {
+    const e = profil.echantillons, x = Math.min(1, Math.max(0, f)) * (e.length - 1), i = Math.min(e.length - 2, Math.floor(x));
+    return e[i] + (e[i + 1] - e[i]) * (x - i);
   }
   if (profil.type === "perso") {
     const n = profil.noeuds;
