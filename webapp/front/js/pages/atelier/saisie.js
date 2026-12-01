@@ -6,9 +6,10 @@
 //   cible (identifiant d'élément touché, "id#i" pour la poignée i, ou null)}.
 import { formeDepuisGeste, echantillonner, pointsHorsPlateau } from "./formes.js";
 import { longueurChemin } from "./modele.js";
+import { echantillonnerCourbe } from "./courbe.js";
 
-export const OUTILS = ["selection", "point", "libre", "ligne", "rectangle", "cercle", "spirale", "sinusoide"];
-const TOUCHES = { KeyV: "selection", KeyP: "point", KeyC: "libre", KeyL: "ligne", KeyR: "rectangle", KeyO: "cercle", KeyS: "spirale", KeyN: "sinusoide" };
+export const OUTILS = ["selection", "point", "libre", "courbe", "ligne", "rectangle", "cercle", "spirale", "sinusoide"];
+const TOUCHES = { KeyV: "selection", KeyP: "point", KeyC: "libre", KeyL: "ligne", KeyR: "rectangle", KeyO: "cercle", KeyS: "spirale", KeyN: "sinusoide", KeyU: "courbe" };
 
 // Outil lié à une touche (sans modificateur) ; Échap n'y figure jamais : elle est réservée à l'ARRÊT.
 export function outilDepuisTouche(e) {
@@ -18,7 +19,7 @@ export function outilDepuisTouche(e) {
 
 const SEUIL_PX = 5;      // en dessous, un appui qui tremble reste un appui (pas de translation ni de déplacement de vue)
 
-const NOMS = { libre: "Freehand bead", ligne: "Line", rectangle: "Rectangle", cercle: "Circle", spirale: "Spiral", sinusoide: "Sine wave" };
+const NOMS = { libre: "Freehand bead", courbe: "Curve", ligne: "Line", rectangle: "Rectangle", cercle: "Circle", spirale: "Spiral", sinusoide: "Sine wave" };
 const FORMES = ["ligne", "rectangle", "cercle", "spirale", "sinusoide"];
 
 export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {}, onDeplacer = () => {}, onPoignee = () => {}, onAjouter = () => {} }) {
@@ -44,11 +45,22 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
     if (s.outil === "point") {
       const points = [...(s.brouillon ? s.brouillon.points : []), pt];
       s.brouillon = { outil: "point", points, nb: points.length };
+    } else if (s.outil === "courbe") {
+      const pointsCles = [...(s.brouillon ? s.brouillon.pointsCles : []), { u: e.u, v: e.v, type: "lisse", rayon_mm: 0 }];
+      s.brouillon = majCourbe({ outil: "courbe", pointsCles, ferme: s.brouillon ? s.brouillon.ferme : false });
     } else if (s.outil === "libre") {
       s.brouillon = { outil: "libre", points: [pt], nb: 1 };
     } else if (FORMES.includes(s.outil)) {
       s.brouillon = { outil: s.outil, points: [pt], nb: 1, p0: pt, forme: null };
     }
+  }
+
+  // Brouillon de courbe : `points` = chemin échantillonné (ou les points clés seuls tant qu'il y en a moins de 2).
+  function majCourbe(b) {
+    const chemin = echantillonnerCourbe(b.pointsCles, b.ferme);
+    b.points = chemin.length ? chemin : b.pointsCles.map((k) => [k.u, k.v]);
+    b.nb = b.pointsCles.length;
+    return b;
   }
 
   function majForme(e) {
@@ -159,6 +171,20 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
     s.message = "";
   };
 
+  // Courbe en cours : fermer (3 points au moins) / ouvrir, et retirer le dernier point.
+  s.fermerBrouillon = (ferme) => {
+    const b = s.brouillon;
+    if (!b || b.outil !== "courbe" || (ferme && b.pointsCles.length < 3)) return;
+    b.ferme = !!ferme; majCourbe(b);
+  };
+  s.retirerDernierPointBrouillon = () => {
+    const b = s.brouillon;
+    if (!b || b.outil !== "courbe") return;
+    b.pointsCles = b.pointsCles.slice(0, -1);
+    if (b.pointsCles.length < 3) b.ferme = false;
+    if (!b.pointsCles.length) s.brouillon = null; else majCourbe(b);
+  };
+
   s.annulerBrouillon = () => { s.brouillon = null; abandonnerDessins(); };
 
   s.validerBrouillon = () => {
@@ -167,6 +193,10 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
     let points = b.points, elements;
     if (b.outil === "point") {
       elements = points.map(([x, y]) => ({ type: "point", x, y }));
+    } else if (b.outil === "courbe") {
+      if (b.pointsCles.length < 2) return { ok: false, message: "A curve needs at least 2 points" };
+      if (!points.length) return { ok: false, message: "A curve needs at least 2 distinct points" };
+      elements = [{ type: "cordon", forme: "courbe", chemin: points, params: { points_cles: b.pointsCles.map((k) => ({ ...k })), ferme: b.ferme } }];
     } else if (b.outil === "libre") {
       if (points.length < 2 || longueurChemin(points) < 1) return { ok: false, message: "Path too short: draw at least 1 mm" };
       elements = [{ type: "cordon", forme: "libre", chemin: points, params: {} }];
@@ -189,6 +219,7 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
     const b = s.brouillon;
     if (!b) return "";
     if (b.outil === "point") return `Dot · ${b.nb} dot${b.nb > 1 ? "s" : ""}`;
+    if (b.outil === "courbe") return `Curve in progress · ${b.nb} point${b.nb > 1 ? "s" : ""}`;
     if (b.outil === "libre") return `${NOMS.libre} in progress · ${b.nb} points`;
     return `${NOMS[b.outil]} in progress`;
   };

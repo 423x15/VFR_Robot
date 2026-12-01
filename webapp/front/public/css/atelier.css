@@ -210,3 +210,8 @@
 .atelier .demo-note { color: var(--text-2); font-size: 13px; }
 .atelier .demo-erreur { color: var(--err-tx); font-weight: 500; }
 .atelier .demo-boutons { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* Courbe : liste des points clés dans le panneau */
+.atelier .point-cle { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.atelier .point-cle .seg { margin: 0; flex: 1; }
+.atelier .actions-point-cle { display: flex; gap: 8px; margin: 6px 0 4px; }

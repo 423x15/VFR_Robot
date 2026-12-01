@@ -1,7 +1,7 @@
 // Canvas de l'Atelier : rendu SVG du plateau, des éléments, du brouillon et du robot.
 // Unités du SVG = mm du plateau ; les marqueurs gardent une taille écran constante grâce à aPixelMm().
 import { boiteVue, graduations } from "./plateau.js";
-import { rayonPoint, reglagesEffectifs, longueurChemin } from "./modele.js";
+import { rayonPoint, reglagesEffectifs, longueurChemin, poigneesElement } from "./modele.js";
 import { couleurTension, pointSurChemin, segmentsColores } from "./debit-trace.js";
 import { poigneesProfil } from "./profils.js";
 
@@ -71,13 +71,13 @@ export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrou
       }
     }
 
-    // poignées de l'élément sélectionné : début et fin d'un cordon
+    // poignées de l'élément sélectionné : début et fin d'un cordon ; tous les points clés d'une courbe (carré = coin, rond = lisse)
     const choisi = elements.find((e) => e.id === selection);
     if (choisi && choisi.type === "cordon") {
-      const dernier = choisi.chemin.length - 1;
-      for (const i of [0, dernier]) {
-        const [u, v] = choisi.chemin[i], t = 12 * px;
-        svg.append(noeud("rect", { x: u - t / 2, y: v - t / 2, width: t, height: t, class: "hd", "data-id": choisi.forme === "ligne" ? `${choisi.id}#${i}` : choisi.id }));
+      for (const h of poigneesElement(choisi)) {
+        const t = 12 * px;
+        if (h.forme === "lisse") svg.append(noeud("circle", { cx: h.u, cy: h.v, r: t / 2, class: "hd", "data-id": h.id }));
+        else svg.append(noeud("rect", { x: h.u - t / 2, y: h.v - t / 2, width: t, height: t, class: "hd", "data-id": h.id }));
       }
     }
 
@@ -108,6 +108,7 @@ export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrou
     // brouillon (pointillés, rien n'est pris en compte avant la validation)
     const br = getBrouillon();
     if (br) {
+      if (br.outil === "courbe") for (const k of br.pointsCles) svg.append(noeud("circle", { cx: k.u, cy: k.v, r: 5 * px, class: "brouillon-pt" }));
       if (br.outil === "point") for (const [u, v] of br.points) svg.append(noeud("circle", { cx: u, cy: v, r: 9 * px, class: "brouillon-pt" }));
       else if (br.points.length > 1) svg.append(noeud("path", { d: dChemin(br.points), class: "brouillon" }));
       else svg.append(noeud("circle", { cx: br.points[0][0], cy: br.points[0][1], r: 4 * px, class: "brouillon-pt" }));

@@ -127,3 +127,19 @@ test("resumeElement : une courbe s'appelle Curve", () => {
   const e = creerElementCourbe({ id: "e1", pointsCles: [cle(0, 0), cle(10, 0)], ferme: false });
   assert.match(resumeElement(e, recette), /^Curve · /);
 });
+
+import { poigneesElement } from "../js/pages/atelier/modele.js";
+test("poigneesElement : ligne = début et fin (ids avec #), courbe = tous les points clés, autre = début/fin sans #", () => {
+  const l = ligne();
+  assert.deepEqual(poigneesElement(l).map((h) => h.id), ["e1#0", "e1#1"]);
+  const c = creerElementCourbe({ id: "e2", pointsCles: [cle(0, 0), cle(10, 10, "coin", 2), cle(20, 0), cle(30, 5)], ferme: false });
+  const hc = poigneesElement(c);
+  assert.equal(hc.length, 4);
+  assert.deepEqual(hc.map((h) => h.id), ["e2#0", "e2#1", "e2#2", "e2#3"]);
+  assert.equal(hc[1].forme, "coin");
+  assert.equal(hc[0].forme, "lisse");
+  assert.deepEqual([hc[2].u, hc[2].v], [20, 0]);
+  const cercle = creerElementCordon({ id: "e3", forme: "cercle", chemin: [[0, 0], [1, 1], [2, 2]], params: {} });
+  assert.deepEqual(poigneesElement(cercle).map((h) => h.id), ["e3", "e3"]);
+  assert.deepEqual(poigneesElement(creerElementPoint({ id: "e4", x: 1, y: 1 })), []);
+});

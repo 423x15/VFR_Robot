@@ -94,7 +94,9 @@ export function monterPanneau(racine, { projet, onNoeud = () => {} }) {
   function rendreElement(force) {
     const { elements, selection, recette } = projet.etat();
     const e = elements.find((x) => x.id === selection);
-    const cle = e ? [e.id, e.type, e.profil ? e.profil.type : (e.type === "cordon" ? "constant" : "-"), elements.indexOf(e), elements.length].join("|") : "";
+    // Une courbe se reconstruit quand ses points clés changent de nombre, de type ou de fermeture (pas pendant la saisie d'un rayon).
+    const formeCourbe = e && e.forme === "courbe" ? `${e.params.ferme}:${e.params.points_cles.map((k) => k.type[0]).join("")}` : "";
+    const cle = e ? [e.id, e.type, e.profil ? e.profil.type : (e.type === "cordon" ? "constant" : "-"), elements.indexOf(e), elements.length, formeCourbe].join("|") : "";
     if (!force && cle === cleElement) { actualisations.forEach((f) => f()); return; }
     cleElement = cle; actualisations = [];
     if (!e) { blocElement.hidden = true; return; }
@@ -111,6 +113,13 @@ export function monterPanneau(racine, { projet, onNoeud = () => {} }) {
       ajouter(champ("Duration", { unite: "s", pas: "0.1", lire: () => eff().duree_s, ecrire: (v) => maj({ duree_s: v }), heritage: heritable("duree_s") }));
       ajouter(champ("Flow", { unite: "V", lire: () => eff().debit_v, ecrire: (v) => maj({ debit_v: v }), heritage: heritable("debit_v") }));
     } else {
+      if (e.forme === "courbe") rendreCourbe(e, ajouter, courant);
+      if (e.forme === "sinusoide") {
+        const regler = (patch) => projet.reglerSinusoide(e.id, patch);
+        ajouter(champ("Amplitude", { unite: "mm", pas: "1", lire: () => Math.round(courant().params.amplitude * 10) / 10, ecrire: (v) => regler({ amplitude: v }) }));
+        ajouter(champ("Periods", { pas: "1", lire: () => courant().params.periodes, ecrire: (v) => regler({ periodes: v }) }));
+        blocElement.append(el("p", "hint", "Defaults: amplitude = length / 10, 4 periods."));
+      }
       blocElement.append(Object.assign(el("div", "hint", "Flow"), { style: "margin-bottom:6px" }));
       const type = e.profil ? e.profil.type : "constant";
       const seg = el("div", "seg");
@@ -149,6 +158,42 @@ export function monterPanneau(racine, { projet, onNoeud = () => {} }) {
     }
     blocElement.append(boutons(
       ["Move up", () => projet.monter(e.id)], ["Move down", () => projet.descendre(e.id)], ["Delete", () => projet.supprimer(e.id)]));
+  }
+
+  // Courbe : ouverte / fermée et liste des points clés (type, rayon du coin, insertion, suppression).
+  function rendreCourbe(e, ajouter, courant) {
+    const ferme = courant().params.ferme, nb = courant().params.points_cles.length;
+    const seg = el("div", "seg");
+    for (const [nom, valeur] of [["Open", false], ["Closed", true]]) {
+      const b = el("button", ferme === valeur ? "on" : "", nom); b.type = "button";
+      b.disabled = valeur && nb < 3 && !ferme;
+      b.addEventListener("click", () => { if (ferme !== valeur) projet.fermerCourbe(e.id, valeur); });
+      seg.append(b);
+    }
+    blocElement.append(seg, el("div", "hint", "Key points"));
+    courant().params.points_cles.forEach((k, i) => {
+      const ligne = el("div", "point-cle");
+      ligne.append(el("span", "num", String(i + 1)));
+      const type = el("div", "seg");
+      for (const [nom, valeur] of [["Smooth", "lisse"], ["Corner", "coin"]]) {
+        const b = el("button", k.type === valeur ? "on" : "", nom); b.type = "button";
+        b.addEventListener("click", () => { if (courant().params.points_cles[i].type !== valeur) projet.reglerPointCle(e.id, i, { type: valeur }); });
+        type.append(b);
+      }
+      ligne.append(type);
+      if (k.type === "coin") {
+        ajouter(champ("Radius", { unite: "mm", pas: "0.5", lire: () => courant().params.points_cles[i].rayon_mm, ecrire: (v) => projet.reglerPointCle(e.id, i, { rayon_mm: v }) }));
+        blocElement.lastChild.classList.add("rayon-point-cle");
+      }
+      const apres = el("button", "btn sm", "Add point after"); apres.type = "button";
+      apres.disabled = !ferme && i === nb - 1;
+      apres.addEventListener("click", () => projet.insererPointCle(e.id, i));
+      const supprimer = el("button", "btn sm", "Delete"); supprimer.type = "button"; supprimer.disabled = nb <= 2;
+      supprimer.addEventListener("click", () => projet.supprimerPointCle(e.id, i));
+      const actions = el("div", "actions-point-cle"); actions.append(apres, supprimer);
+      blocElement.insertBefore(ligne, blocElement.lastChild && k.type === "coin" ? blocElement.lastChild : null);
+      blocElement.append(actions);
+    });
   }
 
   // ---------------------------------------------------------------- recette

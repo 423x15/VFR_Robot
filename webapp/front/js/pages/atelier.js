@@ -18,7 +18,7 @@ import { creerDemo, peutEntrer, peutQuitter, creerAppuiLong } from "./atelier/de
 // [outil, libellé, raccourci] par section, dans l'ordre de la maquette.
 const SECTIONS = [
   ["Selection", [["selection", "Select", "V"]]],
-  ["Dispensing", [["point", "Dot", "P"], ["libre", "Freehand bead", "C"]]],
+  ["Dispensing", [["point", "Dot", "P"], ["libre", "Freehand bead", "C"], ["courbe", "Curve", "U"]]],
   ["Shapes", [["ligne", "Line", "L"], ["rectangle", "Rectangle", "R"], ["cercle", "Circle", "O"], ["spirale", "Spiral", "S"], ["sinusoide", "Sine wave", "N"]]],
 ];
 
@@ -75,8 +75,10 @@ export function monter(conteneur, { store, appeler }) {
   bDessiner.addEventListener("click", () => { saisie.choisirMode("dessiner"); majUI(); });
   seg.append(bNaviguer, bDessiner);
   const puceTrace = el("span", "chip"), bAnnuler = el("button", "btn sm", "Cancel"), bValider = el("button", "btn sm pri", "Confirm path");
-  bAnnuler.type = bValider.type = "button"; bValider.style.padding = "0 16px";
-  modes.append(seg, puceTrace, bAnnuler, bValider);
+  const bRetirer = el("button", "btn sm", "Undo point"), bFermer = el("button", "btn sm", "Close curve");
+  bAnnuler.type = bValider.type = bRetirer.type = bFermer.type = "button"; bValider.style.padding = "0 16px";
+  bRetirer.hidden = bFermer.hidden = true;
+  modes.append(seg, puceTrace, bRetirer, bFermer, bAnnuler, bValider);
   const alerteZone = el("div", "alerte warn alerte-zone"); alerteZone.hidden = true; alerteZone.setAttribute("role", "status");
   zone.append(modes, alerteZone);
 
@@ -204,6 +206,10 @@ export function monter(conteneur, { store, appeler }) {
     bDessiner.disabled = saisie.outil === "selection";
     const brouillon = !!saisie.brouillon;
     puceTrace.hidden = bAnnuler.hidden = bValider.hidden = !brouillon;
+    const courbe = brouillon && saisie.brouillon.outil === "courbe";          // boutons propres à la courbe en cours
+    bRetirer.hidden = !courbe;
+    bFermer.hidden = !courbe || saisie.brouillon.pointsCles.length < 3;
+    if (courbe) bFermer.textContent = saisie.brouillon.ferme ? "Open curve" : "Close curve";
     puceTrace.textContent = saisie.texteBandeau();
     alerteZone.hidden = !saisie.message;
     alerteZone.textContent = saisie.message;
@@ -215,6 +221,8 @@ export function monter(conteneur, { store, appeler }) {
     canvas.rendre();
   }
 
+  bRetirer.addEventListener("click", () => { saisie.retirerDernierPointBrouillon(); majUI(); });
+  bFermer.addEventListener("click", () => { saisie.fermerBrouillon(!saisie.brouillon.ferme); majUI(); });
   bAnnuler.addEventListener("click", () => { saisie.annulerBrouillon(); saisie.message = ""; majUI(); });
   bValider.addEventListener("click", () => {
     const r = saisie.validerBrouillon();
@@ -228,7 +236,7 @@ export function monter(conteneur, { store, appeler }) {
   bMoins.addEventListener("click", zoomBouton(1 / 1.5)); bPlus.addEventListener("click", zoomBouton(1.5));
   bPct.addEventListener("click", () => { vue = vueInitiale(); majUI(); });
 
-  // Raccourcis : V P C L R O S N choisissent l'outil, Suppr / Retour arrière supprime la sélection. Jamais Échap (= ARRÊT).
+  // Raccourcis : V P C U L R O S N choisissent l'outil, Suppr / Retour arrière supprime la sélection. Jamais Échap (= ARRÊT).
   function touche(e) {
     if (demo.actif() || racine.classList.contains("verrou") || e.repeat || e.defaultPrevented || saisieTexte(e) || e.ctrlKey || e.metaKey || e.altKey) return;
     const outil = outilDepuisTouche(e);

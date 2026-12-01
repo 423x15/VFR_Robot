@@ -39,6 +39,18 @@ export function recalculerChemin(element) {
   return element;
 }
 
+// Poignées d'un élément : {id, u, v, forme}. Ligne : début/fin (déplaçables, id "<id>#<i>") ; courbe : tous les points clés
+// (forme = "lisse" | "coin") ; autres cordons : début/fin non déplaçables (id sans « # », ils sélectionnent seulement).
+export function poigneesElement(element) {
+  if (element.type !== "cordon") return [];
+  if (element.forme === "courbe") {
+    return element.params.points_cles.map((k, i) => ({ id: `${element.id}#${i}`, u: k.u, v: k.v, forme: k.type }));
+  }
+  const dernier = element.chemin.length - 1;
+  return [0, dernier].map((i) => ({ id: element.forme === "ligne" ? `${element.id}#${i}` : element.id,
+    u: element.chemin[i][0], v: element.chemin[i][1], forme: "extremite" }));
+}
+
 export function longueurChemin(chemin) {
   let total = 0;
   for (let i = 1; i < chemin.length; i++) {
