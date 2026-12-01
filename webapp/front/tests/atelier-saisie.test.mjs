@@ -286,13 +286,13 @@ test("sortie de démo : retour à Sélectionner / Naviguer", () => {
 
 const clic = (s, type, u, v, id = 1) => { s.pointeur(ev("down", id, type, u, v)); s.pointeur(ev("up", id, type, u, v)); };
 
-test("outil Curve : chaque appui souris ajoute un point clé lisse, le brouillon porte un chemin", () => {
+test("outil Curve : chaque appui souris ajoute un point clé (coin vif), le brouillon porte un chemin", () => {
   const { s } = creer();
   s.choisirOutil("courbe");
   assert.equal(s.mode, "dessiner");
   clic(s, "mouse", 20, 20); clic(s, "mouse", 60, 80); clic(s, "mouse", 100, 20);
   assert.equal(s.brouillon.pointsCles.length, 3);
-  assert.deepEqual(s.brouillon.pointsCles[1], { u: 60, v: 80, type: "lisse", rayon_mm: 0 });
+  assert.deepEqual(s.brouillon.pointsCles[1], { u: 60, v: 80, rayon_mm: 0 });
   assert.ok(s.brouillon.points.length > 3);
   assert.equal(s.texteBandeau(), "Curve in progress · 3 points");
 });
@@ -332,15 +332,6 @@ test("outil Curve : valider donne un cordon courbe avec ses params", () => {
   assert.equal(r.elements[0].params.ferme, true);
   assert.equal(r.elements[0].params.points_cles.length, 3);
   assert.equal(s.brouillon, null);
-});
-test("outil Curve : un lissage qui dépasse le bord est refusé, rien n'est ajouté", () => {
-  const { s } = creer();
-  s.choisirOutil("courbe");
-  clic(s, "mouse", 2, 150); clic(s, "mouse", 40, 3); clic(s, "mouse", 2, 2);   // le raccord dépasse le bord gauche / haut
-  const r = s.validerBrouillon();
-  assert.equal(r.ok, false);
-  assert.match(r.message, /^path outside the table/);
-  assert.ok(s.brouillon);
 });
 test("outil Curve : indisponible en mode démo, raccourci U", () => {
   const { s } = creer();

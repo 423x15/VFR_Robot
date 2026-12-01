@@ -17,7 +17,7 @@ test("rectangle : courbe fermée à 4 coins vifs, premier = dernier = p0", () =>
   assert.equal(f.params.modele, "rectangle");
   assert.equal(f.params.ferme, true);
   assert.deepEqual(f.params.points_cles.map((k) => [k.u, k.v, k.type, k.rayon_mm]),
-    [[10, 10, "coin", 0], [30, 10, "coin", 0], [30, 20, "coin", 0], [10, 20, "coin", 0]]);
+    [[10, 10, undefined, 0], [30, 10, undefined, 0], [30, 20, undefined, 0], [10, 20, undefined, 0]]);
   assert.deepEqual(f.chemin[0], [10, 10]);
   assert.deepEqual(f.chemin[f.chemin.length - 1], [10, 10]);
   for (const [u, v] of [[30, 10], [30, 20], [10, 20]]) assert.ok(f.chemin.some((p) => Math.hypot(p[0] - u, p[1] - v) < 1e-9));

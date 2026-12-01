@@ -40,7 +40,7 @@ export function recalculerChemin(element) {
 }
 
 // Poignées d'un élément : {id, u, v, forme}. Ligne : début/fin (déplaçables, id "<id>#<i>") ; courbe : tous les points clés
-// (forme = "lisse" | "coin") ; autres cordons : début/fin non déplaçables (id sans « # », ils sélectionnent seulement).
+// (forme = "coin" : tout point est un coin, de rayon 0 ou arrondi) ; autres cordons : début/fin non déplaçables (id sans « # », ils sélectionnent seulement).
 // Durée d'un point : poignée à R = 6 + 30√durée à droite du point (tirer = étirer la durée).
 export function poigneePoint(point, recette) {
   return [point.x + 6 + 30 * Math.sqrt(reglagesEffectifs(point, recette).duree_s), point.y];
@@ -60,7 +60,7 @@ export function poigneesElement(element, mmParPixel = 0.5, recette = null) {
   if (element.type !== "cordon") return [];
   if (element.forme === "courbe") {
     const { points_cles: k, ferme } = element.params;
-    const cles = k.map((p, i) => ({ id: `${element.id}#${i}`, u: p.u, v: p.v, forme: p.type }));
+    const cles = k.map((p, i) => ({ id: `${element.id}#${i}`, u: p.u, v: p.v, forme: "coin" }));
     const rayons = [];
     k.forEach((p, i) => {
       const pos = positionPoigneeRayon(k, ferme, i, 12 * mmParPixel);

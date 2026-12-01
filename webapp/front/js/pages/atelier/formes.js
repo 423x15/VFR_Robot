@@ -52,7 +52,7 @@ export function formeDepuisGeste(outil, p0, p1) {
       return { forme: "ligne", chemin: [[...p0], [...p1]], params: { longueur: l } };
     case "rectangle": {
       // Courbe fermée à 4 coins vifs : mêmes poignées (coins, rayons) que toute courbe.
-      const points_cles = [[p0[0], p0[1]], [p1[0], p0[1]], [p1[0], p1[1]], [p0[0], p1[1]]].map(([u, v]) => ({ u, v, type: "coin", rayon_mm: 0 }));
+      const points_cles = [[p0[0], p0[1]], [p1[0], p0[1]], [p1[0], p1[1]], [p0[0], p1[1]]].map(([u, v]) => ({ u, v, rayon_mm: 0 }));
       return { forme: "courbe", chemin: echantillonnerCourbe(points_cles, true),
         params: { points_cles, ferme: true, modele: "rectangle", largeur: Math.abs(dx), hauteur: Math.abs(dy) } };
     }

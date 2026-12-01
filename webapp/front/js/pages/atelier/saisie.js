@@ -46,7 +46,7 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
       const points = [...(s.brouillon ? s.brouillon.points : []), pt];
       s.brouillon = { outil: "point", points, nb: points.length };
     } else if (s.outil === "courbe") {
-      const pointsCles = [...(s.brouillon ? s.brouillon.pointsCles : []), { u: e.u, v: e.v, type: "lisse", rayon_mm: 0 }];
+      const pointsCles = [...(s.brouillon ? s.brouillon.pointsCles : []), { u: e.u, v: e.v, rayon_mm: 0 }];
       s.brouillon = majCourbe({ outil: "courbe", pointsCles, ferme: s.brouillon ? s.brouillon.ferme : false });
     } else if (s.outil === "libre") {
       s.brouillon = { outil: "libre", points: [pt], nb: 1 };

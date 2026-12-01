@@ -105,20 +105,51 @@ test("rayonDepuisPosition est l'inverse de positionPoigneeRayon", () => {
 });
 test("rayonDepuisPosition : derrière le sommet 0, très loin borné à 500", () => {
   assert.equal(rayonDepuisPosition(CARRE(0), true, 0, [-5, -5]), 0);
-  proche(rayonDepuisPosition(CARRE(0), true, 0, [5000, 5000]), 4.5, 1e-9);       // plafond géométrique : 45 % du côté de 10 mm
+  proche(rayonDepuisPosition(CARRE(0), true, 0, [5000, 5000]), 5, 1e-9);         // plafond géométrique : 50 % du côté de 10 mm
   const grand = [C(0, 0), C(5000, 0), C(5000, 5000), C(0, 5000)];
   assert.equal(rayonDepuisPosition(grand, true, 0, [5000, 5000]), RAYON_MAX_MM);
 });
-test("poignée de rayon : null pour un point lisse, un voisin confondu, une extrémité ouverte", () => {
+test("poignée de rayon : un ancien point « lisse » en a une (tout point est un coin) ; null pour un voisin confondu, une extrémité ouverte", () => {
   const lisses = [L(0, 0), L(10, 0), L(10, 10)];
-  assert.equal(positionPoigneeRayon(lisses, true, 1), null);
-  assert.equal(rayonDepuisPosition(lisses, true, 1, [1, 1]), null);
+  assert.notEqual(positionPoigneeRayon(lisses, true, 1), null);
   assert.equal(positionPoigneeRayon([C(0, 0), C(0, 0), C(5, 5), C(9, 0)], false, 1), null);
   assert.equal(positionPoigneeRayon([C(0, 0), C(10, 0), C(10, 10)], false, 0), null);
 });
 
 test("poignée de rayon : un rayon stocké plus grand que le plafond géométrique place la poignée au plafond", () => {
   const p = positionPoigneeRayon(CARRE(1000), true, 0);
-  const plafond = positionPoigneeRayon(CARRE(4.5), true, 0);
+  const plafond = positionPoigneeRayon(CARRE(5), true, 0);
   proche(p[0], plafond[0]); proche(p[1], plafond[1]);
+});
+
+// ---- Un seul rayon par point (2026-12-01) : plus de points « lisses », tout point est un coin.
+import { rayonMaxPoint, pointSurChemin, normaliserPointsCles } from "../js/pages/atelier/courbe.js";
+const P = (u, v, r = 0) => ({ u, v, rayon_mm: r });
+
+test("point sans rayon = coin vif : le sommet est un échantillon du chemin", () => {
+  const ch = echantillonnerCourbe([P(0, 0), P(10, 0), P(10, 10)], false);
+  assert.ok(ch.some((q) => dist(q, [10, 0]) < 1e-9));
+});
+test("ancien point lisse traité comme un coin vif", () => {
+  const ch = echantillonnerCourbe([L(0, 0), L(10, 0), L(10, 10)], false);
+  assert.ok(ch.some((q) => dist(q, [10, 0]) < 1e-9));
+  assert.ok(ch.every(([u, v]) => u <= 10 + 1e-9 && v >= -1e-9), "pas de dépassement");
+});
+test("rayonMaxPoint : carré de 10 mm, angle droit = 5 ; extrémité d'une courbe ouverte = 0", () => {
+  const carre = [P(0, 0), P(10, 0), P(10, 10), P(0, 10)];
+  proche(rayonMaxPoint(carre, true, 1), 5);
+  assert.equal(rayonMaxPoint(carre, false, 0), 0);
+});
+test("pointSurChemin : coin arrondi = milieu de l'arc, sur le chemin ; coin vif = sommet", () => {
+  const pts = [P(0, 0), P(10, 0, 2), P(10, 10)];
+  const m = pointSurChemin(pts, false, 1);
+  proche(Math.hypot(m[0] - 8, m[1] - 2), 2);                     // centre de l'arc (8, 2), rayon 2
+  assert.ok(distChemin(m, echantillonnerCourbe(pts, false, 0.25)) < 0.05);
+  assert.deepEqual(pointSurChemin([P(0, 0), P(10, 0), P(10, 10)], false, 1), [10, 0]);
+});
+test("normaliserPointsCles : retire le type, borne le rayon au plafond, garde z_mm", () => {
+  const n = normaliserPointsCles([{ u: 0, v: 0, type: "lisse", rayon_mm: 113.6, z_mm: 40 }, P(10, 0), P(10, 10), P(0, 10)], true);
+  assert.equal("type" in n[0], false);
+  proche(n[0].rayon_mm, 5);
+  assert.equal(n[0].z_mm, 40);
 });

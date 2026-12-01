@@ -178,7 +178,7 @@ test("courbe ajoutée : le chemin est dérivé des points clés", () => {
 test("courbe : deplacer translate points clés ET chemin, puis une retouche ne la fait pas sauter", () => {
   const p = courbe();
   p.deplacer("e1", 5, 7, plateau);
-  assert.deepEqual(el1(p).params.points_cles[0], cle(15, 17));
+  assert.deepEqual(el1(p).params.points_cles[0], { u: 15, v: 17, rayon_mm: 0 });     // type d'origine retiré à l'ajout
   p.reglerPointCle("e1", 1, { rayon_mm: 3 });
   assert.deepEqual(el1(p).chemin[0], [15, 17]);
 });
@@ -189,11 +189,11 @@ test("courbe : deplacerPoignee déplace le point clé, borné au plateau", () =>
   p.deplacerPoignee("e1", 1, 9999, -5, plateau);
   assert.deepEqual([el1(p).params.points_cles[1].u, el1(p).params.points_cles[1].v], [320, 0]);
 });
-test("courbe : rayon borné à 500, type modifiable", () => {
+test("courbe : rayon borné au plafond géométrique (50 % du segment voisin), plus de type", () => {
   const p = courbe();
   p.reglerPointCle("e1", 1, { type: "coin", rayon_mm: 9999 });
-  assert.equal(el1(p).params.points_cles[1].type, "coin");
-  assert.equal(el1(p).params.points_cles[1].rayon_mm, 500);
+  assert.equal("type" in el1(p).params.points_cles[1], false);
+  assert.ok(Math.abs(el1(p).params.points_cles[1].rayon_mm - 0.5 * Math.hypot(40, 40)) < 0.06);
   p.reglerPointCle("e1", 1, { rayon_mm: -4 });
   assert.equal(el1(p).params.points_cles[1].rayon_mm, 0);
 });
@@ -274,19 +274,6 @@ test("coin : tirer la poignée de rayon règle le rayon sans bouger les points",
   p.deplacerPoignee("e1", "r0", 50 + 20, 50 + 20, plateau, 0.5);
   assert.ok(el1(p).params.points_cles[0].rayon_mm > avant);
 });
-test("basculerPointCle : lisse ↔ coin, sans effet hors courbe", () => {
-  const p = carre();
-  p.basculerPointCle("e1", 2);
-  assert.equal(el1(p).params.points_cles[2].type, "lisse");
-  p.basculerPointCle("e1", 2);
-  assert.equal(el1(p).params.points_cles[2].type, "coin");
-  const q = creerProjet(recetteInitiale(null));
-  q.ajouter([{ type: "cordon", forme: "ligne", chemin: [[0, 0], [100, 0]], params: { longueur: 100 } }]);
-  const avant = JSON.stringify(q.etat().elements[0]);
-  q.basculerPointCle("e1", 0);
-  assert.equal(JSON.stringify(q.etat().elements[0]), avant);
-});
-
 test("sinusoïde : tirer la poignée de période à (50, 0) donne 2 périodes sans bouger les extrémités", () => {
   const p = creerProjet(recetteInitiale(null));
   p.ajouter([{ type: "cordon", forme: "sinusoide", chemin: [[0, 0], [100, 0]], params: { longueur: 100, amplitude: 10, periodes: 4 } }]);
@@ -395,17 +382,6 @@ test("Z : sur une courbe le Z est sur le point clé et le suit quand on le dépl
   p.effacerZ("e1", { index: 0 });
   assert.equal(el1(p).params.points_cles[0].z_mm, undefined);
 });
-test("Z : ajouter un point au robot ajoute un point clé lisse avec son Z, borné au plateau", () => {
-  const p = courbe();
-  p.ajouterPointCleAuRobot("e1", { u: 500, v: 40, z_mm: 28.123 }, plateau);
-  const k = el1(p).params.points_cles;
-  assert.equal(k.length, 4);
-  assert.deepEqual([k[3].u, k[3].v, k[3].z_mm, k[3].type], [320, 40, 28.12, "lisse"]);
-  const q = ligne100();
-  const avant = JSON.stringify(el1(q));
-  q.ajouterPointCleAuRobot("e1", { u: 5, v: 5, z_mm: 20 }, plateau);
-  assert.equal(JSON.stringify(el1(q)), avant);
-});
 test("Z : marquerZ sur un point, un Z ≤ 0 ou illisible est refusé (élément inchangé)", () => {
   const p = ligne100();
   p.marquerZ("e1", { f: 0.5 }, NaN);
@@ -418,4 +394,15 @@ test("Z : tirer un repère « z<i> » le long d'une ligne change sa fraction", (
   p.deplacerPoignee("e1", "z0", 70, 4, plateau);
   assert.ok(Math.abs(el1(p).profil_z.reperes[0][0] - 0.7) < 1e-9);
   assert.equal(el1(p).profil_z.reperes[0][1], 30);
+});
+
+test("charger migre les courbes : plus de type, rayons ramenés au plafond, chemin régénéré", () => {
+  const p = creerProjet(recetteInitiale(null));
+  const k = [{ u: 0, v: 0, type: "lisse", rayon_mm: 0 }, { u: 10, v: 0, type: "coin", rayon_mm: 113.6 }, { u: 10, v: 10, type: "lisse", rayon_mm: 0, z_mm: 30 }, { u: 0, v: 10, type: "coin", rayon_mm: 0 }];
+  p.charger({ recette: recetteInitiale(null), elements: [{ id: "e1", type: "cordon", forme: "courbe", chemin: [[0, 0], [1, 1]], params: { points_cles: k, ferme: true } }] });
+  const pts = el1(p).params.points_cles;
+  assert.ok(pts.every((q) => !("type" in q)));
+  assert.ok(Math.abs(pts[1].rayon_mm - 5) < 1e-6);
+  assert.equal(pts[2].z_mm, 30);
+  assert.ok(el1(p).chemin.length > 10);
 });

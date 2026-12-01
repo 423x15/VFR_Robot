@@ -4,16 +4,19 @@ import { amplitudeDepuisPosition, periodesDepuisPosition } from "./formes.js";
 import { creerPeinture, creerTrait, projeterSurChemin, borneesPinceau } from "./peinture.js";
 import { reglagesEffectifs, creerElementPoint, dureeDepuisPosition, creerElementCordon, recalculerChemin, resumeElement, dureeElement, dureeTotale, longueurChemin } from "./modele.js";
 import { borner } from "../manuel/debit.js";
-import { RAYON_MAX_MM, rayonDepuisPosition } from "./courbe.js";
+import { RAYON_MAX_MM, rayonDepuisPosition, normaliserPointsCles } from "./courbe.js";
 import { restaurer } from "./memoire.js";
 import { normaliserProfil, borneVitesse, borneDuree, borneZ, borneLatence } from "./profils.js";
 
 const pointsDe = (e) => (e.type === "point" ? [[e.x, e.y]] : e.chemin);
 const borne = (v, a, b) => Math.min(b, Math.max(a, v));
 const estCourbe = (el) => el.type === "cordon" && el.forme === "courbe";
-// Nouvelle courbe après modification de ses points clés (et éventuellement de `ferme`) ; le chemin est régénéré.
+// Nouvelle courbe après modification de ses points clés (et éventuellement de `ferme`) ; le chemin est régénéré et chaque
+// rayon est ramené à son plafond géométrique (un point déplacé peut raccourcir un segment voisin).
 const modifierCourbe = (el, fonctionPoints, ferme = el.params.ferme) => recalculerChemin({
-  ...el, params: { ...el.params, points_cles: fonctionPoints(el.params.points_cles), ferme } });
+  ...el, params: { ...el.params, points_cles: normaliserPointsCles(fonctionPoints(el.params.points_cles), ferme), ferme } });
+// Ancien modèle (points « lisse » / « coin ») ou rayon hors plafond : mis au propre au chargement.
+const migrerElement = (el) => (estCourbe(el) && el.params && Array.isArray(el.params.points_cles) ? modifierCourbe(el, (k) => k) : el);
 
 // Valeur d'un champ d'élément : null = hérité de la recette, sinon passée par la borne du champ.
 const BORNES_ELEMENT = {
@@ -53,7 +56,7 @@ export function creerProjet(recette) {
       const crees = brouillons.map((b) => {
         const id = `e${++compteur}`;
         return b.type === "point" ? creerElementPoint({ id, x: b.x, y: b.y })
-          : recalculerChemin(creerElementCordon({ id, forme: b.forme, chemin: b.chemin.map((p) => [...p]), params: structuredClone(b.params) }));
+          : migrerElement(recalculerChemin(creerElementCordon({ id, forme: b.forme, chemin: b.chemin.map((p) => [...p]), params: structuredClone(b.params) })));
       });
       changer({ elements: [...etat.elements, ...crees], selection: crees.length ? crees[crees.length - 1].id : etat.selection });
       return crees.map((e) => e.id);
@@ -72,7 +75,7 @@ export function creerProjet(recette) {
       const num = copie.elements.map((e) => Number(/^e(\d+)$/.exec(e.id || "")?.[1] || 0));
       compteur = Math.max(0, ...num);
       source = id ? { id, version, instantane: instantane ?? JSON.stringify(copie) } : null;
-      changer({ recette: copie.recette, elements: copie.elements, selection: null });
+      changer({ recette: copie.recette, elements: copie.elements.map(migrerElement), selection: null });
     },
     nouveau(recette) { compteur = 0; source = null; changer({ recette: { ...recette }, elements: [], selection: null }); },
 
@@ -139,12 +142,9 @@ export function creerProjet(recette) {
       });
     },
     // ---- Courbes (points clés) : chaque opération ne fait rien sur un élément qui n'est pas une courbe.
-    reglerPointCle(id, index, { type, rayon_mm } = {}) {
-      remplacer(id, (el) => (!estCourbe(el) || !el.params.points_cles[index] ? el : modifierCourbe(el, (k) => k.map((p, i) => {
-        if (i !== index) return p;
-        return { ...p, ...(type === "lisse" || type === "coin" ? { type } : {}),
-          ...(Number.isFinite(rayon_mm) ? { rayon_mm: borne(rayon_mm, 0, RAYON_MAX_MM) } : {}) };
-      }))));
+    reglerPointCle(id, index, { rayon_mm } = {}) {
+      remplacer(id, (el) => (!estCourbe(el) || !el.params.points_cles[index] || !Number.isFinite(rayon_mm) ? el
+        : modifierCourbe(el, (k) => k.map((p, i) => (i === index ? { ...p, rayon_mm: borne(rayon_mm, 0, RAYON_MAX_MM) } : p)))));
     },
     // ---- Z variable : repères de hauteur (courbe : sur les points clés ; autres cordons : profil_z).
     marquerZ(id, ref, z_mm) {
@@ -181,16 +181,6 @@ export function creerProjet(recette) {
         return { ...el, profil_z: { reperes } };
       });
     },
-    ajouterPointCleAuRobot(id, { u, v, z_mm }, plateau) {
-      if (!Number.isFinite(u) || !Number.isFinite(v)) return;
-      remplacer(id, (el) => {
-        if (!estCourbe(el)) return el;
-        const point = { u: borne(u, 0, plateau.largeur), v: borne(v, 0, plateau.profondeur), type: "lisse", rayon_mm: 0,
-          ...(Number.isFinite(z_mm) && z_mm >= 0 ? { z_mm: Math.round(z_mm * 100) / 100 } : {}) };
-        return modifierCourbe(el, (k) => [...k, point]);
-      });
-    },
-    // ---- Pinceau de débit : un trait = debutTrait, des poserTrait (positions en mm sur le plateau), finTrait.
     debutTrait(id, parametres) {
       const e = etat.elements[indexDe(id)];
       trait = null;
@@ -228,16 +218,12 @@ export function creerProjet(recette) {
       const dernier = pileTraits.pop();
       if (dernier) remplacer(dernier.id, (el) => ({ ...el, profil: dernier.avant }));
     },
-    basculerPointCle(id, index) {
-      remplacer(id, (el) => (!estCourbe(el) || !el.params.points_cles[index] ? el
-        : modifierCourbe(el, (k) => k.map((p, i) => (i === index ? { ...p, type: p.type === "coin" ? "lisse" : "coin" } : p)))));
-    },
     insererPointCle(id, index) {
       remplacer(id, (el) => {
         if (!estCourbe(el)) return el;
         const k = el.params.points_cles, n = k.length, suivant = el.params.ferme ? (index + 1) % n : index + 1;
         if (!k[index] || !k[suivant]) return el;
-        const milieu = { u: (k[index].u + k[suivant].u) / 2, v: (k[index].v + k[suivant].v) / 2, type: "lisse", rayon_mm: 0 };
+        const milieu = { u: (k[index].u + k[suivant].u) / 2, v: (k[index].v + k[suivant].v) / 2, rayon_mm: 0 };
         return modifierCourbe(el, (liste) => [...liste.slice(0, index + 1), milieu, ...liste.slice(index + 1)]);
       });
     },

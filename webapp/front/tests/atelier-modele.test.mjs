@@ -134,11 +134,10 @@ test("poigneesElement : ligne = début et fin (ids avec #), courbe = tous les po
   assert.deepEqual(poigneesElement(l).map((h) => h.id), ["e1#0", "e1#1"]);
   const c = creerElementCourbe({ id: "e2", pointsCles: [cle(0, 0), cle(10, 10, "coin", 2), cle(20, 0), cle(30, 5)], ferme: false });
   const hc = poigneesElement(c);
-  assert.equal(hc.length, 5);
-  assert.deepEqual(hc.map((h) => h.id), ["e2#0", "e2#1", "e2#2", "e2#3", "e2#r1"]);
+  assert.equal(hc.length, 6);                                   // tout point intérieur a sa poignée de rayon
+  assert.deepEqual(hc.map((h) => h.id), ["e2#0", "e2#1", "e2#2", "e2#3", "e2#r1", "e2#r2"]);
   assert.equal(hc[4].forme, "rayon");
-  assert.equal(hc[1].forme, "coin");
-  assert.equal(hc[0].forme, "lisse");
+  assert.ok(hc.slice(0, 4).every((h) => h.forme === "coin"));
   assert.deepEqual([hc[2].u, hc[2].v], [20, 0]);
   const cercle = creerElementCordon({ id: "e3", forme: "cercle", chemin: [[0, 0], [1, 1], [2, 2]], params: {} });
   assert.deepEqual(poigneesElement(cercle).map((h) => h.id), ["e3", "e3"]);
