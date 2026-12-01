@@ -3,7 +3,7 @@
 import { decimale } from "../../format.js";
 import { libelleProfil, borneDuree } from "./profils.js";
 import { echantillonnerCourbe, positionPoigneeRayon } from "./courbe.js";
-import { cheminSinusoide, poigneesSinusoide } from "./formes.js";
+import { cheminSinusoide, poigneesSinusoide, cheminCercle, cheminSpirale } from "./formes.js";
 
 const NOMS_FORMES = {
   libre: "Freehand bead", ligne: "Line", rectangle: "Rectangle",
@@ -31,6 +31,9 @@ export function recalculerChemin(element) {
   if (element.forme === "courbe") {
     return { ...element, chemin: echantillonnerCourbe(element.params.points_cles, element.params.ferme) };
   }
+  const pr = element.params || {}, centreOk = Array.isArray(pr.centre) && pr.centre.every(Number.isFinite) && Number.isFinite(pr.rayon) && pr.rayon > 0;
+  if (element.forme === "cercle" && centreOk) return { ...element, chemin: cheminCercle(pr.centre, pr.rayon) };
+  if (element.forme === "spirale" && centreOk && Number.isFinite(pr.tours) && pr.tours > 0) return { ...element, chemin: cheminSpirale(pr.centre, pr.rayon, pr.tours) };
   if (element.forme === "sinusoide" && element.params && Number.isFinite(element.params.amplitude) && Number.isFinite(element.params.periodes) && element.chemin.length >= 2) {
     const p0 = element.chemin[0], p1 = element.chemin[element.chemin.length - 1];
     if (Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) < 1e-9) return element;
@@ -67,6 +70,12 @@ export function poigneesElement(element, mmParPixel = 0.5, recette = null) {
       if (pos) rayons.push({ id: `${element.id}#r${i}`, u: pos[0], v: pos[1], forme: "rayon" });
     });
     return [...cles, ...rayons];
+  }
+  if ((element.forme === "cercle" || element.forme === "spirale") && element.params && Array.isArray(element.params.centre) && Number.isFinite(element.params.rayon)) {
+    // poignée de taille « R » : à droite du cercle, au bout extérieur de la spirale (tirer = plus grand / plus petit)
+    const [cu, cv] = element.params.centre, r = element.params.rayon;
+    const [u, v] = element.forme === "cercle" ? [cu + r, cv] : element.chemin[element.chemin.length - 1];
+    return [{ id: element.id, u: element.chemin[0][0], v: element.chemin[0][1], forme: "debut" }, { id: `${element.id}#R`, u, v, forme: "taille" }];
   }
   if (element.forme === "sinusoide" && element.params && Number.isFinite(element.params.amplitude) && Number.isFinite(element.params.periodes)) {
     return poigneesSinusoide(element.chemin, element.params).map((h) => ({ id: `${element.id}#${h.id}`, u: h.u, v: h.v, forme: h.id === "a" ? "amplitude" : "periode" }));

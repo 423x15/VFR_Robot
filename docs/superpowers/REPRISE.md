@@ -110,4 +110,5 @@ Conception validée avec Alexis : `specs/2026-12-01-atelier-simplifie-design.md`
 - **Rectangle** : `params.modele === "rectangle"` → un seul rayon pour les 4 coins ; un sommet déplacé seul, un point ajouté ou retiré → courbe ordinaire.
 - **Assistant** (`atelier/assistant-z.js`) : arrêts calculés (sommets / milieux d'arcs, bouts de ligne, 4 points du cercle, ~50 mm sinon), case Area clear obligatoire pour Go / Previous / Next, pavé Z seul (`monterPave({axes: "z"})`), Save Z here. Ancien panneau Robot (`apprentissage.js`, Go here / Set Z / Add point at robot / Mark robot position, repères posés au clic) **supprimé**.
 - **Annuler / rétablir** (`projet.annuler/retablir`, Ctrl/Cmd+Z, Ctrl/Cmd+Maj+Z, Ctrl+Y ; touches lues par `e.key` pour l'AZERTY) : un glisser ou un trait = une étape ; « New » de Recettes annulable ; mises à jour automatiques (Z du Bench) hors historique.
-- Reste (non planifié) : poignées du cercle / de la spirale, curseur « dureté » du pinceau, toucher iPad ; essais réels : `BANC-A-TESTER.md`, dernière section.
+- **Cercle / spirale** réglables après coup (`params.centre`, `rayon`, `tours` ; `projet.reglerForme`, poignée « #R ») ; **curseur du pinceau** = disque plein jusqu'à la dureté puis fondu.
+- Reste : toucher iPad ; essais réels : `BANC-A-TESTER.md`, dernière section.

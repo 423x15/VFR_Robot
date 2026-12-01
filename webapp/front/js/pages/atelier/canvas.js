@@ -95,6 +95,8 @@ export function monterCanvas(plateauEl, { getPinceau = () => null, getArrets = (
         } else if (h.forme === "amplitude" || h.forme === "periode") {            // losange = amplitude, chevron = période
           const d = h.forme === "amplitude" ? [[0, -1], [1, 0], [0, 1], [-1, 0]] : [[-0.6, -1], [0.8, 0], [-0.6, 1], [-0.2, 0]];
           svg.append(noeud("polygon", { points: d.map(([x, y]) => `${h.u + x * t * 0.6},${h.v + y * t * 0.6}`).join(" "), class: "hd rayon", "data-id": h.id }));
+        } else if (h.forme === "taille") {                                          // taille du cercle / de la spirale
+          svg.append(noeud("circle", { cx: h.u, cy: h.v, r: t * 0.6, class: "hd rayon", "data-id": h.id }));
         } else svg.append(noeud("rect", { x: h.u - t / 2, y: h.v - t / 2, width: t, height: t, class: "hd", "data-id": h.id }));
       }
     }
@@ -185,11 +187,30 @@ export function monterCanvas(plateauEl, { getPinceau = () => null, getArrets = (
     transmettre("down", e, e);
     onChange();
   });
+  // Curseur du pinceau : il montre ce qu'on va peindre AVANT d'appuyer. Disque plein jusqu'à la dureté (le débit y est
+  // appliqué en entier), puis fondu jusqu'au bord (transition) ; cercle pointillé = limite de la dureté, trait plein = taille.
+  const idDegrade = `degrade-pinceau-${Math.random().toString(36).slice(2, 8)}`;
   function majAnneau() {
     const pinceau = getPinceau();
-    if (!pinceau || !curseurPlateau) { if (anneau) { anneau.remove(); anneau = null; } return; }
-    if (!anneau) { anneau = noeud("circle", { class: "anneau-pinceau" }); svg.append(anneau); }
-    anneau.setAttribute("cx", curseurPlateau[0]); anneau.setAttribute("cy", curseurPlateau[1]); anneau.setAttribute("r", pinceau.rayonMm);
+    if (!pinceau || !curseurPlateau) { if (anneau) { anneau.g.remove(); anneau = null; } return; }
+    if (!anneau || !anneau.g.isConnected) {
+      const g = noeud("g", { class: "curseur-pinceau" }), defs = noeud("defs"), degrade = noeud("radialGradient", { id: idDegrade });
+      const arrets = [0, 1, 2].map(() => noeud("stop", { "stop-color": "currentColor" }));
+      degrade.append(...arrets); defs.append(degrade);
+      const disque = noeud("circle", { fill: `url(#${idDegrade})`, class: "disque-pinceau" });
+      const bord = noeud("circle", { class: "anneau-pinceau" }), durete = noeud("circle", { class: "anneau-durete" });
+      g.append(defs, disque, durete, bord); svg.append(g);
+      anneau = { g, arrets, cercles: [disque, durete, bord] };
+    }
+    const d = Math.min(1, Math.max(0, pinceau.durete ?? 0.5)), [u, v] = curseurPlateau, r = pinceau.rayonMm;
+    const [a0, a1, a2] = anneau.arrets;
+    a0.setAttribute("offset", "0"); a0.setAttribute("stop-opacity", "0.45");
+    a1.setAttribute("offset", String(d)); a1.setAttribute("stop-opacity", "0.45");
+    a2.setAttribute("offset", "1"); a2.setAttribute("stop-opacity", "0");
+    const [disque, cercleDurete, bord] = anneau.cercles;
+    for (const c of [disque, bord, cercleDurete]) { c.setAttribute("cx", u); c.setAttribute("cy", v); }
+    disque.setAttribute("r", r); bord.setAttribute("r", r); cercleDurete.setAttribute("r", Math.max(0.01, d * r));
+    cercleDurete.style.display = d > 0.02 && d < 0.98 ? "" : "none";
   }
   svg.addEventListener("pointermove", (e) => {
     curseurPlateau = versPlateau(e); majAnneau();

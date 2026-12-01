@@ -547,3 +547,45 @@ test("Ctrl+Z ne défait pas un Z repris automatiquement du Bench", () => {
   p.annuler();
   assert.equal(p.etat().recette.z_depot_mm, 12);
 });
+
+// ---- Cercle et spirale réglables après coup (2026-12-01).
+import { poigneesElement as poignees2 } from "../js/pages/atelier/modele.js";
+const forme2 = (outil, p0, p1) => { const p = creerProjet(recetteInitiale(null)); const f = formeDepuisGeste(outil, p0, p1); p.ajouter([{ type: "cordon", forme: f.forme, chemin: f.chemin, params: f.params }]); return p; };
+const rayonMesure = (e) => Math.max(...e.chemin.map(([u, v]) => Math.hypot(u - e.params.centre[0], v - e.params.centre[1])));
+
+test("cercle : reglerForme change le rayon, le chemin suit, le centre reste", () => {
+  const p = forme2("cercle", [100, 100], [140, 100]);
+  p.reglerForme("e1", { rayon: 25 }, plateau);
+  assert.equal(el1(p).params.rayon, 25);
+  assert.ok(Math.abs(rayonMesure(el1(p)) - 25) < 1e-6);
+  assert.deepEqual(el1(p).params.centre, [100, 100]);
+});
+test("spirale : reglerForme change les tours et la taille ; tours bornés 0,5 à 20 (pas de 0,5)", () => {
+  const p = forme2("spirale", [100, 100], [130, 100]);
+  p.reglerForme("e1", { tours: 5, rayon: 40 }, plateau);
+  assert.equal(el1(p).params.tours, 5);
+  assert.ok(Math.abs(rayonMesure(el1(p)) - 40) < 1e-6);
+  p.reglerForme("e1", { tours: 99 }, plateau); assert.equal(el1(p).params.tours, 20);
+  p.reglerForme("e1", { tours: 2.3 }, plateau); assert.equal(el1(p).params.tours, 2.5);
+});
+test("cercle / spirale : le rayon reste dans le plateau et au moins 1 mm", () => {
+  const p = forme2("cercle", [30, 100], [50, 100]);
+  p.reglerForme("e1", { rayon: 500 }, plateau);
+  assert.equal(el1(p).params.rayon, 30);
+  p.reglerForme("e1", { rayon: 0 }, plateau);
+  assert.equal(el1(p).params.rayon, 1);
+});
+test("cercle : poignée de taille « R » ; la tirer fixe le rayon à la distance au centre", () => {
+  const p = forme2("cercle", [100, 100], [140, 100]);
+  const h = poignees2(el1(p)).find((x) => x.id === "e1#R");
+  assert.ok(h); assert.ok(Math.abs(Math.hypot(h.u - 100, h.v - 100) - 40) < 1e-6);
+  p.deplacerPoignee("e1", "R", 100, 160, plateau);
+  assert.equal(el1(p).params.rayon, 60);
+});
+test("cercle déplacé : le centre suit, une retouche ne le fait pas sauter", () => {
+  const p = forme2("spirale", [100, 100], [130, 100]);
+  p.deplacer("e1", 10, 5, plateau);
+  assert.deepEqual(el1(p).params.centre, [110, 105]);
+  p.reglerForme("e1", { tours: 4 }, plateau);
+  assert.deepEqual(el1(p).chemin[0].map((x) => Math.round(x)), [110, 105]);
+});

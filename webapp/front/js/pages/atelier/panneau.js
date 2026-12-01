@@ -25,7 +25,7 @@ const REGLAGES_PINCEAU = [
 // Options : pinceau (objet modifié en place), getPeinture/onPeinture (bouton Paint), getPointChoisi/onPointChoisi (point clé
 // touché d'une courbe), getMisEnAvant (id de l'élément qu'on vient de dessiner), onAssistant(id), onNoeud, lireZRobot.
 export function monterPanneau(racine, { projet, pinceau, getPeinture = () => false, onPeinture = () => {}, getPointChoisi = () => null,
-  onPointChoisi = () => {}, getMisEnAvant = () => null, onAssistant = () => {}, onNoeud = () => {}, lireZRobot = null }) {
+  onPointChoisi = () => {}, getMisEnAvant = () => null, getPlateau = () => null, onAssistant = () => {}, onNoeud = () => {}, lireZRobot = null }) {
   const blocListe = el("div", "bloc"), blocElement = el("div", "bloc vue-element"), blocRecette = el("div", "bloc bloc-recette");
   blocRecette.style.borderBottom = "0";
   racine.replaceChildren(blocListe, blocRecette, blocElement);
@@ -323,6 +323,14 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
       const s = section("Shape"), regler = (patch) => projet.reglerSinusoide(e.id, patch);
       dans(s)(champ("Amplitude", { unite: "mm", pas: "1", lire: () => Math.round(courant().params.amplitude * 10) / 10, ecrire: (v) => regler({ amplitude: v }) }));
       dans(s)(champ("Periods", { pas: "1", lire: () => courant().params.periodes, ecrire: (v) => regler({ periodes: v }) }));
+      return s;
+    }
+    if (e.forme === "cercle" || e.forme === "spirale") {
+      if (!e.params || !Array.isArray(e.params.centre)) return null;          // ancien dessin sans centre : rien à régler
+      const s = section("Shape"), regler = (patch) => projet.reglerForme(e.id, patch, getPlateau());
+      dans(s)(champ("Radius", { unite: "mm", pas: "1", lire: () => Math.round(courant().params.rayon * 10) / 10, ecrire: (v) => regler({ rayon: v }) }));
+      s.lastChild.title = "You can also drag the round handle on the table";
+      if (e.forme === "spirale") dans(s)(champ("Turns", { pas: "0.5", lire: () => courant().params.tours, ecrire: (v) => regler({ tours: v }) }));
       return s;
     }
     if (e.forme !== "courbe") return null;

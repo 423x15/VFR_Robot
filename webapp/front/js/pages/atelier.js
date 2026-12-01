@@ -177,7 +177,7 @@ export function monter(conteneur, { store, appeler }) {
   };
   let misEnAvant = null;                               // élément qu'on vient de dessiner : « Check with robot » mis en avant
   const panneauVue = monterPanneau(panneauContenu, {
-    projet, pinceau, lireZRobot: async () => (await lirePositionRobot()).z,
+    projet, pinceau, getPlateau: () => plateau, lireZRobot: async () => (await lirePositionRobot()).z,
     getPeinture: () => saisie.peinture, onPeinture: (actif) => basculerPeinture(actif),
     getPointChoisi: () => pointChoisi, onPointChoisi: (index) => { const e = elementChoisi(); pointChoisi = e && index !== null ? { id: e.id, index } : null; majUI(); },
     getMisEnAvant: () => misEnAvant, onAssistant: (id) => ouvrirAssistant(id),
@@ -241,7 +241,7 @@ export function monter(conteneur, { store, appeler }) {
     getBrouillon: () => saisie.brouillon, getArrets: () => {
       const e = elementChoisi();
       return e ? { liste: arretsAssistant(e), courant: assistant ? assistant.index() : -1 } : null;
-    }, getPinceau: () => (saisie.peinture ? { rayonMm: pinceau.tailleMm / 2 } : null), getPosition: position, getNoeud: () => noeudProfil, saisie,
+    }, getPinceau: () => (saisie.peinture ? { rayonMm: pinceau.tailleMm / 2, durete: pinceau.durete } : null), getPosition: position, getNoeud: () => noeudProfil, saisie,
     onChange: () => { majUI(); },
     onCurseur: ([u, v]) => { puceCurseur.textContent = `Cursor ${decimale(u, 1)} · ${decimale(v, 1)}`; },
     onMolette: (facteur, centre) => { if (demo.actif()) return; vue = zoomerAutour(plateau, vue, facteur, centre); majUI(); },

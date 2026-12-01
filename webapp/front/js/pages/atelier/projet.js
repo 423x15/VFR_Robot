@@ -50,6 +50,16 @@ function appliquer(table, patch, base) {
 
 const LIMITE_HISTORIQUE = 50;
 
+function reglerCercleSpirale(el, { rayon, tours } = {}, plateau = null) {
+  const params = { ...el.params }, [cu, cv] = params.centre;
+  if (Number.isFinite(rayon)) {
+    const maxi = plateau ? Math.max(1, Math.min(cu, plateau.largeur - cu, cv, plateau.profondeur - cv)) : 500;
+    params.rayon = borne(rayon, 1, maxi);
+  }
+  if (el.forme === "spirale" && Number.isFinite(tours)) params.tours = borne(Math.round(tours * 2) / 2, 0.5, 20);
+  return recalculerChemin({ ...el, params });
+}
+
 export function creerProjet(recette) {
   let etat = { recette: { ...recette }, elements: [], selection: null };
   let compteur = 0;
@@ -155,6 +165,7 @@ export function creerProjet(recette) {
         if (el.type === "point") return { ...el, x: el.x + dx, y: el.y + dy };
         const deplace = { ...el, chemin: el.chemin.map(([u, v]) => [u + dx, v + dy]) };
         if (el.forme === "courbe") deplace.params = { ...el.params, points_cles: el.params.points_cles.map((k) => ({ ...k, u: k.u + dx, v: k.v + dy })) };
+        if (el.params && Array.isArray(el.params.centre)) deplace.params = { ...el.params, centre: [el.params.centre[0] + dx, el.params.centre[1] + dy] };
         return deplace;
       });
     },
@@ -163,6 +174,10 @@ export function creerProjet(recette) {
         if (el.type === "point") return index === "d" ? { ...el, duree_s: dureeDepuisPosition(el, [u, v]) } : el;
         if (el.type !== "cordon") return el;
         if (typeof index === "string") {                                   // clés non numériques : "r<i>" rayon d'un coin, "a"/"p" sinusoïde
+          if ((el.forme === "cercle" || el.forme === "spirale") && index === "R" && Array.isArray(el.params.centre)) {
+            const r = Math.round(Math.hypot(u - el.params.centre[0], v - el.params.centre[1]) * 2) / 2;
+            return reglerCercleSpirale(el, { rayon: r }, plateau);
+          }
           if (el.forme === "sinusoide" && (index === "a" || index === "p")) {
             const params = { ...el.params };
             if (index === "a") params.amplitude = Math.round(amplitudeDepuisPosition(el.chemin, [u, v]) * 10) / 10;
@@ -277,6 +292,11 @@ export function creerProjet(recette) {
     },
     fermerCourbe(id, ferme) {
       remplacer(id, (el) => (!estCourbe(el) || (ferme && el.params.points_cles.length < 3) ? el : modifierCourbe(el, (k) => k, !!ferme)));
+    },
+    // Cercle / spirale : rayon (mm, au moins 1, le tracé reste dans le plateau) et tours de la spirale (0,5 à 20, pas de 0,5).
+    reglerForme(id, reglages, plateau = null) {
+      remplacer(id, (el) => (el.type === "cordon" && (el.forme === "cercle" || el.forme === "spirale") && el.params && Array.isArray(el.params.centre)
+        ? reglerCercleSpirale(el, reglages, plateau) : el));
     },
     reglerSinusoide(id, { amplitude, periodes } = {}) {
       remplacer(id, (el) => {
