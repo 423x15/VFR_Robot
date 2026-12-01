@@ -143,3 +143,8 @@ test("poigneesElement : ligne = début et fin (ids avec #), courbe = tous les po
   assert.deepEqual(poigneesElement(cercle).map((h) => h.id), ["e3", "e3"]);
   assert.deepEqual(poigneesElement(creerElementPoint({ id: "e4", x: 1, y: 1 })), []);
 });
+
+test("recalculerChemin : sinusoïde sans amplitude/périodes (ancienne recette) : chemin conservé, pas de NaN", () => {
+  const e = creerElementCordon({ id: "e9", forme: "sinusoide", chemin: [[0, 0], [5, 1], [10, 0]], params: { longueur: 10 } });
+  assert.equal(recalculerChemin(e), e);
+});

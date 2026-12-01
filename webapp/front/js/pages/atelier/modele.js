@@ -31,7 +31,7 @@ export function recalculerChemin(element) {
   if (element.forme === "courbe") {
     return { ...element, chemin: echantillonnerCourbe(element.params.points_cles, element.params.ferme) };
   }
-  if (element.forme === "sinusoide" && element.params && element.chemin.length >= 2) {
+  if (element.forme === "sinusoide" && element.params && Number.isFinite(element.params.amplitude) && Number.isFinite(element.params.periodes) && element.chemin.length >= 2) {
     const p0 = element.chemin[0], p1 = element.chemin[element.chemin.length - 1];
     if (Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) < 1e-9) return element;
     return { ...element, chemin: cheminSinusoide(p0, p1, { amplitude: element.params.amplitude, periodes: element.params.periodes }) };
