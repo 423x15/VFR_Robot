@@ -454,3 +454,14 @@ test("outil Curve : ajouterPointCleBrouillon pose un point clé avec son Z (Mark
   autre.ajouterPointCleBrouillon({ u: 1, v: 1, z_mm: 5 });
   assert.equal(autre.brouillon, null);
 });
+
+test("glisser un élément ou une poignée appelle onGeste debut puis fin (une seule étape d'annulation)", () => {
+  const gestes = [];
+  const s = creerSaisie({ plateau, onGeste: (g) => gestes.push(g) });
+  s.pointeur(ev("down", 1, "mouse", 10, 10, { cible: "e1" }));
+  s.pointeur(ev("move", 1, "mouse", 40, 40, { px: 40, py: 40, du: 30, dv: 30 }));
+  s.pointeur(ev("up", 1, "mouse", 40, 40));
+  s.pointeur(ev("down", 2, "mouse", 10, 10, { cible: "e1#r0" }));
+  s.pointeur(ev("up", 2, "mouse", 10, 10));
+  assert.deepEqual(gestes, ["debut", "fin", "debut", "fin"]);
+});

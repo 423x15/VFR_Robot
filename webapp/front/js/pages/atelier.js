@@ -71,7 +71,8 @@ export function monter(conteneur, { store, appeler }) {
     onSelection: (id) => projet.selectionner(id),
     onDeplacer: (id, du, dv) => projet.deplacer(id, du, dv, plateau),
     onPoignee: (id, i, u, v, mm) => projet.deplacerPoignee(id, i, u, v, plateau, mm),
-    onBasculer: () => {},                             // plus de bascule lisse / coin (remplacé par onPointCle, tâche 4)
+    onBasculer: () => {},
+    onGeste: (g) => (g === "debut" ? projet.debutGeste() : projet.finGeste()),                             // plus de bascule lisse / coin (remplacé par onPointCle, tâche 4)
   });
 
   // ---------------------------------------------------------------- DOM
@@ -107,7 +108,7 @@ export function monter(conteneur, { store, appeler }) {
   gomme.append(caseGomme, el("span", "", "Eraser (paints the base flow back)"));
   caseGomme.addEventListener("change", () => { pinceau.gomme = caseGomme.checked; });
   const bAnnulerTrait = el("button", "btn sm", "Undo stroke"); bAnnulerTrait.type = "button";
-  bAnnulerTrait.addEventListener("click", () => projet.annulerTrait());
+  bAnnulerTrait.addEventListener("click", () => projet.annuler());
   palette.append(gomme, bAnnulerTrait, el("p", "hint", "Paint along a bead. Size = length of the transition; Hardness = sharpness of its edge; Strength = how far the flow moves toward the chosen value."));
   outils.append(palette);
 
@@ -132,7 +133,15 @@ export function monter(conteneur, { store, appeler }) {
   const bRetirer = el("button", "btn sm", "Undo point"), bFermer = el("button", "btn sm", "Close curve");
   bAnnuler.type = bValider.type = bRetirer.type = bFermer.type = "button"; bValider.style.padding = "0 16px";
   bRetirer.hidden = bFermer.hidden = true;
-  modes.append(seg, puceTrace, bRetirer, bFermer, bAnnuler, bValider);
+  // Annuler / rétablir tout le dessin (Ctrl+Z, Ctrl+Maj+Z) : libellé visible, raccourci en infobulle.
+  const bUndo = el("button", "btn sm", "↶ Undo"), bRedo = el("button", "btn sm", "↷ Redo");
+  bUndo.type = bRedo.type = "button";
+  bUndo.setAttribute("aria-label", "Undo"); bRedo.setAttribute("aria-label", "Redo");
+  bUndo.title = "Undo (Ctrl+Z)"; bRedo.title = "Redo (Ctrl+Shift+Z)";
+  const annulerDessin = () => { if (projet.annuler()) { saisie.message = ""; majUI(); } };
+  const retablirDessin = () => { if (projet.retablir()) { saisie.message = ""; majUI(); } };
+  bUndo.addEventListener("click", annulerDessin); bRedo.addEventListener("click", retablirDessin);
+  modes.append(seg, bUndo, bRedo, puceTrace, bRetirer, bFermer, bAnnuler, bValider);
   const alerteZone = el("div", "alerte warn alerte-zone"); alerteZone.hidden = true; alerteZone.setAttribute("role", "status");
   zone.append(modes, alerteZone);
 
@@ -308,6 +317,7 @@ export function monter(conteneur, { store, appeler }) {
     bNaviguer.classList.toggle("on", saisie.mode === "naviguer");
     bDessiner.classList.toggle("on", saisie.mode === "dessiner");
     bDessiner.disabled = saisie.outil === "selection";
+    bUndo.disabled = !projet.peutAnnuler() || demo.actif(); bRedo.disabled = !projet.peutRetablir() || demo.actif();
     palette.hidden = saisie.outil !== "pinceau";
     {
       if (!appren.racine.isConnected) panneau.insertBefore(appren.racine, panneau.lastElementChild);   // avant le bloc « Recipe »
@@ -353,7 +363,19 @@ export function monter(conteneur, { store, appeler }) {
 
   // Raccourcis : V P C U L R O S N B choisissent l'outil, Suppr / Retour arrière supprime la sélection. Jamais Échap (= ARRÊT).
   function touche(e) {
-    if (demo.actif() || racine.classList.contains("verrou") || e.repeat || e.defaultPrevented || saisieTexte(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (demo.actif() || racine.classList.contains("verrou") || e.defaultPrevented || saisieTexte(e)) return;
+    // Ctrl/Cmd+Z = annuler, Ctrl/Cmd+Maj+Z ou Ctrl+Y = rétablir (répétition permise). Pendant un tracé, Ctrl+Z retire le
+    // dernier point de la courbe en cours et ne touche pas au dessin validé.
+    // e.key et non e.code : sur un clavier AZERTY, la touche Z n'est pas à la place de KeyZ.
+    const mod = (e.ctrlKey || e.metaKey) && !e.altKey, k = (e.key || "").toLowerCase();
+    if (mod && (k === "z" || k === "y")) {
+      e.preventDefault();
+      const refaire = k === "y" || e.shiftKey;
+      if (saisie.brouillon) { if (!refaire && saisie.brouillon.outil === "courbe") { saisie.retirerDernierPointBrouillon(); majUI(); } return; }
+      if (refaire) retablirDessin(); else annulerDessin();
+      return;
+    }
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const outil = outilDepuisTouche(e);
     if (outil) { e.preventDefault(); saisie.choisirOutil(outil); majUI(); return; }
     if ((e.code === "Delete" || e.code === "Backspace") && projet.etat().selection) {

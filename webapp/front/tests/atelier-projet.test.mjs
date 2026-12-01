@@ -331,23 +331,18 @@ test("pinceau : un pointeur trop loin du cordon ne peint pas et casse la continu
   assert.ok(Math.abs(tensionA(el1(p).profil, 0.5, 100) - 5) < 1e-6);      // pas de pont entre 20 et 80
   assert.ok(Math.abs(tensionA(el1(p).profil, 0.8, 100) - 3) < 1e-6);
 });
-test("pinceau : gomme = débit de base ; annulation restaure le profil d'avant, pile de 20", () => {
+test("pinceau : gomme = débit de base ; annuler restaure le profil d'avant, un trait = une étape", () => {
   const p = cordon100();
-  p.debutTrait("e1", PINC); p.poserTrait("e1", 50, 0, 0.5); p.finTrait();
+  p.debutTrait("e1", PINC); p.poserTrait("e1", 40, 0, 0.5); p.poserTrait("e1", 50, 0, 0.5); p.finTrait();
   p.debutTrait("e1", { ...PINC, gomme: true }); p.poserTrait("e1", 50, 0, 0.5); p.finTrait();
   assert.ok(Math.abs(tensionA(el1(p).profil, 0.5, 100) - 5) < 1e-6);
-  p.annulerTrait();
+  p.annuler();
   assert.ok(Math.abs(tensionA(el1(p).profil, 0.5, 100) - 3) < 1e-6);
-  p.annulerTrait();
+  p.annuler();
   assert.equal(el1(p).profil, null);
-  p.annulerTrait();                                     // pile vide : sans effet
-  assert.equal(el1(p).profil, null);
-  for (let i = 0; i < 25; i++) { p.debutTrait("e1", PINC); p.poserTrait("e1", 10 + i, 0, 0.5); p.finTrait(); }
-  for (let i = 0; i < 20; i++) p.annulerTrait();
-  assert.equal(el1(p).profil.type, "peinture");           // 25 traits - 20 annulés : les 5 plus anciens restent
-  const apres = JSON.stringify(el1(p).profil);
-  p.annulerTrait();                                       // pile de 20 épuisée : sans effet
-  assert.equal(JSON.stringify(el1(p).profil), apres);
+  p.annuler();                                          // l'ajout du cordon est annulé à son tour
+  assert.equal(p.etat().elements.length, 0);
+  assert.equal(p.annuler(), false);                     // pile vide : sans effet
 });
 test("pinceau : sur un élément qui n'est pas un cordon, rien ne se passe", () => {
   const p = creerProjet(recetteInitiale(null));
@@ -449,4 +444,72 @@ test("rectangle déplacé perd son modèle (sommet seul, insertion, suppression)
 test("déplacer tout le rectangle garde son modèle", () => {
   const p = rectangle(); p.deplacer("e1", 5, 5, plateau);
   assert.equal(estRectangle(el1(p)), true);
+});
+
+// ---- Annuler / rétablir global (2026-12-01).
+test("annuler un ajout puis rétablir", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.ajouter([pt(1, 1)]);
+  assert.equal(p.peutAnnuler(), true);
+  assert.equal(p.annuler(), true);
+  assert.equal(p.etat().elements.length, 0);
+  assert.equal(p.etat().selection, null);
+  assert.equal(p.retablir(), true);
+  assert.deepEqual(ids(p), ["e1"]);
+  assert.equal(p.peutRetablir(), false);
+});
+test("annuler une suppression ; tout effacer (Clear) annulable", () => {
+  const p = trois();
+  p.supprimer("e2"); p.annuler();
+  assert.deepEqual(ids(p), ["e1", "e2", "e3"]);
+  p.nouveau(p.etat().recette, { annulable: true });
+  assert.equal(p.etat().elements.length, 0);
+  p.annuler();
+  assert.deepEqual(ids(p), ["e1", "e2", "e3"]);
+  p.nouveau(p.etat().recette);                         // nouveau projet ordinaire : historique vidé
+  assert.equal(p.peutAnnuler(), false);
+});
+test("un glisser = une étape", () => {
+  const p = trois();
+  p.debutGeste();
+  for (let i = 0; i < 10; i++) p.deplacer("e1", 1, 1, plateau);
+  p.finGeste();
+  assert.deepEqual([el1(p).x, el1(p).y], [20, 20]);
+  p.annuler();
+  assert.deepEqual([el1(p).x, el1(p).y], [10, 10]);
+  assert.deepEqual(ids(p), ["e1", "e2", "e3"]);
+});
+test("un geste sans changement ne crée pas d'étape", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.debutGeste(); p.finGeste();
+  assert.equal(p.peutAnnuler(), false);
+});
+test("sélection seule ne crée pas d'étape ; la sélection est gardée si l'élément existe encore", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.selectionner("x");
+  assert.equal(p.peutAnnuler(), false);
+  const q = trois();
+  q.modifierElement("e2", { debit_v: 4 });
+  q.selectionner("e2");
+  q.annuler();
+  assert.equal(q.etat().selection, "e2");
+});
+test("un nouveau changement vide « rétablir » ; pile limitée à 50 ; charger vide l'historique", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.ajouter([pt(1, 1)]); p.annuler(); p.ajouter([pt(2, 2)]);
+  assert.equal(p.peutRetablir(), false);
+  const q = creerProjet(recetteInitiale(null));
+  for (let i = 0; i < 60; i++) q.ajouter([pt(i, i)]);
+  let n = 0; while (q.annuler()) n++;
+  assert.equal(n, 50);
+  assert.equal(q.etat().elements.length, 10);
+  q.charger({ recette: recetteInitiale(null), elements: [] });
+  assert.equal(q.peutAnnuler(), false);
+});
+test("modifier la recette est annulable", () => {
+  const p = creerProjet(recetteInitiale(null));
+  const avant = p.etat().recette.vitesse_mm_s;
+  p.modifierRecette({ vitesse_mm_s: avant + 5 });
+  p.annuler();
+  assert.equal(p.etat().recette.vitesse_mm_s, avant);
 });

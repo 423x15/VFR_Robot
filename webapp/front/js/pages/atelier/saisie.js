@@ -22,7 +22,7 @@ const SEUIL_PX = 5;      // en dessous, un appui qui tremble reste un appui (pas
 const NOMS = { libre: "Freehand bead", courbe: "Curve", pinceau: "Flow brush", hauteur: "Height", ligne: "Line", rectangle: "Rectangle", cercle: "Circle", spirale: "Spiral", sinusoide: "Sine wave" };
 const FORMES = ["ligne", "rectangle", "cercle", "spirale", "sinusoide"];
 
-export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {}, onDeplacer = () => {}, onPoignee = () => {}, onBasculer = () => {}, onStation = () => {}, onHauteur = () => {}, onPeindre = () => {}, onAjouter = () => {} }) {
+export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {}, onDeplacer = () => {}, onPoignee = () => {}, onBasculer = () => {}, onStation = () => {}, onHauteur = () => {}, onPeindre = () => {}, onAjouter = () => {}, onGeste = () => {} }) {
   const s = { plateau, demo: false, outil: "selection", mode: "naviguer", brouillon: null, message: "", selection: null };
   const actifs = new Map();
   let distancePincement = null;
@@ -82,7 +82,7 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
     }
     const cible = e.cible || null;
     // Une poignée d'élément saisie hors brouillon prime sur l'outil de tracé (sinon on ajouterait un point par erreur).
-    if (!s.demo && cible && cible.includes("#") && !s.brouillon) { p.role = "poignee"; p.cible = cible; p.mm = e.mm; return; }
+    if (!s.demo && cible && cible.includes("#") && !s.brouillon) { p.role = "poignee"; p.cible = cible; p.mm = e.mm; onGeste("debut"); return; }
     if (s.outil === "hauteur" && !s.demo && e.type !== "touch") {                       // outil Height : le cordon visé reçoit un repère Z
       p.role = "hauteur";
       onHauteur({ phase: "down", id: cible && !cible.includes("#") ? cible : null, u: e.u, v: e.v, mm: e.mm });
@@ -97,8 +97,8 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
     }
     if ((e.type !== "touch" || s.demo) && s.mode === "dessiner") { p.role = "dessin"; debutDessin(p, e); return; }
     if (e.type === "touch" && s.mode === "dessiner") return;          // le doigt ne dessine jamais : il navigue
-    if (cible && cible.includes("#")) { p.role = "poignee"; p.cible = cible; p.mm = e.mm; return; }
-    if (cible) { p.role = "elem"; p.cible = cible; s.selection = cible; onSelection(cible); }
+    if (cible && cible.includes("#")) { p.role = "poignee"; p.cible = cible; p.mm = e.mm; onGeste("debut"); return; }
+    if (cible) { p.role = "elem"; p.cible = cible; s.selection = cible; onSelection(cible); onGeste("debut"); }
   }
 
   function move(e) {
@@ -137,6 +137,7 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
     const p = actifs.get(e.id);
     if (!p) return;
     actifs.delete(e.id);
+    if (p.role === "elem" || p.role === "poignee") onGeste("fin");      // tout le glisser = une seule étape d'annulation
     if (p.role === "pinch") {
       distancePincement = null;
       for (const [, t] of touchesActives()) t.role = "nav";

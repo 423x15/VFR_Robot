@@ -48,22 +48,53 @@ function appliquer(table, patch, base) {
   return sortie;
 }
 
+const LIMITE_HISTORIQUE = 50;
+
 export function creerProjet(recette) {
   let etat = { recette: { ...recette }, elements: [], selection: null };
   let compteur = 0;
   let source = null;                     // recette enregistrée dont vient le projet : {id, instantane}
   let abonnes = [];
   let trait = null;                      // trait de pinceau en cours (voir debutTrait)
-  const pileTraits = [];                 // profils d'avant chaque trait, pour « Undo stroke » (20 au plus)
-  const changer = (suite) => { etat = { ...etat, ...suite }; for (const fn of abonnes) fn(etat); };
+  // Annuler / rétablir : instantanés {recette, elements} (l'état est immuable : pas de copie profonde). Une étape est prise
+  // AVANT chaque changement du dessin ou de la recette ; une sélection seule n'en crée pas. Pendant un geste (glisser, trait
+  // de pinceau) seul le premier changement empile : tout le geste s'annule d'un coup.
+  let passe = [], futur = [], geste = null;
+  const instantane = () => ({ recette: etat.recette, elements: etat.elements });
+  const changer = (suite, { historique = true } = {}) => {
+    const modifie = ("elements" in suite && suite.elements !== etat.elements) || ("recette" in suite && suite.recette !== etat.recette);
+    if (historique && modifie && !(geste && geste.empile)) {
+      passe.push(instantane()); if (passe.length > LIMITE_HISTORIQUE) passe.shift();
+      futur = [];
+      if (geste) geste.empile = true;
+    }
+    etat = { ...etat, ...suite }; for (const fn of abonnes) fn(etat);
+  };
+  const viderHistorique = () => { passe = []; futur = []; geste = null; };
+  const restaurerInstantane = (cible) => changer({ ...cible,
+    selection: cible.elements.some((e) => e.id === etat.selection) ? etat.selection : null }, { historique: false });
   const indexDe = (id) => etat.elements.findIndex((e) => e.id === id);
-  const remplacer = (id, fn) => changer({ elements: etat.elements.map((e) => (e.id === id ? fn(e) : e)) });
+  const remplacer = (id, fn) => {
+    let change = false;
+    const elements = etat.elements.map((e) => { if (e.id !== id) return e; const n = fn(e); change = n !== e; return n; });
+    if (change) changer({ elements });
+  };
 
   const projet = {
     etat: () => etat,
     abonner(fn) { abonnes.push(fn); return () => { abonnes = abonnes.filter((x) => x !== fn); }; },
 
+    // ---- Annuler / rétablir (Ctrl+Z / Ctrl+Maj+Z) : renvoient false s'il n'y a rien à faire.
+    annuler() { if (!passe.length) return false; futur.push(instantane()); restaurerInstantane(passe.pop()); return true; },
+    retablir() { if (!futur.length) return false; passe.push(instantane()); restaurerInstantane(futur.pop()); return true; },
+    peutAnnuler: () => passe.length > 0,
+    peutRetablir: () => futur.length > 0,
+    debutGeste() { geste = { empile: false }; },
+    finGeste() { geste = null; },
+    viderHistorique,
+
     ajouter(brouillons) {
+      if (!brouillons.length) return [];
       const crees = brouillons.map((b) => {
         const id = `e${++compteur}`;
         return b.type === "point" ? creerElementPoint({ id, x: b.x, y: b.y })
@@ -86,9 +117,16 @@ export function creerProjet(recette) {
       const num = copie.elements.map((e) => Number(/^e(\d+)$/.exec(e.id || "")?.[1] || 0));
       compteur = Math.max(0, ...num);
       source = id ? { id, version, instantane: instantane ?? JSON.stringify(copie) } : null;
-      changer({ recette: copie.recette, elements: copie.elements.map(migrerElement), selection: null });
+      changer({ recette: copie.recette, elements: copie.elements.map(migrerElement), selection: null }, { historique: false });
+      viderHistorique();
     },
-    nouveau(recette) { compteur = 0; source = null; changer({ recette: { ...recette }, elements: [], selection: null }); },
+    // `annulable` : « Clear » de l'Atelier (Ctrl+Z ramène le dessin) ; sinon un nouveau projet repart d'un historique vide.
+    nouveau(recette, { annulable = false } = {}) {
+      if (!annulable) compteur = 0;
+      source = null;
+      changer({ recette: { ...recette }, elements: [], selection: null }, { historique: annulable });
+      if (!annulable) viderHistorique();
+    },
 
     selectionner(id) { if (id !== etat.selection) changer({ selection: id }); },
 
@@ -198,6 +236,7 @@ export function creerProjet(recette) {
       if (!e || e.type !== "cordon") return;
       const p = borneesPinceau(parametres), L = longueurChemin(e.chemin);
       const base = reglagesEffectifs(e, etat.recette).debit_v;
+      projet.debutGeste();
       const courant = e.profil || { type: "constant", debit_v: base };
       const peint = courant.type === "peinture" ? courant : creerPeinture(courant, L, base);
       trait = { id, avant: e.profil, p, L, derniereF: null, applique: false,
@@ -221,14 +260,7 @@ export function creerProjet(recette) {
       trait.derniereF = pr.f; trait.applique = true;
       remplacer(id, (el) => ({ ...el, profil }));
     },
-    finTrait() {
-      if (trait && trait.applique) { pileTraits.push({ id: trait.id, avant: trait.avant }); if (pileTraits.length > 20) pileTraits.shift(); }
-      trait = null;
-    },
-    annulerTrait() {
-      const dernier = pileTraits.pop();
-      if (dernier) remplacer(dernier.id, (el) => ({ ...el, profil: dernier.avant }));
-    },
+    finTrait() { trait = null; projet.finGeste(); },
     insererPointCle(id, index) {
       remplacer(id, (el) => {
         if (!estCourbe(el)) return el;
