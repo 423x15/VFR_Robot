@@ -121,3 +121,8 @@ Liste d'éléments de l'Atelier (repère du **plateau**, mm). Corps : `{elements
 - **Langue** : tous les messages (`detail` HTTP, erreurs SSE / WebSocket, diagnostics, étapes de démarrage) sont en **anglais**. Les identifiants de protocole restent inchangés (`etat`, `erreur`, `cordon`…).
 - **`VFR_PIN`** accepte `none` en plus de `aucun` pour désactiver le code ; la console affiche « Webapp access PIN code: … ».
 - **`config.json`** n'est plus suivi par git : défauts dans `services/config.py`, fichier créé au premier enregistrement.
+
+
+## Ajouts du 2026-12-01 (Z par point)
+- `POST /api/execution` : un élément `cordon` peut porter `z_mm: list[float]` (un Z par point). Voir `05-trace-cordon.md`.
+- `POST /api/aller-a` : corps `{ "u": float, "v": float, "z_deplacement_mm": float | null }` (repère du plateau) → `{ "ok": true }` ; le robot se place au-dessus du point à Z de déplacement (action de fond).
