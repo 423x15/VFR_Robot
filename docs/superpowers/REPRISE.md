@@ -91,3 +91,10 @@ Retours d'Alexis après essais sur le PC Windows du salon : voir la conception `
 - Reste à valider au robot réel : `BANC-A-TESTER.md`, section « Retours du salon ». M7 avec Z variable (chantier 3) jamais essayé.
 
 - Courbe = cordon `forme: "courbe"`, `params: {points_cles: [{u, v, type: "lisse"|"coin", rayon_mm}], ferme}` ; `chemin` DÉRIVÉ (`atelier/courbe.js`). Un élément déplacé translate aussi `points_cles`. La sinusoïde se régénère depuis les extrémités de son chemin (`recalculerChemin`).
+
+## À faire plus tard — retours d'Alexis du 2026-12-01 (finitions, non planifiées)
+- **Pinceau** : aligner proprement tous les réglages de la palette ; **curseur** qui montre la dureté (anneau à dégradé : plateau plein + fondu) pour voir ce qu'on va peindre sans appuyer.
+- **Cercle et spirale** : modifier après coup la taille du cercle et le **nombre de tours** de la spirale (poignées, comme la sinusoïde).
+- **Lisibilité** : réarranger les panneaux, réduire les gros textes explicatifs (les passer en **infobulles au survol**, notamment dans « Flow brush »).
+- **Annuler / rétablir (Ctrl+Z / Ctrl+Maj+Z) pour tout le dessin**, y compris « tout effacer » par erreur (aujourd'hui seule l'annulation des traits de pinceau existe).
+- Dans le panneau d'un coin, le champ « Radius » peut afficher une valeur plus grande que le plafond géométrique d'un ancien dessin ; à normaliser au chargement.
