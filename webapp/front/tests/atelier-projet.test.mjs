@@ -286,3 +286,26 @@ test("basculerPointCle : lisse ↔ coin, sans effet hors courbe", () => {
   q.basculerPointCle("e1", 0);
   assert.equal(JSON.stringify(q.etat().elements[0]), avant);
 });
+
+test("sinusoïde : tirer la poignée de période à (50, 0) donne 2 périodes sans bouger les extrémités", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.ajouter([{ type: "cordon", forme: "sinusoide", chemin: [[0, 0], [100, 0]], params: { longueur: 100, amplitude: 10, periodes: 4 } }]);
+  p.deplacerPoignee("e1", "p", 50, 0, plateau);
+  assert.equal(el1(p).params.periodes, 2);
+  assert.deepEqual(el1(p).chemin[0], [0, 0]);
+  const d = el1(p).chemin[el1(p).chemin.length - 1];
+  assert.ok(Math.abs(d[0] - 100) < 1e-6 && Math.abs(d[1]) < 1e-6);
+});
+test("sinusoïde : tirer la poignée d'amplitude règle l'amplitude", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.ajouter([{ type: "cordon", forme: "sinusoide", chemin: [[0, 20], [100, 20]], params: { longueur: 100, amplitude: 10, periodes: 4 } }]);
+  p.deplacerPoignee("e1", "a", 6, 50, plateau);
+  assert.equal(el1(p).params.amplitude, 30);
+});
+
+test("point : tirer la poignée de durée donne une durée propre au point", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.ajouter([pt(100, 100)]);
+  p.deplacerPoignee("e1", "d", 100 + 6 + 30 * 2, 100, plateau);
+  assert.ok(Math.abs(p.etat().elements[0].duree_s - 4) < 0.051);
+});

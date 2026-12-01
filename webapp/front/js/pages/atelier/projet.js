@@ -1,6 +1,7 @@
 // Magasin du projet de dessin de l'Atelier : éléments, sélection, recette. Singleton de module (survit au changement
 // de page, perdu au rechargement : l'enregistrement durable est le plan Recettes).
-import { creerElementPoint, creerElementCordon, recalculerChemin, resumeElement, dureeElement, dureeTotale, longueurChemin } from "./modele.js";
+import { amplitudeDepuisPosition, periodesDepuisPosition } from "./formes.js";
+import { creerElementPoint, dureeDepuisPosition, creerElementCordon, recalculerChemin, resumeElement, dureeElement, dureeTotale, longueurChemin } from "./modele.js";
 import { borner } from "../manuel/debit.js";
 import { RAYON_MAX_MM, rayonDepuisPosition } from "./courbe.js";
 import { restaurer } from "./memoire.js";
@@ -101,8 +102,15 @@ export function creerProjet(recette) {
     },
     deplacerPoignee(id, index, u, v, plateau, mmParPixel = 0.5) {
       remplacer(id, (el) => {
+        if (el.type === "point") return index === "d" ? { ...el, duree_s: dureeDepuisPosition(el, [u, v]) } : el;
         if (el.type !== "cordon") return el;
-        if (typeof index === "string") {                                   // clés non numériques : "r<i>" = rayon du coin i
+        if (typeof index === "string") {                                   // clés non numériques : "r<i>" rayon d'un coin, "a"/"p" sinusoïde
+          if (el.forme === "sinusoide" && (index === "a" || index === "p")) {
+            const params = { ...el.params };
+            if (index === "a") params.amplitude = Math.round(amplitudeDepuisPosition(el.chemin, [u, v]) * 10) / 10;
+            else params.periodes = periodesDepuisPosition(el.chemin, [u, v]);
+            return recalculerChemin({ ...el, params });
+          }
           if (el.forme === "courbe" && /^r\d+$/.test(index)) {
             const i = Number(index.slice(1)), { points_cles: k, ferme } = el.params;
             const r = rayonDepuisPosition(k, ferme, i, [u, v], 12 * mmParPixel);

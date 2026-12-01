@@ -217,3 +217,4 @@
 .atelier .actions-point-cle { display: flex; gap: 8px; margin: 6px 0 4px; }
 .atelier svg .rayon-lien { stroke: var(--accent); stroke-width: 1px; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; pointer-events: none; }
 .atelier svg .hd.rayon { fill: var(--accent); }
+.atelier svg .anneau-duree { fill: none; stroke: var(--accent); stroke-width: 1px; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; pointer-events: none; }

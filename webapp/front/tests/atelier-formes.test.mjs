@@ -85,3 +85,28 @@ test("cheminSinusoide : amplitude et périodes réglables, extrémités exactes"
   assert.ok(Math.abs(d[0] - 100) < 1e-9 && Math.abs(d[1]) < 1e-9);
   assert.ok(Math.abs(Math.max(...ch.map((p) => Math.abs(p[1]))) - 20) < 0.2);
 });
+
+import { poigneesSinusoide, amplitudeDepuisPosition, periodesDepuisPosition } from "../js/pages/atelier/formes.js";
+const sinus = () => formeDepuisGeste("sinusoide", [0, 0], [100, 0]);
+const proche2 = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol, `${a} ≈ ${b}`);
+
+test("poignées de sinusoïde : amplitude sur la première crête, période au bout de la première période", () => {
+  const f = sinus();
+  const h = Object.fromEntries(poigneesSinusoide(f.chemin, f.params).map((x) => [x.id, x]));
+  proche2(h.a.u, 6.25); proche2(h.a.v, 10);
+  proche2(h.p.u, 25); proche2(h.p.v, 0);
+});
+test("amplitudeDepuisPosition : distance à la droite, bornée 0–100", () => {
+  const f = sinus();
+  proche2(amplitudeDepuisPosition(f.chemin, [10, 30]), 30);
+  proche2(amplitudeDepuisPosition(f.chemin, [10, -30]), 30);
+  assert.equal(amplitudeDepuisPosition(f.chemin, [10, 5000]), 100);
+});
+test("periodesDepuisPosition : round(L/λ) borné 1–50", () => {
+  const f = sinus();
+  assert.equal(periodesDepuisPosition(f.chemin, [50, 0]), 2);
+  assert.equal(periodesDepuisPosition(f.chemin, [20, 0]), 5);
+  assert.equal(periodesDepuisPosition(f.chemin, [0.5, 0]), 50);
+  assert.equal(periodesDepuisPosition(f.chemin, [-5, 0]), 50);
+  assert.equal(periodesDepuisPosition(f.chemin, [500, 0]), 1);
+});

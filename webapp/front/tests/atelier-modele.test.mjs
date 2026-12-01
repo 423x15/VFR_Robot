@@ -155,3 +155,23 @@ test("resumeElement : un rectangle garde son nom", () => {
   e.params.modele = "rectangle";
   assert.match(resumeElement(e, recette), /^Rectangle · /);
 });
+
+import { poigneePoint, dureeDepuisPosition } from "../js/pages/atelier/modele.js";
+test("poignée de durée d'un point : à R = 6 + 30√durée à droite du point, durée héritée de la recette", () => {
+  const pt = creerElementPoint({ id: "e1", x: 50, y: 40 });
+  const [u, v] = poigneePoint(pt, recette);
+  assert.ok(Math.abs(u - (50 + 6 + 30 * Math.sqrt(0.3))) < 1e-9 && v === 40);
+  const propre = { ...pt, duree_s: 4 };
+  assert.ok(Math.abs(poigneePoint(propre, recette)[0] - (50 + 66)) < 1e-9);
+  assert.deepEqual(poigneesElement(pt, 0.5, recette).map((h) => [h.id, h.forme]), [["e1#d", "duree"]]);
+  assert.deepEqual(poigneesElement(pt), []);
+});
+test("dureeDepuisPosition : inverse arrondi à 0,05 s, borné 0,1–60", () => {
+  const pt = creerElementPoint({ id: "e1", x: 50, y: 40 });
+  for (const d of [0.3, 1, 4]) {
+    const r = 6 + 30 * Math.sqrt(d);
+    assert.ok(Math.abs(dureeDepuisPosition(pt, [50 + r, 40]) - d) < 0.051);
+  }
+  assert.equal(dureeDepuisPosition(pt, [50.5, 40]), 0.1);
+  assert.equal(dureeDepuisPosition(pt, [50 + 5000, 40]), 60);
+});

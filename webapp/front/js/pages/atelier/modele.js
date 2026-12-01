@@ -1,9 +1,9 @@
 // Modèle d'éléments de l'Atelier : logique pure. Repère du plateau : u vers la droite, v vers l'avant, en mm.
 // Un réglage à null sur un élément est hérité de la recette.
 import { decimale } from "../../format.js";
-import { libelleProfil } from "./profils.js";
+import { libelleProfil, borneDuree } from "./profils.js";
 import { echantillonnerCourbe, positionPoigneeRayon } from "./courbe.js";
-import { cheminSinusoide } from "./formes.js";
+import { cheminSinusoide, poigneesSinusoide } from "./formes.js";
 
 const NOMS_FORMES = {
   libre: "Freehand bead", ligne: "Line", rectangle: "Rectangle",
@@ -41,7 +41,22 @@ export function recalculerChemin(element) {
 
 // Poignées d'un élément : {id, u, v, forme}. Ligne : début/fin (déplaçables, id "<id>#<i>") ; courbe : tous les points clés
 // (forme = "lisse" | "coin") ; autres cordons : début/fin non déplaçables (id sans « # », ils sélectionnent seulement).
-export function poigneesElement(element, mmParPixel = 0.5) {
+// Durée d'un point : poignée à R = 6 + 30√durée à droite du point (tirer = étirer la durée).
+export function poigneePoint(point, recette) {
+  return [point.x + 6 + 30 * Math.sqrt(reglagesEffectifs(point, recette).duree_s), point.y];
+}
+export function dureeDepuisPosition(point, [u, v]) {
+  const r = Math.hypot(u - point.x, v - point.y);
+  const d = Math.max(0, (r - 6) / 30) ** 2;
+  return borneDuree(Math.round(d * 20) / 20);
+}
+
+export function poigneesElement(element, mmParPixel = 0.5, recette = null) {
+  if (element.type === "point") {
+    if (!recette) return [];
+    const [u, v] = poigneePoint(element, recette);
+    return [{ id: `${element.id}#d`, u, v, forme: "duree" }];
+  }
   if (element.type !== "cordon") return [];
   if (element.forme === "courbe") {
     const { points_cles: k, ferme } = element.params;
@@ -52,6 +67,9 @@ export function poigneesElement(element, mmParPixel = 0.5) {
       if (pos) rayons.push({ id: `${element.id}#r${i}`, u: pos[0], v: pos[1], forme: "rayon" });
     });
     return [...cles, ...rayons];
+  }
+  if (element.forme === "sinusoide" && element.params && Number.isFinite(element.params.amplitude) && Number.isFinite(element.params.periodes)) {
+    return poigneesSinusoide(element.chemin, element.params).map((h) => ({ id: `${element.id}#${h.id}`, u: h.u, v: h.v, forme: h.id === "a" ? "amplitude" : "periode" }));
   }
   const dernier = element.chemin.length - 1;
   return [0, dernier].map((i) => ({ id: element.forme === "ligne" ? `${element.id}#${i}` : element.id,

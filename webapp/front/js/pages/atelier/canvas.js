@@ -1,7 +1,7 @@
 // Canvas de l'Atelier : rendu SVG du plateau, des éléments, du brouillon et du robot.
 // Unités du SVG = mm du plateau ; les marqueurs gardent une taille écran constante grâce à aPixelMm().
 import { boiteVue, graduations } from "./plateau.js";
-import { rayonPoint, reglagesEffectifs, longueurChemin, poigneesElement } from "./modele.js";
+import { rayonPoint, reglagesEffectifs, longueurChemin, poigneesElement, poigneePoint } from "./modele.js";
 import { couleurTension, pointSurChemin, segmentsColores } from "./debit-trace.js";
 import { poigneesProfil } from "./profils.js";
 
@@ -74,6 +74,11 @@ export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrou
     // poignées de l'élément sélectionné : début/fin d'un cordon ; points clés d'une courbe (rond = lisse, carré = coin) et
     // flèche de rayon des coins (tirer vers l'intérieur = arrondi plus grand)
     const choisi = elements.find((e) => e.id === selection);
+    if (choisi && choisi.type === "point") {                                    // anneau de durée : tirer la poignée = durée plus longue
+      const [hu, hv] = poigneePoint(choisi, recette), t = 12 * px;
+      svg.append(noeud("circle", { cx: choisi.x, cy: choisi.y, r: hu - choisi.x, class: "anneau-duree" }));
+      svg.append(noeud("circle", { cx: hu, cy: hv, r: t * 0.55, class: "hd rayon", "data-id": `${choisi.id}#d` }));
+    }
     if (choisi && choisi.type === "cordon") {
       const t = 12 * px;
       for (const h of poigneesElement(choisi, px)) {
@@ -84,6 +89,9 @@ export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrou
           const a = Math.atan2(k.v - h.v, k.u - h.u);                              // pointe vers le sommet
           const tri = [[1.1, 0], [-0.8, 0.8], [-0.8, -0.8]].map(([x, y]) => `${h.u + t * 0.6 * (x * Math.cos(a) - y * Math.sin(a))},${h.v + t * 0.6 * (x * Math.sin(a) + y * Math.cos(a))}`).join(" ");
           svg.append(noeud("polygon", { points: tri, class: "hd rayon", "data-id": h.id }));
+        } else if (h.forme === "amplitude" || h.forme === "periode") {            // losange = amplitude, chevron = période
+          const d = h.forme === "amplitude" ? [[0, -1], [1, 0], [0, 1], [-1, 0]] : [[-0.6, -1], [0.8, 0], [-0.6, 1], [-0.2, 0]];
+          svg.append(noeud("polygon", { points: d.map(([x, y]) => `${h.u + x * t * 0.6},${h.v + y * t * 0.6}`).join(" "), class: "hd rayon", "data-id": h.id }));
         } else svg.append(noeud("rect", { x: h.u - t / 2, y: h.v - t / 2, width: t, height: t, class: "hd", "data-id": h.id }));
       }
     }

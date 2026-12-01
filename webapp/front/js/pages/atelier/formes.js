@@ -19,6 +19,30 @@ export function cheminSinusoide(p0, p1, { amplitude, periodes }) {
   return chemin;
 }
 
+// ---- Poignées de la sinusoïde : « a » (amplitude) sur la première crête, « p » (période) au bout de la première période.
+function repereSinusoide(chemin) {
+  const p0 = chemin[0], p1 = chemin[chemin.length - 1];
+  const dx = p1[0] - p0[0], dy = p1[1] - p0[1], L = Math.hypot(dx, dy) || 1;
+  return { p0, L, dir: [dx / L, dy / L], normale: [-dy / L, dx / L] };
+}
+export function poigneesSinusoide(chemin, params) {
+  const { p0, L, dir, normale } = repereSinusoide(chemin), n = params.periodes;
+  return [
+    { id: "a", u: p0[0] + dir[0] * (L / (4 * n)) + normale[0] * params.amplitude, v: p0[1] + dir[1] * (L / (4 * n)) + normale[1] * params.amplitude },
+    { id: "p", u: p0[0] + dir[0] * (L / n), v: p0[1] + dir[1] * (L / n) },
+  ];
+}
+export function amplitudeDepuisPosition(chemin, [u, v]) {
+  const { p0, normale } = repereSinusoide(chemin);
+  return Math.min(100, Math.abs((u - p0[0]) * normale[0] + (v - p0[1]) * normale[1]));
+}
+export function periodesDepuisPosition(chemin, [u, v]) {
+  const { p0, L, dir } = repereSinusoide(chemin);
+  const lambda = (u - p0[0]) * dir[0] + (v - p0[1]) * dir[1];
+  if (lambda <= L / 50) return 50;
+  return Math.min(50, Math.max(1, Math.round(L / lambda)));
+}
+
 export function formeDepuisGeste(outil, p0, p1) {
   const dx = p1[0] - p0[0], dy = p1[1] - p0[1];
   const l = Math.hypot(dx, dy);
