@@ -480,3 +480,25 @@ def test_etat_expose_cordon_actif(route):
         assert client.get("/api/etat").json()["cordon_actif"] is True
     finally:
         mod._fil_actif.clear()
+
+
+class FauxRobotZ(FauxRobot):
+    """Enregistre le Z reçu par executer_chemin (nombre ou liste) et le drapeau sans_arcs."""
+    def executer_chemin(self, points, z_mm, vitesse_mm_s, callback, stop_event, au_depart=None, **kw):
+        self.j.append(("chemin", list(z_mm) if isinstance(z_mm, (list, tuple)) else z_mm, kw.get("sans_arcs", False), len(points)))
+
+
+def test_projet_cordon_a_z_variable_transmet_un_z_par_point_et_interdit_les_arcs():
+    j = Journal()
+    ev = _lancer([cordon([(10, 10), (50, 10), (100, 10)], z_mm=[50.0, 60.0, 70.0])], j, robot=FauxRobotZ(j))
+    assert ev["erreurs"] == [] and ev["fin"] == 1
+    _, z, sans_arcs, n = next(a for a in j if isinstance(a, tuple))
+    assert sans_arcs is True and isinstance(z, list) and len(z) == n
+    assert z[0] == pytest.approx(50.0) and z[-1] == pytest.approx(70.0) and z == sorted(z)
+
+
+def test_projet_cordon_sans_z_mm_garde_le_z_constant_sans_arcs_interdits():
+    j = Journal()
+    _lancer([cordon([(10, 10), (100, 10)])], j, robot=FauxRobotZ(j))
+    _, z, sans_arcs, _ = next(a for a in j if isinstance(a, tuple))
+    assert z == 56.0 and sans_arcs is False

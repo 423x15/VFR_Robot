@@ -240,6 +240,7 @@ def segmenter_chemin(
     angle_max_deg: float = 170.0,
     points_min_arc: int = 4,
     rayon_max_mm: float = 2000.0,
+    arcs: bool = True,
 ) -> list[dict]:
     """Découpe une polyligne en segments robot : lignes (M2) et arcs (M3), le moins possible
     (le robot s'arrête brièvement entre deux segments).
@@ -250,6 +251,7 @@ def segmenter_chemin(
       {"type": "ligne", "fin": (x, y), "i_fin": k}
       {"type": "arc", "milieu": (x, y), "fin": (x, y), "i_fin": k}
     `i_fin` = indice (dans `points`) du point où le segment se termine.
+    `arcs=False` : lignes seulement (tracé à Z variable : un arc M3 à Z changeant n'est pas validé sur le robot).
     """
     segments: list[dict] = []
     n = len(points)
@@ -257,7 +259,7 @@ def segmenter_chemin(
     while i < n - 1:
         meilleur = None
         j = i + points_min_arc - 1
-        while j <= n - 1:
+        while arcs and j <= n - 1:
             m = _arc_valide(points, i, j, tolerance_mm, angle_max_deg, rayon_max_mm)
             if m is None:
                 break
@@ -440,6 +442,7 @@ def executer_cordon(
     on_position: Callable[[float, float], None] | None = None,
     dosage: bool = True,
     retour_origine: bool = True,
+    z_par_point: list[float] | None = None,
 ) -> None:
     """Exécute un cordon : simplification → approche du 1er point (sans dosage) → flash glissant
     → lignes M2 / arcs M3 → retrait."""
@@ -458,6 +461,11 @@ def executer_cordon(
     mat = cfg.get("materiau", {})
     duree_retrait = mat.get("duree_retrait_s", 0.07)
     pause_retrait = mat.get("pause_avant_retrait_s", 0.07)
+
+    # Z variable : un Z par point du chemin brut, interpolé sur le chemin ré-échantillonné comme les tensions
+    z_chemin = None
+    if z_par_point is not None and len(z_par_point) == len(points_bruts):
+        z_chemin = interpoler_tensions(z_par_point, points_bruts, points)
 
     tensions_interpolees: list[float] | None = None
     if tensions is not None and len(tensions) == len(points_bruts):
@@ -545,13 +553,14 @@ def executer_cordon(
 
     try:
         # le dosage ne démarre qu'une fois le robot arrivé au premier point
-        robot.executer_chemin(points, z_mm, vitesse, _on_point, stop_event,
+        robot.executer_chemin(points, z_mm if z_chemin is None else z_chemin, vitesse, _on_point, stop_event,
                               au_depart=_demarrer_dosage if dosage else None, progression=_on_position,
                               vitesse_approche_mm_s=cfg.get("vitesse_approche_mm_s", 30.0),
                               continu=cfg.get("trace_continu_m7", True),
                               arret_dosage=_arreter_dosage,
                               decalage_arret_dosage_s=float(cfg.get("decalage_arret_dosage_s", 0.0)),
-                              tolerance_arc_mm=cfg.get("simplification_tolerance_mm", 0.5))
+                              tolerance_arc_mm=cfg.get("simplification_tolerance_mm", 0.5),
+                              **({"sans_arcs": True} if z_chemin is not None else {}))
     except Exception as e:
         _flash_stop.set()
         _joindre_flash()
@@ -726,7 +735,7 @@ def executer_projet(
                 executer_cordon(pts, robot, doseur, cfg_e, lambda *a: None, lambda: None, erreurs.append, stop_event,
                                 tensions=None if sans_dosage else e["tensions"],      # à blanc : la consigne de débit n'est pas touchée
                                 on_position=on_position, dosage=not sans_dosage,
-                                retour_origine=False)
+                                retour_origine=False, z_par_point=e.get("z_mm"))
                 if erreurs:
                     on_erreur(f"element {k + 1}: {erreurs[0]}" if erreurs[0] != "stop requested" else erreurs[0])
                     return

@@ -209,3 +209,57 @@ def test_angle_virage():
     assert angle_virage_deg((0.0, 0.0), a, {"type": "ligne", "fin": (20.0, 0.0)}) == pytest.approx(0.0, abs=1e-6)
     assert angle_virage_deg((0.0, 0.0), a, {"type": "ligne", "fin": (10.0, 10.0)}) == pytest.approx(90.0, abs=1e-6)
     assert angle_virage_deg((0.0, 0.0), a, {"type": "ligne", "fin": (0.0, 0.5)}) > 170.0
+
+
+def _m7_z(points, z_mm, sans_arcs=False, continu=True):
+    """Trace en simulation avec un Z par point ; renvoie (tronçons M7, appels ligne_a, appels arc_par)."""
+    import threading
+    from services.robot import ServiceRobot
+    s = ServiceRobot(sim=True)
+    s.armer()
+    m7, lignes, arcs = [], [], []
+    vrai_m7, vrai_l, vrai_a = s._robot.chemin_continu, s._robot.ligne_a, s._robot.arc_par
+    s._robot.chemin_continu = lambda c, v, timeout_s=0: (m7.append(list(c)), vrai_m7(c, v, timeout_s=timeout_s))[1]
+    s._robot.ligne_a = lambda x, y, z, v: (lignes.append((x, y, z)), vrai_l(x, y, z, v))[1]
+    s._robot.arc_par = lambda m, f, v: (arcs.append((m, f)), vrai_a(m, f, v))[1]
+    s.executer_chemin(points, z_mm, 40.0, lambda *a: None, threading.Event(), continu=continu, sans_arcs=sans_arcs)
+    return m7, lignes, arcs
+
+
+DROITE = [(10.0 + i, 10.0) for i in range(0, 41)]
+
+
+def test_z_variable_m7_chaque_cible_porte_son_z_et_croit():
+    zs = [10.0 + 0.5 * i for i in range(41)]                       # 10 -> 30
+    m7, _, _ = _m7_z(DROITE, zs, sans_arcs=True)
+    z_cibles = [c[2] for t in m7 for c in t]
+    assert z_cibles and all(10.0 <= z <= 30.0 for z in z_cibles)
+    assert z_cibles == sorted(z_cibles)
+    assert z_cibles[-1] == pytest.approx(30.0)
+
+
+def test_z_variable_pas_d_arc_meme_sur_un_demi_cercle():
+    import math
+    cercle = [(50.0 + 20 * math.cos(math.pi * i / 40), 50.0 + 20 * math.sin(math.pi * i / 40)) for i in range(41)]
+    m7, _, _ = _m7_z(cercle, [10.0 + 0.2 * i for i in range(41)], sans_arcs=True)
+    assert all(c[3] != 1 for t in m7 for c in t)                   # M7_ARC absent (valeur du drapeau d'arc)
+    _, _, arcs = _m7_z(cercle, [10.0 + 0.2 * i for i in range(41)], sans_arcs=True, continu=False)
+    assert arcs == []
+
+
+def test_z_variable_segments_m2_ligne_a_recoit_chaque_z():
+    _, lignes, _ = _m7_z(DROITE, [10.0 + 0.5 * i for i in range(41)], sans_arcs=True, continu=False)
+    assert lignes and lignes[-1][2] == pytest.approx(30.0)
+
+
+def test_z_constant_est_inchange_avec_un_float():
+    m7, _, _ = _m7_z(DROITE, 5.0)
+    assert all(c[2] == 5.0 for t in m7 for c in t)
+
+
+def test_segmenter_sans_arcs_ne_produit_que_des_lignes():
+    import math
+    from services.trajectoire import segmenter_chemin
+    cercle = [(50.0 + 20 * math.cos(math.pi * i / 40), 50.0 + 20 * math.sin(math.pi * i / 40)) for i in range(41)]
+    assert any(s["type"] == "arc" for s in segmenter_chemin(cercle, tolerance_mm=0.5))
+    assert all(s["type"] == "ligne" for s in segmenter_chemin(cercle, tolerance_mm=0.5, arcs=False))
