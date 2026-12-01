@@ -423,3 +423,11 @@ test("glisser un élément ou une poignée appelle onGeste debut puis fin (une s
   s.pointeur(ev("up", 2, "mouse", 10, 10));
   assert.deepEqual(gestes, ["debut", "fin", "debut", "fin"]);
 });
+test("un pincement qui commence sur un élément termine le geste (pas d'étape d'annulation bloquée ouverte)", () => {
+  const gestes = [];
+  const s = creerSaisie({ plateau, onGeste: (g) => gestes.push(g) });
+  s.pointeur(ev("down", 1, "touch", 10, 10, { cible: "e1" }));
+  s.pointeur(ev("down", 2, "touch", 50, 50));
+  s.pointeur(ev("up", 1, "touch", 10, 10)); s.pointeur(ev("up", 2, "touch", 50, 50));
+  assert.deepEqual(gestes, ["debut", "fin"]);
+});

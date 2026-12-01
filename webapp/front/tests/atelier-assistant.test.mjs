@@ -87,3 +87,21 @@ test("raisonBloquee : non connecté, non armé, occupé, non calibré, case « A
   assert.match(raisonBloquee({ robot: { connecte: true, arme: true } }, true, false), /Area clear/);
   assert.equal(raisonBloquee({ robot: { connecte: true, arme: true } }, true, true), null);
 });
+import { attendreFinMouvement, peutEnregistrer } from "../js/pages/atelier/assistant-z.js";
+test("attendreFinMouvement : attend la fin de l'action de fond, remonte son erreur", async () => {
+  const suite = [{ execution: { en_cours: true } }, { execution: { en_cours: true } }, { execution: { en_cours: false, erreur: null } }];
+  let n = 0;
+  const ok = await attendreFinMouvement(async () => suite[n++], { delaiMs: 0 });
+  assert.deepEqual(ok, { ok: true, erreur: null }); assert.equal(n, 3);
+  const ko = await attendreFinMouvement(async () => ({ execution: { en_cours: false, erreur: "robot error FFFF" } }), { delaiMs: 0 });
+  assert.deepEqual(ko, { ok: false, erreur: "robot error FFFF" });
+  const lent = await attendreFinMouvement(async () => ({ execution: { en_cours: true } }), { delaiMs: 0, maxEssais: 3 });
+  assert.equal(lent.ok, false); assert.match(lent.erreur, /still moving/);
+});
+test("peutEnregistrer : seulement au point où le robot est arrivé, et si ce point n'a pas bougé depuis", () => {
+  const arret = { u: 10, v: 20 };
+  assert.equal(peutEnregistrer(null, 0, arret), false);
+  assert.equal(peutEnregistrer({ index: 1, u: 10, v: 20 }, 0, arret), false);
+  assert.equal(peutEnregistrer({ index: 0, u: 15, v: 20 }, 0, arret), false);
+  assert.equal(peutEnregistrer({ index: 0, u: 10, v: 20 }, 0, arret), true);
+});

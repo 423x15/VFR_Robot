@@ -60,6 +60,9 @@ export function creerProjet(recette) {
   // AVANT chaque changement du dessin ou de la recette ; une sélection seule n'en crée pas. Pendant un geste (glisser, trait
   // de pinceau) seul le premier changement empile : tout le geste s'annule d'un coup.
   let passe = [], futur = [], geste = null;
+  // Champs de recette posés automatiquement (Z repris du Bench) : réappliqués sur tout instantané restauré, sinon un
+  // Ctrl+Z sur un dessin ramènerait en silence l'ancienne hauteur de dépôt.
+  let recetteAuto = {};
   const instantane = () => ({ recette: etat.recette, elements: etat.elements });
   const changer = (suite, { historique = true } = {}) => {
     const modifie = ("elements" in suite && suite.elements !== etat.elements) || ("recette" in suite && suite.recette !== etat.recette);
@@ -70,8 +73,8 @@ export function creerProjet(recette) {
     }
     etat = { ...etat, ...suite }; for (const fn of abonnes) fn(etat);
   };
-  const viderHistorique = () => { passe = []; futur = []; geste = null; };
-  const restaurerInstantane = (cible) => changer({ ...cible,
+  const viderHistorique = () => { passe = []; futur = []; geste = null; recetteAuto = {}; };
+  const restaurerInstantane = (cible) => changer({ ...cible, recette: { ...cible.recette, ...recetteAuto },
     selection: cible.elements.some((e) => e.id === etat.selection) ? etat.selection : null }, { historique: false });
   const indexDe = (id) => etat.elements.findIndex((e) => e.id === id);
   const remplacer = (id, fn) => {
@@ -287,7 +290,12 @@ export function creerProjet(recette) {
 
     modifierElement(id, patch) { remplacer(id, (el) => appliquer(BORNES_ELEMENT, patch, el)); },
     // { historique: false } : mise à jour automatique (Z repris du Bench, recette initiale) que Ctrl+Z ne doit pas défaire.
-    modifierRecette(patch, options = {}) { changer({ recette: appliquer(BORNES_RECETTE, patch, etat.recette) }, options); },
+    modifierRecette(patch, options = {}) {
+      const recette = appliquer(BORNES_RECETTE, patch, etat.recette);
+      if (options.historique === false) for (const k of Object.keys(patch)) { if (k in BORNES_RECETTE) recetteAuto[k] = recette[k]; }
+      else for (const k of Object.keys(patch)) delete recetteAuto[k];             // l'opérateur reprend la main sur ce champ
+      changer({ recette }, options);
+    },
 
     resumes() {
       return etat.elements.map((e, i) => {

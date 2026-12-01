@@ -20,11 +20,28 @@ function trierFusionner(liste) {
 
 export function reperesZ(element) {
   if (element.type !== "cordon") return [];
+  let reperes;
   if (element.forme === "courbe") {
     const marques = element.params.points_cles.filter((k) => Number.isFinite(k.z_mm));
-    return trierFusionner(marques.map((k) => [projeterSurChemin(element.chemin, k.u, k.v).f, k.z_mm]));
-  }
-  return element.profil_z && Array.isArray(element.profil_z.reperes) ? trierFusionner(element.profil_z.reperes) : [];
+    reperes = trierFusionner(marques.map((k) => [projeterSurChemin(element.chemin, k.u, k.v).f, k.z_mm]));
+  } else reperes = element.profil_z && Array.isArray(element.profil_z.reperes) ? trierFusionner(element.profil_z.reperes) : [];
+  return estFerme(element) ? boucler(reperes) : reperes;
+}
+
+// Chemin fermé (rectangle, courbe fermée, cercle…) : le dernier point rejoint le premier.
+function estFerme(element) {
+  if (element.forme === "courbe") return !!element.params.ferme;
+  const c = element.chemin, a = c[0], b = c[c.length - 1];
+  return c.length > 2 && Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6;
+}
+// Sur un chemin fermé le Z est CYCLIQUE : du dernier repère il revient vers le premier en passant la jonction (f = 1 ≡ 0),
+// au lieu de rester constant puis de sauter au départ.
+function boucler(reperes) {
+  if (reperes.length < 2) return reperes;
+  const [f0, z0] = reperes[0], [fn, zn] = reperes[reperes.length - 1];
+  const ecart = (1 - fn) + f0;
+  const zJonction = ecart > ECART_FUSION ? zn + ((z0 - zn) * (1 - fn)) / ecart : z0;
+  return trierFusionner([[0, zJonction], ...reperes, [1, zJonction]]);
 }
 
 export function zA(reperes, f, defaut) {

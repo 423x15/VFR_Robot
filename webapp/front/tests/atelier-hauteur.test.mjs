@@ -68,3 +68,12 @@ test("courbeZ : n+1 échantillons [fraction, Z], Z de la recette sans repère", 
   const d = courbeZ(e, recette, 10);
   proche(d[5][1], 20); proche(d[0][1], 10); proche(d[10][1], 30);
 });
+test("forme fermée : le Z revient en douceur vers le premier repère sur le dernier segment (pas de saut à la fermeture)", () => {
+  const ferme = creerElementCourbe({ id: "e1", pointsCles: [cle(0, 0, 20), cle(40, 0, 22), cle(40, 20, 24), cle(0, 20, 26)], ferme: true });
+  const r = reperesZ(ferme);
+  proche(zA(r, 1, 0), 20, 1e-6);                      // retour au Z du départ
+  const fDernier = r.find(([, z]) => z === 26)[0];
+  proche(zA(r, (fDernier + 1) / 2, 0), 23, 0.01);     // à mi-chemin du dernier segment : entre 26 et 20
+  const ouvert = creerElementCourbe({ id: "e2", pointsCles: [cle(0, 0, 20), cle(40, 0, 26)], ferme: false });
+  proche(zA(reperesZ(ouvert), 1, 0), 26);             // courbe ouverte : inchangé
+});

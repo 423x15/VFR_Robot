@@ -533,3 +533,17 @@ test("modifierRecette automatique (Z repris du Bench) : pas d'étape d'annulatio
   assert.equal(p.etat().recette.z_depot_mm, 44);
   assert.equal(p.peutAnnuler(), false);
 });
+test("Ctrl+Z ne défait pas un Z repris automatiquement du Bench", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.modifierRecette({ z_depot_mm: 10 }, { historique: false });
+  p.ajouter([pt(1, 1)]);
+  p.modifierRecette({ z_depot_mm: 12 }, { historique: false });     // recalibration dans le Bench
+  p.annuler();                                                      // annule le point
+  assert.equal(p.etat().elements.length, 0);
+  assert.equal(p.etat().recette.z_depot_mm, 12);
+  p.retablir();
+  assert.equal(p.etat().recette.z_depot_mm, 12);
+  p.modifierRecette({ z_depot_mm: 15 });                            // l'opérateur change lui-même : annulable
+  p.annuler();
+  assert.equal(p.etat().recette.z_depot_mm, 12);
+});

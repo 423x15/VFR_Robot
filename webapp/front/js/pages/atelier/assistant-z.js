@@ -62,11 +62,28 @@ export function raisonBloquee(etat, calibre, zoneLibre) {
   return null;
 }
 
+// /api/aller-a est NON bloquant (action de fond côté serveur) : on relit l'état jusqu'à la fin du mouvement.
+// `lire()` renvoie GET /robot/etat ({ execution: { en_cours, erreur } }). Résultat : { ok, erreur }.
+export async function attendreFinMouvement(lire, { delaiMs = 400, maxEssais = 150 } = {}) {
+  for (let i = 0; i < maxEssais; i++) {
+    const ex = ((await lire()) || {}).execution || {};
+    if (!ex.en_cours) return ex.erreur ? { ok: false, erreur: ex.erreur } : { ok: true, erreur: null };
+    if (delaiMs) await new Promise((r) => setTimeout(r, delaiMs));
+  }
+  return { ok: false, erreur: "The robot is still moving: wait, then press Go to point again." };
+}
+
+// « Save Z here » n'a de sens qu'au point où le robot est ARRIVÉ, et si ce point n'a pas bougé depuis (élément déplacé,
+// Ctrl+Z…) : sinon on enregistrerait le Z d'un autre endroit.
+export function peutEnregistrer(arrive, index, arret) {
+  return !!arrive && !!arret && arrive.index === index && Math.hypot(arrive.u - arret.u, arrive.v - arret.v) < 0.01;
+}
+
 // ---------------------------------------------------------------- DOM
 // Remplace le panneau tant qu'il est ouvert. Rien ne bouge sans appui : Go to point, Previous et Next amènent le robot
 // au-dessus de l'arrêt, au Z de déplacement (le serveur remonte d'abord la pointe) ; le pavé ne fait bouger qu'en Z.
 export function monterAssistant(conteneur, { store, appeler, projet, id, getCalibre, onArret = () => {}, onFermer = () => {} }) {
-  let index = 0, enCours = false, demonte = false, dernierAller = -1;
+  let index = 0, enCours = false, demonte = false, arrive = null;     // arrive = { index, u, v } du dernier mouvement réussi
   const element = () => projet.etat().elements.find((x) => x.id === id) || null;
   const racine = el("div", "bloc assistant");
   const titre = el("h4", "");
@@ -97,14 +114,17 @@ export function monterAssistant(conteneur, { store, appeler, projet, id, getCali
   async function aller(i) {
     const e = element(), arrets = arretsAssistant(e);
     if (!arrets[i] || enCours) return;
-    index = i; onArret(index);
+    index = i; arrive = null; onArret(index);
     const raison = raisonBloquee(store.courant(), getCalibre(), pave.zoneLibre());
     if (raison) { montrer(raison, "warn"); rendre(); return; }
+    const cible = arrets[i];
     enCours = true; montrer("The robot is moving above the point…", "warn"); rendre();
     try {
-      await appeler("/api/aller-a", { methode: "POST", corps: { u: arrets[i].u, v: arrets[i].v, z_deplacement_mm: projet.etat().recette.z_deplacement_mm } });
+      await appeler("/api/aller-a", { methode: "POST", corps: { u: cible.u, v: cible.v, z_deplacement_mm: projet.etat().recette.z_deplacement_mm } });
+      const fin = await attendreFinMouvement(() => appeler("/robot/etat"));
       if (demonte) return;
-      dernierAller = i;
+      if (!fin.ok) throw new Error(fin.erreur);
+      arrive = { index: i, u: cible.u, v: cible.v };
       montrer("Above the point. Adjust the object if needed, then lower the tip with ▼ Down.");
     } catch (err) { if (!demonte) montrer(err.message || String(err), "err"); }
     finally { enCours = false; if (!demonte) rendre(); }
@@ -113,15 +133,17 @@ export function monterAssistant(conteneur, { store, appeler, projet, id, getCali
   async function enregistrer() {
     const e = element(), a = arretsAssistant(e)[index];
     if (!a || enCours) return;
+    if (!peutEnregistrer(arrive, index, a)) { montrer("Bring the robot to this point first (Go to point).", "warn"); rendre(); return; }
     try {
       const pos = pave.position() || await appeler("/api/robot/position");
+      if (demonte) return;
       const z = zDepuisPosition(pos);
       if (z.erreur) throw new Error(z.erreur);
       enregistrerZ(projet, e, a, z.z);
       const n = arretsAssistant(element()).length;
       montrer(index < n - 1 ? `Z ${decimale(z.z, 2)} mm saved. Next point when ready.` : `Z ${decimale(z.z, 2)} mm saved. All points done: close to finish.`);
-    } catch (err) { montrer(err.message || String(err), "err"); }
-    rendre();
+    } catch (err) { if (!demonte) montrer(err.message || String(err), "err"); }
+    if (!demonte) rendre();
   }
 
   function rendre() {
@@ -134,6 +156,8 @@ export function monterAssistant(conteneur, { store, appeler, projet, id, getCali
     titre.textContent = `Check with robot · ${nomElement(e)}`;
     numero.textContent = n > 1 ? `Point ${index + 1} / ${n}` : "Point";
     const raison = raisonBloquee(store.courant(), getCalibre(), pave.zoneLibre());
+    const ici = peutEnregistrer(arrive, index, a);
+    bEnregistrer.disabled = enCours || !ici;
     bPrec.disabled = enCours || index <= 0 || !!raison;
     bSuiv.disabled = enCours || index >= n - 1 || !!raison;
     bAller.disabled = enCours || !!raison;
@@ -141,9 +165,9 @@ export function monterAssistant(conteneur, { store, appeler, projet, id, getCali
     if (!enCours && (msg.hidden || msg.classList.contains("warn"))) montrer(raison || "", "warn");
     const enregistre = a && a.z !== null;
     etatZ.textContent = enregistre ? `Saved: ${decimale(a.z, 2)} mm` : "Not saved yet (uses the dispense Z).";
-    bEnregistrer.className = enregistre ? "btn" : "btn pri";
+    bEnregistrer.className = enregistre || !ici ? "btn" : "btn pri";
     bSuiv.className = enregistre && index < n - 1 ? "btn pri" : "btn sm";
-    bAller.className = dernierAller === index ? "btn" : "btn pri";
+    bAller.className = ici ? "btn" : "btn pri";
     const faits = arrets.filter((x) => x.z !== null);
     const montrerSvg = e.type === "cordon" && faits.length > 0;
     svg.toggleAttribute("hidden", !montrerSvg);

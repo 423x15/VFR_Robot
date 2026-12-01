@@ -78,7 +78,7 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
     // Démo : un pointeur posé pendant un tracé (paume, second doigt) n'interfère pas ; le pincement n'existe pas.
     if (s.demo && dessinEnCours()) { p.role = "fini"; return; }
     if (!s.demo && e.type === "touch" && touchesActives().length === 2) {
-      for (const [, t] of touchesActives()) t.role = "pinch";
+      for (const [, t] of touchesActives()) { if (t.role === "elem" || t.role === "poignee") onGeste("fin"); t.role = "pinch"; }
       distancePincement = distanceDoigts();
       return;
     }
