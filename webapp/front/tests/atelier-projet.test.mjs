@@ -256,3 +256,33 @@ test("opérations de courbe/sinusoïde sur une ligne : élément inchangé", () 
   p.insererPointCle("e1", 0); p.reglerSinusoide("e1", { amplitude: 9 });
   assert.equal(JSON.stringify(el1(p)), avant);
 });
+
+const carre = () => {
+  const p = creerProjet(recetteInitiale(null));
+  const k = [[50, 50], [150, 50], [150, 150], [50, 150]].map(([u, v]) => cle(u, v, "coin", 0));
+  p.ajouter([{ type: "cordon", forme: "courbe", chemin: [[0, 0], [1, 1]], params: { points_cles: k, ferme: true } }]);
+  return p;
+};
+test("coin : tirer la poignée de rayon règle le rayon sans bouger les points", () => {
+  const p = carre();
+  p.deplacerPoignee("e1", "r0", 50 + 10, 50 + 10, plateau, 0.5);
+  const k = el1(p).params.points_cles;
+  assert.ok(k[0].rayon_mm > 0);
+  assert.deepEqual([k[0].u, k[0].v], [50, 50]);
+  assert.equal(k[1].rayon_mm, 0);
+  const avant = k[0].rayon_mm;
+  p.deplacerPoignee("e1", "r0", 50 + 20, 50 + 20, plateau, 0.5);
+  assert.ok(el1(p).params.points_cles[0].rayon_mm > avant);
+});
+test("basculerPointCle : lisse ↔ coin, sans effet hors courbe", () => {
+  const p = carre();
+  p.basculerPointCle("e1", 2);
+  assert.equal(el1(p).params.points_cles[2].type, "lisse");
+  p.basculerPointCle("e1", 2);
+  assert.equal(el1(p).params.points_cles[2].type, "coin");
+  const q = creerProjet(recetteInitiale(null));
+  q.ajouter([{ type: "cordon", forme: "ligne", chemin: [[0, 0], [100, 0]], params: { longueur: 100 } }]);
+  const avant = JSON.stringify(q.etat().elements[0]);
+  q.basculerPointCle("e1", 0);
+  assert.equal(JSON.stringify(q.etat().elements[0]), avant);
+});

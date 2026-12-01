@@ -22,7 +22,7 @@ const SEUIL_PX = 5;      // en dessous, un appui qui tremble reste un appui (pas
 const NOMS = { libre: "Freehand bead", courbe: "Curve", ligne: "Line", rectangle: "Rectangle", cercle: "Circle", spirale: "Spiral", sinusoide: "Sine wave" };
 const FORMES = ["ligne", "rectangle", "cercle", "spirale", "sinusoide"];
 
-export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {}, onDeplacer = () => {}, onPoignee = () => {}, onAjouter = () => {} }) {
+export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {}, onDeplacer = () => {}, onPoignee = () => {}, onBasculer = () => {}, onAjouter = () => {} }) {
   const s = { plateau, demo: false, outil: "selection", mode: "naviguer", brouillon: null, message: "", selection: null };
   const actifs = new Map();
   let distancePincement = null;
@@ -81,9 +81,11 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
       return;
     }
     const cible = e.cible || null;
+    // Une poignée d'élément saisie hors brouillon prime sur l'outil de tracé (sinon on ajouterait un point par erreur).
+    if (!s.demo && cible && cible.includes("#") && !s.brouillon) { p.role = "poignee"; p.cible = cible; p.mm = e.mm; return; }
     if ((e.type !== "touch" || s.demo) && s.mode === "dessiner") { p.role = "dessin"; debutDessin(p, e); return; }
     if (e.type === "touch" && s.mode === "dessiner") return;          // le doigt ne dessine jamais : il navigue
-    if (cible && cible.includes("#")) { p.role = "poignee"; p.cible = cible; return; }
+    if (cible && cible.includes("#")) { p.role = "poignee"; p.cible = cible; p.mm = e.mm; return; }
     if (cible) { p.role = "elem"; p.cible = cible; s.selection = cible; onSelection(cible); }
   }
 
@@ -110,8 +112,8 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
     } else if (p.role === "elem") {
       onDeplacer(p.cible, e.du, e.dv);
     } else if (p.role === "poignee") {
-      const [id, i] = p.cible.split("#");
-      onPoignee(id, Number(i), e.u, e.v);
+      const [id, cle] = p.cible.split("#");
+      onPoignee(id, /^\d+$/.test(cle) ? Number(cle) : cle, e.u, e.v, e.mm || p.mm);
     } else if (p.role === "nav") {
       if (!dessinEnCours()) onVue({ deplacement: [e.du, e.dv] });
     }
@@ -129,6 +131,9 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
       else if (s.outil === "libre") { s.brouillon.points = echantillonner(s.brouillon.points, 1); s.brouillon.nb = s.brouillon.points.length; }
       else if (FORMES.includes(s.outil)) majForme(e);
       if (s.demo && !annule) validerAuto();
+    } else if (p.role === "poignee" && !annule && !p.depasse) {
+      const [id, cle] = p.cible.split("#");
+      if (/^\d+$/.test(cle)) onBasculer(id, Number(cle));         // un appui sans glisser : bascule lisse / coin (courbes)
     } else if (p.role === "nav" && !annule && !p.depasse && s.mode === "naviguer") {
       s.selection = null; onSelection(null);
     }

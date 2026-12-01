@@ -134,8 +134,9 @@ test("poigneesElement : ligne = début et fin (ids avec #), courbe = tous les po
   assert.deepEqual(poigneesElement(l).map((h) => h.id), ["e1#0", "e1#1"]);
   const c = creerElementCourbe({ id: "e2", pointsCles: [cle(0, 0), cle(10, 10, "coin", 2), cle(20, 0), cle(30, 5)], ferme: false });
   const hc = poigneesElement(c);
-  assert.equal(hc.length, 4);
-  assert.deepEqual(hc.map((h) => h.id), ["e2#0", "e2#1", "e2#2", "e2#3"]);
+  assert.equal(hc.length, 5);
+  assert.deepEqual(hc.map((h) => h.id), ["e2#0", "e2#1", "e2#2", "e2#3", "e2#r1"]);
+  assert.equal(hc[4].forme, "rayon");
   assert.equal(hc[1].forme, "coin");
   assert.equal(hc[0].forme, "lisse");
   assert.deepEqual([hc[2].u, hc[2].v], [20, 0]);
@@ -147,4 +148,10 @@ test("poigneesElement : ligne = début et fin (ids avec #), courbe = tous les po
 test("recalculerChemin : sinusoïde sans amplitude/périodes (ancienne recette) : chemin conservé, pas de NaN", () => {
   const e = creerElementCordon({ id: "e9", forme: "sinusoide", chemin: [[0, 0], [5, 1], [10, 0]], params: { longueur: 10 } });
   assert.equal(recalculerChemin(e), e);
+});
+
+test("resumeElement : un rectangle garde son nom", () => {
+  const e = creerElementCourbe({ id: "e1", pointsCles: [cle(0, 0, "coin"), cle(10, 0, "coin"), cle(10, 5, "coin"), cle(0, 5, "coin")], ferme: true });
+  e.params.modele = "rectangle";
+  assert.match(resumeElement(e, recette), /^Rectangle · /);
 });

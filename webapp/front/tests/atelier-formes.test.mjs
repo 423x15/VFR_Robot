@@ -11,12 +11,18 @@ test("ligne : deux points et la longueur", () => {
   assert.equal(f.params.longueur, 100);
 });
 
-test("rectangle : 5 points fermés sur la diagonale", () => {
+test("rectangle : courbe fermée à 4 coins vifs, premier = dernier = p0", () => {
   const f = formeDepuisGeste("rectangle", [10, 10], [30, 20]);
-  assert.equal(f.chemin.length, 5);
+  assert.equal(f.forme, "courbe");
+  assert.equal(f.params.modele, "rectangle");
+  assert.equal(f.params.ferme, true);
+  assert.deepEqual(f.params.points_cles.map((k) => [k.u, k.v, k.type, k.rayon_mm]),
+    [[10, 10, "coin", 0], [30, 10, "coin", 0], [30, 20, "coin", 0], [10, 20, "coin", 0]]);
   assert.deepEqual(f.chemin[0], [10, 10]);
-  assert.deepEqual(f.chemin[4], [10, 10]);
-  assert.deepEqual(f.chemin[2], [30, 20]);
+  assert.deepEqual(f.chemin[f.chemin.length - 1], [10, 10]);
+  for (const [u, v] of [[30, 10], [30, 20], [10, 20]]) assert.ok(f.chemin.some((p) => Math.hypot(p[0] - u, p[1] - v) < 1e-9));
+  assert.equal(f.params.largeur, 20);
+  assert.equal(f.params.hauteur, 10);
 });
 
 test("cercle : 65 points à égale distance du centre", () => {

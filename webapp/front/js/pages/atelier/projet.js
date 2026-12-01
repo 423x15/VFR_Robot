@@ -2,7 +2,7 @@
 // de page, perdu au rechargement : l'enregistrement durable est le plan Recettes).
 import { creerElementPoint, creerElementCordon, recalculerChemin, resumeElement, dureeElement, dureeTotale, longueurChemin } from "./modele.js";
 import { borner } from "../manuel/debit.js";
-import { RAYON_MAX_MM } from "./courbe.js";
+import { RAYON_MAX_MM, rayonDepuisPosition } from "./courbe.js";
 import { restaurer } from "./memoire.js";
 import { normaliserProfil, borneVitesse, borneDuree, borneZ, borneLatence } from "./profils.js";
 
@@ -99,9 +99,17 @@ export function creerProjet(recette) {
         return deplace;
       });
     },
-    deplacerPoignee(id, index, u, v, plateau) {
+    deplacerPoignee(id, index, u, v, plateau, mmParPixel = 0.5) {
       remplacer(id, (el) => {
         if (el.type !== "cordon") return el;
+        if (typeof index === "string") {                                   // clés non numériques : "r<i>" = rayon du coin i
+          if (el.forme === "courbe" && /^r\d+$/.test(index)) {
+            const i = Number(index.slice(1)), { points_cles: k, ferme } = el.params;
+            const r = rayonDepuisPosition(k, ferme, i, [u, v], 12 * mmParPixel);
+            return r === null ? el : modifierCourbe(el, (liste) => liste.map((p, j) => (j === i ? { ...p, rayon_mm: Math.round(r * 10) / 10 } : p)));
+          }
+          return el;
+        }
         const [bu, bv] = [borne(u, 0, plateau.largeur), borne(v, 0, plateau.profondeur)];
         if (el.forme === "courbe") {
           if (!el.params.points_cles[index]) return el;
@@ -119,6 +127,10 @@ export function creerProjet(recette) {
         return { ...p, ...(type === "lisse" || type === "coin" ? { type } : {}),
           ...(Number.isFinite(rayon_mm) ? { rayon_mm: borne(rayon_mm, 0, RAYON_MAX_MM) } : {}) };
       }))));
+    },
+    basculerPointCle(id, index) {
+      remplacer(id, (el) => (!estCourbe(el) || !el.params.points_cles[index] ? el
+        : modifierCourbe(el, (k) => k.map((p, i) => (i === index ? { ...p, type: p.type === "coin" ? "lisse" : "coin" } : p)))));
     },
     insererPointCle(id, index) {
       remplacer(id, (el) => {

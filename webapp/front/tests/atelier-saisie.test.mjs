@@ -349,3 +349,39 @@ test("outil Curve : indisponible en mode démo, raccourci U", () => {
   assert.equal(s.outil, "libre");
   assert.equal(outilDepuisTouche({ code: "KeyU" }), "courbe");
 });
+
+test("poignée : un appui sans glisser sur un point clé demande la bascule, un glissé non", () => {
+  const j = { basc: [], poig: [] };
+  const s = creerSaisie({ plateau, onBasculer: (id, i) => j.basc.push([id, i]), onPoignee: (id, i, u, v) => j.poig.push([id, i, u, v]) });
+  s.pointeur(ev("down", 1, "mouse", 10, 10, { cible: "e1#2" }));
+  s.pointeur(ev("up", 1, "mouse", 10, 10, { cible: "e1#2" }));
+  assert.deepEqual(j.basc, [["e1", 2]]);
+  s.pointeur(ev("down", 2, "mouse", 10, 10, { cible: "e1#2" }));
+  s.pointeur(ev("move", 2, "mouse", 40, 40, { cible: "e1#2", px: 40, py: 40 }));
+  s.pointeur(ev("up", 2, "mouse", 40, 40, { cible: "e1#2", px: 40, py: 40 }));
+  assert.deepEqual(j.basc, [["e1", 2]]);
+  assert.deepEqual(j.poig.at(-1), ["e1", 2, 40, 40]);
+});
+test("poignée de rayon : la clé « r1 » reste une chaîne et n'est pas basculée", () => {
+  const j = { basc: [], poig: [] };
+  const s = creerSaisie({ plateau, onBasculer: (id, i) => j.basc.push([id, i]), onPoignee: (id, i, u, v) => j.poig.push([id, i, u, v]) });
+  s.pointeur(ev("down", 1, "mouse", 10, 10, { cible: "e1#r1" }));
+  s.pointeur(ev("move", 1, "mouse", 30, 30, { cible: "e1#r1", px: 30, py: 30 }));
+  s.pointeur(ev("up", 1, "mouse", 30, 30, { cible: "e1#r1", px: 30, py: 30 }));
+  assert.deepEqual(j.poig.at(-1), ["e1", "r1", 30, 30]);
+  assert.deepEqual(j.basc, []);
+});
+test("outil de tracé actif : un appui sur une poignée (hors brouillon) la saisit au lieu d'ajouter un point", () => {
+  const j = { poig: [] };
+  const s = creerSaisie({ plateau, onPoignee: (id, i, u, v) => j.poig.push([id, i, u, v]) });
+  s.choisirOutil("courbe");
+  s.pointeur(ev("down", 1, "mouse", 10, 10, { cible: "e1#1" }));
+  s.pointeur(ev("move", 1, "mouse", 20, 20, { cible: "e1#1", px: 20, py: 20 }));
+  s.pointeur(ev("up", 1, "mouse", 20, 20, { cible: "e1#1", px: 20, py: 20 }));
+  assert.equal(s.brouillon, null);
+  assert.deepEqual(j.poig.at(-1), ["e1", 1, 20, 20]);
+  clic(s, "mouse", 50, 50);                        // pas de poignée : un point clé s'ajoute
+  s.pointeur(ev("down", 2, "mouse", 10, 10, { cible: "e1#1" }));     // brouillon en cours : cela ajoute un point
+  s.pointeur(ev("up", 2, "mouse", 10, 10, { cible: "e1#1" }));
+  assert.equal(s.brouillon.pointsCles.length, 2);
+});

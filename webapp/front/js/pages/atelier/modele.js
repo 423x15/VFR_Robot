@@ -2,7 +2,7 @@
 // Un réglage à null sur un élément est hérité de la recette.
 import { decimale } from "../../format.js";
 import { libelleProfil } from "./profils.js";
-import { echantillonnerCourbe } from "./courbe.js";
+import { echantillonnerCourbe, positionPoigneeRayon } from "./courbe.js";
 import { cheminSinusoide } from "./formes.js";
 
 const NOMS_FORMES = {
@@ -41,10 +41,17 @@ export function recalculerChemin(element) {
 
 // Poignées d'un élément : {id, u, v, forme}. Ligne : début/fin (déplaçables, id "<id>#<i>") ; courbe : tous les points clés
 // (forme = "lisse" | "coin") ; autres cordons : début/fin non déplaçables (id sans « # », ils sélectionnent seulement).
-export function poigneesElement(element) {
+export function poigneesElement(element, mmParPixel = 0.5) {
   if (element.type !== "cordon") return [];
   if (element.forme === "courbe") {
-    return element.params.points_cles.map((k, i) => ({ id: `${element.id}#${i}`, u: k.u, v: k.v, forme: k.type }));
+    const { points_cles: k, ferme } = element.params;
+    const cles = k.map((p, i) => ({ id: `${element.id}#${i}`, u: p.u, v: p.v, forme: p.type }));
+    const rayons = [];
+    k.forEach((p, i) => {
+      const pos = positionPoigneeRayon(k, ferme, i, 12 * mmParPixel);
+      if (pos) rayons.push({ id: `${element.id}#r${i}`, u: pos[0], v: pos[1], forme: "rayon" });
+    });
+    return [...cles, ...rayons];
   }
   const dernier = element.chemin.length - 1;
   return [0, dernier].map((i) => ({ id: element.forme === "ligne" ? `${element.id}#${i}` : element.id,
@@ -79,7 +86,7 @@ export function resumeElement(element, recette) {
     const r = reglagesEffectifs(element, recette);
     return `Dot · ${decimale(r.duree_s, 2)} s · ${decimale(r.debit_v, 1)} V`;
   }
-  const nom = NOMS_FORMES[element.forme] || "Bead";
+  const nom = element.forme === "courbe" && element.params && element.params.modele === "rectangle" ? "Rectangle" : (NOMS_FORMES[element.forme] || "Bead");
   const taille = element.forme === "cercle" && element.params && element.params.rayon
     ? `Ø ${Math.round(element.params.rayon * 2)} mm`
     : `${Math.round(longueurChemin(element.chemin))} mm`;

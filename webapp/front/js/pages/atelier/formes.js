@@ -1,4 +1,5 @@
 // Formes de l'Atelier : logique pure. Repère du plateau (u, v) en mm.
+import { echantillonnerCourbe } from "./courbe.js";
 const LONGUEUR_MIN_MM = 1;
 const SEGMENTS_CERCLE = 64;
 const TOURS_SPIRALE = 3;
@@ -25,8 +26,12 @@ export function formeDepuisGeste(outil, p0, p1) {
   switch (outil) {
     case "ligne":
       return { forme: "ligne", chemin: [[...p0], [...p1]], params: { longueur: l } };
-    case "rectangle":
-      return { forme: "rectangle", chemin: [[p0[0], p0[1]], [p1[0], p0[1]], [p1[0], p1[1]], [p0[0], p1[1]], [p0[0], p0[1]]], params: { largeur: Math.abs(dx), hauteur: Math.abs(dy) } };
+    case "rectangle": {
+      // Courbe fermée à 4 coins vifs : mêmes poignées (coins, rayons) que toute courbe.
+      const points_cles = [[p0[0], p0[1]], [p1[0], p0[1]], [p1[0], p1[1]], [p0[0], p1[1]]].map(([u, v]) => ({ u, v, type: "coin", rayon_mm: 0 }));
+      return { forme: "courbe", chemin: echantillonnerCourbe(points_cles, true),
+        params: { points_cles, ferme: true, modele: "rectangle", largeur: Math.abs(dx), hauteur: Math.abs(dy) } };
+    }
     case "cercle": {
       const chemin = [];
       for (let i = 0; i <= SEGMENTS_CERCLE; i++) {

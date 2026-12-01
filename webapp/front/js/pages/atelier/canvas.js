@@ -71,13 +71,20 @@ export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrou
       }
     }
 
-    // poignées de l'élément sélectionné : début et fin d'un cordon ; tous les points clés d'une courbe (carré = coin, rond = lisse)
+    // poignées de l'élément sélectionné : début/fin d'un cordon ; points clés d'une courbe (rond = lisse, carré = coin) et
+    // flèche de rayon des coins (tirer vers l'intérieur = arrondi plus grand)
     const choisi = elements.find((e) => e.id === selection);
     if (choisi && choisi.type === "cordon") {
-      for (const h of poigneesElement(choisi)) {
-        const t = 12 * px;
+      const t = 12 * px;
+      for (const h of poigneesElement(choisi, px)) {
         if (h.forme === "lisse") svg.append(noeud("circle", { cx: h.u, cy: h.v, r: t / 2, class: "hd", "data-id": h.id }));
-        else svg.append(noeud("rect", { x: h.u - t / 2, y: h.v - t / 2, width: t, height: t, class: "hd", "data-id": h.id }));
+        else if (h.forme === "rayon") {
+          const k = choisi.params.points_cles[Number(h.id.split("#r")[1])];
+          svg.append(noeud("line", { x1: k.u, y1: k.v, x2: h.u, y2: h.v, class: "rayon-lien" }));
+          const a = Math.atan2(k.v - h.v, k.u - h.u);                              // pointe vers le sommet
+          const tri = [[1.1, 0], [-0.8, 0.8], [-0.8, -0.8]].map(([x, y]) => `${h.u + t * 0.6 * (x * Math.cos(a) - y * Math.sin(a))},${h.v + t * 0.6 * (x * Math.sin(a) + y * Math.cos(a))}`).join(" ");
+          svg.append(noeud("polygon", { points: tri, class: "hd rayon", "data-id": h.id }));
+        } else svg.append(noeud("rect", { x: h.u - t / 2, y: h.v - t / 2, width: t, height: t, class: "hd", "data-id": h.id }));
       }
     }
 
@@ -141,7 +148,7 @@ export function monterCanvas(plateauEl, { getPlateau, getProjet, getVue, getBrou
     saisie.pointeur({
       phase, id: e.pointerId, type: e.pointerType === "pen" ? "pen" : e.pointerType === "touch" ? "touch" : "mouse",
       u, v, du: (coalesce.clientX - avant.x) * mm, dv: (coalesce.clientY - avant.y) * mm,
-      px: coalesce.clientX, py: coalesce.clientY, cible: cible ? cible.getAttribute("data-id") : null,
+      px: coalesce.clientX, py: coalesce.clientY, mm, cible: cible ? cible.getAttribute("data-id") : null,
     });
     dernier.set(e.pointerId, { x: coalesce.clientX, y: coalesce.clientY });
   }

@@ -41,7 +41,8 @@ export function monter(conteneur, { store, appeler }) {
     },
     onSelection: (id) => projet.selectionner(id),
     onDeplacer: (id, du, dv) => projet.deplacer(id, du, dv, plateau),
-    onPoignee: (id, i, u, v) => projet.deplacerPoignee(id, i, u, v, plateau),
+    onPoignee: (id, i, u, v, mm) => projet.deplacerPoignee(id, i, u, v, plateau, mm),
+    onBasculer: (id, i) => projet.basculerPointCle(id, i),
   });
 
   // ---------------------------------------------------------------- DOM
