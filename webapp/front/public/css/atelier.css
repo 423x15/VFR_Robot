@@ -219,5 +219,12 @@
 .atelier svg .hd.rayon { fill: var(--accent); }
 .atelier svg .anneau-duree { fill: none; stroke: var(--accent); stroke-width: 1px; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; pointer-events: none; }
 .atelier svg .anneau-pinceau { fill: rgba(255, 180, 0, .18); stroke: var(--accent); stroke-width: 1.5px; vector-effect: non-scaling-stroke; pointer-events: none; }
-.atelier .palette-pinceau { padding: 8px 4px 4px; }
-.atelier .palette-pinceau .champ { margin-bottom: 6px; }
+.atelier .palette-pinceau { padding: 6px 4px 4px; color: #cfd8dc; }
+.atelier .palette-pinceau .champ { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 6px; margin-bottom: 6px; }
+.atelier .palette-pinceau .champ label { color: #cfd8dc; font-size: 12px; }
+.atelier .palette-pinceau .champ > div { display: flex; align-items: center; gap: 4px; }
+.atelier .palette-pinceau input.val { width: 60px; min-height: 32px; color: var(--text); background: var(--surface); }
+.atelier .palette-pinceau .unite { color: #9fb0b8; font-size: 11px; }
+.atelier .palette-pinceau .securite { display: flex; gap: 6px; align-items: flex-start; color: #cfd8dc; font-size: 12px; margin: 6px 0; }
+.atelier .palette-pinceau .btn { width: 100%; margin-bottom: 6px; }
+.atelier .palette-pinceau .hint { color: #9fb0b8; font-size: 11px; line-height: 1.35; }

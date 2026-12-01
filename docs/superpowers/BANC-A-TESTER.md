@@ -94,3 +94,7 @@ puis écran **Banc → Mise en route** jusqu'au bout (connexion, armement, R0, d
 - [ ] **Même courbe à coins arrondis** (rayon 5 à 10 mm) : tracé continu plus fluide ? Comparer le dépôt aux coins (surplus de matière, arrêt).
 - [ ] Courbe lissée à 5 points sur la table calibrée : le robot suit le tracé affiché (pas de dépassement du bord).
 - [ ] Sinusoïde avec amplitude et nombre de périodes modifiés : vitesse constante, pas de refus.
+
+## Retours du salon (2026-12-01) — chantier 2b : débit peint
+- [ ] **Débit peint** : carré à coins arrondis, 5 V sur les côtés et 2 V dans les angles (pinceau de 10 à 20 mm) : le débit suit-il la transition sans à-coup (le doseur réagit-il assez vite à vitesse de travail normale) ? Ajuster la taille / dureté du pinceau si la transition est trop brusque.
+- [ ] Un point dont la durée a été étirée à l'écran (ex. 2 s) : la durée réelle du dépôt correspond.
