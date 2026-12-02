@@ -1,24 +1,23 @@
-MIT License
+Copyright (c) 2026 Alexis Lalanne. All rights reserved.
 
-Copyright (c) 2026 Alexis Lalanne
+This source code is published for viewing and evaluation only (for example by
+people assessing the author's work). It is NOT open source.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+You may:
+  - read the code and the documentation;
+  - run it on your own computer in simulation mode, for evaluation.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+You may NOT, without prior written permission from the author:
+  - use it with real equipment (robot, dispenser) or in any commercial,
+    professional or production setting;
+  - copy, modify, redistribute, sublicense or sell it, in whole or in part;
+  - use it to build or train a competing product or service.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+Commercial licences are available: contact the author.
 
-THIS SOFTWARE CONTROLS A ROBOT AND A DISPENSING DEVICE. IT DOES NOT REPLACE A
-HARDWARE EMERGENCY STOP OR A RISK ASSESSMENT OF YOUR INSTALLATION.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. IT CONTROLS A
+ROBOT AND A DISPENSING DEVICE AND DOES NOT REPLACE A HARDWARE EMERGENCY STOP OR
+A RISK ASSESSMENT OF YOUR INSTALLATION. THE AUTHOR IS NOT LIABLE FOR ANY CLAIM,
+DAMAGE OR INJURY ARISING FROM ITS USE.
+
+Third-party material keeps its own terms: see NOTICE.md.

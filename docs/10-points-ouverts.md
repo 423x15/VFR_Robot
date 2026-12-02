@@ -51,7 +51,7 @@
 - Branchement du fil vert : AO5 (code) vs AO1 (guide d'origine) → confirmer physiquement.
 
 ## Projet / dépôt (ajout 2026-11-30)
-- **Licence** : MIT (fichier `LICENSE`), marques et logo exclus (voir `NOTICE.md`) ; accord écrit ViscoTec France à joindre avant le passage en public.
+- **Licence** : source-available, tous droits réservés (fichier `LICENSE`, provisoire ; piste : PolyForm Noncommercial 1.0.0 + licence commerciale), marques et logo exclus (voir `NOTICE.md`) ; accord écrit ViscoTec France à joindre avant le passage en public.
 - ~~Anciennes pages `webapp/static/`~~ : retirées le 2026-12-02.
 - **Appareils connectés** (iPad) : liste prévue, non faite. **Accès guidé iOS** à activer avant un salon (voir `BANC-A-TESTER.md`).
 - **Message de la check-list réseau** : distinguer « pas de route » de « robot muet » (cas d'étude 3 de `docs/12`).

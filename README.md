@@ -119,4 +119,4 @@ vérifié (et de ce qui ne l'a pas été) sont consignées dans `docs/superpower
 
 ## Licence
 
-Code sous licence [MIT](LICENSE). Les marques et le logo ViscoTec ne sont pas couverts : voir [`NOTICE.md`](NOTICE.md).
+Code **consultable mais non libre** (« source-available ») : lecture et essai en simulation autorisés, tout usage sur matériel réel, commercial, ou toute copie / modification / redistribution exigent l'accord écrit de l'auteur. Voir [`LICENSE`](LICENSE) ; marques, logo et polices : [`NOTICE.md`](NOTICE.md). Licences commerciales sur demande.
