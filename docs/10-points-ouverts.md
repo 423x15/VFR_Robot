@@ -51,8 +51,8 @@
 - Branchement du fil vert : AO5 (code) vs AO1 (guide d'origine) → confirmer physiquement.
 
 ## Projet / dépôt (ajout 2026-11-30)
-- **Licence** à choisir (aucune pour l'instant).
-- **Anciennes pages** `webapp/static/` (français) encore atteignables (liens depuis le Banc) : à retirer ou à traduire.
+- **Licence** : MIT (fichier `LICENSE`), marques et logo exclus (voir `NOTICE.md`) ; accord écrit ViscoTec France à joindre avant le passage en public.
+- ~~Anciennes pages `webapp/static/`~~ : retirées le 2026-12-02.
 - **Appareils connectés** (iPad) : liste prévue, non faite. **Accès guidé iOS** à activer avant un salon (voir `BANC-A-TESTER.md`).
 - **Message de la check-list réseau** : distinguer « pas de route » de « robot muet » (cas d'étude 3 de `docs/12`).
 - **Branches** `feature/config-jog-calibration` et `feature/front-demo` : fusionnées, à supprimer sur GitHub si on veut un dépôt net.

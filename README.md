@@ -4,11 +4,11 @@
 
 Pilotage depuis un PC Windows d'un **doseur ViscoTec preeflow eco-PEN** (contrôleur **EC200 2.0**) monté sur un **robot de table Janome JR3303N-BC** :
 on dessine des points et des cordons de dosage sur une tablette (iPad + stylet) ou au clavier, la webapp les convertit en trajectoires, les envoie au robot
-par Ethernet et module le débit du doseur pendant le déplacement. Usage : démos clients (ViscoTec France) et essais de dosage.
+par Ethernet et module le débit du doseur pendant le déplacement. Usage : démos clients et essais de dosage.
 
-> *English summary — A FastAPI + vanilla-JS web app that drives a dispensing robot (Janome JR3303N-BC over a reverse-engineered Ethernet protocol) and a
+> *English summary — A FastAPI + vanilla-JS web app that drives a dispensing robot (Janome JR3303N-BC over the Ethernet external-control protocol documented in the manufacturer's manual) and a
 > ViscoTec dispenser (Modbus RTU relays + 0-10 V flow setpoint). Draw dots and beads on an iPad, run them with synchronised flow control, with layered
-> safety (hardware e-stop, software watchdogs, PIN). Hardware drivers have simulators, so the whole stack (≈ 630 tests) runs without any hardware.
+> safety (hardware e-stop, software watchdogs, PIN). Hardware drivers have simulators, so the whole stack (≈ 800 tests) runs without any hardware.
 > The UI and messages are in English; code comments and docs are in French.*
 
 ![Atelier (Workshop) : dessin de cordons et de points, débit en couleur](docs/img/atelier-clair.jpg)
@@ -63,7 +63,7 @@ flowchart LR
 ```
 
 - `banc-dosage/` : pilotes matériel indépendants de la webapp (Modbus RTU, relais, module analogique, robot RS232 et Ethernet) + simulateurs + consoles.
-- `webapp/` : API FastAPI (`api/`), logique métier (`services/`), nouveau front (`front/`), anciennes pages (`static/`, en français, à retirer).
+- `webapp/` : API FastAPI (`api/`), logique métier (`services/`), front (`front/`).
 - `docs/` : documentation technique, journal du projet, plans, spécifications, liste d'essais.
 
 ## Démarrer
@@ -111,6 +111,12 @@ Développement en binôme avec un assistant de code (Claude Code) : l'humain fix
 l'assistant écrit et teste le code, dans une boucle design → plan → tests d'abord → vérification dans le navigateur → revue → correction. Les preuves de ce qui a été
 vérifié (et de ce qui ne l'a pas été) sont consignées dans `docs/superpowers/conformite/`.
 
+## Avertissements
+
+- **Projet indépendant** : non affilié à Janome, ViscoTec ni aux autres marques citées (Janome, ViscoTec, preeflow, plug'n'dose, Waveshare…), qui ne sont nommées que pour identifier le matériel piloté.
+- **Source du protocole robot** : la documentation constructeur « External Control » du robot Janome, complétée par des essais sur le matériel réel. Aucun logiciel ni firmware n'a été décompilé et le manuel n'est pas redistribué ; `docs/02-janome-protocole.md` est une description rédigée par nos soins.
+- **Sécurité** : ce logiciel commande un robot et un doseur. Il ne remplace ni l'arrêt d'urgence matériel ni l'analyse de risques de votre installation. Utilisez-le à vos risques, zone dégagée, main sur l'arrêt d'urgence.
+
 ## Licence
 
-Aucune licence n'est définie pour l'instant (tous droits réservés).
+Code sous licence [MIT](LICENSE). Les marques et le logo ViscoTec ne sont pas couverts : voir [`NOTICE.md`](NOTICE.md).

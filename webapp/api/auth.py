@@ -19,11 +19,10 @@ from pydantic import BaseModel
 COOKIE = "vfr_session"
 MAX_ECHECS = 5
 FENETRE_ECHECS_S = 15 * 60
-PUBLIC = {"/login.html", "/api/login", "/style.css", "/favicon.ico"}
-# Nouveau front : seul /app/public/ (page de code d'accès, styles, polices) est accessible sans session.
+PUBLIC = {"/api/login", "/favicon.ico"}
+# Seul /app/public/ (page de code d'accès, styles, polices) est accessible sans session.
 PUBLIC_PREFIXES = ("/app/public/",)
-LOGIN_ANCIEN = "/login.html"
-LOGIN_NOUVEAU = "/app/public/login.html"
+LOGIN_PAGE = "/app/public/login.html"
 
 PIN: str | None = None                      # None = désactivé
 SESSIONS: set[str] = set()
@@ -60,12 +59,6 @@ def est_public(chemin: str) -> bool:
     if any(s in ("", ".", "..") for s in segments[:-1]) or segments[-1:] in ([".."], ["."]):
         return False
     return chemin.startswith(PUBLIC_PREFIXES)
-
-
-def page_login(chemin: str) -> str:
-    """Page de code d'accès vers laquelle renvoyer une page protégée (selon l'ancien ou le nouveau front)."""
-    # « / » mène au nouveau front (redirection vers /app/) : sa page de code est donc la nouvelle.
-    return LOGIN_NOUVEAU if chemin in ("/", "/app") or chemin.startswith("/app/") else LOGIN_ANCIEN
 
 
 def actif() -> bool:

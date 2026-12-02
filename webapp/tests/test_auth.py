@@ -32,13 +32,12 @@ def test_choisir_pin():
 
 
 def test_sans_session_pages_redirigees_et_api_401(client):
-    r = client.get("/manuel.html", follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/login.html"
+    r = client.get("/app/", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/app/public/login.html"
     assert client.get("/", follow_redirects=False).status_code == 303
     assert client.get("/api/config").status_code == 401
     assert client.post("/robot/armer").status_code == 401
-    assert client.get("/login.html").status_code == 200
-    assert client.get("/style.css").status_code == 200
+    assert client.get("/app/public/login.html").status_code == 200
 
 
 def test_mauvais_pin_401_bon_pin_ouvre_la_session(client):
@@ -49,7 +48,7 @@ def test_mauvais_pin_401_bon_pin_ouvre_la_session(client):
     cookie = r.headers["set-cookie"].lower()
     assert "httponly" in cookie and "samesite=strict" in cookie
     assert client.get("/api/config").status_code == 200
-    assert client.get("/manuel.html").status_code == 200
+    assert client.get("/app/").status_code == 200
 
 
 def test_cookie_falsifie_refuse(client):

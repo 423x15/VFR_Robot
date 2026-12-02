@@ -1,4 +1,4 @@
-"""Nouveau front servi sous /app/ : accès par PIN, assets publics, anciennes pages inchangées."""
+"""Nouveau front servi sous /app/ : accès par PIN, assets publics."""
 import sys
 from pathlib import Path
 
@@ -45,13 +45,6 @@ def test_app_avec_session_sert_la_coquille(client):
     r = client.get("/app/")
     assert r.status_code == 200
     assert "<title>" in r.text
-
-
-def test_anciennes_pages_inchangees(client):
-    assert client.get("/login.html").status_code == 200
-    r = client.get("/index.html")
-    assert r.status_code == 303
-    assert r.headers["location"] == "/login.html"
 
 
 def test_coquille_reference_les_modules(client):

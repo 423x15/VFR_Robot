@@ -37,7 +37,7 @@ def _ecrire_config(tmp_path, **cles):
     write_config(cles, tmp_path / "config.json")
 
 
-# ---- 4. la validation de config ne doit pas bloquer les anciennes pages
+# ---- 4. la validation de config ne doit pas bloquer l'accès au front
 def test_put_vitesse_avec_z_depot_zero_en_config(client, tmp_path):
     _ecrire_config(tmp_path, z_depot_mm=0.0)
     assert client.put("/api/config", json={"inverser_y": True}).status_code == 200
