@@ -25,7 +25,7 @@ Erreurs : 403 robot non armé · 409 action en cours / mauvais état · 503 non 
 ## Routes doseur (`/doseur/*`, `api/doseur.py`)
 `GET /ports` (ports série) · `POST /connecter {port?, sim}` (ferme l'ancien doseur d'abord ; tout mis à zéro) · `GET /etat` (500 si non connecté) ·
 `POST /debit {tension_v 0-10}` · `POST /doser {duree_s, debit_v?}` · `POST /retraire` · `POST /cycle {duree_dosage_s, duree_retrait_s, debit_v?}` · `POST /arret`.
-Pendant une exécution, `connecter`, `debit`, `doser`, `retraire` et `cycle` répondent **409** (comme `POST /robot/connecter`) ; les arrêts restent permis. Durées bornées à 30 s.
+Pendant une exécution, `connecter`, `debit`, `doser`, `retraire` et `cycle` répondent **409** (comme `POST /robot/connecter`) ; les arrêts restent permis. Vérification et action se font sous un même verrou ; un tracé est refusé pendant un dosage manuel, et un STOP reçu pendant la préparation l'annule. Durées bornées à 30 s.
 
 ## Routes tracé (`/api/*`, `api/trajectoire.py`)
 | Route | Effet |

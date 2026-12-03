@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent / "banc-dosage"))
 
 from api import doseur as api_doseur
 from api import robot as api_robot
+from api import trajectoire
 from api import auth
 from api.securite import origine_autorisee
 from services.manuel import ServiceManuel
@@ -33,11 +34,13 @@ def _executer(manuel: ServiceManuel, msg: dict) -> None:
     elif t == "pas":
         manuel.pas(str(msg["axe"]), int(msg["sens"]), float(msg["pas_mm"]))
     elif t == "doseur":
-        manuel.doseur_maintenu(float(msg["tension_v"]))
+        with trajectoire.verrou_lancement():          # pas de tracé lancé entre la vérification et le dosage
+            manuel.doseur_maintenu(float(msg["tension_v"]))
     elif t == "doseur_stop":
         manuel.doseur_relache()
     elif t == "retrait":
-        manuel.retrait()
+        with trajectoire.verrou_lancement():
+            manuel.retrait()
     elif t == "battement":
         manuel.battement()
     elif t == "jog_stop":

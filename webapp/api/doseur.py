@@ -1,10 +1,10 @@
 """Routes FastAPI pour le doseur."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from api.trajectoire import refuser_pendant_execution
+from api.trajectoire import liaisons_au_repos
 from services.config import read_config
 
 from banc.relay_d import InterlockRelais
@@ -12,7 +12,6 @@ from services.doseur import SuckbackEnCours
 from services.manuel import DUREE_MAX_DOSAGE_S
 
 router = APIRouter()
-HORS_EXECUTION = [Depends(refuser_pendant_execution)]      # jamais sur /arret
 
 _doseur = None
 
@@ -66,25 +65,26 @@ def ports(tous: bool = False):
                       for p in list_ports.comports() if tous or p.device == utilise or not _port_inutilisable(p)]}
 
 
-@router.post("/connecter", dependencies=HORS_EXECUTION)
+@router.post("/connecter")
 def connecter(params: ConnexionParams):
     global _doseur
-    from services.doseur import ServiceDoseur
-    if _doseur is not None:                       # changement de config : libère l'ancien port d'abord
+    with liaisons_au_repos():
+        from services.doseur import ServiceDoseur
+        if _doseur is not None:                       # changement de config : libère l'ancien port d'abord
+            try:
+                _doseur.fermer()
+            except Exception:
+                pass
+            _doseur = None
         try:
-            _doseur.fermer()
-        except Exception:
-            pass
-        _doseur = None
-    try:
-        _doseur = ServiceDoseur(port=params.port, sim=params.sim,
-                                suckback_t_r_s=float(read_config().get("suckback_t_r_s", 0.25)))
-    except Exception as e:
-        raise HTTPException(400, str(e))
-    from api.trajectoire import init_services
-    init_services(doseur=_doseur)
-    _doseur.demarrer_surveillance(on_defaut=_arreter_tout)        # DI2 lue toutes les 150 ms
-    return {"ok": True}
+            _doseur = ServiceDoseur(port=params.port, sim=params.sim,
+                                    suckback_t_r_s=float(read_config().get("suckback_t_r_s", 0.25)))
+        except Exception as e:
+            raise HTTPException(400, str(e))
+        from api.trajectoire import init_services
+        init_services(doseur=_doseur)
+        _doseur.demarrer_surveillance(on_defaut=_arreter_tout)        # DI2 lue toutes les 150 ms
+        return {"ok": True}
 
 
 def _arreter_tout(detail: str) -> None:
@@ -112,53 +112,57 @@ def etat():
     return get_doseur().etat()
 
 
-@router.post("/debit", dependencies=HORS_EXECUTION)
+@router.post("/debit")
 def regler_debit(params: DebitParams):
-    get_doseur().regler_debit(params.tension_v)
-    return {"ok": True}
+    with liaisons_au_repos():
+        get_doseur().regler_debit(params.tension_v)
+        return {"ok": True}
 
 
-@router.post("/doser", dependencies=HORS_EXECUTION)
+@router.post("/doser")
 def doser(params: DosageParams):
-    d = get_doseur()
-    try:
-        d.verifier_pret_a_doser()                    # suck-back en cours : refus AVANT de toucher au débit
-    except SuckbackEnCours as e:
-        raise HTTPException(409, str(e))
-    if params.debit_v is not None:
-        d.regler_debit(params.debit_v)
-    d.doser(params.duree_s)
-    return {"ok": True}
+    with liaisons_au_repos():
+        d = get_doseur()
+        try:
+            d.verifier_pret_a_doser()                    # suck-back en cours : refus AVANT de toucher au débit
+        except SuckbackEnCours as e:
+            raise HTTPException(409, str(e))
+        if params.debit_v is not None:
+            d.regler_debit(params.debit_v)
+        d.doser(params.duree_s)
+        return {"ok": True}
 
 
-@router.post("/retraire", dependencies=HORS_EXECUTION)
+@router.post("/retraire")
 def retraire(params: DosageParams):
-    try:
-        get_doseur().retraire(params.duree_s)
-    except InterlockRelais as e:
-        raise HTTPException(409, str(e))
-    return {"ok": True}
+    with liaisons_au_repos():
+        try:
+            get_doseur().retraire(params.duree_s)
+        except InterlockRelais as e:
+            raise HTTPException(409, str(e))
+        return {"ok": True}
 
 
-@router.post("/cycle", dependencies=HORS_EXECUTION)
+@router.post("/cycle")
 def cycle(params: CycleParams):
-    import time
-    d = get_doseur()
-    if params.duree_retrait_s >= params.duree_dosage_s:
-        raise HTTPException(400, "suck-back must be shorter than the dispensing time")
-    try:
-        d.verifier_pret_a_doser()
-    except SuckbackEnCours as e:
-        raise HTTPException(409, str(e))
-    if params.debit_v is not None:
-        d.regler_debit(params.debit_v)
-    d.doser(params.duree_dosage_s)
-    time.sleep(params.duree_dosage_s + 0.07)
-    try:
-        d.retraire(params.duree_retrait_s)
-    except InterlockRelais as e:
-        raise HTTPException(409, str(e))
-    return {"ok": True}
+    with liaisons_au_repos():
+        import time
+        d = get_doseur()
+        if params.duree_retrait_s >= params.duree_dosage_s:
+            raise HTTPException(400, "suck-back must be shorter than the dispensing time")
+        try:
+            d.verifier_pret_a_doser()
+        except SuckbackEnCours as e:
+            raise HTTPException(409, str(e))
+        if params.debit_v is not None:
+            d.regler_debit(params.debit_v)
+        d.doser(params.duree_dosage_s)
+        time.sleep(params.duree_dosage_s + 0.07)
+        try:
+            d.retraire(params.duree_retrait_s)
+        except InterlockRelais as e:
+            raise HTTPException(409, str(e))
+        return {"ok": True}
 
 
 @router.post("/arret")

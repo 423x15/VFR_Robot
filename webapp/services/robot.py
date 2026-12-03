@@ -87,6 +87,11 @@ class ServiceRobot:
         return self._jog_actif
 
     @property
+    def manoeuvre_en_cours(self) -> bool:
+        """Action de fond, mouvement bloquant, JOG ou suivi du pointeur : la liaison ne doit pas être remplacée."""
+        return bool(self._exec["en_cours"] or self.occupe or self._jog_actif or self._suivi_actif)
+
+    @property
     def occupe(self) -> bool:
         return bool(self._robot._action_en_cours)
 

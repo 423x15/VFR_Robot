@@ -95,6 +95,11 @@ class ServiceDoseur:
         """Attente minimale entre la fin d'un dosage et le suivant : 150 ms + t_R."""
         return MARGE_SUCKBACK_S + self._t_r_s
 
+    @property
+    def dosage_en_cours(self) -> bool:
+        """Un flash de dosage n'est pas encore terminé (ne lit pas le bus)."""
+        return self._dosage_jusqua is not None and self._horloge() < self._dosage_jusqua
+
     def _reste_suckback_s(self) -> float:
         """Temps restant avant de pouvoir (re)lancer un dosage ; 0 si libre ou si un flash est encore en cours
         (le renouveler n'est pas un nouveau dosage)."""
