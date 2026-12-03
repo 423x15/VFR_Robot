@@ -282,3 +282,6 @@
 /* champ avec « Robot Z » : la colonne de droite prend la place du bouton (sinon il sort du panneau) */
 .atelier .panneau .champ:has(.robot-z) { grid-template-columns: minmax(0, 1fr) auto; }
 .atelier .panneau .champ:has(.robot-z) .val { width: 76px; flex: none; }
+.atelier svg .relief { pointer-events: none; image-rendering: pixelated; opacity: .8; }
+.atelier svg .refus { fill: none; stroke: #e5482d; stroke-width: 2.5px; vector-effect: non-scaling-stroke; pointer-events: none; }
+.atelier .bloc .alerte[hidden] { display: none; }

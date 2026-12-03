@@ -104,3 +104,34 @@ test("appeler : un corps brut part tel quel, les erreurs restent lisibles", asyn
   assert.deepEqual(await appeler("/api/piece", { methode: "POST", brut: octets }, ok), { id: "x" });
   assert.equal(vu.body, octets); assert.equal(vu.headers["Content-Type"], "application/octet-stream");
 });
+
+import { couleurHauteur, celluleVersPlateau, z0DepuisDefaut, cheminsDuProjet } from "../js/pages/atelier/relief-plateau.js";
+
+test("teinte du relief : du bas au haut, bornée", () => {
+  const bas = couleurHauteur(0, 20), haut = couleurHauteur(20, 20);
+  assert.equal(bas.length, 3); assert.notDeepEqual(bas, haut);
+  assert.deepEqual(couleurHauteur(99, 20), haut); assert.deepEqual(couleurHauteur(0, 0), bas);
+});
+
+test("case de la grille replacée sur le plateau, sans miroir à 90°", () => {
+  const g = { pas: 2, u0: -30, v0: -20 };
+  proche([celluleVersPlateau(g, 0, 0, { u: 100, v: 100, angle_deg: 0 })], [[71, 81]]);
+  proche([celluleVersPlateau(g, 0, 0, { u: 100, v: 100, angle_deg: 90 })], [[119, 71]]);
+});
+
+test("réglage d'aiguille par défaut : proposition, jamais devinée", () => {
+  assert.equal(z0DepuisDefaut(60, 20), 40);
+  assert.equal(z0DepuisDefaut(null, 20), null); assert.equal(z0DepuisDefaut(10, 20), null);
+});
+
+test("aperçu : un chemin par élément (un point = un chemin d'un point)", () => {
+  assert.deepEqual(cheminsDuProjet([{ type: "point", x: 1, y: 2 }, { type: "cordon", chemin: [[0, 0], [1, 1]] }]), [[[1, 2]], [[0, 0], [1, 1]]]);
+});
+
+import { refusEnregistrement } from "../js/pages/atelier/relief-plateau.js";
+
+test("hauteur non descendue : pas d'enregistrement", () => {
+  assert.match(refusEnregistrement(0, 5), /Lower the tip/);
+  assert.match(refusEnregistrement(4.9, 5), /safety margin/);
+  assert.equal(refusEnregistrement(30, 5), null);
+});

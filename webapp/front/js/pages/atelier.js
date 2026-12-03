@@ -14,6 +14,8 @@ import { monterPanneau } from "./atelier/panneau.js";
 import { monterAssistant, arretsAssistant } from "./atelier/assistant-z.js";
 import { monterBarre } from "./atelier/barre.js";
 import { monterPiecePanneau } from "./atelier/piece-panneau.js";
+import { creerSuiviPiece } from "./atelier/relief-plateau.js";
+import { monterReglageHauteur } from "./atelier/reglage-hauteur.js";
 import { couleurTension } from "./atelier/debit-trace.js";
 import { definirGarde } from "../garde.js";
 import { creerDemo, peutEntrer, peutQuitter, creerAppuiLong } from "./atelier/demo.js";
@@ -182,11 +184,14 @@ export function monter(conteneur, { store, appeler }) {
     return { z: z.z, pos };
   };
   let misEnAvant = null;                               // élément qu'on vient de dessiner : « Check with robot » mis en avant
+  const suiviPiece = creerSuiviPiece({ appeler, projet, onChange: () => majUI() });
+  nettoyages.push(() => suiviPiece.demonter());
   const panneauVue = monterPanneau(panneauContenu, {
     projet, pinceau, getPlateau: () => plateau, lireZRobot: async () => (await lirePositionRobot()).z,
     getPeinture: () => saisie.peinture, onPeinture: (actif) => basculerPeinture(actif),
     getPointChoisi: () => pointChoisi, onPointChoisi: (index) => { const e = elementChoisi(); pointChoisi = e && index !== null ? { id: e.id, index } : null; majUI(); },
     getMisEnAvant: () => misEnAvant, onAssistant: (id) => ouvrirAssistant(id),
+    getRefus: () => suiviPiece.refus(), getErreurPiece: () => suiviPiece.erreur(), onHauteur: () => ouvrirHauteur(),
     onNoeud: (i) => { noeudProfil = i; canvas.rendre(); },
   }), barreVue = monterBarre(barre, {
     projet, store, appeler, getCalibre: () => plateau.calibre,
@@ -244,6 +249,7 @@ export function monter(conteneur, { store, appeler }) {
   };
   const canvas = monterCanvas(plateauEl, {
     getPlateau: () => plateau, getProjet: () => projet, getVue: () => vue,
+    getRelief: () => suiviPiece.relief(), getRefus: () => suiviPiece.refus(),
     getBrouillon: () => saisie.brouillon, getArrets: () => {
       const e = elementChoisi();
       return e ? { liste: arretsAssistant(e), courant: assistant ? assistant.index() : -1 } : null;
@@ -292,7 +298,9 @@ export function monter(conteneur, { store, appeler }) {
     bPiece.disabled = demo.actif() || barreVue.enCours();
     if (piece && (demo.actif() || barreVue.enCours())) fermerPiece();
     if (assistant && (demo.actif() || projet.etat().selection !== assistantId)) fermerAssistant();   // démo, autre sélection, élément supprimé
-    if (assistant) assistant.rendre(); else panneauVue.rendre();
+    suiviPiece.suivre();
+    if (hauteur && (demo.actif() || barreVue.enCours())) fermerHauteur();
+    if (hauteur) hauteur.rendre(); else if (assistant) assistant.rendre(); else panneauVue.rendre();
     barreVue.rendre();
     if (demo.actif()) rappelRaison.textContent = barreVue.etatLancer().raison;
     canvas.rendre();
@@ -309,7 +317,7 @@ export function monter(conteneur, { store, appeler }) {
   // Assistant de hauteur « Check with robot » : remplace le panneau tant qu'il est ouvert (voir atelier/assistant-z.js).
   let assistant = null, assistantId = null;
   function ouvrirAssistant(id) {
-    fermerAssistant(); fermerPiece();
+    fermerAssistant(); fermerPiece(); fermerHauteur();
     misEnAvant = null; saisie.peinture = false;
     projet.selectionner(id); assistantId = id;
     assistant = monterAssistant(zoneAssistant, { store, appeler, projet, id, getCalibre: () => plateau.calibre,
@@ -323,10 +331,26 @@ export function monter(conteneur, { store, appeler }) {
     a.demonter(); panneauContenu.hidden = false;
   }
   nettoyages.push(fermerAssistant);
+  // Réglage de la hauteur sur la pièce (atelier/reglage-hauteur.js) : remplace le panneau tant qu'il est ouvert.
+  let hauteur = null;
+  function ouvrirHauteur() {
+    fermerAssistant(); fermerPiece(); fermerHauteur(); projet.selectionner(null);
+    hauteur = monterReglageHauteur(zoneAssistant, { store, appeler, projet, getCalibre: () => plateau.calibre,
+      getDefaut: () => config && config.z_plateau_aiguille, onFermer: () => { fermerHauteur(); majUI(); } });
+    panneauContenu.hidden = true;
+    majUI();
+  }
+  function fermerHauteur() {
+    if (!hauteur) return;
+    const h = hauteur; hauteur = null;
+    h.demonter(); panneauContenu.hidden = false;
+    appeler("/api/config").then((c) => { if (!demonte) config = c; }).catch(() => {});
+  }
+  nettoyages.push(fermerHauteur);
   // Import d'une pièce STL : la vue 3D recouvre le plateau et son panneau remplace celui de droite (atelier/piece-panneau.js).
   let piece = null;
   function ouvrirPiece(fichier) {
-    fermerPiece(); fermerAssistant(); saisie.annulerBrouillon(); saisie.peinture = false;
+    fermerPiece(); fermerAssistant(); fermerHauteur(); saisie.annulerBrouillon(); saisie.peinture = false;
     panneauContenu.hidden = true; vuePiece.hidden = false;
     piece = monterPiecePanneau(zonePiece, { appeler, fichier, plateau, conteneurVue: vuePiece,
       onPoser: (p) => { fermerPiece(); saisie.choisirOutil("selection"); projet.selectionner(null); projet.poserPiece(p); majUI(); },

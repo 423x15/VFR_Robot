@@ -1,0 +1,66 @@
+// Relief de la pièce sur le plateau : teinte par hauteur, replacement des cases, aperçu (hauteurs et refus) tenu à jour.
+// Les hauteurs et les refus viennent du serveur ; ici seulement l'affichage.
+import { appliquerPose } from "./piece.js";
+
+const BAS = [214, 222, 232], HAUT = [58, 82, 120];
+export function couleurHauteur(h, max) {
+  const t = max > 0 ? Math.min(1, Math.max(0, h / max)) : 0;
+  return BAS.map((b, i) => Math.round(b + (HAUT[i] - b) * t));
+}
+export const celluleVersPlateau = (g, i, j, pose) => appliquerPose([[g.u0 + (i + 0.5) * g.pas, g.v0 + (j + 0.5) * g.pas]], pose)[0];
+// Hauteur proposée au-dessus du point haut d'après le dernier réglage de l'aiguille ; null si aucun réglage utilisable.
+export function z0DepuisDefaut(z_plateau_aiguille, hauteur_max) {
+  if (!Number.isFinite(z_plateau_aiguille)) return null;
+  const z = Math.round((z_plateau_aiguille - hauteur_max) * 100) / 100;
+  return z >= 0 ? z : null;
+}
+// Les déplacements passent à z - marge : une pointe encore tout en haut (jamais descendue) ne peut pas être enregistrée.
+export const refusEnregistrement = (z, marge) => (z < marge ? `Lower the tip first: the height must be at least the safety margin (${marge} mm).` : null);
+export const cheminsDuProjet = (elements) => elements.map((e) => (e.type === "point" ? [[e.x, e.y]] : e.chemin));
+
+function image(grille) {
+  const c = document.createElement("canvas"); c.width = grille.nx; c.height = grille.ny;
+  const ctx = c.getContext("2d"), px = ctx.createImageData(grille.nx, grille.ny);
+  grille.h.forEach((h, i) => {
+    const [r, v, b] = couleurHauteur(h, grille.hauteur_max);
+    px.data.set([r, v, b, h > 0 ? 235 : 0], i * 4);
+  });
+  ctx.putImageData(px, 0, 0);
+  return c.toDataURL();
+}
+
+// Suit la pièce du projet : image du relief (une fois par pièce) et aperçu (hauteurs, refus) après chaque changement.
+export function creerSuiviPiece({ appeler, projet, onChange, delaiMs = 350 }) {
+  let relief = null, apercu = null, erreur = "", cleRelief = "", cleApercu = "", minuteur = null, demonte = false;
+  async function actualiser() {
+    const { piece, elements } = projet.etat();
+    try {
+      if (!relief || relief.id !== piece.id) {
+        const g = await appeler(`/api/piece/${piece.id}/relief?pas=1`);
+        if (demonte) return;
+        relief = { id: piece.id, grille: g, url: image(g) };
+      }
+      const a = await appeler(`/api/piece/${piece.id}/apercu`, { methode: "POST", corps: { pose: piece.pose, chemins: cheminsDuProjet(elements) } });
+      if (demonte) return;
+      apercu = a.chemins; erreur = "";
+    } catch (e) { erreur = e.message || String(e); apercu = null; cleApercu = ""; }
+    if (!demonte) onChange();
+  }
+  function suivre() {
+    const { piece, elements } = projet.etat();
+    if (!piece) { relief = apercu = null; erreur = ""; cleRelief = cleApercu = ""; clearTimeout(minuteur); return; }
+    const cle = JSON.stringify([piece.id, piece.pose, cheminsDuProjet(elements)]);
+    if (cle === cleApercu) return;
+    cleApercu = cle; clearTimeout(minuteur);
+    minuteur = setTimeout(actualiser, cleRelief === piece.id ? delaiMs : 0);
+    cleRelief = piece.id;
+  }
+  return {
+    suivre,
+    relief: () => (projet.etat().piece && relief && relief.id === projet.etat().piece.id ? relief : null),
+    apercu: () => apercu,
+    refus: () => (apercu || []).flatMap((c, i) => c.refus.map((r) => ({ element: i + 1, ...r }))),
+    erreur: () => erreur,
+    demonter() { demonte = true; clearTimeout(minuteur); },
+  };
+}
