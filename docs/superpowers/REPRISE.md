@@ -4,6 +4,23 @@
 
 > **Corrections demandées par Alexis avant la PR : [`CORRECTIONS-A-FAIRE.md`](CORRECTIONS-A-FAIRE.md)** — ✅ faites en simulation le 2026-12-01 (Atelier simplifié, voir la section en bas). Prochaine étape : les montrer à Alexis, puis PR.
 
+> **2026-12-03 : dessin sur pièce STL en relief livré en simulation** (PR 11, fusionnée dans `master`) : `services/stl.py`, `piece.py`, `relief.py`, `trajectoire_relief.py`, `api/piece.py` ; front `atelier/piece.js`, `relief-plateau.js`, `reglage-hauteur.js`, `vue-piece.js`, `vue-traces.js`. Voir [`conformite/relief-dessin.md`](conformite/relief-dessin.md). Suite prévue : essais robot, puis agent texte. L'aperçu intégré de l'app ne lit pas le Bureau (macOS) : essais navigateur sur une copie isolée.
+
+## ▶ Prochaine étape (demandée par Alexis le 2026-12-03) : simulation de l'aiguille et sécurité autour de la pointe
+**But, ses mots :** « améliorer le mode simulation pour qu'on puisse **voir vraiment la pointe venir** et se rendre compte si ça va pas toucher d'autres parties de la pièce
+importée, et régler la partie **sécurité autour de la pointe et de l'aiguille** qui va venir doser. » Il a essayé le dessin sur relief dans son navigateur (« très cool »).
+**À commencer par un brainstorming** (rien de conçu). Ce qui existe pour s'appuyer :
+- Modèle d'aiguille fixe dans `services/trajectoire_relief.py` : pointe r 0,5 ; corps r 5 à partir de 10 mm ; pente ≤ 60°. Aucune dimension saisie (décision du 03/12 :
+  une hauteur enregistrée ne donne **pas** la largeur de l'aiguille). Pour la simulation, il faudra sans doute ces dimensions : les demander.
+- `services/relief.py` : maximum exact de la surface sur un disque ; `trajectoire_relief.preparer` : hauteurs et refus ; `POST /api/piece/{id}/apercu`.
+- Vue 3D : `atelier/vue-piece.js` (Three.js copié dans `js/vendor`) et `vue-traces.js` ; l'aiguille animée n'existe pas. Les déplacements à vide ne sont pas dessinés en 3D.
+- **Priorités de sécurité laissées par la relecture** : mémoire côté serveur « une pièce est posée » (refuser tout mouvement à plat tant qu'on ne l'a pas retirée) ;
+  retour après STOP (R3 avant montée en Z) ; écart de dosage sur pente ; aperçu (une seule requête à la fois, cache des reliefs avec verrou).
+- Non contrôlés vis-à-vis de la pièce : « Go home », JOG, suivi du stylet, `POST /api/trajectoire`, pièce retirée du projet mais restée sur le plateau.
+- Conformité et limites : [`conformite/relief-dessin.md`](conformite/relief-dessin.md) ; essais robot : `BANC-A-TESTER.md` (aucun fait).
+- Voir l'écran en simulation depuis Claude : l'aperçu intégré ne lit pas le Bureau (macOS) ; copier `webapp` + `banc-dosage` dans le scratchpad et lancer le serveur dans un
+  onglet de terminal (`VFR_PIN=none … --port 8010`), avec une calibration de test.
+
 Ce fichier permet de reprendre sans le contexte des conversations. L'historique détaillé est dans `git log` ; les designs dans `specs/` ; les preuves dans `conformite/`.
 
 ## Le plan principal (refonte du front)

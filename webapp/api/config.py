@@ -93,6 +93,7 @@ class ConfigParams(BaseModel):
     touches: list[ToucheParams] | None = None
     limites_robot: dict[str, list[float]] | None = None
     suckback_t_r_s: float | None = Field(None, ge=0.0, le=10.0)
+    z_plateau_aiguille: float | None = Field(None, ge=0.0, le=200.0)   # z0 + hauteur : réglage de l'aiguille en place
 
 
 @router.get("/config")

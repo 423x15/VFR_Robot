@@ -1,0 +1,185 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { appliquerPose, creerPieceProjet, empreintePiece, pointHautPiece, faceDuTriangle, trace3d, libelleFace, avertissementUnites } from "../js/pages/atelier/piece.js";
+import { creerProjet } from "../js/pages/atelier/projet.js";
+import { recetteInitiale } from "../js/pages/atelier/modele.js";
+import { construireRequete, etatBoutons, signatureProjet } from "../js/pages/atelier/execution.js";
+import { sauvegarder, restaurer } from "../js/pages/atelier/memoire.js";
+import { peutEntrer } from "../js/pages/atelier/demo.js";
+import { appeler } from "../js/api.js";
+
+const plateau = { largeur: 320, profondeur: 300, calibre: true };
+const proche = (a, b) => a.forEach((p, i) => p.forEach((x, k) => assert.ok(Math.abs(x - b[i][k]) < 1e-6, `${JSON.stringify(a)} ≠ ${JSON.stringify(b)}`)));
+export const IMPORT = { id: "0123456789abcdef", nom: "coin.stl" };
+export const RELIEF = { hauteur_max: 20, empreinte_locale: [[-30, -20], [30, -20], [30, 20], [-30, 20]], point_haut_local: [30, 0] };
+const nouveau = () => { const p = creerProjet(recetteInitiale({ z_depot_mm: 56, z_deplacement_mm: 40 })); p.poserPiece(creerPieceProjet(IMPORT, RELIEF, plateau)); p.ajouter([{ type: "cordon", forme: "ligne", chemin: [[140, 150], [180, 150]], params: {} }]); return p; };
+const piece = (p) => p.etat().piece;
+
+test("pose : 90° envoie +u vers l'avant (sens horaire à l'écran)", () => {
+  proche(appliquerPose([[10, 0]], { u: 0, v: 10, angle_deg: 90 }), [[0, 20]]);
+});
+
+test("la pièce est posée au centre, hauteur à régler, empreinte et point haut suivent la pose", () => {
+  const p = nouveau();
+  assert.deepEqual(piece(p).pose, { u: 160, v: 150, angle_deg: 0 });
+  assert.equal(piece(p).z0, null); assert.equal(piece(p).marge, 5);
+  p.reglerPose({ angle_deg: 90 }, plateau);
+  proche([pointHautPiece(piece(p))], [[160, 180]]);
+  proche(empreintePiece(piece(p)).slice(0, 1), [[180, 120]]);
+});
+
+test("déplacer ou pivoter la pièce annule la hauteur ; Ctrl+Z ramène les deux ensemble", () => {
+  const p = nouveau(); p.confirmerHauteur(30);
+  assert.equal(piece(p).z0, 30);
+  const avant = piece(p);
+  p.reglerPose({ u: NaN }, plateau); assert.equal(piece(p), avant);
+  p.reglerPose({ u: 9999 }, plateau);
+  assert.equal(piece(p).pose.u, 320); assert.equal(piece(p).z0, null);
+  p.annuler(); assert.equal(piece(p).z0, 30); assert.equal(piece(p).pose.u, 160);
+});
+
+test("marge réglable et bornée, sans perdre la hauteur ; retirer la pièce", () => {
+  const p = nouveau(); p.confirmerHauteur(30); p.reglerMarge(500);
+  assert.equal(piece(p).marge, 50); assert.equal(piece(p).z0, 30);
+  p.retirerPiece(); assert.equal(piece(p), null);
+  assert.equal(p.etat().elements.length, 1);
+});
+
+test("la requête porte la pièce (sans les données d'affichage)", () => {
+  const p = nouveau(); p.confirmerHauteur(30);
+  assert.deepEqual(construireRequete(p.etat(), { sansDosage: true }).piece, { id: IMPORT.id, nom: "coin.stl", pose: { u: 160, v: 150, angle_deg: 0 }, z0: 30, marge: 5 });
+  p.retirerPiece(); assert.ok(!("piece" in construireRequete(p.etat(), { sansDosage: true })));
+});
+
+test("boutons : hauteur manquante bloque tout ; essai requis bloque Run seulement", () => {
+  const OK = { robot: { connecte: true, arme: true }, doseur: { connecte: true, defaut: false } };
+  const base = { etatServeur: OK, nbElements: 1, zoneDegagee: true, enCours: false, calibre: true };
+  const a = etatBoutons({ ...base, hauteurManquante: true });
+  assert.equal(a.essai.actif, false); assert.equal(a.lancer.raison, "Set the part height first");
+  const b = etatBoutons({ ...base, essaiRequis: true });
+  assert.equal(b.essai.actif, true); assert.equal(b.lancer.actif, false); assert.equal(b.lancer.raison, "Run a successful dry run first");
+});
+
+test("la signature change avec le dessin, la pose et la hauteur, pas avec la sélection", () => {
+  const p = nouveau(); p.confirmerHauteur(30);
+  const s = signatureProjet(p.etat());
+  p.selectionner(null); assert.equal(signatureProjet(p.etat()), s);
+  p.confirmerHauteur(31); assert.notEqual(signatureProjet(p.etat()), s);
+  p.confirmerHauteur(30); assert.equal(signatureProjet(p.etat()), s);
+  p.deplacer("e1", 1, 0, plateau); assert.notEqual(signatureProjet(p.etat()), s);
+});
+
+test("mémoire locale : pièce conservée ; un ancien cordon « piece » est ignoré", () => {
+  const d = {}, s = { getItem: (k) => d[k] ?? null, setItem: (k, v) => { d[k] = v; }, removeItem: (k) => { delete d[k]; } };
+  const p = nouveau(); p.confirmerHauteur(30); sauvegarder(p, s);
+  const q = creerProjet(recetteInitiale(null)); assert.equal(restaurer(q, s), true);
+  assert.deepEqual(piece(q), { ...piece(p), z0: null }); assert.equal(q.modifie(), true);     // la hauteur se revérifie à l'œil
+  const brut = JSON.parse(d["vfr.atelier.projet"]);
+  brut.elements.push({ id: "e9", type: "cordon", forme: "piece", chemin: [[0, 0], [1, 1]], params: {} }); brut.piece = { id: 3 };
+  d["vfr.atelier.projet"] = JSON.stringify(brut);
+  const r = creerProjet(recetteInitiale(null)); assert.equal(restaurer(r, s), true);
+  assert.equal(r.etat().elements.length, 1); assert.equal(piece(r), null);
+});
+
+test("mode démo refusé tant qu'une pièce est posée", () => {
+  assert.match(peutEntrer({ enCours: false, aUnePiece: true }).raison, /part/);
+});
+
+test("3D : triangle touché → face, et chemin local replacé sur la pièce (sans miroir)", () => {
+  const faces = [{ id: 0, triangles: [0, 1] }, { id: 1, triangles: [5] }];
+  assert.equal(faceDuTriangle(faces, 5), 1); assert.equal(faceDuTriangle(faces, 3), null);
+  assert.deepEqual(trace3d([[-10, -5]], [[0, 0, 0], [80, 50, 20]], 18), [[30, 30, 18]]);
+});
+
+test("libellés des faces et avertissement d'unités", () => {
+  assert.equal(libelleFace({ nature: "ring", largeur_mm: 3, profondeur_mm: 2, aire_mm2: 640 }), "Ring · 3 mm wide · 2 mm below the top");
+  assert.equal(avertissementUnites([80, 50, 20], plateau), null);
+  assert.match(avertissementUnites([800, 500, 200], plateau), /millimetres/);
+});
+
+test("appeler : un corps brut part tel quel, les erreurs restent lisibles", async () => {
+  let vu;
+  const ok = async (url, init) => { vu = init; return { ok: true, status: 200, json: async () => ({ id: "x" }) }; };
+  const octets = new Uint8Array([1, 2, 3]);
+  assert.deepEqual(await appeler("/api/piece", { methode: "POST", brut: octets }, ok), { id: "x" });
+  assert.equal(vu.body, octets); assert.equal(vu.headers["Content-Type"], "application/octet-stream");
+});
+
+import { couleurHauteur, celluleVersPlateau, z0DepuisDefaut, cheminsDuProjet } from "../js/pages/atelier/relief-plateau.js";
+
+test("teinte du relief : du bas au haut, bornée", () => {
+  const bas = couleurHauteur(0, 20), haut = couleurHauteur(20, 20);
+  assert.equal(bas.length, 3); assert.notDeepEqual(bas, haut);
+  assert.deepEqual(couleurHauteur(99, 20), haut); assert.deepEqual(couleurHauteur(0, 0), bas);
+});
+
+test("case de la grille replacée sur le plateau, sans miroir à 90°", () => {
+  const g = { pas: 2, u0: -30, v0: -20 };
+  proche([celluleVersPlateau(g, 0, 0, { u: 100, v: 100, angle_deg: 0 })], [[71, 81]]);
+  proche([celluleVersPlateau(g, 0, 0, { u: 100, v: 100, angle_deg: 90 })], [[119, 71]]);
+});
+
+test("réglage d'aiguille par défaut : proposition, jamais devinée", () => {
+  assert.equal(z0DepuisDefaut(60, 20), 40);
+  assert.equal(z0DepuisDefaut(null, 20), null); assert.equal(z0DepuisDefaut(10, 20), null);
+});
+
+test("aperçu : un chemin par élément (un point = un chemin d'un point)", () => {
+  assert.deepEqual(cheminsDuProjet([{ type: "point", x: 1, y: 2 }, { type: "cordon", chemin: [[0, 0], [1, 1]] }]), [[[1, 2]], [[0, 0], [1, 1]]]);
+});
+
+import { refusEnregistrement } from "../js/pages/atelier/relief-plateau.js";
+
+test("hauteur non descendue : pas d'enregistrement", () => {
+  assert.match(refusEnregistrement(0, 5), /Lower the tip/);
+  assert.match(refusEnregistrement(4.9, 5), /safety margin/);
+  assert.equal(refusEnregistrement(30, 5), null);
+});
+
+import { centreMaillage, plateauVers3d, point3dVersPlateau } from "../js/pages/atelier/piece.js";
+import { creerSaisie } from "../js/pages/atelier/saisie.js";
+
+test("3D ↔ plateau : aller-retour à 0°, 37° et 90°, hauteur comprise", () => {
+  const centre = centreMaillage([[0, 0, 2], [80, 50, 22]]);
+  assert.deepEqual(centre, { cx: 40, cy: 25, zmin: 2 });
+  for (const angle_deg of [0, 37, 90]) {
+    const pose = { u: 150, v: 120, angle_deg };
+    const [x, y, z] = plateauVers3d(163, 111, 7, pose, centre);
+    assert.equal(z, 9);
+    proche([point3dVersPlateau(x, y, z, pose, centre)], [[163, 111, 7]]);
+  }
+  // sans rotation : v négatif (arrière du plateau) = y du STL plus grand, aucun miroir
+  assert.deepEqual(plateauVers3d(160, 110, 0, { u: 150, v: 120, angle_deg: 0 }, centre), [50, 35, 2]);
+});
+
+test("appui sur la pièce en 3D : ajoute un point à la courbe en cours, sinon explique", () => {
+  const s = creerSaisie({ plateau });
+  assert.equal(s.ajouterPointCourbe(10, 10), false); assert.match(s.message, /Curve tool/);
+  s.choisirOutil("courbe");
+  assert.equal(s.ajouterPointCourbe(10, 10), true); assert.equal(s.ajouterPointCourbe(40, 10), true);
+  assert.equal(s.ajouterPointCourbe(9999, 10), false);
+  const r = s.validerBrouillon();
+  assert.equal(r.ok, true); assert.equal(r.elements[0].forme, "courbe"); assert.equal(r.elements[0].params.points_cles.length, 2);
+});
+
+import { brouillonBord, regionDuTriangle } from "../js/pages/atelier/piece.js";
+
+test("bord d'une face : cordon libre ordinaire à la pose courante", () => {
+  const b = brouillonBord([[-10, 0], [10, 0], [-10, 0]], { u: 100, v: 50, angle_deg: 90 });
+  assert.equal(b.forme, "libre"); assert.equal(b.type, "cordon");
+  proche(b.chemin, [[100, 40], [100, 60], [100, 40]]);
+  assert.equal(regionDuTriangle([{ id: 4, triangles: [2] }], 2).id, 4);
+});
+
+import { approcheDefaut } from "../js/pages/atelier/relief-plateau.js";
+
+test("recette rouverte : pièce conservée, hauteur à reconfirmer", () => {
+  const p = nouveau(); p.confirmerHauteur(30);
+  const q = creerProjet(recetteInitiale(null));
+  q.charger({ id: "r1", version: 1, ...structuredClone(p.etat()) });
+  assert.equal(q.etat().piece.z0, null); assert.equal(q.modifie(), false);
+});
+
+test("dernier réglage d'aiguille : le robot s'arrête au-dessus, jamais à la hauteur devinée", () => {
+  assert.equal(approcheDefaut(30, 5), 25); assert.equal(approcheDefaut(3, 5), 0); assert.equal(approcheDefaut(null, 5), null);
+});

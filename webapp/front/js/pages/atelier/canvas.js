@@ -5,6 +5,7 @@ import { decimale } from "../../format.js";
 import { rayonPoint, reglagesEffectifs, longueurChemin, poigneesElement, poigneePoint } from "./modele.js";
 import { couleurTension, pointSurChemin, segmentsColores } from "./debit-trace.js";
 import { poigneesProfil } from "./profils.js";
+import { empreintePiece } from "./piece.js";
 
 const NS = "http://www.w3.org/2000/svg";
 function noeud(tag, attrs = {}, texte) {
@@ -17,7 +18,7 @@ const dChemin = (chemin) => chemin.map(([u, v], i) => `${i ? "L" : "M"}${u.toFix
 const debutDe = (e) => (e.type === "point" ? [e.x, e.y] : e.chemin[0]);
 const finDe = (e) => (e.type === "point" ? [e.x, e.y] : e.chemin[e.chemin.length - 1]);
 
-export function monterCanvas(plateauEl, { getPinceau = () => null, getArrets = () => null, getPlateau, getProjet, getVue, getBrouillon, getPosition, getNoeud = () => -1, saisie, onChange = () => {}, onCurseur = () => {}, onMolette = () => {} }) {
+export function monterCanvas(plateauEl, { getRelief = () => null, getRefus = () => [], getPinceau = () => null, getArrets = () => null, getPlateau, getProjet, getVue, getBrouillon, getPosition, getNoeud = () => -1, saisie, onChange = () => {}, onCurseur = () => {}, onMolette = () => {} }) {
   let curseurPlateau = null, anneau = null;      // anneau du pinceau de débit au curseur
   const svg = noeud("svg", { preserveAspectRatio: "xMidYMid meet", role: "img", "aria-label": "Drawing table" });
   plateauEl.append(svg);
@@ -46,6 +47,16 @@ export function monterCanvas(plateauEl, { getPinceau = () => null, getArrets = (
 
     for (let u = 0; u <= plateau.largeur; u += 10) svg.append(noeud("line", { x1: u, y1: 0, x2: u, y2: plateau.profondeur, class: u % 50 === 0 ? "g2" : "g1" }));
     for (let v = 0; v <= plateau.profondeur; v += 10) svg.append(noeud("line", { x1: 0, y1: v, x2: plateau.largeur, y2: v, class: v % 50 === 0 ? "g2" : "g1" }));
+    const piece = getProjet().etat().piece;
+    if (piece) {                                   // la pièce sous le dessin : relief teinté selon la hauteur, puis contour
+      const r = getRelief();
+      if (r) {
+        const q = r.grille;
+        svg.append(noeud("image", { href: r.url, x: q.u0, y: q.v0, width: q.nx * q.pas, height: q.ny * q.pas, preserveAspectRatio: "none",
+          class: "relief", transform: `translate(${piece.pose.u} ${piece.pose.v}) rotate(${piece.pose.angle_deg})` }));
+      }
+      svg.append(noeud("path", { d: `${dChemin(empreintePiece(piece))}Z`, class: "empreinte" }));
+    }
     const g = graduations(plateau.largeur, plateau.profondeur);
     const taillePolice = 10 * px;
     for (const u of g.u) svg.append(noeud("text", { x: u + 2 * px, y: b.y + b.h - 4 * px, class: "ax", "font-size": taillePolice }, String(u)));
@@ -73,6 +84,8 @@ export function monterCanvas(plateauEl, { getPinceau = () => null, getArrets = (
         svg.append(noeud("path", { d, class: "touche-zone", "data-id": e.id }));
       }
     }
+
+    for (const r of getRefus()) svg.append(noeud("circle", { cx: r.u, cy: r.v, r: 7 * px, class: "refus" }));
 
     // poignées de l'élément sélectionné : début/fin d'un cordon ; points clés d'une courbe (rond = lisse, carré = coin) et
     // flèche de rayon des coins (tirer vers l'intérieur = arrondi plus grand)

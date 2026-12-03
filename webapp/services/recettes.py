@@ -89,6 +89,15 @@ def _valider_element(e) -> None:
         raise ErreurRecette("Malformed bead: the path must have at least 2 reasonable points [u, v] (mm).")
 
 
+def _valider_piece(p) -> None:
+    pose = p.get("pose") if isinstance(p, dict) else None
+    if not (isinstance(p, dict) and isinstance(p.get("id"), str) and re.fullmatch(r"[0-9a-f]{16}", p["id"])
+            and isinstance(pose, dict) and all(_fini(pose.get(k)) for k in ("u", "v", "angle_deg"))
+            and (p.get("z0") is None or _fini(p["z0"])) and _fini(p.get("marge")) and 1 <= p["marge"] <= 50):
+        raise ErreurRecette("Malformed part in the recipe.")
+    _verifier_nombres(p, "piece")
+
+
 def _valider(corps) -> dict:
     if not isinstance(corps, dict):
         raise ErreurRecette("Malformed recipe.")
@@ -118,7 +127,10 @@ def _valider(corps) -> dict:
         _valider_element(e)
     _verifier_nombres(elements, "elements")
     _verifier_nombres(reglages, "reglages")
-    return {"nom": nom.strip(), "materiau": materiau.strip(),
+    piece = corps.get("piece")
+    if piece is not None:
+        _valider_piece(piece)
+    return {"nom": nom.strip(), "materiau": materiau.strip(), "piece": piece,
             "reglages": {k: reglages[k] for k in _REGLAGES + tuple(c for c in _REGLAGES_FACULTATIFS if c in reglages)},
             "elements": elements}
 

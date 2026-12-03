@@ -13,6 +13,10 @@ import { zDepuisPosition } from "./banc/hauteurs.js";
 import { monterPanneau } from "./atelier/panneau.js";
 import { monterAssistant, arretsAssistant } from "./atelier/assistant-z.js";
 import { monterBarre } from "./atelier/barre.js";
+import { monterPiecePanneau } from "./atelier/piece-panneau.js";
+import { creerSuiviPiece } from "./atelier/relief-plateau.js";
+import { monterReglageHauteur } from "./atelier/reglage-hauteur.js";
+import { monterVueTraces } from "./atelier/vue-traces.js";
 import { couleurTension } from "./atelier/debit-trace.js";
 import { definirGarde } from "../garde.js";
 import { creerDemo, peutEntrer, peutQuitter, creerAppuiLong } from "./atelier/demo.js";
@@ -85,6 +89,10 @@ export function monter(conteneur, { store, appeler }) {
     sousFormes.hidden = !sousFormes.hidden; majUI();
   });
   outils.append(bForme, sousFormes);
+  const bPiece = el("button", "outil outil-demo", "Import part"); bPiece.type = "button";
+  bPiece.title = "Open an STL file and create a bead on one of its faces"; bPiece.setAttribute("aria-label", "Import part");
+  const fichierPiece = el("input"); fichierPiece.type = "file"; fichierPiece.accept = ".stl"; fichierPiece.hidden = true;
+  outils.append(el("h4", "", "3D part"), bPiece, fichierPiece);
   const bDemo = el("button", "outil outil-demo", "Demo mode"); bDemo.type = "button";
   bDemo.title = "Table only, to hand the iPad to a prospect"; bDemo.setAttribute("aria-label", "Demo mode"); outils.append(el("h4", "", "Presentation"), bDemo);
 
@@ -110,7 +118,12 @@ export function monter(conteneur, { store, appeler }) {
   const annulerDessin = () => { if (projet.annuler()) { saisie.message = ""; majUI(); } };
   const retablirDessin = () => { if (projet.retablir()) { saisie.message = ""; majUI(); } };
   bUndo.addEventListener("click", annulerDessin); bRedo.addEventListener("click", retablirDessin);
-  modes.append(seg, bUndo, bRedo, puceTrace, bRetirer, bFermer, bAnnuler, bValider);
+  // Pièce posée : bascule entre le plateau (2D) et la pièce en 3D.
+  const segVue = el("div", "seg seg-vue"), bTable = el("button", "", "Table"), b3d = el("button", "", "3D");
+  bTable.type = b3d.type = "button"; segVue.append(bTable, b3d); segVue.hidden = true;
+  bTable.addEventListener("click", () => { voir3d = false; majUI(); });
+  b3d.addEventListener("click", () => { voir3d = true; majUI(); });
+  modes.append(segVue, seg, bUndo, bRedo, puceTrace, bRetirer, bFermer, bAnnuler, bValider);
   const alerteZone = el("div", "alerte warn alerte-zone"); alerteZone.hidden = true; alerteZone.setAttribute("role", "status");
   zone.append(modes, alerteZone);
 
@@ -148,7 +161,8 @@ export function monter(conteneur, { store, appeler }) {
 
   const panneau = el("aside", "panneau");
   const panneauContenu = el("div"), zoneAssistant = el("div");      // le panneau, ou l'assistant de hauteur à sa place
-  panneau.append(panneauContenu, zoneAssistant);
+  const zonePiece = el("div"), vuePiece = el("div", "vue-piece"); vuePiece.hidden = true;
+  panneau.append(panneauContenu, zoneAssistant, zonePiece); zone.append(vuePiece);
   const barre = el("div", "barre-action");
   // Mode démo : Effacer et Quitter (appui long) en haut du plateau, rappel de sécurité dans la barre du bas.
   const demoHaut = el("div", "demo-haut"); demoHaut.hidden = true;
@@ -176,11 +190,15 @@ export function monter(conteneur, { store, appeler }) {
     return { z: z.z, pos };
   };
   let misEnAvant = null;                               // élément qu'on vient de dessiner : « Check with robot » mis en avant
+  let voir3d = false, vueTraces = null;
+  const suiviPiece = creerSuiviPiece({ appeler, projet, getBrouillon: () => saisie.brouillon, onChange: () => majUI() });
+  nettoyages.push(() => suiviPiece.demonter());
   const panneauVue = monterPanneau(panneauContenu, {
     projet, pinceau, getPlateau: () => plateau, lireZRobot: async () => (await lirePositionRobot()).z,
     getPeinture: () => saisie.peinture, onPeinture: (actif) => basculerPeinture(actif),
     getPointChoisi: () => pointChoisi, onPointChoisi: (index) => { const e = elementChoisi(); pointChoisi = e && index !== null ? { id: e.id, index } : null; majUI(); },
     getMisEnAvant: () => misEnAvant, onAssistant: (id) => ouvrirAssistant(id),
+    getRefus: () => suiviPiece.refus(), getErreurPiece: () => suiviPiece.erreur(), onHauteur: () => ouvrirHauteur(),
     onNoeud: (i) => { noeudProfil = i; canvas.rendre(); },
   }), barreVue = monterBarre(barre, {
     projet, store, appeler, getCalibre: () => plateau.calibre,
@@ -197,7 +215,7 @@ export function monter(conteneur, { store, appeler }) {
     dlg.hidden = false; dlgCase.focus();
   }
   function entrerDemo() {
-    const ok = peutEntrer({ enCours: barreVue.enCours() });
+    const ok = peutEntrer({ enCours: barreVue.enCours(), aUnePiece: !!projet.etat().piece });
     if (!ok.ok) { dlgErreur.textContent = ok.raison; return; }
     dlg.hidden = true;
     demo.entrer(); definirGarde(true); saisie.activerDemo(true); barreVue.definirDemo(true);
@@ -238,6 +256,7 @@ export function monter(conteneur, { store, appeler }) {
   };
   const canvas = monterCanvas(plateauEl, {
     getPlateau: () => plateau, getProjet: () => projet, getVue: () => vue,
+    getRelief: () => suiviPiece.relief(), getRefus: () => suiviPiece.refus(),
     getBrouillon: () => saisie.brouillon, getArrets: () => {
       const e = elementChoisi();
       return e ? { liste: arretsAssistant(e), courant: assistant ? assistant.index() : -1 } : null;
@@ -283,12 +302,41 @@ export function monter(conteneur, { store, appeler }) {
       if (misEnAvant !== saisie.selection) misEnAvant = null;      // la mise en avant ne survit pas à un changement de sélection
       saisie.peinture = false;                                     // « Paint » vaut pour l'élément où on l'a activé
     }
-    if (assistant && (demo.actif() || projet.etat().selection !== assistantId)) fermerAssistant();   // démo, autre sélection, élément supprimé
-    if (assistant) assistant.rendre(); else panneauVue.rendre();
+    bPiece.disabled = demo.actif() || barreVue.enCours();
+    if (piece && (demo.actif() || barreVue.enCours())) fermerPiece();
+    if (assistant && (demo.actif() || projet.etat().piece || projet.etat().selection !== assistantId)) fermerAssistant();   // démo, autre sélection, élément supprimé
+    suiviPiece.suivre();
+    majVue3d();
+    if (hauteur && (demo.actif() || barreVue.enCours())) fermerHauteur();
+    if (hauteur) hauteur.rendre(); else if (assistant) assistant.rendre(); else panneauVue.rendre();
     barreVue.rendre();
     if (demo.actif()) rappelRaison.textContent = barreVue.etatLancer().raison;
     canvas.rendre();
   }
+
+  function majVue3d() {
+    const p = projet.etat().piece, possible = !!p && !demo.actif() && !piece;
+    segVue.hidden = !possible; if (!possible) voir3d = false;
+    bTable.classList.toggle("on", !voir3d); b3d.classList.toggle("on", voir3d);
+    bTable.setAttribute("aria-pressed", String(!voir3d)); b3d.setAttribute("aria-pressed", String(voir3d));
+    if (vueTraces && (!voir3d || vueTraces.id !== p.id)) fermerVue3d();
+    if (voir3d && !vueTraces) {
+      vuePiece.hidden = false;
+      vueTraces = { id: p.id, ...monterVueTraces(vuePiece, { appeler, projet, suivi: suiviPiece, onPoint: (u, v) => { saisie.ajouterPointCourbe(u, v); majUI(); },
+        ajouteDesPoints: () => saisie.outil === "courbe",
+        onCordon: (b) => {
+          if (b.chemin.some(([u, v]) => u < 0 || v < 0 || u > plateau.largeur || v > plateau.profondeur)) { saisie.message = "This border goes outside the table: move the part."; majUI(); return; }
+          saisie.choisirOutil("selection"); const [id] = projet.ajouter([b]); misEnAvant = id; majUI();
+        } }) };
+    }
+    if (vueTraces) vueTraces.rendre();
+  }
+  function fermerVue3d() {
+    if (!vueTraces) return;
+    const v = vueTraces; vueTraces = null;
+    v.demonter(); if (!piece) vuePiece.hidden = true;
+  }
+  nettoyages.push(fermerVue3d);
 
   bRetirer.addEventListener("click", () => { saisie.retirerDernierPointBrouillon(); majUI(); });
   bFermer.addEventListener("click", () => { saisie.fermerBrouillon(!saisie.brouillon.ferme); majUI(); });
@@ -301,7 +349,7 @@ export function monter(conteneur, { store, appeler }) {
   // Assistant de hauteur « Check with robot » : remplace le panneau tant qu'il est ouvert (voir atelier/assistant-z.js).
   let assistant = null, assistantId = null;
   function ouvrirAssistant(id) {
-    fermerAssistant();
+    fermerAssistant(); fermerPiece(); fermerHauteur();
     misEnAvant = null; saisie.peinture = false;
     projet.selectionner(id); assistantId = id;
     assistant = monterAssistant(zoneAssistant, { store, appeler, projet, id, getCalibre: () => plateau.calibre,
@@ -315,6 +363,41 @@ export function monter(conteneur, { store, appeler }) {
     a.demonter(); panneauContenu.hidden = false;
   }
   nettoyages.push(fermerAssistant);
+  // Réglage de la hauteur sur la pièce (atelier/reglage-hauteur.js) : remplace le panneau tant qu'il est ouvert.
+  let hauteur = null;
+  function ouvrirHauteur() {
+    fermerAssistant(); fermerPiece(); fermerHauteur(); projet.selectionner(null);
+    hauteur = monterReglageHauteur(zoneAssistant, { store, appeler, projet, getCalibre: () => plateau.calibre,
+      getDefaut: () => config && config.z_plateau_aiguille, onFermer: () => { fermerHauteur(); majUI(); } });
+    panneauContenu.hidden = true;
+    majUI();
+  }
+  function fermerHauteur() {
+    if (!hauteur) return;
+    const h = hauteur; hauteur = null;
+    h.demonter(); panneauContenu.hidden = false;
+    appeler("/api/config").then((c) => { if (!demonte) config = c; }).catch(() => {});
+  }
+  nettoyages.push(fermerHauteur);
+  // Import d'une pièce STL : la vue 3D recouvre le plateau et son panneau remplace celui de droite (atelier/piece-panneau.js).
+  let piece = null;
+  function ouvrirPiece(fichier) {
+    fermerPiece(); fermerAssistant(); fermerHauteur(); saisie.annulerBrouillon(); saisie.peinture = false;
+    voir3d = false; fermerVue3d();
+    panneauContenu.hidden = true; vuePiece.hidden = false;
+    piece = monterPiecePanneau(zonePiece, { appeler, fichier, plateau, conteneurVue: vuePiece,
+      onPoser: (p) => { fermerPiece(); saisie.choisirOutil("selection"); projet.selectionner(null); projet.poserPiece(p); majUI(); },
+      onFermer: () => { fermerPiece(); majUI(); } });
+    majUI();
+  }
+  function fermerPiece() {
+    if (!piece) return;
+    const p = piece; piece = null;
+    p.demonter(); vuePiece.hidden = true; panneauContenu.hidden = false;
+  }
+  bPiece.addEventListener("click", () => fichierPiece.click());
+  fichierPiece.addEventListener("change", () => { const f = fichierPiece.files[0]; fichierPiece.value = ""; if (f) ouvrirPiece(f); });
+  nettoyages.push(fermerPiece);
   // « Paint » : le pinceau de débit agit sur le cordon sélectionné (le plateau peint au lieu de déplacer).
   function basculerPeinture(actif = !saisie.peinture) {
     const e = elementChoisi();
@@ -330,7 +413,7 @@ export function monter(conteneur, { store, appeler }) {
 
   // Raccourcis : V P C U L R O S N B choisissent l'outil, Suppr / Retour arrière supprime la sélection. Jamais Échap (= ARRÊT).
   function touche(e) {
-    if (demo.actif() || racine.classList.contains("verrou") || e.defaultPrevented || saisieTexte(e)) return;
+    if (piece || demo.actif() || racine.classList.contains("verrou") || e.defaultPrevented || saisieTexte(e)) return;
     // Ctrl/Cmd+Z = annuler, Ctrl/Cmd+Maj+Z ou Ctrl+Y = rétablir (répétition permise). Pendant un tracé, Ctrl+Z retire le
     // dernier point de la courbe en cours et ne touche pas au dessin validé.
     // e.key et non e.code : sur un clavier AZERTY, la touche Z n'est pas à la place de KeyZ.

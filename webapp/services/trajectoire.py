@@ -225,11 +225,28 @@ def lisser(points: list[tuple[float, float]], demi_fenetre: int = 5,
     return res
 
 
-def _fin_ligne(pts, i, tolerance_mm):
-    """Plus grand j tel que les points i+1..j-1 restent à moins de tolerance_mm du segment pts[i]-pts[j]."""
+TOLERANCE_Z_MM = 0.1          # écart maximal entre la hauteur demandée et la droite parcourue par le robot
+
+
+def _z_fidele(pts, z, i, j) -> bool:
+    """Le robot va en ligne droite de (pts[i], z[i]) à (pts[j], z[j]) : chaque Z intermédiaire doit être sur cette droite."""
+    (ax, ay), (bx, by) = pts[i], pts[j]
+    dx, dy = bx - ax, by - ay
+    l2 = dx * dx + dy * dy
+    for k in range(i + 1, j):
+        t = 0.0 if l2 == 0 else max(0.0, min(1.0, ((pts[k][0] - ax) * dx + (pts[k][1] - ay) * dy) / l2))
+        if abs(z[i] + t * (z[j] - z[i]) - z[k]) > TOLERANCE_Z_MM:
+            return False
+    return True
+
+
+def _fin_ligne(pts, i, tolerance_mm, z=None):
+    """Plus grand j tel que les points i+1..j-1 restent à moins de tolerance_mm du segment pts[i]-pts[j] (et, à Z
+    variable, que leur hauteur reste sur la droite parcourue)."""
     j = i + 1
     while j + 1 < len(pts) and all(
-            _dist_point_segment(pts[k], pts[i], pts[j + 1]) <= tolerance_mm for k in range(i + 1, j + 1)):
+            _dist_point_segment(pts[k], pts[i], pts[j + 1]) <= tolerance_mm for k in range(i + 1, j + 1)) \
+            and (z is None or _z_fidele(pts, z, i, j + 1)):
         j += 1
     return j
 
@@ -241,6 +258,7 @@ def segmenter_chemin(
     points_min_arc: int = 4,
     rayon_max_mm: float = 2000.0,
     arcs: bool = True,
+    z: list[float] | None = None,
 ) -> list[dict]:
     """Découpe une polyligne en segments robot : lignes (M2) et arcs (M3), le moins possible
     (le robot s'arrête brièvement entre deux segments).
@@ -251,9 +269,11 @@ def segmenter_chemin(
       {"type": "ligne", "fin": (x, y), "i_fin": k}
       {"type": "arc", "milieu": (x, y), "fin": (x, y), "i_fin": k}
     `i_fin` = indice (dans `points`) du point où le segment se termine.
-    `arcs=False` : lignes seulement (tracé à Z variable : un arc M3 à Z changeant n'est pas validé sur le robot).
+    `arcs=False` : lignes seulement (un arc M3 à Z changeant n'est pas validé sur le robot).
+    `z` : un Z par point (Z variable) ; les segments suivent alors aussi la hauteur et il n'y a jamais d'arc.
     """
     segments: list[dict] = []
+    arcs = arcs and z is None
     n = len(points)
     i = 0
     while i < n - 1:
@@ -265,7 +285,7 @@ def segmenter_chemin(
                 break
             meilleur = (m, j)
             j += 1
-        j_ligne = _fin_ligne(points, i, tolerance_mm)
+        j_ligne = _fin_ligne(points, i, tolerance_mm, z)
         if meilleur is not None and meilleur[1] > j_ligne:
             m, j = meilleur
             segments.append({"type": "arc", "milieu": points[m], "fin": points[j], "i_fin": j})
@@ -443,6 +463,7 @@ def executer_cordon(
     dosage: bool = True,
     retour_origine: bool = True,
     z_par_point: list[float] | None = None,
+    deja_echantillonne: bool = False,
 ) -> None:
     """Exécute un cordon : simplification → approche du 1er point (sans dosage) → flash glissant
     → lignes M2 / arcs M3 → retrait."""
@@ -451,7 +472,9 @@ def executer_cordon(
         on_erreur(erreur)
         return
     # courbe dense (1 mm) : la segmentation en lignes/arcs fait elle-même la simplification
-    points = lisser(reechantillonner(points, 1.0))
+    if not deja_echantillonne:                      # chemin calculé sur un relief : points et hauteurs vont ensemble
+        points = reechantillonner(points, 1.0)
+        points = lisser(points)
     if not points:
         on_erreur("empty path after simplification")
         return
@@ -465,7 +488,7 @@ def executer_cordon(
     # Z variable : un Z par point du chemin brut, interpolé sur le chemin ré-échantillonné comme les tensions
     z_chemin = None
     if z_par_point is not None and len(z_par_point) == len(points_bruts):
-        z_chemin = interpoler_tensions(z_par_point, points_bruts, points)
+        z_chemin = list(z_par_point) if deja_echantillonne else interpoler_tensions(z_par_point, points_bruts, points)
 
     tensions_interpolees: list[float] | None = None
     if tensions is not None and len(tensions) == len(points_bruts):
@@ -639,6 +662,9 @@ def executer_point(x: float, y: float, duree_s: float, debit_v: float, z_depot: 
 DUREE_POINT_MIN_S, DUREE_POINT_MAX_S = 0.1, 60.0      # le relais travaille au dixième de seconde (0,05 s → 0 → erreur en plein tracé)
 
 
+TOLERANCE_PIECE_MM = 0.1                     # découpage en lignes d'un chemin calculé sur un relief
+
+
 def valider_projet(elements: list[dict], z_deplacement_mm, cfg: dict) -> str | None:
     """Message d'erreur (rien ne doit bouger) ou None. Vérifie TOUS les éléments avant le premier mouvement."""
     from services.robot import VITESSE_MAX_MM_S
@@ -732,10 +758,12 @@ def executer_projet(
                 robot.deplacer_a(x0, y0, z_deplacement_mm, v_approche, z_en_dernier=False, stop_event=stop_event)
                 erreurs: list[str] = []
                 cfg_e = {**cfg, "vitesse_avance_mm_s": e["vitesse_mm_s"], "z_depot_mm": e["z_depot_mm"]}
+                if e.get("relief"):                          # hauteurs calculées sur la pièce : découpage fin
+                    cfg_e.update(simplification_tolerance_mm=TOLERANCE_PIECE_MM)
                 executer_cordon(pts, robot, doseur, cfg_e, lambda *a: None, lambda: None, erreurs.append, stop_event,
                                 tensions=None if sans_dosage else e["tensions"],      # à blanc : la consigne de débit n'est pas touchée
                                 on_position=on_position, dosage=not sans_dosage,
-                                retour_origine=False, z_par_point=e.get("z_mm"))
+                                retour_origine=False, z_par_point=e.get("z_mm"), deja_echantillonne=bool(e.get("relief")))
                 if erreurs:
                     on_erreur(f"element {k + 1}: {erreurs[0]}" if erreurs[0] != "stop requested" else erreurs[0])
                     return

@@ -207,6 +207,16 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
 
   s.annulerBrouillon = () => { s.brouillon = null; abandonnerDessins(); };
 
+  // Point ajouté en touchant la pièce dans la vue 3D : même brouillon de courbe que sur le plateau.
+  s.ajouterPointCourbe = (u, v) => {
+    if (s.outil !== "courbe") { s.message = "Pick the Curve tool to add points on the part."; return false; }
+    if (!(u >= 0 && v >= 0 && u <= s.plateau.largeur && v <= s.plateau.profondeur)) { s.message = "This point is outside the table."; return false; }
+    s.message = "";
+    const pointsCles = [...(s.brouillon ? s.brouillon.pointsCles : []), { u, v, rayon_mm: 0 }];
+    s.brouillon = majCourbe({ outil: "courbe", pointsCles, ferme: s.brouillon ? s.brouillon.ferme : false });
+    return true;
+  };
+
   s.validerBrouillon = () => {
     const b = s.brouillon;
     if (!b) return { ok: false, message: "No path to confirm" };

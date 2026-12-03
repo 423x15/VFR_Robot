@@ -126,3 +126,12 @@ Liste d'éléments de l'Atelier (repère du **plateau**, mm). Corps : `{elements
 ## Ajouts du 2026-12-01 (Z par point)
 - `POST /api/execution` : un élément `cordon` peut porter `z_mm: list[float]` (un Z par point). Voir `05-trace-cordon.md`.
 - `POST /api/aller-a` : corps `{ "u": float, "v": float, "z_deplacement_mm": float | null }` (repère du plateau) → `{ "ok": true }` ; le robot se place au-dessus du point à Z de déplacement (action de fond).
+
+## Pièces STL (`/api/piece`, 2026-12-03, simulation seulement)
+- `POST /api/piece?nom=<fichier>` : corps brut = le STL (mm, ≤ 10 Mo, ≤ 200 000 triangles) → `{id, nom, dimensions, sommets, triangles, faces}` (faces horizontales vers le haut : `{id, z, profondeur_mm, aire_mm2, nature: ring|solid|other, largeur_mm, triangles, boucles}`). Fichier gardé dans `webapp/data/pieces/` (hors git).
+- `POST /api/piece/{id}/trajectoire` : `{face, operation: "centerline"|"outline", retrait_mm}` → `{chemin_local, empreinte, longueur_mm, largeur_mm, hauteur_piece_mm, profondeur_face_mm}`. Repère local : centre de la pièce vue de dessus, `u` à droite, `v` vers l'avant.
+- 422 fichier ou face refusés · 404 pièce absente · 413 trop gros · **409 pendant une exécution** (le calcul ne doit pas gêner un tracé).
+- `GET /api/piece/{id}/relief?pas=1` : grille de hauteurs (repère local de la pièce), `hauteur_max`, `empreinte_locale`, `point_haut_local`.
+- `POST /api/piece/{id}/apercu` : `{pose, chemins}` → hauteurs et refus le long des tracés.
+- `POST /api/execution` avec `piece = {id, nom, pose, z0, marge}` : **le serveur calcule tous les Z** (`Z = z0 + H_max − H`, déplacement `z0 − marge`) et ignore ceux du client ; 422 sans `z0`, pente ou collision ; 404 fichier absent ; **409 dosage sans essai à blanc réussi** du même dessin, de la même pose et du même `z0`.
+- Config `z_plateau_aiguille` : `z0 + H_max` du dernier réglage de hauteur.

@@ -24,7 +24,7 @@ const REGLAGES_PINCEAU = [
 
 // Options : pinceau (objet modifié en place), getPeinture/onPeinture (bouton Paint), getPointChoisi/onPointChoisi (point clé
 // touché d'une courbe), getMisEnAvant (id de l'élément qu'on vient de dessiner), onAssistant(id), onNoeud, lireZRobot.
-export function monterPanneau(racine, { projet, pinceau, getPeinture = () => false, onPeinture = () => {}, getPointChoisi = () => null,
+export function monterPanneau(racine, { projet, pinceau, getPeinture = () => false, onPeinture = () => {}, getPointChoisi = () => null, getRefus = () => [], getErreurPiece = () => "", onHauteur = () => {},
   onPointChoisi = () => {}, getMisEnAvant = () => null, getPlateau = () => null, onAssistant = () => {}, onNoeud = () => {}, lireZRobot = null }) {
   const blocListe = el("div", "bloc"), blocElement = el("div", "bloc vue-element"), blocRecette = el("div", "bloc bloc-recette");
   blocRecette.style.borderBottom = "0";
@@ -134,8 +134,10 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
       const maj = (patch) => projet.modifierRecette(patch);
       const ajouter = (c) => { corps.append(c.noeud); actualisationsRecette.push(c.actualiser); };
       ajouter(champ("Material", { texte: true, lire: () => r().materiau, ecrire: (v) => maj({ materiau: v }) }));
-      ajouter(champ("Travel Z", { unite: "mm", lire: () => r().z_deplacement_mm, ecrire: (v) => maj({ z_deplacement_mm: v }), robotZ: true }));
-      ajouter(champ("Dispense Z", { unite: "mm", lire: () => r().z_depot_mm, ecrire: (v) => maj({ z_depot_mm: v }), robotZ: true }));
+      for (const [nom, k] of [["Travel Z", "z_deplacement_mm"], ["Dispense Z", "z_depot_mm"]]) {       // sans objet sur une pièce
+        const c = champ(nom, { unite: "mm", lire: () => r()[k], ecrire: (v) => maj({ [k]: v }), robotZ: true });
+        ajouter(c); actualisationsRecette.push(() => { c.noeud.hidden = !!projet.etat().piece; });
+      }
       ajouter(champ("Speed", { unite: "mm/s", pas: "1", lire: () => r().vitesse_mm_s, ecrire: (v) => maj({ vitesse_mm_s: v }) }));
       ajouter(champ("Flow", { unite: "V", lire: () => r().debit_v, ecrire: (v) => maj({ debit_v: v }) }));
       ajouter(champ("Dot duration", { unite: "s", pas: "0.1", lire: () => r().duree_point_s, ecrire: (v) => maj({ duree_point_s: v }) }));
@@ -154,7 +156,7 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     actualisationsRecette.forEach((f) => f());
     const { z_depot_mm: zd, z_deplacement_mm: zp } = r();
     const alerte = corps.querySelector("[data-role=alerte-z]");
-    alerte.hidden = zp < zd;
+    alerte.hidden = !!projet.etat().piece || zp < zd;
     alerte.textContent = "Z+ lowers the tip: the travel Z must be smaller than the dispense Z.";
   }
 
@@ -166,7 +168,7 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     const pointIndex = e && pc && pc.id === e.id ? pc.index : -1;
     const formeCourbe = e && e.forme === "courbe" ? `${e.params.ferme}:${e.params.points_cles.length}:${estRectangle(e)}` : "";
     const cle = e ? [e.id, e.type, e.profil ? e.profil.type : "-", elements.indexOf(e), elements.length, formeCourbe,
-      getPeinture(), pointIndex, getMisEnAvant() === e.id, defautsOuverts].join("|") : "";
+      getPeinture(), pointIndex, getMisEnAvant() === e.id, defautsOuverts, !!projet.etat().piece].join("|") : "";
     if (!force && cle === cleElement) { actualisations.forEach((f) => f()); return; }
     cleElement = cle; actualisations = [];
     if (!e) { blocElement.replaceChildren(); return; }
@@ -191,7 +193,8 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     blocElement.append(sFlow);
 
     // ---- HEIGHT
-    blocElement.append(rendreHauteur(e, courant));
+    if (projet.etat().piece) blocElement.append(el("p", "hint", "Height follows the part (see Part, in the list)."));
+    else blocElement.append(rendreHauteur(e, courant));
 
     // ---- SHAPE
     const sForme = rendreForme(e, courant, pointIndex, dans);
@@ -202,7 +205,8 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     defauts.setAttribute("aria-expanded", String(defautsOuverts));
     const resumeDefauts = () => {
       const r = eff();
-      const t = e.type === "point" ? `Z ${decimale(r.z_depot_mm, 1)}` : `${decimale(r.vitesse_mm_s, 0)} mm/s · Z ${decimale(r.z_depot_mm, 1)}`;
+      const surPiece = !!projet.etat().piece;      // le Z vient alors de la pièce
+      const t = e.type === "point" ? (surPiece ? "dot" : `Z ${decimale(r.z_depot_mm, 1)}`) : `${decimale(r.vitesse_mm_s, 0)} mm/s${surPiece ? "" : ` · Z ${decimale(r.z_depot_mm, 1)}`}`;
       defauts.textContent = `Settings: ${t} ${defautsOuverts ? "▾" : "▸ Edit"}`;
     };
     resumeDefauts(); actualisations.push(resumeDefauts);
@@ -212,7 +216,7 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     if (defautsOuverts) {
       const corps = el("div", "repli-corps");
       if (e.type !== "point") dans(corps)(champ("Speed", { unite: "mm/s", pas: "1", lire: () => eff().vitesse_mm_s, ecrire: (v) => maj({ vitesse_mm_s: v }), heritage: heritable("vitesse_mm_s") }));
-      dans(corps)(champ("Dispense Z", { unite: "mm", lire: () => eff().z_depot_mm, ecrire: (v) => maj({ z_depot_mm: v }), heritage: heritable("z_depot_mm") }));
+      if (!projet.etat().piece) dans(corps)(champ("Dispense Z", { unite: "mm", lire: () => eff().z_depot_mm, ecrire: (v) => maj({ z_depot_mm: v }), heritage: heritable("z_depot_mm") }));
       blocElement.append(corps);
     }
     blocElement.append(rangee(bouton("Move up", () => projet.monter(e.id)), bouton("Move down", () => projet.descendre(e.id)),
@@ -361,10 +365,40 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     return s;
   }
 
+  // ---------------------------------------------------------------- pièce posée (vue liste)
+  const blocPiece = el("div", "bloc"); blocPiece.hidden = true;
+  const nomPiece = el("p", "point-titre"), etatHauteur = el("p", "alerte"), refusPiece = el("div", "alerte err");
+  const champsPiece = [];
+  for (const [nom, unite, pas, lire, ecrire] of [
+    ["U", "mm", "0.5", (p) => p.pose.u, (v) => projet.reglerPose({ u: v }, getPlateau())],
+    ["V", "mm", "0.5", (p) => p.pose.v, (v) => projet.reglerPose({ v }, getPlateau())],
+    ["Angle", "°", "1", (p) => p.pose.angle_deg, (v) => projet.reglerPose({ angle_deg: v }, getPlateau())],
+    ["Safety margin", "mm", "1", (p) => p.marge, (v) => projet.reglerMarge(v)],
+  ]) champsPiece.push(champ(nom, { unite, pas, ecrire, lire: () => { const p = projet.etat().piece; return p ? Math.round(lire(p) * 10) / 10 : ""; } }));
+  const bHauteur = bouton("Set height", () => onHauteur(), "btn pri", "The robot comes above the highest point; you lower the tip and save.");
+  blocPiece.append(el("h4", "", "Part"), nomPiece, ...champsPiece.map((c) => c.noeud), etatHauteur, refusPiece,
+    rangee(bHauteur, bouton("Remove part", () => projet.retirerPiece(), "btn sm danger", "Take the part off the drawing (Ctrl+Z to undo)")));
+  blocPiece.title = "Position of the part centre on the table. Moving the part cancels the saved height.";
+  blocListe.before(blocPiece);
+
+  function rendrePiece(visible) {
+    const p = projet.etat().piece;
+    blocPiece.hidden = !visible || !p;
+    if (blocPiece.hidden) return;
+    nomPiece.textContent = `${p.nom} · ${decimale(p.hauteur_max, 1)} mm high`;
+    champsPiece.forEach((c) => c.actualiser());
+    etatHauteur.className = "alerte " + (p.z0 === null ? "warn" : "ok");
+    etatHauteur.textContent = p.z0 === null ? "Height not set: set it before running." : `Height set: Z ${decimale(p.z0, 2)} mm above the highest point.`;
+    bHauteur.className = p.z0 === null ? "btn pri" : "btn sm";
+    const refus = getRefus(), texte = getErreurPiece() || refus.slice(0, 4).map((r) => `Element ${r.element}: ${r.raison}`).join(" · ");
+    refusPiece.hidden = !texte; refusPiece.textContent = texte;
+  }
+
   function rendre() {
     const vueElement = !!projet.etat().selection && projet.etat().elements.some((x) => x.id === projet.etat().selection);
     blocListe.hidden = blocRecette.hidden = vueElement;
     blocElement.hidden = !vueElement;
+    rendrePiece(!vueElement);
     if (vueElement) rendreElement(false);
     else { cleElement = null; blocElement.replaceChildren(); rendreListe(); rendreRecette(); }
   }

@@ -3,9 +3,10 @@
 // Enregistrer dans Recettes : petit formulaire en ligne (nom), jamais de prompt() natif.
 import { el } from "../../dom.js";
 import { decimale } from "../../format.js";
-import { construireRequete, etatBoutons, libelleProgression, suiteAppuiLancer } from "./execution.js";
+import { construireRequete, etatBoutons, libelleProgression, suiteAppuiLancer, signatureProjet } from "./execution.js";
 
 const DELAI_CONFIRMATION_MS = 4000;
+let essaiReussi = null;              // signature du dernier essai à blanc réussi (survit au changement de page)
 
 export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerrou = () => {}, onPosition = () => {} }) {
   const kv = (valeur, libelle, titre) => { const d = el("div", "kv"); const b = el("b", "", valeur); const s = el("span", "", libelle); if (titre) d.title = titre; d.append(b, s); return { d, b }; };
@@ -64,11 +65,13 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
         remplissage.style.width = `${Math.round((e.index / e.total) * 100)}%`;
         const el_ = projet.etat().elements[e.index]; if (el_) projet.selectionner(el_.id);
       } else if (e.type === "pos") onPosition([e.x, e.y]);
-      else if (e.type === "fin") terminer("Done", "ok");
-      else if (e.type === "erreur") terminer(e.msg, "err");
+      else if (e.type === "fin") { if (essaiEnCours) essaiReussi = essaiEnCours; essaiEnCours = null; terminer("Done", "ok"); }
+      else if (e.type === "erreur") { essaiEnCours = null; terminer(e.msg, "err"); }
     };
     flux.onerror = () => { /* le serveur ferme le flux à la fin : l'état du serveur (cordon_en_cours) fait foi */ };
   }
+
+  let essaiEnCours = null;
 
   function annulerConfirmation() { confirmer = false; clearTimeout(minuteur); bLancer.textContent = "Run"; }
 
@@ -77,6 +80,7 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
     envoi = true; rendre();
     annulerConfirmation();
     fini = false;
+    essaiEnCours = sansDosage ? signatureProjet(projet.etat()) : null;
     try {
       // Le serveur marque la recette « testée en réel » seulement si ce qui part est exactement ce qui est enregistré.
       const src = !projet.modifie() ? projet.source() : null;
@@ -98,10 +102,10 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
 
   // ---- Enregistrer dans Recettes
   const corpsRecette = () => {
-    const { recette, elements } = projet.etat();
+    const { recette, elements, piece } = projet.etat();
     const { vitesse_mm_s, z_depot_mm, z_deplacement_mm, debit_v, duree_point_s, pre_dosage_s } = recette;
     return { nom: champNom.value.trim(), materiau: recette.materiau || "",
-      reglages: { vitesse_mm_s, z_depot_mm, z_deplacement_mm, debit_v, duree_point_s, pre_dosage_s }, elements };
+      reglages: { vitesse_mm_s, z_depot_mm, z_deplacement_mm, debit_v, duree_point_s, pre_dosage_s }, elements, piece };
   };
   function ouvrirEnreg() {
     champNom.value = projet.etat().recette.nom || "";
@@ -158,8 +162,12 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
     for (const e of masquables) e.hidden = demo;
     rendre();
   }
+  const surPiece = () => {
+    const e = projet.etat();
+    return e.piece ? { hauteurManquante: e.piece.z0 === null, essaiRequis: signatureProjet(e) !== essaiReussi } : {};
+  };
   const etatLancer = () => etatBoutons({ etatServeur: store.courant(), nbElements: projet.totaux().nb, zoneDegagee: zone.checked,
-    enCours: enCours() || envoi, calibre: getCalibre() }).lancer;
+    enCours: enCours() || envoi, calibre: getCalibre(), ...surPiece() }).lancer;
 
   function rendre() {
     const t = projet.totaux();
@@ -177,7 +185,7 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
     }
     if (serveurEnCours() && !flux && !enCoursLocal && !fini) { suivi = true; ecouter(); message("Run in progress…", "cours"); }   // page rechargée en cours d'exécution
     if (enCoursLocal && !serveurEnCours() && store.courant() && !flux) enCoursLocal = false;
-    const b = etatBoutons({ etatServeur: store.courant(), nbElements: t.nb, zoneDegagee: zone.checked, enCours: marche, calibre: getCalibre() });
+    const b = etatBoutons({ etatServeur: store.courant(), nbElements: t.nb, zoneDegagee: zone.checked, enCours: marche, calibre: getCalibre(), ...surPiece() });
     bEssai.disabled = !b.essai.actif; bEssai.title = b.essai.raison || "Same moves, no dispensing at all";
     bLancer.disabled = !b.lancer.actif; bLancer.title = b.lancer.raison || "Runs the drawing on the robot (confirmation required)";
     if (!b.lancer.actif && confirmer) annulerConfirmation();

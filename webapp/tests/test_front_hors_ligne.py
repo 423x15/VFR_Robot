@@ -12,7 +12,7 @@ VARIABLES = ["bg", "surface", "surface-alt", "border", "border-strong", "text", 
 def _fichiers_du_front():
     for ext in ("html", "css", "js", "mjs"):
         for f in FRONT.rglob(f"*.{ext}"):
-            if "tests" not in f.relative_to(FRONT).parts:
+            if not {"tests", "vendor"} & set(f.relative_to(FRONT).parts):      # vendor : test dédié ci-dessous
                 yield f
 
 
@@ -23,6 +23,15 @@ def test_aucune_ressource_externe():
             # Exceptions : la mention de licence des polices, et l'identifiant d'espace de noms SVG (jamais téléchargé).
             if motif.search(ligne) and "SIL Open Font License" not in ligne and "www.w3.org/2000/svg" not in ligne:
                 raise AssertionError(f"ressource externe dans {f.relative_to(FRONT)}:{n} : {ligne.strip()}")
+
+
+def test_bibliotheques_copiees_sans_import_distant():
+    """Bibliothèques copiées dans js/vendor : leurs commentaires citent des URL, mais aucun module n'est chargé du réseau."""
+    fichiers = list((FRONT / "js" / "vendor").rglob("*.js"))
+    assert fichiers, "bibliothèque 3D absente de js/vendor"
+    for f in fichiers:
+        t = f.read_text(encoding="utf-8")
+        assert not re.search(r"""(\bfrom\s*|\bimport\s*\(?\s*)["'](https?:)?//""", t), f"import distant dans {f.name}"
 
 
 def test_polices_embarquees():

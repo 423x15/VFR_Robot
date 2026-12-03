@@ -6,6 +6,7 @@ import { reglagesEffectifs, creerElementPoint, dureeDepuisPosition, creerElement
 import { borner } from "../manuel/debit.js";
 import { RAYON_MAX_MM, rayonDepuisPosition, normaliserPointsCles, rayonMaxPoint } from "./courbe.js";
 import { restaurer } from "./memoire.js";
+import { pieceValide } from "./piece.js";
 import { normaliserProfil, borneVitesse, borneDuree, borneZ, borneLatence } from "./profils.js";
 
 const pointsDe = (e) => (e.type === "point" ? [[e.x, e.y]] : e.chemin);
@@ -49,6 +50,8 @@ function appliquer(table, patch, base) {
 }
 
 const LIMITE_HISTORIQUE = 50;
+// Dessin sous forme de texte (comparaison « modifié ») ; sans pièce, la même forme qu'avant les pièces.
+const texte = ({ recette, elements, piece }) => JSON.stringify({ recette, elements, ...(piece ? { piece } : {}) });
 
 function reglerCercleSpirale(el, { rayon, tours } = {}, plateau = null) {
   const params = { ...el.params }, [cu, cv] = params.centre;
@@ -61,7 +64,7 @@ function reglerCercleSpirale(el, { rayon, tours } = {}, plateau = null) {
 }
 
 export function creerProjet(recette) {
-  let etat = { recette: { ...recette }, elements: [], selection: null };
+  let etat = { recette: { ...recette }, elements: [], selection: null, piece: null };
   let compteur = 0;
   let source = null;                     // recette enregistrée dont vient le projet : {id, instantane}
   let abonnes = [];
@@ -73,9 +76,9 @@ export function creerProjet(recette) {
   // Champs de recette posés automatiquement (Z repris du Bench) : réappliqués sur tout instantané restauré, sinon un
   // Ctrl+Z sur un dessin ramènerait en silence l'ancienne hauteur de dépôt.
   let recetteAuto = {};
-  const instantane = () => ({ recette: etat.recette, elements: etat.elements });
+  const instantane = () => ({ recette: etat.recette, elements: etat.elements, piece: etat.piece });
   const changer = (suite, { historique = true } = {}) => {
-    const modifie = ("elements" in suite && suite.elements !== etat.elements) || ("recette" in suite && suite.recette !== etat.recette);
+    const modifie = ["elements", "recette", "piece"].some((k) => k in suite && suite[k] !== etat[k]);
     if (historique && modifie && !(geste && geste.empile)) {
       passe.push(instantane()); if (passe.length > LIMITE_HISTORIQUE) passe.shift();
       futur = [];
@@ -120,24 +123,25 @@ export function creerProjet(recette) {
       changer({ elements: etat.elements.filter((e) => e.id !== id), selection: etat.selection === id ? null : etat.selection });
     },
     // ---- Recettes : le projet vient d'une recette enregistrée (ou non) et sait s'il a été modifié depuis.
-    instantane: () => JSON.stringify({ recette: etat.recette, elements: etat.elements }),
+    instantane: () => texte(etat),
     source: () => source,
-    modifie: () => (source ? projet.instantane() !== source.instantane : etat.elements.length > 0),
+    modifie: () => (source ? projet.instantane() !== source.instantane : etat.elements.length > 0 || !!etat.piece),
     // `instantane` : le dessin tel qu'il a été ENVOYÉ (une retouche faite pendant l'envoi reste « modifiée »).
     marquerEnregistre(id, version = null, instantane = null) { source = { id, version, instantane: instantane ?? projet.instantane() }; for (const fn of abonnes) fn(etat); },
-    charger({ id = null, version = null, recette, elements, instantane = null }) {
-      const copie = structuredClone({ recette, elements });
+    charger({ id = null, version = null, recette, elements, piece = null, instantane = null }) {
+      // une pièce rechargée garde sa pose, jamais sa hauteur : aiguille ou pièce ont pu changer, on revérifie à l'œil
+      const copie = structuredClone({ recette, elements, piece: pieceValide(piece) ? { ...piece, z0: null } : null });
       const num = copie.elements.map((e) => Number(/^e(\d+)$/.exec(e.id || "")?.[1] || 0));
       compteur = Math.max(0, ...num);
-      source = id ? { id, version, instantane: instantane ?? JSON.stringify(copie) } : null;
-      changer({ recette: copie.recette, elements: copie.elements.map(migrerElement), selection: null }, { historique: false });
+      source = id ? { id, version, instantane: instantane ?? texte(copie) } : null;
+      changer({ recette: copie.recette, elements: copie.elements.map(migrerElement), piece: copie.piece, selection: null }, { historique: false });
       viderHistorique();
     },
     // `annulable` : « Clear » de l'Atelier (Ctrl+Z ramène le dessin) ; sinon un nouveau projet repart d'un historique vide.
     nouveau(recette, { annulable = false } = {}) {
       if (!annulable) compteur = 0;
       source = null;
-      changer({ recette: { ...recette }, elements: [], selection: null }, { historique: annulable });
+      changer({ recette: { ...recette }, elements: [], selection: null, piece: null }, { historique: annulable });
       if (!annulable) viderHistorique();
     },
 
@@ -298,6 +302,19 @@ export function creerProjet(recette) {
       remplacer(id, (el) => (el.type === "cordon" && (el.forme === "cercle" || el.forme === "spirale") && el.params && Array.isArray(el.params.centre)
         ? reglerCercleSpirale(el, reglages, plateau) : el));
     },
+    // ---- Pièce posée sur le plateau (une seule). Changer sa pose annule la hauteur enregistrée.
+    poserPiece(piece) { if (pieceValide(piece)) changer({ piece: structuredClone(piece) }); },
+    retirerPiece() { if (etat.piece) changer({ piece: null }); },
+    reglerPose({ u, v, angle_deg } = {}, plateau = null) {
+      if (!etat.piece) return;
+      const pose = { ...etat.piece.pose };
+      if (Number.isFinite(u)) pose.u = plateau ? borne(u, 0, plateau.largeur) : u;
+      if (Number.isFinite(v)) pose.v = plateau ? borne(v, 0, plateau.profondeur) : v;
+      if (Number.isFinite(angle_deg)) pose.angle_deg = angle_deg % 360;
+      if (["u", "v", "angle_deg"].some((k) => pose[k] !== etat.piece.pose[k])) changer({ piece: { ...etat.piece, pose, z0: null } });
+    },
+    reglerMarge(marge) { if (etat.piece && Number.isFinite(marge)) changer({ piece: { ...etat.piece, marge: borne(marge, 1, 50) } }); },
+    confirmerHauteur(z0) { if (etat.piece && Number.isFinite(z0) && z0 >= 0) changer({ piece: { ...etat.piece, z0: Math.round(z0 * 100) / 100 } }); },
     reglerSinusoide(id, { amplitude, periodes } = {}) {
       remplacer(id, (el) => {
         if (el.type !== "cordon" || el.forme !== "sinusoide") return el;

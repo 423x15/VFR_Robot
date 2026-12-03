@@ -114,3 +114,17 @@ Livré en simulation seulement. Robot dégagé, main sur l'arrêt d'urgence.
 - [ ] Sur un coin arrondi, l'arrêt est au **milieu de l'arc** : la pointe tombe-t-elle sur le bord du téléphone ?
 - [ ] JOG Z du pavé réduit (Slow 5 / Fast 47 mm/s) : arrêt au relâchement, chien de garde du serveur (perte de liaison).
 - [ ] STOP pendant un Go / Next : le robot s'arrête ; l'assistant affiche l'erreur et reste utilisable après « Go home ».
+
+## Z variable corrigé (2026-12-03) — à essayer en priorité
+- [ ] **Trait droit avec une bosse** : ligne de 100 mm, « Check with robot », hauteur du milieu 5 mm plus haute que les bouts ; essai à blanc lent (≤ 10 mm/s) : la pointe **monte puis redescend** (avant la correction, elle filait droit).
+- [ ] **M7 à segments nombreux et Z variable** (pente puis courbe) : le robot accepte-t-il le tracé (aucun `FFFF`) ? Mesurer la hauteur au sommet.
+
+## Dessin sur pièce en relief (2026-12-03) — simulation seulement
+Opérateur présent, vitesse basse (≤ 10 mm/s au début), pièce posée à plat sur le plateau, **essai à blanc regardé de près avant tout dosage**.
+- [ ] **Placement** : pièce posée à la pose affichée (U, V, Angle) ; « Go above the highest point » arrive bien au-dessus du point le plus haut (mesurer l'écart).
+- [ ] **Réglage de hauteur** : descendre la pointe, « Looks good: save height » ; « Try last needle setting » sur la pièce suivante retombe au bon écart (même aiguille).
+- [ ] **Plan incliné** : trait montant puis descendant ; mesurer l'écart en bas, au milieu, en haut.
+- [ ] **M7 à nombreux segments et Z variable** sur une surface courbe : aucun `FFFF`, pas d'à-coup, hauteur respectée.
+- [ ] **Franchissement** : entre deux éléments, la pointe passe au-dessus du point le plus haut avec la marge réglée.
+- [ ] **Retour après STOP, À FAIRE SANS PIÈCE D'ABORD** : après STOP, « Go home » envoie R3, et le robot revient seul à son départ **avant** toute montée en Z, par une trajectoire inconnue. L'observer à vide, puis avec la hauteur enregistrée 20 mm plus haut. Tant que ce n'est pas compris : après un STOP au-dessus d'une pièce bombée, **retirer la pièce** avant « Go home ».
+- [ ] **Largeur de l'aiguille réelle** : vérifier que le corps ne frôle rien là où l'app accepte le tracé ; noter les refus injustifiés.

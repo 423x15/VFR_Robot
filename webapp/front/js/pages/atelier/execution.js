@@ -15,6 +15,14 @@ function tensionsDuCordon(e, recette) {
   });
 }
 
+const pieceEnvoyee = ({ id, nom, pose, z0, marge }) => ({ id, nom, pose: { ...pose }, z0, marge });
+
+// Ce qui fait bouger et doser : un essai à blanc ne vaut que pour la même signature (le serveur le vérifie aussi).
+export function signatureProjet(etatProjet) {
+  const { elements, piece } = construireRequete(etatProjet, { sansDosage: false });
+  return JSON.stringify({ elements: elements.map(({ z_depot_mm, z_mm, ...e }) => e), piece });
+}
+
 export function construireRequete(etatProjet, { sansDosage, recetteId = null, recetteVersion = null }) {
   const { recette, elements } = etatProjet;
   return {
@@ -29,11 +37,12 @@ export function construireRequete(etatProjet, { sansDosage, recetteId = null, re
     pre_dosage_s: recette.pre_dosage_s,
     sans_dosage: !!sansDosage,
     ...(recetteId ? { recette_id: recetteId, recette_version: recetteVersion } : {}),
+    ...(etatProjet.piece ? { piece: pieceEnvoyee(etatProjet.piece) } : {}),
   };
 }
 
 // Lancer et Essai à blanc déplacent le robot : mêmes conditions (le serveur exige aussi le doseur, même à blanc).
-export function etatBoutons({ etatServeur, nbElements, zoneDegagee, enCours, calibre }) {
+export function etatBoutons({ etatServeur, nbElements, zoneDegagee, enCours, calibre, hauteurManquante = false, essaiRequis = false }) {
   const raison = (() => {
     if (enCours) return "Run in progress";
     if (!etatServeur) return "Server unreachable";
@@ -44,11 +53,13 @@ export function etatBoutons({ etatServeur, nbElements, zoneDegagee, enCours, cal
     if (etatServeur.doseur.defaut) return "Dispenser fault: acknowledge it (Manual screen)";
     if (!calibre) return "Table not calibrated (Bench screen, Calibration)";
     if (nbElements < 1) return "Nothing to run";
+    if (hauteurManquante) return "Set the part height first";
     if (!zoneDegagee) return "Tick “area clear, hand on the emergency stop”";
     return null;
   })();
   const etat = { actif: raison === null, raison: raison || "" };
-  return { lancer: { ...etat }, essai: { ...etat } };
+  const dosage = raison === null && essaiRequis ? { actif: false, raison: "Run a successful dry run first" } : { ...etat };
+  return { lancer: dosage, essai: { ...etat } };
 }
 
 // Lancer en deux temps : si le dessin a changé entre les deux appuis (le prospect a tracé pendant ce temps), on annule.

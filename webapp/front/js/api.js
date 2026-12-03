@@ -21,6 +21,10 @@ export async function appeler(url, options = {}, fetchImpl = globalThis.fetch) {
     init.headers["Content-Type"] = "application/json";
     init.body = JSON.stringify(options.corps);
   }
+  if (options.brut !== undefined) {                 // fichier envoyé tel quel (import d'une pièce)
+    init.headers["Content-Type"] = "application/octet-stream";
+    init.body = options.brut;
+  }
   let minuteur = null;
   if (options.delaiMs) {                      // requête annulée si le serveur ne répond pas à temps
     const controle = new AbortController();

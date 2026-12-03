@@ -48,6 +48,7 @@
 .atelier svg .tr-sel { stroke: var(--blue-400); fill: none; stroke-width: 7px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .atelier svg .pt { fill: var(--accent); }
 .atelier svg .pt-sel { fill: none; stroke: var(--blue-400); stroke-width: 3px; vector-effect: non-scaling-stroke; }
+.atelier svg .empreinte { stroke: var(--text-2); fill: none; stroke-width: 1px; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; pointer-events: none; }
 .atelier svg .vide { stroke: var(--text-muted); fill: none; stroke-width: 1.5px; stroke-dasharray: 5 5; vector-effect: non-scaling-stroke; }
 .atelier svg .brouillon { stroke: var(--accent); fill: none; stroke-width: 3px; stroke-dasharray: 6 4; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .atelier svg .brouillon-pt { fill: none; stroke: var(--accent); stroke-width: 2px; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
@@ -270,3 +271,22 @@
 .atelier svg .curseur-pinceau { color: #ffb400; pointer-events: none; }
 .atelier svg .curseur-pinceau .anneau-pinceau { fill: none; }
 .atelier svg .anneau-durete { fill: none; stroke: var(--accent); stroke-width: 1px; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+
+/* Import d'une pièce : la vue 3D recouvre la zone du plateau */
+.atelier .vue-piece { position: absolute; inset: 0; z-index: 2; background: var(--zone); display: flex; align-items: center; justify-content: center; }
+.atelier .vue-piece[hidden] { display: none; }
+.atelier .vue-piece canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.atelier .vue-piece p { color: var(--text-2); padding: 24px; text-align: center; }
+.atelier .faces-piece { display: flex; flex-direction: column; gap: 4px; }
+.atelier .faces-piece .btn { justify-content: flex-start; text-align: left; height: auto; min-height: 36px; }
+/* champ avec « Robot Z » : la colonne de droite prend la place du bouton (sinon il sort du panneau) */
+.atelier .panneau .champ:has(.robot-z) { grid-template-columns: minmax(0, 1fr) auto; }
+.atelier .panneau .champ:has(.robot-z) .val { width: 76px; flex: none; }
+.atelier svg .relief { pointer-events: none; image-rendering: pixelated; opacity: .8; }
+.atelier svg .refus { fill: none; stroke: #e5482d; stroke-width: 2.5px; vector-effect: non-scaling-stroke; pointer-events: none; }
+.atelier .bloc .alerte[hidden] { display: none; }
+.atelier .zone .modes { position: relative; z-index: 3; }
+.atelier .modes .seg.seg-vue { width: 120px; }
+.atelier .modes .seg-vue[hidden] { display: none; }
+.atelier .vue-piece .actions-face { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); padding: 8px; }
+.atelier .vue-piece .actions-face[hidden], .atelier .vue-piece .actions-face [hidden] { display: none; }
