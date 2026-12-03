@@ -639,6 +639,29 @@ def executer_point(x: float, y: float, duree_s: float, debit_v: float, z_depot: 
 DUREE_POINT_MIN_S, DUREE_POINT_MAX_S = 0.1, 60.0      # le relais travaille au dixième de seconde (0,05 s → 0 → erreur en plein tracé)
 
 
+MARGE_FRANCHISSEMENT_MM = 5.0                # la pointe passe au moins 5 mm au-dessus de la pièce
+TOLERANCE_FOND_MM = 2.0                      # elle ne descend pas plus de 2 mm sous la hauteur de dépôt de la face
+
+
+def verifier_hauteur_piece(z_deplacement: float, z_depots: list[float], hauteur_mm: float, profondeur_mm: float,
+                           cfg: dict) -> str | None:
+    """Message (rien ne doit bouger) ou None. Référence : `z_depot_mm` du Banc = pointe à hauteur de dépôt au-dessus du
+    plateau nu. Z+ fait descendre : surélever de `h` mm retire `h` au Z. La pièce est supposée posée à plat sur le plateau."""
+    z_plateau = float(cfg.get("z_depot_mm", 0.0))
+    limite = z_plateau - hauteur_mm - MARGE_FRANCHISSEMENT_MM
+    if limite < 0:
+        return (f"the part is too tall ({hauteur_mm:g} mm): no travel Z can clear it with the calibrated "
+                f"dispense Z of {z_plateau:g} mm")
+    if z_deplacement > limite + 1e-6:
+        return f"the travel Z ({z_deplacement:g} mm) does not clear the part: set it to {limite:g} mm or less (Z+ lowers the tip)"
+    plus_bas = z_plateau - (hauteur_mm - profondeur_mm) + TOLERANCE_FOND_MM
+    for z in z_depots:
+        if z > plus_bas + 1e-6:
+            return (f"the dispense Z ({z:g} mm) would drive the tip into the part: it must be {plus_bas:g} mm or less "
+                    "(Z+ lowers the tip)")
+    return None
+
+
 def valider_projet(elements: list[dict], z_deplacement_mm, cfg: dict) -> str | None:
     """Message d'erreur (rien ne doit bouger) ou None. Vérifie TOUS les éléments avant le premier mouvement."""
     from services.robot import VITESSE_MAX_MM_S
@@ -686,6 +709,11 @@ def valider_projet(elements: list[dict], z_deplacement_mm, cfg: dict) -> str | N
                     if z_deplacement_mm >= z_i:
                         return (pre + f"the travel Z ({z_deplacement_mm:g} mm) must be smaller than every height Z ({z_i:g} mm): "
                                 "on this robot, Z+ moves the tip down")
+            if e.get("hauteur_piece_mm") is not None:
+                msg = verifier_hauteur_piece(z_deplacement_mm, [z, *(zs or [])], e["hauteur_piece_mm"],
+                                             e.get("profondeur_face_mm") or 0.0, cfg)
+                if msg:
+                    return pre + msg
         else:
             return pre + f"unknown element type: {e.get('type')!r}"
         _, _, erreur = _repere(cfg, pts)

@@ -16,7 +16,7 @@ from typing import Annotated, Any, Literal, Union
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / "banc-dosage"))
 
@@ -63,6 +63,16 @@ class ElementCordon(BaseModel):
     vitesse_mm_s: float
     z_depot_mm: float
     z_mm: list[float] | None = None              # Z variable : un Z (mm) par point ; absent = Z constant `z_depot_mm`
+    # cordon issu d'une pièce STL : les deux ou aucun ; le serveur vérifie alors les hauteurs avant tout mouvement
+    hauteur_piece_mm: float | None = Field(None, gt=0, le=100)
+    profondeur_face_mm: float | None = Field(None, ge=0)
+
+    @model_validator(mode="after")
+    def _piece_coherente(self):
+        h, p = self.hauteur_piece_mm, self.profondeur_face_mm
+        if (h is None) != (p is None) or (h is not None and p > h):
+            raise ValueError("inconsistent part heights")
+        return self
 
 
 class ElementPoint(BaseModel):
@@ -104,6 +114,7 @@ class AllerABody(BaseModel):
     u: float                                        # point du plateau (mm), même repère que le dessin
     v: float
     z_deplacement_mm: float | None = None           # hauteur de déplacement (celle de la recette) ; sinon celle de la config
+    hauteur_piece_mm: float | None = Field(None, gt=0, le=100)   # plus haute pièce posée sur le plateau
 
 
 @router.post("/aller-a")
@@ -111,7 +122,7 @@ def aller_a(body: AllerABody):
     """Amène la pointe au-dessus d'un point du plateau, à Z de déplacement (Go here). Le robot bouge, lentement ; refusé
     (rien ne bouge) si le robot n'est pas armé / prêt, si le plateau n'est pas calibré ou si la cible sort du plateau."""
     from services.config import read_config
-    from services.trajectoire import _repere
+    from services.trajectoire import _repere, verifier_hauteur_piece
 
     if _robot is None:
         raise HTTPException(503, "Robot must be connected (Bench screen, Start-up).")
@@ -129,6 +140,10 @@ def aller_a(body: AllerABody):
     z = body.z_deplacement_mm if body.z_deplacement_mm is not None else cfg.get("z_deplacement_mm", 0.0)
     if not (isinstance(z, (int, float)) and zmin <= z <= zmax):
         raise HTTPException(422, f"invalid travel Z ({z!r}): must be between {zmin} and {zmax} mm")
+    if body.hauteur_piece_mm is not None:
+        erreur = verifier_hauteur_piece(float(z), [], body.hauteur_piece_mm, 0.0, cfg)
+        if erreur:
+            raise HTTPException(422, erreur)
     points, _, erreur = _repere(cfg, [(body.u, body.v)])
     if erreur:
         raise HTTPException(422, erreur)

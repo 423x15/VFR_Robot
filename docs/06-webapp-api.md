@@ -126,3 +126,9 @@ Liste d'éléments de l'Atelier (repère du **plateau**, mm). Corps : `{elements
 ## Ajouts du 2026-12-01 (Z par point)
 - `POST /api/execution` : un élément `cordon` peut porter `z_mm: list[float]` (un Z par point). Voir `05-trace-cordon.md`.
 - `POST /api/aller-a` : corps `{ "u": float, "v": float, "z_deplacement_mm": float | null }` (repère du plateau) → `{ "ok": true }` ; le robot se place au-dessus du point à Z de déplacement (action de fond).
+
+## Pièces STL (`/api/piece`, 2026-12-03, simulation seulement)
+- `POST /api/piece?nom=<fichier>` : corps brut = le STL (mm, ≤ 10 Mo, ≤ 200 000 triangles) → `{id, nom, dimensions, sommets, triangles, faces}` (faces horizontales vers le haut : `{id, z, profondeur_mm, aire_mm2, nature: ring|solid|other, largeur_mm, triangles, boucles}`). Fichier gardé dans `webapp/data/pieces/` (hors git).
+- `POST /api/piece/{id}/trajectoire` : `{face, operation: "centerline"|"outline", retrait_mm}` → `{chemin_local, empreinte, longueur_mm, largeur_mm, hauteur_piece_mm, profondeur_face_mm}`. Repère local : centre de la pièce vue de dessus, `u` à droite, `v` vers l'avant.
+- 422 fichier ou face refusés · 404 pièce absente · 413 trop gros · **409 pendant une exécution** (le calcul ne doit pas gêner un tracé).
+- `POST /api/execution` : un cordon peut porter `hauteur_piece_mm` et `profondeur_face_mm` (les deux ou aucun) ; `POST /api/aller-a` accepte `hauteur_piece_mm`. Contrôles (`verifier_hauteur_piece`, référence `z_depot_mm` du Banc) : Z de déplacement ≤ référence − hauteur − 5 ; Z de dépôt ≤ référence − (hauteur − profondeur) + 2. Ils supposent la pièce posée à plat sur le plateau.

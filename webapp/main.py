@@ -21,6 +21,7 @@ from api import auth
 from api.calibration import router as calibration_router
 from api.etat import router as etat_router
 from api.recettes import router as recettes_router
+from api.piece import router as piece_router
 
 app = FastAPI(title="VFR Robot", version="0.1.0")
 
@@ -82,6 +83,7 @@ app.include_router(manuel_router, tags=["manuel"])
 app.include_router(calibration_router, prefix="/api", tags=["calibration"])
 app.include_router(etat_router, prefix="/api", tags=["etat"])
 app.include_router(recettes_router, prefix="/api", tags=["recettes"])
+app.include_router(piece_router, prefix="/api", tags=["piece"])
 
 @app.get("/", include_in_schema=False)
 async def accueil():
