@@ -82,6 +82,7 @@ puis écran **Banc → Mise en route** jusqu'au bout (connexion, armement, R0, d
 - [ ] Au doigt et au stylet sur l'iPad (pas de défilement de page, pas de menu contextuel). Le mouvement par à-coups est-il acceptable ?
 
 **Doseur EC200 2.0**
+- [ ] Débrancher le RS485 en plein cordon (à blanc de matière, vitesse basse) : le robot s'arrête (R4) et l'erreur s'affiche. Vérifier aussi que R4 reçu entre deux segments ne laisse pas le robot dans un état inattendu.
 - [ ] Provoquer un défaut réel et lire DI2 : niveau fixe ou clignotement ? Adapter `services/defaut.py` en conséquence.
 
 **Accès iPad**

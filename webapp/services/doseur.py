@@ -5,6 +5,7 @@ Toutes les règles de sécurité de banc-dosage/CLAUDE.md s'appliquent ici.
 """
 from __future__ import annotations
 
+import threading
 import time
 from typing import Callable
 
@@ -49,6 +50,9 @@ class ServiceDoseur:
                  horloge: Callable[[], float] = time.monotonic,
                  dormir: Callable[[float], None] = time.sleep):
         self.simule = bool(sim)
+        # « vérifier puis agir » (dosage, retrait, arrêt) d'un seul tenant : ces appels viennent de plusieurs fils
+        # (cordon, ARRÊT, surveillance DI2, manuel). Non réentrant : aucune méthode qui le prend n'en appelle une autre qui le prend.
+        self._verrou = threading.Lock()
         self.port: str | None = None if sim else port   # port série réellement utilisé (None en simulation)
         self.debit_v: float | None = None        # dernière consigne écrite (lue par /api/etat sans toucher au bus)
         self._t_r_s = float(suckback_t_r_s)
@@ -90,6 +94,11 @@ class ServiceDoseur:
     def delai_suckback_s(self) -> float:
         """Attente minimale entre la fin d'un dosage et le suivant : 150 ms + t_R."""
         return MARGE_SUCKBACK_S + self._t_r_s
+
+    @property
+    def dosage_en_cours(self) -> bool:
+        """Un flash de dosage n'est pas encore terminé (ne lit pas le bus)."""
+        return self._dosage_jusqua is not None and self._horloge() < self._dosage_jusqua
 
     def _reste_suckback_s(self) -> float:
         """Temps restant avant de pouvoir (re)lancer un dosage ; 0 si libre ou si un flash est encore en cours
@@ -159,29 +168,33 @@ class ServiceDoseur:
             self._dosage_jusqua = maintenant
 
     def doser(self, duree_s: float) -> None:
-        self.verifier_pret_a_doser()
-        self.relay.flash_on(self.CH_DOSAGE, duree_s)
-        self._dosage_jusqua = self._horloge() + duree_s
+        with self._verrou:
+            self.verifier_pret_a_doser()
+            self.relay.flash_on(self.CH_DOSAGE, duree_s)
+            self._dosage_jusqua = self._horloge() + duree_s
 
     def couper_dosage(self) -> None:
         """Ouvre le relais de dosage : le suck-back du contrôleur démarre à cet instant."""
-        self.relay.eteindre(self.CH_DOSAGE)
-        self._marquer_fin_dosage()
+        with self._verrou:
+            self.relay.eteindre(self.CH_DOSAGE)
+            self._marquer_fin_dosage()
 
     def retraire(self, duree_s: float) -> None:
         """Retrait : refusé (`InterlockRelais`) si le dosage est fermé ; attend la pause minimale après la fin
         d'un dosage."""
-        if self._dosage_jusqua is not None:
-            maintenant = self._horloge()
-            reste = self._dosage_jusqua + PAUSE_MIN_RETRAIT_S - maintenant
-            if self._dosage_jusqua <= maintenant and reste > 0:
-                self._dormir(reste)
-        self.relay.flash_on(self.CH_RETRAIT, duree_s)
+        with self._verrou:
+            if self._dosage_jusqua is not None:
+                maintenant = self._horloge()
+                reste = self._dosage_jusqua + PAUSE_MIN_RETRAIT_S - maintenant
+                if self._dosage_jusqua <= maintenant and reste > 0:
+                    self._dormir(reste)
+            self.relay.flash_on(self.CH_RETRAIT, duree_s)
 
     def arret_urgence(self) -> None:
-        self.relay.tout_eteindre()
-        self._marquer_fin_dosage()
-        self.ao.tout_a_zero()
+        with self._verrou:
+            self.relay.tout_eteindre()
+            self._marquer_fin_dosage()
+            self.ao.tout_a_zero()
 
     def fermer(self) -> None:
         if self.surveillance is not None:

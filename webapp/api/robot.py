@@ -24,6 +24,8 @@ from pydantic import BaseModel, Field
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / "banc-dosage"))
 from banc.janome import JanomeError  # noqa: E402
 
+from api.trajectoire import liaisons_au_repos  # noqa: E402
+
 router = APIRouter()
 
 _service = None
@@ -60,20 +62,23 @@ def _erreurs(fn):
 @router.post("/connecter")
 def connecter(params: ConnexionRobot):
     global _service
-    from services.robot import ServiceRobot
-    if params.ip is None and not params.sim:
-        params = ConnexionRobot(ip=_ip_robot(None), sim=False)     # IP par défaut de la config
-    if _service is not None:
-        # Le robot n'accepte qu'une connexion TCP : fermer l'ancienne AVANT d'ouvrir la nouvelle.
-        _service.close()
-        _service = None
-    try:
-        _service = ServiceRobot(ip=params.ip, sim=params.sim)
-    except (ValueError, OSError) as e:
-        raise HTTPException(400, f"Robot connection failed: {e}")
-    from api.trajectoire import init_services
-    init_services(robot=_service)
-    return {"ok": True, "arme": _service.arme}
+    with liaisons_au_repos():
+        if getattr(_service, "manoeuvre_en_cours", False):
+            raise HTTPException(409, "A robot move is in progress: wait for it to finish (or press STOP).")
+        from services.robot import ServiceRobot
+        if params.ip is None and not params.sim:
+            params = ConnexionRobot(ip=_ip_robot(None), sim=False)     # IP par défaut de la config
+        if _service is not None:
+            # Le robot n'accepte qu'une connexion TCP : fermer l'ancienne AVANT d'ouvrir la nouvelle.
+            _service.close()
+            _service = None
+        try:
+            _service = ServiceRobot(ip=params.ip, sim=params.sim)
+        except (ValueError, OSError) as e:
+            raise HTTPException(400, f"Robot connection failed: {e}")
+        from api.trajectoire import init_services
+        init_services(robot=_service)
+        return {"ok": True, "arme": _service.arme}
 
 
 @router.get("/etat")

@@ -136,6 +136,7 @@ class ServiceManuel:
     def doseur_maintenu(self, tension_v: float) -> None:
         if self._doseur is None:
             raise RuntimeError("dispenser not connected")
+        self._refuser_pendant_un_trace()
         if not 0.0 <= tension_v <= 10.0:
             raise ValueError(f"voltage out of range: {tension_v} V (0 to 10)")
         with self._verrou:
@@ -155,6 +156,7 @@ class ServiceManuel:
     def retrait(self) -> None:
         if self._doseur is None:
             raise RuntimeError("dispenser not connected")
+        self._refuser_pendant_un_trace()
         with self._verrou:
             if self._dosage_tension is not None:
                 raise RuntimeError("release dispensing before the suck-back")
@@ -206,6 +208,11 @@ class ServiceManuel:
                 "defaut_doseur": defaut, "suivi": self._suivi_cible is not None}
 
     # ------------------------------------------------------------------ interne
+    def _refuser_pendant_un_trace(self) -> None:
+        """Le tracé est seul maître du doseur (le JOG et le suivi sont déjà refusés par le service robot)."""
+        if self._robot.trace_en_cours():
+            raise RuntimeError("a path is running: stop it first (STOP)")
+
     def _couper_doseur(self) -> None:
         if self._dosage_tension is not None and self._doseur is not None:
             self._dosage_tension = None

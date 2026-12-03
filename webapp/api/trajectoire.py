@@ -1,6 +1,6 @@
 """Routes FastAPI : exécution cordon + SSE.
 
-POST /api/trajectoire  — lance l'exécution en background
+POST /api/execution    — lance la liste d'éléments de l'Atelier en tâche de fond
 POST /api/stop         — arrêt d'urgence
 GET  /api/events       — flux SSE du cordon en cours
 GET  /api/statut       — état courant (en_cours, robot)
@@ -12,6 +12,7 @@ import hashlib
 import json
 import sys
 import threading
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Annotated, Any, Literal, Union
 
@@ -28,6 +29,7 @@ router = APIRouter()
 _en_cours: bool = False
 _fil_actif = threading.Event()          # vrai tant que le fil d'exécution tourne (peut survivre à ARRÊT quelques secondes)
 _verrou_lancement = threading.Lock()   # un seul lancement à la fois (double clic, deux onglets)
+_arrets = 0                            # compte les ARRÊT : un lancement encore en préparation est alors annulé
 _jeton = 0                             # identifie l'exécution courante : un ancien fil ne touche plus à l'état d'une nouvelle
 _stop_event: threading.Event = threading.Event()
 _loop: asyncio.AbstractEventLoop | None = None
@@ -47,19 +49,40 @@ def init_services(robot=None, doseur=None) -> None:
         _essai_reussi, _connexion = None, _connexion + 1
     if robot is not None:
         _robot = robot
-        robot.trace_en_cours = lambda: _en_cours or _fil_actif.is_set()
+        robot.trace_en_cours = execution_active
     if doseur is not None:
         _doseur = doseur
 
 
+def execution_active() -> bool:
+    """Vrai pendant une exécution, y compris après ARRÊT tant que son fil n'est pas terminé (`_en_cours` retombe tout
+    de suite, mais le robot peut mettre quelques secondes à répondre à R4)."""
+    return _en_cours or _fil_actif.is_set()
+
+
+def refuser_pendant_execution() -> None:
+    if execution_active():
+        raise HTTPException(409, "A path is running (or the robot is still stopping): press STOP and wait.")
+
+
+@contextmanager
+def verrou_lancement():
+    """Le verrou unique de « qui pilote le matériel » : lancement d'un tracé, remplacement d'une liaison, doseur manuel.
+    Non réentrant. ARRÊT ne le prend jamais."""
+    with _verrou_lancement:
+        yield
+
+
+@contextmanager
+def liaisons_au_repos():
+    """Pour les routes qui remplaceraient une liaison ou piloteraient le doseur à côté du tracé : vérifie qu'aucune
+    exécution ne tourne ET empêche qu'il en démarre une avant la fin du bloc. Jamais sur une route d'arrêt."""
+    with verrou_lancement():
+        refuser_pendant_execution()
+        yield
+
+
 # ------------------------------------------------------------------ modèles
-
-class TrajectoireBody(BaseModel):
-    points: list[tuple[float, float]]
-    tensions: list[float] | None = None
-    sans_dosage: bool = False          # essai à blanc (ex. essai en « L » de la calibration) : le doseur ne dose pas
-    vitesse_mm_s: float | None = Field(None, gt=0, le=100)   # remplace la vitesse de tracé de la config
-
 
 class ElementCordon(BaseModel):
     type: Literal["cordon"]
@@ -104,21 +127,6 @@ class ExecutionBody(BaseModel):
 
 
 # ------------------------------------------------------------------ routes
-
-@router.post("/trajectoire")
-def lancer_trajectoire(body: TrajectoireBody, background_tasks: BackgroundTasks):
-    global _en_cours, _stop_event, _queue, _loop
-    with _verrou_lancement:
-        if _en_cours or _fil_actif.is_set():
-            raise HTTPException(409, "A bead is already running (or the robot is still stopping). Send POST /api/stop first.")
-        _stop_event = threading.Event()
-        _queue = asyncio.Queue()
-        _en_cours = True
-        _fil_actif.set()
-    pts = [(float(p[0]), float(p[1])) for p in body.points]
-    background_tasks.add_task(_lancer_en_fond, pts, body.tensions, body.sans_dosage, body.vitesse_mm_s)
-    return {"ok": True}
-
 
 class AllerABody(BaseModel):
     u: float                                        # point du plateau (mm), même repère que le dessin
@@ -165,6 +173,13 @@ def aller_a(body: AllerABody):
 @router.post("/execution")
 def lancer_execution(body: ExecutionBody, background_tasks: BackgroundTasks):
     """Exécute la liste d'éléments de l'Atelier (cordons et points). Tout est vérifié AVANT le premier mouvement."""
+    arrets_vus = _arrets                                # lu AVANT d'attendre le verrou
+    with verrou_lancement():                            # vérifications et prise de l'état d'un seul tenant
+        return _verifier_et_lancer(body, background_tasks, arrets_vus)
+
+
+def _verifier_et_lancer(body: ExecutionBody, background_tasks: BackgroundTasks, arrets_vus: int) -> dict:
+    """À appeler sous `verrou_lancement()`."""
     global _en_cours, _stop_event, _queue, _jeton
     from services.config import read_config
     from services.trajectoire import valider_projet
@@ -177,6 +192,8 @@ def lancer_execution(body: ExecutionBody, background_tasks: BackgroundTasks):
         raise HTTPException(403, str(e))
     except RuntimeError as e:
         raise HTTPException(409, str(e))
+    if getattr(_doseur, "dosage_en_cours", False):
+        raise HTTPException(409, "Manual dispensing is in progress: stop it before running.")
     cfg = read_config()
     if body.pre_dosage_s is not None:                   # la recette ouverte prime sur le réglage du Banc
         cfg = {**cfg, "pre_dosage_s": body.pre_dosage_s,
@@ -191,17 +208,19 @@ def lancer_execution(body: ExecutionBody, background_tasks: BackgroundTasks):
         raise HTTPException(422, erreur)
     if essai and not body.sans_dosage and essai != _essai_reussi:
         raise HTTPException(409, "Run a successful dry run of this drawing first.")
-    with _verrou_lancement:                             # test et prise de l'état d'un seul tenant
-        if _en_cours:
-            raise HTTPException(409, "A run is already in progress. Send POST /api/stop first.")
-        if _fil_actif.is_set():
-            raise HTTPException(409, "Stop in progress: the robot is still stopping, wait a few seconds before running again.")
-        _jeton += 1
-        jeton, arret = _jeton, threading.Event()
-        _stop_event = arret
-        _queue = asyncio.Queue()
-        _en_cours = True
-        _fil_actif.set()
+    if _en_cours:
+        raise HTTPException(409, "A run is already in progress. Send POST /api/stop first.")
+    if _fil_actif.is_set():
+        raise HTTPException(409, "Stop in progress: the robot is still stopping, wait a few seconds before running again.")
+    arret = threading.Event()
+    _stop_event = arret                                 # publié AVANT le test : un ARRÊT ultérieur vise ce lancement
+    if _arrets != arrets_vus:
+        raise HTTPException(409, "STOP was pressed while the run was being prepared: nothing started.")
+    _jeton += 1
+    jeton = _jeton
+    _queue = asyncio.Queue()
+    _en_cours = True
+    _fil_actif.set()
     recette = _recette_a_marquer(body)
     background_tasks.add_task(_executer_projet_en_fond, elements, z_deplacement, body.sans_dosage, cfg, jeton, arret, recette,
                               essai if body.sans_dosage else None)
@@ -304,49 +323,10 @@ def _put_event(evt: dict) -> None:
         pass
 
 
-def _lancer_en_fond(points: list[tuple[float, float]], tensions: list[float] | None = None,
-                    sans_dosage: bool = False, vitesse_mm_s: float | None = None) -> None:
-    from services.config import read_config
-
-    cfg = read_config()
-    if vitesse_mm_s is not None:
-        cfg = {**cfg, "vitesse_avance_mm_s": vitesse_mm_s}
-    try:
-        _lancer_cordon_en_fond(points, tensions, sans_dosage, cfg)
-    finally:
-        _fil_actif.clear()
-
-
-def _lancer_cordon_en_fond(points, tensions, sans_dosage, cfg) -> None:
-    from services.trajectoire import executer_cordon
-
-    def on_point(i, x, y):
-        _put_event({"type": "point", "index": i, "x": x, "y": y})
-
-    def on_position(x, y):
-        _put_event({"type": "pos", "x": x, "y": y})
-
-    def on_fin():
-        global _en_cours
-        _en_cours = False
-        _put_event({"type": "fin"})
-
-    def on_erreur(msg: str):
-        global _en_cours
-        _en_cours = False
-        _put_event({"type": "erreur", "msg": msg})
-
-    if _robot is None or _doseur is None:
-        on_erreur("services not initialised (robot/dispenser) — start with --sim or --ip")
-        return
-
-    executer_cordon(points, _robot, _doseur, cfg, on_point, on_fin, on_erreur, _stop_event, tensions,
-                    on_position=on_position, dosage=not sans_dosage)
-
-
 @router.post("/stop")
 def stop():
-    global _en_cours
+    global _en_cours, _arrets
+    _arrets += 1                                 # avant de lever l'événement (voir _verifier_et_lancer)
     etait_en_cours = _en_cours
     from services.manuel import arreter_tous
     arreter_tous()                               # pilotage manuel (JOG, dosage maintenu) : M6 + doseur coupé

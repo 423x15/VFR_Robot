@@ -338,12 +338,6 @@ def test_route_execution_409_si_deja_en_cours_et_503_sans_services(route):
     assert client.post("/api/execution", json=corps()).status_code == 503
 
 
-def test_route_trajectoire_409_pendant_une_execution(route):
-    client, mod, *_ = route
-    mod._en_cours = True
-    assert client.post("/api/trajectoire", json={"points": [[0, 0], [10, 0]]}).status_code == 409
-
-
 def test_evenements_emis_avant_toute_connexion_sse_sont_conserves(monkeypatch):
     """Première exécution depuis le démarrage du serveur : aucun client SSE n'est encore connecté (`_loop` vide),
     les événements (dont `fin`) ne doivent pas être perdus."""

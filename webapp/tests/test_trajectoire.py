@@ -101,25 +101,11 @@ def test_statut_en_cours_false_par_defaut():
     assert r.json()["en_cours"] is False
 
 
-def test_post_trajectoire_409_si_en_cours():
-    client, mod = _make_client()
-    mod._en_cours = True
-    r = client.post("/api/trajectoire", json={"points": [[0, 0], [10, 0]]})
-    assert r.status_code == 409
-    mod._en_cours = False
-
-
 def test_post_stop_retourne_ok():
     client, _ = _make_client()
     r = client.post("/api/stop")
     assert r.status_code == 200
     assert r.json()["ok"] is True
-
-
-def test_post_trajectoire_422_si_point_mal_forme():
-    client, _ = _make_client()
-    r = client.post("/api/trajectoire", json={"points": [[0], [10, 0]]})
-    assert r.status_code == 422
 
 
 # ------------------------------------------------------------------ executer_cordon stop path
@@ -344,12 +330,6 @@ def test_executer_cordon_sans_dosage_ne_donne_pas_de_depart_au_dosage():
                     on_point=lambda *a: None, on_fin=lambda: None, on_erreur=lambda m: None,
                     stop_event=threading.Event(), dosage=False)
     assert robot.au_depart is None                          # aucun dosage : essai à blanc
-
-
-def test_trajectoire_body_accepte_essai_a_blanc():
-    from api.trajectoire import TrajectoireBody
-    b = TrajectoireBody(points=[(0, 0), (1, 1)], sans_dosage=True, vitesse_mm_s=10)
-    assert b.sans_dosage is True and b.vitesse_mm_s == 10
 
 
 def test_executer_cordon_sans_dosage_ne_fait_pas_de_retrait():
