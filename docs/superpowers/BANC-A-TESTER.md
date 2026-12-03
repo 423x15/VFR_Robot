@@ -114,3 +114,11 @@ Livré en simulation seulement. Robot dégagé, main sur l'arrêt d'urgence.
 - [ ] Sur un coin arrondi, l'arrêt est au **milieu de l'arc** : la pointe tombe-t-elle sur le bord du téléphone ?
 - [ ] JOG Z du pavé réduit (Slow 5 / Fast 47 mm/s) : arrêt au relâchement, chien de garde du serveur (perte de liaison).
 - [ ] STOP pendant un Go / Next : le robot s'arrête ; l'assistant affiche l'erreur et reste utilisable après « Go home ».
+
+## Pièces STL (2026-12-03) — simulation seulement
+Pièce posée **à plat sur le plateau** (les contrôles de hauteur le supposent). Vitesse basse, essai à blanc avant tout dosage.
+- [ ] **Référence** : le Z de dépôt du Banc (`z_depot_mm`) correspond bien à la pointe à hauteur de dépôt **au-dessus du plateau nu** (les contrôles en dépendent).
+- [ ] **Z enseigné** : « Check with robot » sur un cordon de pièce, descendre la pointe sur la face, « Save Z here » : le Z vaut pour tout le cordon.
+- [ ] **Placement** : après réglage de U, V et Angle, la pointe tombe dans la gorge à chaque arrêt (mesurer l'écart).
+- [ ] **Franchissement** : au Z de déplacement accepté, la pointe passe bien au-dessus de la pièce, y compris vers un autre élément et pendant « Check with robot ». « Go home », le JOG et le retour en 0/0/0 ne sont **pas** contrôlés vis-à-vis de la pièce : les observer.
+- [ ] **Essai à blanc puis dosage** sur la gorge : le robot reste dans la gorge malgré le lissage et le découpage M7.

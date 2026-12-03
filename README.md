@@ -93,6 +93,7 @@ cd webapp      && node --test "front/tests/*.test.mjs"   # 243 tests : logique d
   calibration du plateau, webapp historique de bout en bout (tracé continu, arrêt d'urgence, dosage synchronisé).
 - 🔶 **Livré et testé en simulation seulement** : le nouveau front (Atelier multi-éléments, Recettes, mode démo, suivi du stylet) et plusieurs sécurités du doseur.
   La liste des essais à dérouler avec le robot réel est dans [`docs/superpowers/BANC-A-TESTER.md`](docs/superpowers/BANC-A-TESTER.md).
+- 🔶 **Pièces STL (simulation seulement)** : import, vue 3D, choix d'une face horizontale, cordon au milieu d'une gorge ou en retrait du bord, contrôles de hauteur par le serveur.
 - ❓ **Points ouverts** : comportement du M7 aux virages serrés et à haute vitesse, détection de défaut propre à l'EC200 2.0 (niveau fixe ou clignotement ?),
   étalonnage débit / tension. Voir [`docs/10`](docs/10-points-ouverts.md).
 

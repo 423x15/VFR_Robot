@@ -1,6 +1,6 @@
 # Pièce STL → vue 3D → trajectoire (projet 1) : conception
 
-Date : 2026-12-03. Statut : **validée par Alexis le 2026-12-03**. Plan : [`../plans/2026-12-03-stl-trajectoire.md`](../plans/2026-12-03-stl-trajectoire.md). Rien n'est codé.
+Date : 2026-12-03. Statut : **validée par Alexis le 2026-12-03**. Plan : [`../plans/2026-12-03-stl-trajectoire.md`](../plans/2026-12-03-stl-trajectoire.md). Réalisée en simulation le 2026-12-03 : [`../conformite/stl-trajectoire.md`](../conformite/stl-trajectoire.md).
 
 ## Intention
 Pour faire de l'edge sealing (puis du potting) sur une pièce, l'importer dans l'app, la voir en 3D, choisir une face et obtenir la trajectoire,
