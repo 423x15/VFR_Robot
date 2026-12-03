@@ -9,10 +9,10 @@ export function creerDemo(projet) {
     actif: () => actif,
     peutSauvegarder: () => !actif,        // la mémoire locale n'enregistre jamais un dessin de démo
     entrer() {
-      const { recette, elements } = projet.etat();
+      const { recette, elements, piece } = projet.etat();
       const source = projet.source();
       avant = { id: source ? source.id : null, version: source ? source.version : null,
-        instantane: source ? source.instantane : null, recette, elements };
+        instantane: source ? source.instantane : null, recette, elements, piece };
       actif = true;
       projet.nouveau(recette);
     },
@@ -26,7 +26,7 @@ export function creerDemo(projet) {
 
 const refus = (enCours) => (enCours ? { ok: false, raison: "Run in progress" } : { ok: true, raison: "" });
 export const peutEntrer = ({ enCours, aUnePiece = false }) => (!enCours && aUnePiece
-  ? { ok: false, raison: "Delete the part bead first: demo mode draws as if the table were bare" } : refus(enCours));
+  ? { ok: false, raison: "Remove the part first: demo mode draws as if the table were bare" } : refus(enCours));
 export const peutQuitter = ({ enCours }) => refus(enCours);
 
 // Appui long : `debut()` arme, `fin()` annule, `onValide` n'est appelé qu'une fois l'échéance atteinte.

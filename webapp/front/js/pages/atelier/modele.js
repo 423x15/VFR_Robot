@@ -3,12 +3,11 @@
 import { decimale } from "../../format.js";
 import { libelleProfil, borneDuree } from "./profils.js";
 import { echantillonnerCourbe, positionPoigneeRayon } from "./courbe.js";
-import { estPiece, cheminPiece } from "./piece.js";
 import { cheminSinusoide, poigneesSinusoide, cheminCercle, cheminSpirale } from "./formes.js";
 
 const NOMS_FORMES = {
   libre: "Freehand bead", ligne: "Line", rectangle: "Rectangle",
-  cercle: "Circle", spirale: "Spiral", sinusoide: "Sine wave", courbe: "Curve", piece: "Part bead",
+  cercle: "Circle", spirale: "Spiral", sinusoide: "Sine wave", courbe: "Curve",
 };
 
 export function creerElementPoint({ id, x, y }) {
@@ -29,7 +28,6 @@ export function creerElementCourbe({ id, pointsCles, ferme }) {
 // La sinusoïde repart des extrémités de son chemin actuel : un élément déplacé garde donc sa place.
 export function recalculerChemin(element) {
   if (element.type !== "cordon") return element;
-  if (estPiece(element)) return { ...element, chemin: cheminPiece(element.params) };
   if (element.forme === "courbe") {
     return { ...element, chemin: echantillonnerCourbe(element.params.points_cles, element.params.ferme) };
   }

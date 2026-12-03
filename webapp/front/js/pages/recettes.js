@@ -57,7 +57,7 @@ export function monter(conteneur, { store, appeler }) {
     if (enCours()) { message = "A run is in progress: wait for it to finish before opening another recipe."; rendre(); return; }
     try {
       const r = await appeler(`/api/recettes/${id}`);
-      projet.charger({ id: r.id, version: r.version, recette: { ...recetteInitiale(config), ...r.reglages, nom: r.nom, materiau: r.materiau }, elements: r.elements });
+      projet.charger({ id: r.id, version: r.version, recette: { ...recetteInitiale(config), ...r.reglages, nom: r.nom, materiau: r.materiau }, elements: r.elements, piece: r.piece });
       versAtelier(intention);
     } catch (e) { message = e.message || String(e); rendre(); }
   }
@@ -71,7 +71,7 @@ export function monter(conteneur, { store, appeler }) {
     try {
       await appeler(`/api/recettes/${r.id}`, { methode: "DELETE" });
       const s = projet.source();
-      if (s && s.id === r.id) { const { recette, elements } = projet.etat(); projet.charger({ id: null, recette, elements }); sauvegarder(projet); }
+      if (s && s.id === r.id) { const { recette, elements, piece } = projet.etat(); projet.charger({ id: null, recette, elements, piece }); sauvegarder(projet); }
       message = `Recipe “${r.nom}” deleted`;
       await recharger();
     } catch (e) { message = e.message || String(e); rendre(); }

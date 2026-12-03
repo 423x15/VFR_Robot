@@ -1,29 +1,24 @@
-// Cordon issu d'une pièce STL : logique pure. `chemin_local` est centré sur la pièce (u à droite, v vers l'avant) ;
-// la pose {u, v, angle_deg} la place sur le plateau (angle positif = sens horaire à l'écran).
+// Pièce STL posée sur le plateau : objet du projet (une seule à la fois). Logique pure.
+// Repère local de la pièce : centré, u à droite, v vers l'avant ; la pose {u, v, angle_deg} la place sur le plateau
+// (angle positif = sens horaire à l'écran). `z0` = hauteur enregistrée au-dessus du point le plus haut ; null = à régler.
 export function appliquerPose(points, { u, v, angle_deg }) {
   const a = (angle_deg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
   return points.map(([x, y]) => [u + x * c - y * s, v + x * s + y * c]);
 }
 
-export const estPiece = (e) => !!e && e.type === "cordon" && e.forme === "piece" && !!e.params && Array.isArray(e.params.chemin_local)
-  && !!e.params.pose;
-export const cheminPiece = (params) => appliquerPose(params.chemin_local, params.pose);
-export const empreintePiece = (params) => appliquerPose(params.empreinte, params.pose);
-
-export function brouillonPiece(trajectoire, nom, plateau) {
-  const { chemin_local, empreinte, hauteur_piece_mm, profondeur_face_mm } = trajectoire;
-  const params = { nom, chemin_local, empreinte, hauteur_piece_mm, profondeur_face_mm,
-    pose: { u: plateau.largeur / 2, v: plateau.profondeur / 2, angle_deg: 0 } };
-  return { type: "cordon", forme: "piece", chemin: cheminPiece(params), params };
+export const MARGE_DEFAUT_MM = 5;
+export function creerPieceProjet(importe, relief, plateau) {
+  return { id: importe.id, nom: importe.nom, pose: { u: plateau.largeur / 2, v: plateau.profondeur / 2, angle_deg: 0 }, z0: null,
+    marge: MARGE_DEFAUT_MM, hauteur_max: relief.hauteur_max, empreinte: relief.empreinte_locale, point_haut: relief.point_haut_local };
 }
 
-// Un cordon de pièce n'hérite jamais du Z de dépôt de la recette (réglé pour le plateau nu).
-export const zPieceManquant = (e) => !!e && e.forme === "piece" && !Number.isFinite(e.z_depot_mm);
+export const empreintePiece = (piece) => appliquerPose(piece.empreinte, piece.pose);
+export const pointHautPiece = (piece) => appliquerPose([piece.point_haut], piece.pose)[0];
 
-export function hauteurPieceMax(elements) {
-  const h = elements.filter(estPiece).map((e) => e.params.hauteur_piece_mm).filter(Number.isFinite);
-  return h.length ? Math.max(...h) : null;
-}
+const fini = (v) => typeof v === "number" && Number.isFinite(v);
+const paire = (p) => Array.isArray(p) && p.length === 2 && p.every(fini);
+export const pieceValide = (p) => !!p && typeof p.id === "string" && !!p.pose && fini(p.pose.u) && fini(p.pose.v) && fini(p.pose.angle_deg)
+  && (p.z0 === null || fini(p.z0)) && fini(p.marge) && fini(p.hauteur_max) && paire(p.point_haut) && Array.isArray(p.empreinte) && p.empreinte.every(paire);
 
 export const faceDuTriangle = (faces, index) => { const f = faces.find((x) => x.triangles.includes(index)); return f ? f.id : null; };
 

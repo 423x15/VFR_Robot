@@ -203,7 +203,7 @@ export function monter(conteneur, { store, appeler }) {
     dlg.hidden = false; dlgCase.focus();
   }
   function entrerDemo() {
-    const ok = peutEntrer({ enCours: barreVue.enCours(), aUnePiece: projet.etat().elements.some((e) => e.forme === "piece") });
+    const ok = peutEntrer({ enCours: barreVue.enCours(), aUnePiece: !!projet.etat().piece });
     if (!ok.ok) { dlgErreur.textContent = ok.raison; return; }
     dlg.hidden = true;
     demo.entrer(); definirGarde(true); saisie.activerDemo(true); barreVue.definirDemo(true);
@@ -329,10 +329,7 @@ export function monter(conteneur, { store, appeler }) {
     fermerPiece(); fermerAssistant(); saisie.annulerBrouillon(); saisie.peinture = false;
     panneauContenu.hidden = true; vuePiece.hidden = false;
     piece = monterPiecePanneau(zonePiece, { appeler, fichier, plateau, conteneurVue: vuePiece,
-      onCreer: (brouillon) => {
-        fermerPiece(); saisie.choisirOutil("selection");
-        const [id] = projet.ajouter([brouillon]); misEnAvant = id; majUI();
-      },
+      onPoser: (p) => { fermerPiece(); saisie.choisirOutil("selection"); projet.selectionner(null); projet.poserPiece(p); majUI(); },
       onFermer: () => { fermerPiece(); majUI(); } });
     majUI();
   }
