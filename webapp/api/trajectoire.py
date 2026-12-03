@@ -8,6 +8,7 @@ GET  /api/statut       — état courant (en_cours, robot)
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import sys
 import threading
@@ -16,7 +17,7 @@ from typing import Annotated, Any, Literal, Union
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / "banc-dosage"))
 
@@ -34,6 +35,7 @@ _queue: asyncio.Queue = asyncio.Queue()
 
 _robot = None
 _doseur = None
+_essai_reussi: str | None = None        # signature du dernier essai à blanc réussi sur pièce (oubliée au redémarrage)
 
 
 def init_services(robot=None, doseur=None) -> None:
@@ -63,17 +65,6 @@ class ElementCordon(BaseModel):
     vitesse_mm_s: float
     z_depot_mm: float
     z_mm: list[float] | None = None              # Z variable : un Z (mm) par point ; absent = Z constant `z_depot_mm`
-    # cordon issu d'une pièce STL : les deux ou aucun ; le serveur vérifie alors les hauteurs avant tout mouvement
-    hauteur_piece_mm: float | None = Field(None, gt=0, le=100)
-    profondeur_face_mm: float | None = Field(None, ge=0)
-    empreinte_piece: list[tuple[float, float]] | None = Field(None, min_length=3, max_length=100)   # contour posé (plateau)
-
-    @model_validator(mode="after")
-    def _piece_coherente(self):
-        h, p = self.hauteur_piece_mm, self.profondeur_face_mm
-        if (h is None) != (p is None) or (h is not None and p > h):
-            raise ValueError("inconsistent part heights")
-        return self
 
 
 class ElementPoint(BaseModel):
@@ -85,9 +76,24 @@ class ElementPoint(BaseModel):
     z_depot_mm: float
 
 
+class PoseBody(BaseModel):
+    u: float = Field(ge=-2000, le=2000)
+    v: float = Field(ge=-2000, le=2000)
+    angle_deg: float = Field(ge=-360, le=360)
+
+
+class PieceProjet(BaseModel):
+    id: str
+    nom: str = ""
+    pose: PoseBody
+    z0: float | None = None                       # Z enregistré au-dessus du point le plus haut ; None = pas confirmé
+    marge: float = Field(5.0, ge=1.0, le=50.0)    # écart des déplacements au-dessus du point le plus haut
+
+
 class ExecutionBody(BaseModel):
     elements: list[Annotated[Union[ElementCordon, ElementPoint], Field(discriminator="type")]] = Field(min_length=1)
     z_deplacement_mm: float
+    piece: PieceProjet | None = None             # pièce posée : les Z du client sont ignorés, le serveur les calcule
     pre_dosage_s: float | None = Field(None, ge=0.0, le=2.0)   # latence du dosage de la recette (sinon celle du matériau / de la config)
     sans_dosage: bool = False                    # essai à blanc : mêmes mouvements, aucun dosage
     recette_version: int | None = None           # version de la recette que l'Atelier a sous les yeux (doit être celle du disque)
@@ -115,7 +121,6 @@ class AllerABody(BaseModel):
     u: float                                        # point du plateau (mm), même repère que le dessin
     v: float
     z_deplacement_mm: float | None = None           # hauteur de déplacement (celle de la recette) ; sinon celle de la config
-    hauteur_piece_mm: float | None = Field(None, gt=0, le=100)   # plus haute pièce posée sur le plateau
 
 
 @router.post("/aller-a")
@@ -123,7 +128,7 @@ def aller_a(body: AllerABody):
     """Amène la pointe au-dessus d'un point du plateau, à Z de déplacement (Go here). Le robot bouge, lentement ; refusé
     (rien ne bouge) si le robot n'est pas armé / prêt, si le plateau n'est pas calibré ou si la cible sort du plateau."""
     from services.config import read_config
-    from services.trajectoire import _repere, verifier_hauteur_piece
+    from services.trajectoire import _repere
 
     if _robot is None:
         raise HTTPException(503, "Robot must be connected (Bench screen, Start-up).")
@@ -141,10 +146,6 @@ def aller_a(body: AllerABody):
     z = body.z_deplacement_mm if body.z_deplacement_mm is not None else cfg.get("z_deplacement_mm", 0.0)
     if not (isinstance(z, (int, float)) and zmin <= z <= zmax):
         raise HTTPException(422, f"invalid travel Z ({z!r}): must be between {zmin} and {zmax} mm")
-    if body.hauteur_piece_mm is not None:
-        erreur = verifier_hauteur_piece(float(z), [], body.hauteur_piece_mm, 0.0, cfg)
-        if erreur:
-            raise HTTPException(422, erreur)
     points, _, erreur = _repere(cfg, [(body.u, body.v)])
     if erreur:
         raise HTTPException(422, erreur)
@@ -178,9 +179,15 @@ def lancer_execution(body: ExecutionBody, background_tasks: BackgroundTasks):
         cfg = {**cfg, "pre_dosage_s": body.pre_dosage_s,
                "materiau": {**cfg.get("materiau", {}), "pre_dosage_s": body.pre_dosage_s}}
     elements = [e.model_dump() for e in body.elements]
-    erreur = valider_projet(elements, body.z_deplacement_mm, cfg)
+    z_deplacement, essai = body.z_deplacement_mm, None
+    if body.piece is not None:
+        elements, z_deplacement = _preparer_sur_piece(body, elements, cfg)
+        essai = _signature(body)
+    erreur = valider_projet(elements, z_deplacement, cfg)
     if erreur:
         raise HTTPException(422, erreur)
+    if essai and not body.sans_dosage and essai != _essai_reussi:
+        raise HTTPException(409, "Run a successful dry run of this drawing first.")
     with _verrou_lancement:                             # test et prise de l'état d'un seul tenant
         if _en_cours:
             raise HTTPException(409, "A run is already in progress. Send POST /api/stop first.")
@@ -193,8 +200,33 @@ def lancer_execution(body: ExecutionBody, background_tasks: BackgroundTasks):
         _en_cours = True
         _fil_actif.set()
     recette = _recette_a_marquer(body)
-    background_tasks.add_task(_executer_projet_en_fond, elements, body.z_deplacement_mm, body.sans_dosage, cfg, jeton, arret, recette)
+    background_tasks.add_task(_executer_projet_en_fond, elements, z_deplacement, body.sans_dosage, cfg, jeton, arret, recette,
+                              essai if body.sans_dosage else None)
     return {"ok": True}
+
+
+def _preparer_sur_piece(body: ExecutionBody, elements: list[dict], cfg: dict) -> tuple[list[dict], float]:
+    """Éléments à Z calculé sur la pièce et Z de déplacement ; HTTPException (rien ne bouge) sinon."""
+    from api.piece import charger_relief
+    from services.trajectoire_relief import preparer
+
+    if _en_cours or _fil_actif.is_set():
+        raise HTTPException(409, "A run is already in progress (or the robot is still stopping).")
+    if body.piece.z0 is None:
+        raise HTTPException(422, "Set the part height first.")
+    relief = charger_relief(body.piece.id, body.piece.pose.model_dump())
+    prets, z_deplacement, refus = preparer(elements, relief, body.piece.z0, body.piece.marge, cfg)
+    if refus:
+        r = refus[0]
+        raise HTTPException(422, f"element {r['element']}: {r['raison']} (at {r['u']:.0f}, {r['v']:.0f} mm on the table)")
+    return prets, z_deplacement
+
+
+def _signature(body: ExecutionBody) -> str:
+    """Empreinte de ce qui fait bouger et doser (hors Z du client, ignorés) : un essai à blanc ne vaut que pour elle."""
+    contenu = {"elements": [e.model_dump(exclude={"z_depot_mm", "z_mm"}) for e in body.elements],
+               "piece": body.piece.model_dump(), "robot": id(_robot)}
+    return hashlib.sha256(json.dumps(contenu, sort_keys=True).encode()).hexdigest()
 
 
 def _recette_a_marquer(body: ExecutionBody) -> tuple[str, int] | None:
@@ -212,7 +244,8 @@ def _recette_a_marquer(body: ExecutionBody) -> tuple[str, int] | None:
 
 
 def _executer_projet_en_fond(elements: list[dict], z_deplacement_mm: float, sans_dosage: bool, cfg: dict,
-                             jeton: int, arret: threading.Event, recette: tuple[str, int] | None = None) -> None:
+                             jeton: int, arret: threading.Event, recette: tuple[str, int] | None = None,
+                             essai: str | None = None) -> None:
     from services.trajectoire import executer_projet
 
     def emettre(evt: dict) -> None:
@@ -226,6 +259,9 @@ def _executer_projet_en_fond(elements: list[dict], z_deplacement_mm: float, sans
         emettre(evt)
 
     def fin() -> None:
+        global _essai_reussi
+        if essai and not arret.is_set():                # essai à blanc d'un projet sur pièce mené au bout
+            _essai_reussi = essai
         if recette and not arret.is_set():              # fin réussie d'un Lancer réel, sans ARRÊT
             try:
                 from services import recettes

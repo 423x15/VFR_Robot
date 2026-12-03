@@ -67,32 +67,3 @@ def test_session_et_origine_exigees(client):
     from main import app
     assert TestClient(app).post("/api/piece?nom=a.stl", content=b"x").status_code == 401
     assert client.post("/api/piece?nom=a.stl", content=b"x", headers={"origin": "http://ailleurs"}).status_code == 403
-
-
-class _Robot:
-    appels = []
-
-    def verifier_pret_a_tracer(self): pass
-    def aller_au_dessus(self, *a): self.appels.append(a)
-
-
-def test_aller_a_refuse_un_deplacement_qui_ne_franchit_pas(client, monkeypatch):
-    from services import config
-    from test_execution_projet import CFG_CAL
-    monkeypatch.setattr(config, "read_config", lambda *a, **k: CFG_CAL)
-    monkeypatch.setattr(api_trajectoire, "_robot", _Robot())
-    _Robot.appels.clear()
-    r = client.post("/api/aller-a", json={"u": 10, "v": 10, "z_deplacement_mm": 40, "hauteur_piece_mm": 20})
-    assert r.status_code == 422 and "does not clear" in r.json()["detail"] and not _Robot.appels
-    assert client.post("/api/aller-a", json={"u": 10, "v": 10, "z_deplacement_mm": 30, "hauteur_piece_mm": 20}).status_code == 200
-    assert len(_Robot.appels) == 1
-
-
-@pytest.mark.parametrize("champs", [{"hauteur_piece_mm": 20}, {"profondeur_face_mm": 2},
-                                    {"hauteur_piece_mm": 2, "profondeur_face_mm": 3},
-                                    {"hauteur_piece_mm": 0, "profondeur_face_mm": 0}])
-def test_champs_de_piece_incoherents_refuses(champs):
-    from pydantic import ValidationError
-    with pytest.raises(ValidationError):
-        api_trajectoire.ElementCordon(type="cordon", points=[(0, 0), (1, 1)], tensions=[1, 1], vitesse_mm_s=10,
-                                      z_depot_mm=30, **champs)

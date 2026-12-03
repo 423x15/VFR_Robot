@@ -3,25 +3,54 @@
 Les fichiers restent dans webapp/data/pieces (hors git : ils peuvent appartenir à un client)."""
 import re
 import secrets
+from collections import OrderedDict
 from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from api import trajectoire
 from services import piece, stl
+from services.relief import Relief
+from services.trajectoire_relief import densifier, profil
 
 router = APIRouter()
 DOSSIER = Path(__file__).parent.parent / "data" / "pieces"
 _ID = re.compile(r"[0-9a-f]{16}")
+_RELIEFS: OrderedDict = OrderedDict()          # (fichier, pose) -> Relief : le construire coûte quelques secondes
+_RELIEFS_MAX = 4
 
 
 def _refuser_pendant_une_execution() -> None:
     """Le calcul géométrique occupe le processeur : jamais pendant un tracé (débit synchronisé, ARRÊT réactif)."""
     if trajectoire._en_cours or trajectoire._fil_actif.is_set():
         raise HTTPException(409, "A run is in progress: import or compute a part path after it ends.")
+
+
+def _lire(identifiant: str) -> bytes:
+    if not _ID.fullmatch(identifiant):
+        raise HTTPException(422, "invalid part identifier")
+    try:
+        return (DOSSIER / f"{identifiant}.stl").read_bytes()
+    except FileNotFoundError:
+        raise HTTPException(404, "Part not found: import the file again.")
+
+
+def charger_relief(identifiant: str, pose: dict) -> Relief:
+    cle = (str(DOSSIER), identifiant, pose["u"], pose["v"], pose["angle_deg"])
+    if cle not in _RELIEFS:
+        donnees = _lire(identifiant)
+        try:
+            _RELIEFS[cle] = Relief(stl.lire_stl(donnees), pose)
+        except stl.ErreurPiece as e:
+            raise HTTPException(422, str(e))
+        while len(_RELIEFS) > _RELIEFS_MAX:
+            _RELIEFS.popitem(last=False)
+    elif not (DOSSIER / f"{identifiant}.stl").exists():
+        raise HTTPException(404, "Part not found: import the file again.")
+    return _RELIEFS[cle]
 
 
 def _analyser(donnees: bytes) -> dict:
@@ -55,12 +84,7 @@ class TrajectoirePieceBody(BaseModel):
 @router.post("/piece/{identifiant}/trajectoire")
 def calculer(identifiant: str, body: TrajectoirePieceBody):
     _refuser_pendant_une_execution()
-    if not _ID.fullmatch(identifiant):
-        raise HTTPException(422, "invalid part identifier")
-    try:
-        donnees = (DOSSIER / f"{identifiant}.stl").read_bytes()
-    except FileNotFoundError:
-        raise HTTPException(404, "Part not found: import the file again.")
+    donnees = _lire(identifiant)
     try:
         analyse = _analyser(donnees)
         if body.operation == "centerline":
@@ -68,3 +92,35 @@ def calculer(identifiant: str, body: TrajectoirePieceBody):
         return piece.contour(analyse, body.face, body.retrait_mm)
     except stl.ErreurPiece as e:
         raise HTTPException(422, str(e))
+
+
+@router.get("/piece/{identifiant}/relief")
+def relief(identifiant: str, pas: float = 1.0):
+    """Grille de hauteurs en repère local de la pièce (image du relief sur le plateau)."""
+    _refuser_pendant_une_execution()
+    r = charger_relief(identifiant, {"u": 0.0, "v": 0.0, "angle_deg": 0.0})
+    return {**r.grille(max(0.1, min(pas, 10.0))), "hauteur_max": r.hauteur_max,
+            "empreinte_locale": r.empreinte_locale, "point_haut_local": r.point_haut_local}
+
+
+class ApercuBody(BaseModel):
+    pose: trajectoire.PoseBody
+    chemins: list[list[tuple[float, float]]] = Field(max_length=500)
+
+
+@router.post("/piece/{identifiant}/apercu")
+def apercu(identifiant: str, body: ApercuBody):
+    """Hauteur et refus le long des chemins dessinés (repère plateau) : aperçu, indépendant du réglage de hauteur."""
+    _refuser_pendant_une_execution()
+    if sum(sum(abs(b[0] - a[0]) + abs(b[1] - a[1]) for a, b in zip(c, c[1:])) for c in body.chemins) > 40_000:
+        raise HTTPException(422, "drawing too long for a preview")
+    r = charger_relief(identifiant, body.pose.model_dump())
+    sortie = []
+    for chemin in body.chemins:
+        if not chemin:
+            sortie.append({"points": [], "refus": []})
+            continue
+        points = densifier(chemin) if len(chemin) > 1 else [tuple(chemin[0])]
+        h, refus = profil(points, r)
+        sortie.append({"points": [[u, v, z] for (u, v), z in zip(points, h)], "refus": refus})
+    return {"chemins": sortie}
