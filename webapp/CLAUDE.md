@@ -39,7 +39,7 @@ webapp/
   `statut`/`position` renvoient les dernières valeurs (`perime: true`).
 - Validé sur le robot réel : R0, R1 (intermittent), R3, R4, B1, N0. **Non validés** (routes en 501) :
   R2 home.
-- **Page de démarrage** `/demarrage.html` (lien en tête de l'accueil) : check-list dont chaque état est lu
+- **Mise en route** (`/app/`, écran Banc › « Start-up », `front/js/pages/banc/miseenroute.js`) : check-list dont chaque état est lu
   sur la réalité (`GET /robot/preparation`) : réseau du PC, ping, connexion, mode External Run + canal
   Ethernet, init R0, armement, doseur ; bandeau vert quand tout est OK. Les boutons qui font bouger le
   robot (init, armer, ramener au départ) exigent la case « zone dégagée / main sur l'arrêt d'urgence ».
