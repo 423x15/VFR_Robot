@@ -161,3 +161,12 @@ test("appui sur la pièce en 3D : ajoute un point à la courbe en cours, sinon e
   const r = s.validerBrouillon();
   assert.equal(r.ok, true); assert.equal(r.elements[0].forme, "courbe"); assert.equal(r.elements[0].params.points_cles.length, 2);
 });
+
+import { brouillonBord, regionDuTriangle } from "../js/pages/atelier/piece.js";
+
+test("bord d'une face : cordon libre ordinaire à la pose courante", () => {
+  const b = brouillonBord([[-10, 0], [10, 0], [-10, 0]], { u: 100, v: 50, angle_deg: 90 });
+  assert.equal(b.forme, "libre"); assert.equal(b.type, "cordon");
+  proche(b.chemin, [[100, 40], [100, 60], [100, 40]]);
+  assert.equal(regionDuTriangle([{ id: 4, triangles: [2] }], 2).id, 4);
+});

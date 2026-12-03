@@ -54,7 +54,8 @@ def charger_relief(identifiant: str, pose: dict) -> Relief:
 
 
 def _analyser(donnees: bytes) -> dict:
-    return piece.analyser(stl.lire_stl(donnees))
+    analyse = piece.analyser(stl.lire_stl(donnees))
+    return {**analyse, "regions": piece.regions(analyse)}
 
 
 @router.post("/piece")

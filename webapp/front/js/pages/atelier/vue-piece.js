@@ -65,7 +65,7 @@ export function monterVuePiece(conteneur, { sommets, triangles, faces = [], onFa
   rendu.domElement.addEventListener("pointerup", (e) => {                       // un appui sans glisser choisit la face
     if (appui && Math.hypot(e.clientX - appui[0], e.clientY - appui[1]) < 6) {
       const t = sous(e);
-      if (t && onPoint) onPoint(t.point.x, t.point.y, t.point.z);
+      if (t && onPoint) onPoint(t.point.x, t.point.y, t.point.z, t.faceIndex);
       else if (t) { const id = faceDuTriangle(faces, t.faceIndex); if (id !== null) onFace(id); }
     }
     appui = null;

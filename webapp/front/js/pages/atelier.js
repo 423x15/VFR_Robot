@@ -322,7 +322,12 @@ export function monter(conteneur, { store, appeler }) {
     if (vueTraces && (!voir3d || vueTraces.id !== p.id)) fermerVue3d();
     if (voir3d && !vueTraces) {
       vuePiece.hidden = false;
-      vueTraces = { id: p.id, ...monterVueTraces(vuePiece, { appeler, projet, suivi: suiviPiece, onPoint: (u, v) => { saisie.ajouterPointCourbe(u, v); majUI(); } }) };
+      vueTraces = { id: p.id, ...monterVueTraces(vuePiece, { appeler, projet, suivi: suiviPiece, onPoint: (u, v) => { saisie.ajouterPointCourbe(u, v); majUI(); },
+        ajouteDesPoints: () => saisie.outil === "courbe",
+        onCordon: (b) => {
+          if (b.chemin.some(([u, v]) => u < 0 || v < 0 || u > plateau.largeur || v > plateau.profondeur)) { saisie.message = "This border goes outside the table: move the part."; majUI(); return; }
+          saisie.choisirOutil("selection"); const [id] = projet.ajouter([b]); misEnAvant = id; majUI();
+        } }) };
     }
     if (vueTraces) vueTraces.rendre();
   }

@@ -288,3 +288,5 @@
 .atelier .zone .modes { position: relative; z-index: 3; }
 .atelier .modes .seg.seg-vue { width: 120px; }
 .atelier .modes .seg-vue[hidden] { display: none; }
+.atelier .vue-piece .actions-face { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); padding: 8px; }
+.atelier .vue-piece .actions-face[hidden], .atelier .vue-piece .actions-face [hidden] { display: none; }

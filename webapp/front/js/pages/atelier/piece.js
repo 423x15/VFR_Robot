@@ -33,6 +33,10 @@ export function point3dVersPlateau(x, y, z, pose, { cx, cy, zmin }) {
   return [...appliquerPose([[x - cx, cy - y]], pose)[0], z - zmin];
 }
 
+export const regionDuTriangle = (regions, index) => regions.find((r) => r.triangles.includes(index)) || null;
+// Bord d'une face (repère local) -> cordon libre ordinaire, qu'on retouche comme les autres.
+export const brouillonBord = (bord, pose) => ({ type: "cordon", forme: "libre", chemin: appliquerPose(bord, pose), params: {} });
+
 export const faceDuTriangle = (faces, index) => { const f = faces.find((x) => x.triangles.includes(index)); return f ? f.id : null; };
 
 // Chemin local (u à droite, v vers l'avant, centré) replacé dans le repère de la pièce pour la vue 3D.

@@ -126,3 +126,33 @@ def test_bruit_d_arrondi_les_sommets_restent_fondus():
                              ((0, 10), (0, 0), (b, b))])
     p = analyser([*dessus, *cotes])
     assert [(f["nature"], f["aire_mm2"]) for f in p["faces"]] == [("solid", 100.0)]
+
+
+# ---------------------------------------------------------------- régions lisses (faces inclinées ou courbes)
+
+def _boite(points):
+    return [(round(min(p[k] for p in points), 3), round(max(p[k] for p in points), 3)) for k in (0, 1)]
+
+
+def test_region_inclinee_et_son_bord():
+    from pieces_test import plan_incline
+    from services.piece import regions
+    r = regions(analyser(lire_stl(plan_incline(30))))
+    assert len(r) == 1 and r[0]["triangles"]
+    assert _boite(r[0]["bord"]) == [(-30.0, 30.0), (-20.0, 20.0)]
+    assert r[0]["bord"][0] == r[0]["bord"][-1]
+    assert max(math.dist(a, b) for a, b in zip(r[0]["bord"], r[0]["bord"][1:])) <= 1.0 + 1e-6
+
+
+def test_region_courbe_d_un_seul_tenant():
+    from pieces_test import dome
+    from services.piece import regions
+    r = regions(analyser(lire_stl(dome())))
+    assert len(r) == 1 and _boite(r[0]["bord"]) == [(-40.0, 40.0), (-40.0, 40.0)]
+
+
+def test_region_d_un_maillage_ouvert_sans_bord():
+    from services.piece import regions
+    feuille = [((0, 0, 1), (10, 0, 1), (10, 10, 1)), ((0, 0, 1), (10, 10, 1), (0, 10, 1))]
+    r = regions(analyser(feuille))
+    assert len(r) == 1 and r[0]["bord"] is None

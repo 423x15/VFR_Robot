@@ -297,3 +297,74 @@ def contour(piece: dict, face_id: int, retrait_mm: float) -> dict:
                               for trou in boucles[1:] for q in _echantillons(trou, _PAS_CONTROLE_MM)):
         raise ErreurPiece("inset too large for this ring: the path would reach the inner edge or leave the face")
     return _trajectoire(piece, face, chemin)
+
+
+# ------------------------------------------------------------------ régions lisses (faces inclinées ou courbes)
+
+PENTE_REGION_MAX_DEG = 80.0
+AIRE_REGION_MIN_MM2 = 4.0
+REGIONS_MAX = 40
+
+
+def regions(piece: dict, angle_max_deg: float = 20.0) -> list[dict]:
+    """Zones lisses tournées vers le haut : triangles voisins dont les normales diffèrent de moins de `angle_max_deg`.
+    `bord` = contour extérieur vu de dessus, repère local, fermé ; None si le maillage n'y est pas fermé."""
+    sommets, triangles = piece["sommets"], piece["triangles"]
+    normales, aires = {}, {}
+    seuil_haut, seuil_lisse = math.cos(math.radians(PENTE_REGION_MAX_DEG)), math.cos(math.radians(angle_max_deg))
+    for k, t in enumerate(triangles):
+        if len(set(t)) < 3:
+            continue
+        a, b, c = (sommets[i] for i in t)
+        u, v = [b[i] - a[i] for i in range(3)], [c[i] - a[i] for i in range(3)]
+        n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+        l = math.hypot(*n)
+        if l > 1e-9 and n[2] / l > seuil_haut:
+            normales[k], aires[k] = tuple(x / l for x in n), l / 2
+    par_arete: dict[frozenset, list[int]] = {}
+    for k in normales:
+        t = triangles[k]
+        for i in range(3):
+            par_arete.setdefault(frozenset((t[i], t[(i + 1) % 3])), []).append(k)
+    toutes = {(t[i], t[(i + 1) % 3]) for t in triangles for i in range(3)}
+    groupes, vus = [], set()
+    for germe in normales:
+        if germe in vus:
+            continue
+        groupe, pile = [], [germe]
+        vus.add(germe)
+        while pile:
+            k = pile.pop()
+            groupe.append(k)
+            t = triangles[k]
+            for i in range(3):
+                for v in par_arete[frozenset((t[i], t[(i + 1) % 3]))]:
+                    if v not in vus and sum(x * y for x, y in zip(normales[k], normales[v])) >= seuil_lisse:
+                        vus.add(v)
+                        pile.append(v)
+        groupes.append((sum(aires[k] for k in groupe), groupe))
+    groupes.sort(key=lambda g: -g[0])
+    xs, ys = ([s[i] for s in sommets] for i in (0, 1))
+    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    sortie = []
+    for aire, groupe in groupes[:REGIONS_MAX]:
+        if aire < AIRE_REGION_MIN_MM2:
+            break
+        sortie.append({"id": len(sortie), "triangles": sorted(groupe), "aire_mm2": round(aire, 2),
+                       "bord": _bord_region([triangles[k] for k in groupe], sommets, toutes, cx, cy)})
+    return sortie
+
+
+def _bord_region(indices, sommets, toutes, cx, cy) -> list | None:
+    boucles = _boucles(indices)
+    if not boucles or any((b[(i + 1) % len(b)], b[i]) not in toutes for b in boucles for i in range(len(b))):
+        return None
+    plans = [_simplifier([tuple(sommets[i][:2]) for i in b]) for b in boucles]
+    plans = [b for b in plans if len(b) >= 3]
+    if not plans:
+        return None
+    exterieure = max(plans, key=lambda b: abs(_aire(b)))
+    if len(exterieure) > POINTS_MAX_BOUCLE:
+        return None
+    dense = [[round(x - cx, 4), round(cy - y, 4)] for x, y in _echantillons(exterieure, PAS_CHEMIN_MM)]
+    return dense + [list(dense[0])]
