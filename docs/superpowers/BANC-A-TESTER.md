@@ -115,6 +115,10 @@ Livré en simulation seulement. Robot dégagé, main sur l'arrêt d'urgence.
 - [ ] JOG Z du pavé réduit (Slow 5 / Fast 47 mm/s) : arrêt au relâchement, chien de garde du serveur (perte de liaison).
 - [ ] STOP pendant un Go / Next : le robot s'arrête ; l'assistant affiche l'erreur et reste utilisable après « Go home ».
 
+## Z variable corrigé (2026-12-03) — à essayer en priorité
+- [ ] **Trait droit avec une bosse** : ligne de 100 mm, « Check with robot », hauteur du milieu 5 mm plus haute que les bouts ; essai à blanc lent (≤ 10 mm/s) : la pointe **monte puis redescend** (avant la correction, elle filait droit).
+- [ ] **M7 à segments nombreux et Z variable** (pente puis courbe) : le robot accepte-t-il le tracé (aucun `FFFF`) ? Mesurer la hauteur au sommet.
+
 ## Pièces STL (2026-12-03) — simulation seulement
 Pièce posée **à plat sur le plateau** (les contrôles de hauteur le supposent). Vitesse basse, essai à blanc avant tout dosage.
 - [ ] **Référence** : le Z de dépôt du Banc (`z_depot_mm`) correspond bien à la pointe à hauteur de dépôt **au-dessus du plateau nu** (les contrôles en dépendent).
