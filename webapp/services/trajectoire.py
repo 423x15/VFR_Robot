@@ -225,11 +225,28 @@ def lisser(points: list[tuple[float, float]], demi_fenetre: int = 5,
     return res
 
 
-def _fin_ligne(pts, i, tolerance_mm):
-    """Plus grand j tel que les points i+1..j-1 restent à moins de tolerance_mm du segment pts[i]-pts[j]."""
+TOLERANCE_Z_MM = 0.1          # écart maximal entre la hauteur demandée et la droite parcourue par le robot
+
+
+def _z_fidele(pts, z, i, j) -> bool:
+    """Le robot va en ligne droite de (pts[i], z[i]) à (pts[j], z[j]) : chaque Z intermédiaire doit être sur cette droite."""
+    (ax, ay), (bx, by) = pts[i], pts[j]
+    dx, dy = bx - ax, by - ay
+    l2 = dx * dx + dy * dy
+    for k in range(i + 1, j):
+        t = 0.0 if l2 == 0 else max(0.0, min(1.0, ((pts[k][0] - ax) * dx + (pts[k][1] - ay) * dy) / l2))
+        if abs(z[i] + t * (z[j] - z[i]) - z[k]) > TOLERANCE_Z_MM:
+            return False
+    return True
+
+
+def _fin_ligne(pts, i, tolerance_mm, z=None):
+    """Plus grand j tel que les points i+1..j-1 restent à moins de tolerance_mm du segment pts[i]-pts[j] (et, à Z
+    variable, que leur hauteur reste sur la droite parcourue)."""
     j = i + 1
     while j + 1 < len(pts) and all(
-            _dist_point_segment(pts[k], pts[i], pts[j + 1]) <= tolerance_mm for k in range(i + 1, j + 1)):
+            _dist_point_segment(pts[k], pts[i], pts[j + 1]) <= tolerance_mm for k in range(i + 1, j + 1)) \
+            and (z is None or _z_fidele(pts, z, i, j + 1)):
         j += 1
     return j
 
@@ -241,6 +258,7 @@ def segmenter_chemin(
     points_min_arc: int = 4,
     rayon_max_mm: float = 2000.0,
     arcs: bool = True,
+    z: list[float] | None = None,
 ) -> list[dict]:
     """Découpe une polyligne en segments robot : lignes (M2) et arcs (M3), le moins possible
     (le robot s'arrête brièvement entre deux segments).
@@ -251,9 +269,11 @@ def segmenter_chemin(
       {"type": "ligne", "fin": (x, y), "i_fin": k}
       {"type": "arc", "milieu": (x, y), "fin": (x, y), "i_fin": k}
     `i_fin` = indice (dans `points`) du point où le segment se termine.
-    `arcs=False` : lignes seulement (tracé à Z variable : un arc M3 à Z changeant n'est pas validé sur le robot).
+    `arcs=False` : lignes seulement (un arc M3 à Z changeant n'est pas validé sur le robot).
+    `z` : un Z par point (Z variable) ; les segments suivent alors aussi la hauteur et il n'y a jamais d'arc.
     """
     segments: list[dict] = []
+    arcs = arcs and z is None
     n = len(points)
     i = 0
     while i < n - 1:
@@ -265,7 +285,7 @@ def segmenter_chemin(
                 break
             meilleur = (m, j)
             j += 1
-        j_ligne = _fin_ligne(points, i, tolerance_mm)
+        j_ligne = _fin_ligne(points, i, tolerance_mm, z)
         if meilleur is not None and meilleur[1] > j_ligne:
             m, j = meilleur
             segments.append({"type": "arc", "milieu": points[m], "fin": points[j], "i_fin": j})

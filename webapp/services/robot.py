@@ -359,7 +359,8 @@ class ServiceRobot:
             raise ValueError(f"speed {vitesse_mm_s} mm/s out of limits (0 < v <= {VITESSE_MAX_MM_S})")
         if not points:
             return
-        segments = segmenter_chemin(points, tolerance_mm=tolerance_arc_mm, arcs=not sans_arcs)
+        segments = segmenter_chemin(points, tolerance_mm=tolerance_arc_mm, arcs=not sans_arcs,
+                                    z=z_mm if isinstance(z_mm, (list, tuple)) else None)
 
         x0, y0 = points[0]
         if stop_event.is_set():
