@@ -2,8 +2,8 @@
 
 ← [Index](README.md) · précédent : [01 Architecture](01-architecture.md) · suite : [03 Comportements constatés](03-janome-comportements.md)
 
-Source : manuel « External Control II (COM) » (famille JR) + réponses de NotebookLM interrogeant le vrai manuel, **toujours revérifiées
-par un essai** (voir [08](08-lecons-pieges.md)). Les mêmes commandes ASCII existent en COM1 (RS232, pas utilisé : adaptateur non détecté).
+Sources : documentation constructeur « External Control II (COM) » (famille JR) et « Communication Control » (Ethernet), lues directement ou via un outil de questions-réponses sur le PDF, **toujours revérifiées
+par un essai sur le robot** (voir [08](08-lecons-pieges.md)). Les mêmes commandes ASCII existent en COM1 (RS232, pas utilisé : adaptateur non détecté).
 
 ## Liaison
 - IP robot `192.168.200.180`, masque `255.255.255.0`. PC en IP statique `192.168.200.250/24`
@@ -44,8 +44,8 @@ Réponses :
 | M2 | ligne CP | vitesse(4) + position(56) | ✅ |
 | M3 | arc CP | vitesse(4) + milieu(56) + vitesse(4) + fin(56) | ✅ |
 | **M7** | **chemin continu sans arrêt** | N(4) + (N−1)×[vitesse(4)+type(4)+position(56)] | ✅ |
-| M4/M5/M6 | JOG | — | ❌ |
-| K2…K9, R5/R7/R8/R9, S*, J* | divers | — | ❌ non testés |
+| M4 / M5 / M6 | JOG (démarrer / entretenir / arrêter) | voir section JOG | ✅ |
+| K2…K9, R5/R7/R8/R9, S*, J* | divers | — | non implémentés, non testés |
 | **F8** | changer l'IP du robot | — | ⛔ jamais |
 | **T3** | redémarrage à distance | — | ⛔ jamais |
 
