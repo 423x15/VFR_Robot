@@ -41,15 +41,15 @@ Les tests se lisent avec le code : `banc-dosage/tests/` (trames de référence, 
 
 ## Ce qui est faible (à dire franchement)
 
-Constats du 2026-12-03, par lecture et mesure, **sans modification** du code concerné (vous y travaillez encore) :
+Constats du 2026-12-03 (plan de correction : [PLAN-REFONTE-ET-VERIFICATION](superpowers/PLAN-REFONTE-ET-VERIFICATION.md)), par lecture et mesure, **sans modification** du code concerné (vous y travaillez encore) :
 
 1. **Fonctions longues** : `executer_cordon` (171 lignes, `trajectoire.py`), `FauxJanomeEthernet._traiter` (149 lignes, une longue suite de `if` par commande), `construire_etapes` (121 lignes, `preparation.py`). Elles marchent et sont testées, mais se lisent mal ; `executer_cordon` mélange repère, Z, tensions, approche, dosage, tracé et retrait.
 2. **Fichiers qui font plusieurs métiers** : `trajectoire.py` (757 lignes) réunit géométrie pure, exécution d'un cordon et exécution d'un projet ; `ServiceRobot` (599 lignes) réunit JOG, suivi du stylet et tracé.
 3. **Chemin d'import bricolé** : `sys.path.insert(…, "banc-dosage")` dans `main.py`, `services/robot.py` et `api/robot.py`. Fonctionne, mais fragile ; un `pyproject.toml` ou un seul point d'entrée serait plus propre.
 4. **Deux pilotes robot** : `janome.py` (COM1, en pause : jamais validé sur le JR3303N-BC) et `janome_ethernet.py` (validé). Garder le premier se justifie par le même protocole ASCII, mais il est **non éprouvé** : à dire.
 5. **Consoles** `*_console.py` et sondes (`robot_sonde*.py`, `trouver_robot.py`) en français, restes de la phase de mise au point.
-6. **Validation matérielle partielle** : le robot, le doseur et M7 sont validés au banc ; **le nouveau front (Atelier, recettes, démo, Z par points) l'est en simulation seulement** ([BANC-A-TESTER](superpowers/BANC-A-TESTER.md)). M7 à Z variable n'a jamais été essayé.
-7. Messages du pilote en français dans `banc-dosage/` (erreurs de `modbus_rtu`, consoles) alors que l'interface est en anglais : les messages des pilotes remontent parfois à l'écran.
+6. **Validation matérielle partielle** : le robot, le doseur, M7 et les écrans Banc / Manuel / Atelier / Recettes / mode démo sont validés au banc (cases cochées de [BANC-A-TESTER](superpowers/BANC-A-TESTER.md)). **Restent à essayer** : les chantiers du 2026-12-01 (calibration aux flèches, courbes, pinceau de débit, **M7 à Z variable**, assistant de hauteur) et une partie du doseur (suck-back, défaut DI2 réel, latence, étalonnage à la balance). Plan : [PLAN-REFONTE-ET-VERIFICATION](superpowers/PLAN-REFONTE-ET-VERIFICATION.md).
+7. **Langue** : les messages des pilotes sont presque tous en anglais ; reste au moins `janome_ethernet.py:55` (« identifiant inattendu ») et les consoles `*_console.py` (français).
 
 ## Refontes possibles (non faites, à décider après vos corrections)
 

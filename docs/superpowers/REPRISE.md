@@ -1,5 +1,7 @@
 # Reprise de travail — lire en premier (mis à jour le 2026-12-01)
 
+> **Plan de vérification et de refactoring (2026-12-03) : [`PLAN-REFONTE-ET-VERIFICATION.md`](PLAN-REFONTE-ET-VERIFICATION.md)** — à suivre après les corrections en cours.
+
 > **Corrections demandées par Alexis avant la PR : [`CORRECTIONS-A-FAIRE.md`](CORRECTIONS-A-FAIRE.md)** — ✅ faites en simulation le 2026-12-01 (Atelier simplifié, voir la section en bas). Prochaine étape : les montrer à Alexis, puis PR.
 
 Ce fichier permet de reprendre sans le contexte des conversations. L'historique détaillé est dans `git log` ; les designs dans `specs/` ; les preuves dans `conformite/`.

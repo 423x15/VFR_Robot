@@ -1,3 +1,4 @@
+> **Plan en cours (2026-12-03) : essais robot restants → refactoring → anglais → nettoyage → architecture : `docs/superpowers/PLAN-REFONTE-ET-VERIFICATION.md`.**
 > **Reprise de travail / contexte récent : lire `docs/superpowers/REPRISE.md` en premier** (objectif, décisions, plan en cours, faits non évidents). **Corrections en attente avant la PR : `docs/superpowers/CORRECTIONS-A-FAIRE.md`.**
 
 # Banc de dosage plug'n'dose — contexte pour Claude Code
