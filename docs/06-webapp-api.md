@@ -20,16 +20,17 @@ Erreurs : 403 robot non armé · 409 action en cours / mauvais état · 503 non 
 | `POST /robot/arret` | R4 (toujours permis) |
 | `GET /robot/preparation?ip=&` | check-list de démarrage : état réel de chaque étape + `pret` ([07](07-demarrage-exploitation.md)) |
 | `POST /robot/ping?ip=` | ping système (IP validée) |
-| `/robot/home`, `/aller`, `/chemin` | **501** (non utilisés : les tracés passent par `/api/trajectoire`) |
+| `/robot/home`, `/aller`, `/chemin` | **501** (non utilisés : les tracés passent par `/api/execution`) |
 
 ## Routes doseur (`/doseur/*`, `api/doseur.py`)
 `GET /ports` (ports série) · `POST /connecter {port?, sim}` (ferme l'ancien doseur d'abord ; tout mis à zéro) · `GET /etat` (500 si non connecté) ·
 `POST /debit {tension_v 0-10}` · `POST /doser {duree_s, debit_v?}` · `POST /retraire` · `POST /cycle {duree_dosage_s, duree_retrait_s, debit_v?}` · `POST /arret`.
+Pendant une exécution, `connecter`, `debit`, `doser`, `retraire` et `cycle` répondent **409** (comme `POST /robot/connecter`) ; les arrêts restent permis. Durées bornées à 30 s.
 
 ## Routes tracé (`/api/*`, `api/trajectoire.py`)
 | Route | Effet |
 |---|---|
-| `POST /api/trajectoire {points:[[x,y]…], tensions?:[V…]}` | lance le cordon en tâche de fond (409 si déjà en cours) |
+| `POST /api/execution` | seul lancement d'un tracé (liste d'éléments, voir plus bas) |
 | `GET /api/events` | **SSE** : flux d'événements du cordon (ci-dessous) ; se ferme sur `fin`/`erreur` |
 | `POST /api/stop` | arrêt d'urgence logiciel : doseur coupé, R4 en thread |
 | `POST /api/armer` · `/api/desarmer` | idem robot (raccourci pour les pages Démo/Test) |
@@ -83,7 +84,6 @@ Aucun framework, aucun build ; `localStorage` seulement pour des conforts (jamai
 | `configuration.html` | câblage, réseau, tests de connexion ; `POST /api/diagnostic/robot` et `/doseur` (lectures, AO5 → 0 V) |
 | `manuel.html` + `touches.js` + `editeur-touches.js` | pilotage manuel au clavier/souris ; **WebSocket `/ws/manuel`** (messages `jog`, `pas`, `doseur`, `doseur_stop`, `retrait`, `battement`, `stop`) ; chien de garde 250 ms ; touches dans `config.json` (`touches`), `GET /api/touches/defaut` |
 | `calibration.html` | relevé de Z et de 3 coins ; `GET/POST/DELETE /api/calibration` (config `calibration`, `limites_robot`) ; si calibré : canvas aux dimensions du plateau, tracé hors plateau/course **refusé**, miroirs ignorés |
-| `POST /api/trajectoire` | nouveaux champs optionnels `sans_dosage` (essai à blanc, pas de dosage ni retrait) et `vitesse_mm_s` |
 Tests : `cd webapp && python -m pytest -q` (97) ; `cd banc-dosage && python -m pytest -q` (85).
 
 

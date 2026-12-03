@@ -18,11 +18,13 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / "banc-dosage"))
 from banc.janome import JanomeError  # noqa: E402
+
+from api.trajectoire import refuser_pendant_execution  # noqa: E402
 
 router = APIRouter()
 
@@ -57,7 +59,7 @@ def _erreurs(fn):
         raise HTTPException(502, f"Robot : {e}")
 
 
-@router.post("/connecter")
+@router.post("/connecter", dependencies=[Depends(refuser_pendant_execution)])
 def connecter(params: ConnexionRobot):
     global _service
     from services.robot import ServiceRobot

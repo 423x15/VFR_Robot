@@ -1,15 +1,18 @@
 """Routes FastAPI pour le doseur."""
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from api.trajectoire import refuser_pendant_execution
 from services.config import read_config
 
 from banc.relay_d import InterlockRelais
 from services.doseur import SuckbackEnCours
+from services.manuel import DUREE_MAX_DOSAGE_S
 
 router = APIRouter()
+HORS_EXECUTION = [Depends(refuser_pendant_execution)]      # jamais sur /arret
 
 _doseur = None
 
@@ -31,13 +34,13 @@ class DebitParams(BaseModel):
 
 
 class DosageParams(BaseModel):
-    duree_s: float = Field(..., gt=0.0)
+    duree_s: float = Field(..., gt=0.0, le=DUREE_MAX_DOSAGE_S)
     debit_v: float | None = Field(None, ge=0.0, le=10.0)
 
 
 class CycleParams(BaseModel):
-    duree_dosage_s: float = Field(..., gt=0.0)
-    duree_retrait_s: float = Field(..., gt=0.0)
+    duree_dosage_s: float = Field(..., gt=0.0, le=DUREE_MAX_DOSAGE_S)
+    duree_retrait_s: float = Field(..., gt=0.0, le=DUREE_MAX_DOSAGE_S)
     debit_v: float | None = Field(None, ge=0.0, le=10.0)
 
 
@@ -63,7 +66,7 @@ def ports(tous: bool = False):
                       for p in list_ports.comports() if tous or p.device == utilise or not _port_inutilisable(p)]}
 
 
-@router.post("/connecter")
+@router.post("/connecter", dependencies=HORS_EXECUTION)
 def connecter(params: ConnexionParams):
     global _doseur
     from services.doseur import ServiceDoseur
@@ -109,13 +112,13 @@ def etat():
     return get_doseur().etat()
 
 
-@router.post("/debit")
+@router.post("/debit", dependencies=HORS_EXECUTION)
 def regler_debit(params: DebitParams):
     get_doseur().regler_debit(params.tension_v)
     return {"ok": True}
 
 
-@router.post("/doser")
+@router.post("/doser", dependencies=HORS_EXECUTION)
 def doser(params: DosageParams):
     d = get_doseur()
     try:
@@ -128,7 +131,7 @@ def doser(params: DosageParams):
     return {"ok": True}
 
 
-@router.post("/retraire")
+@router.post("/retraire", dependencies=HORS_EXECUTION)
 def retraire(params: DosageParams):
     try:
         get_doseur().retraire(params.duree_s)
@@ -137,7 +140,7 @@ def retraire(params: DosageParams):
     return {"ok": True}
 
 
-@router.post("/cycle")
+@router.post("/cycle", dependencies=HORS_EXECUTION)
 def cycle(params: CycleParams):
     import time
     d = get_doseur()
