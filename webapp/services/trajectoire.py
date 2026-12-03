@@ -418,6 +418,10 @@ def interpoler_tensions(
 # continuait jusqu'à 5 s dans le vide à l'arrivée), ni après un plantage du PC.
 DUREE_FLASH_S = 0.6
 RENOUVELLEMENT_FLASH_S = 0.25
+# Pannes consécutives avant d'abandonner le cordon. Une seule est rattrapable (le flash en cours dure encore) ; au-delà
+# le cordon a un trou ou un mauvais débit : mieux vaut arrêter et le dire que finir « réussi ».
+ECHECS_DOSAGE_MAX = 2
+ECHECS_DEBIT_MAX = 3
 
 
 def _repere(cfg: dict, points_bruts: list[tuple[float, float]]):
@@ -496,18 +500,34 @@ def executer_cordon(
 
     # Débit variable : appliqué PENDANT le mouvement, d'après la position estimée du robot (les callbacks
     # par point n'arrivent qu'à la fin d'un tronçon M7, donc trop tard : le débit restait constant).
-    suivi_debit = {"k": 0, "v": None}
+    suivi_debit = {"k": 0, "v": None, "echecs": 0}
+    pannes: list[str] = []                          # première panne du doseur qui a fait abandonner le cordon
+
+    def _abandonner(message: str) -> None:
+        """Panne du doseur pendant le tracé : couper le dosage, empêcher la suite du chemin, arrêter le robot (R4)."""
+        if pannes or stop_event.is_set():           # après un ARRÊT, les refus du doseur sont normaux
+            return
+        pannes.append(message)
+        stop_event.set()                            # aucun segment suivant
+        _arreter_dosage()
+        try:
+            robot.arret_urgence()                   # le segment en cours
+        except Exception:                           # noqa: BLE001 — la panne d'origine reste le message utile
+            pass
 
     def _regler_debit(v: float) -> None:
         if stop_event.is_set():                 # après ARRÊT, plus aucune écriture de consigne (le suivi de position continue d'arriver)
             return
         if suivi_debit["v"] is not None and abs(v - suivi_debit["v"]) < 0.02:
             return
-        suivi_debit["v"] = v
         try:
             doseur.regler_debit(v)
-        except Exception:
-            pass
+        except Exception as exc:                # noqa: BLE001
+            suivi_debit["echecs"] += 1          # `v` non mémorisé : renvoyé à la prochaine position
+            if suivi_debit["echecs"] >= ECHECS_DEBIT_MAX:
+                _abandonner(f"flow setpoint could not be written to the dispenser: {exc}")
+            return
+        suivi_debit["v"], suivi_debit["echecs"] = v, 0
 
     def _debit_a_la_position(x: float, y: float) -> None:
         if tensions_interpolees is None:
@@ -530,14 +550,21 @@ def executer_cordon(
 
     def _flash_glissant():
         # le premier flash est lancé par _demarrer_dosage() ; ici on le renouvelle avant qu'il expire
+        echecs = 0
         while not _flash_stop.wait(timeout=RENOUVELLEMENT_FLASH_S):
             if stop_event.is_set():             # ARRÊT : le robot peut mettre des secondes à répondre, le dosage ne doit pas se rouvrir
                 _arreter_dosage()
                 break
             try:
                 doseur.doser(DUREE_FLASH_S)
-            except Exception:
-                pass
+                echecs = 0
+            except Exception as exc:            # noqa: BLE001
+                if _flash_stop.is_set():        # le cordon vient de finir : le refus (suck-back) est attendu
+                    break
+                echecs += 1
+                if echecs >= ECHECS_DOSAGE_MAX:
+                    _abandonner(f"dispensing could not be renewed: {exc}")
+                    break
 
     flash_thread = threading.Thread(target=_flash_glissant, daemon=True)
 
@@ -546,8 +573,10 @@ def executer_cordon(
         puis `pre_dosage_s` d'avance pour compenser la latence du doseur avant que le robot parte."""
         # tension de départ : celle du 1er point du profil, sinon la tension du matériau (débit constant)
         doseur.attendre_suckback()            # jamais de dosage pendant le suck-back du cordon précédent
-        _regler_debit(tensions_interpolees[0] if tensions_interpolees is not None
-                      else mat.get("tension_debit_V", 0.0))
+        # écriture directe : sans la bonne consigne au départ, on ne dose pas (l'erreur remonte)
+        depart_v = tensions_interpolees[0] if tensions_interpolees is not None else mat.get("tension_debit_V", 0.0)
+        doseur.regler_debit(depart_v)
+        suivi_debit["v"] = depart_v
         doseur.doser(DUREE_FLASH_S)
         flash_thread.start()
         # latence propre au produit (matériau) ; à défaut, le réglage global
@@ -591,11 +620,15 @@ def executer_cordon(
             doseur.arret_urgence()
         except Exception:
             pass
-        on_erreur(str(e))
+        on_erreur(pannes[0] if pannes else str(e))     # la panne du doseur est la cause, l'arrêt du robot l'effet
         return
 
     _flash_stop.set()
     _joindre_flash()
+
+    if pannes:
+        on_erreur(pannes[0])
+        return
 
     if stop_event.is_set():
         on_erreur("stop requested")
@@ -606,13 +639,15 @@ def executer_cordon(
             doseur.couper_dosage()
             time.sleep(pause_retrait)
             doseur.retraire(duree_retrait)
-        except Exception:
-            pass
+        except Exception as exc:
+            on_erreur(f"bead drawn but the suck-back failed: {exc}")
+            return
     if tensions_interpolees is not None:
         try:
             doseur.regler_debit(mat.get("tension_debit_V", 0.0))
-        except Exception:
-            pass
+        except Exception as exc:
+            on_erreur(f"bead drawn but the flow setpoint could not be reset: {exc}")
+            return
     if not retour_origine:                    # cordon d'une liste d'éléments : l'appelant gère le retour et la fin
         return
     retour = getattr(robot, "retour_position_initiale", None)

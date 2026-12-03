@@ -3,7 +3,12 @@
 ← [Index](README.md) · précédent : [04 Doseur](04-doseur.md) · suite : [06 API](06-webapp-api.md)
 
 Orchestration : `webapp/services/trajectoire.py::executer_cordon` (doseur) → `webapp/services/robot.py::ServiceRobot.executer_chemin` (robot).
-Points d'entrée HTTP : `POST /api/trajectoire` puis `GET /api/events` (SSE) — voir [06](06-webapp-api.md).
+Points d'entrée HTTP : `POST /api/execution` puis `GET /api/events` (SSE) — voir [06](06-webapp-api.md).
+
+## Pannes du doseur pendant un cordon
+Deux renouvellements de dosage ratés de suite, ou trois écritures de consigne ratées de suite : dosage coupé, suite du chemin
+annulée, robot arrêté (R4), erreur affichée. Un échec du retrait ou de la remise à la consigne en fin de cordon est aussi une
+erreur : le tracé n'est jamais déclaré réussi. Testé en simulation seulement (`webapp/tests/test_panne_doseur.py`).
 
 ## Étapes
 
