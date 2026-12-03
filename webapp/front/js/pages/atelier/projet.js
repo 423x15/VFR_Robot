@@ -6,6 +6,7 @@ import { reglagesEffectifs, creerElementPoint, dureeDepuisPosition, creerElement
 import { borner } from "../manuel/debit.js";
 import { RAYON_MAX_MM, rayonDepuisPosition, normaliserPointsCles, rayonMaxPoint } from "./courbe.js";
 import { restaurer } from "./memoire.js";
+import { estPiece } from "./piece.js";
 import { normaliserProfil, borneVitesse, borneDuree, borneZ, borneLatence } from "./profils.js";
 
 const pointsDe = (e) => (e.type === "point" ? [[e.x, e.y]] : e.chemin);
@@ -165,6 +166,7 @@ export function creerProjet(recette) {
         if (el.type === "point") return { ...el, x: el.x + dx, y: el.y + dy };
         const deplace = { ...el, chemin: el.chemin.map(([u, v]) => [u + dx, v + dy]) };
         if (el.forme === "courbe") deplace.params = { ...el.params, points_cles: el.params.points_cles.map((k) => ({ ...k, u: k.u + dx, v: k.v + dy })) };
+        if (estPiece(el)) deplace.params = { ...el.params, pose: { ...el.params.pose, u: el.params.pose.u + dx, v: el.params.pose.v + dy } };
         if (el.params && Array.isArray(el.params.centre)) deplace.params = { ...el.params, centre: [el.params.centre[0] + dx, el.params.centre[1] + dy] };
         return deplace;
       });
@@ -242,6 +244,7 @@ export function creerProjet(recette) {
           if (!el.params.points_cles.some((k) => "z_mm" in k)) return el;
           return { ...el, params: { ...el.params, points_cles: el.params.points_cles.map(({ z_mm, ...k }) => k) } };
         }
+        if (estPiece(el)) return el.z_depot_mm === null ? el : { ...el, z_depot_mm: null };
         return el.profil_z ? { ...el, profil_z: null } : el;
       });
     },
@@ -297,6 +300,18 @@ export function creerProjet(recette) {
     reglerForme(id, reglages, plateau = null) {
       remplacer(id, (el) => (el.type === "cordon" && (el.forme === "cercle" || el.forme === "spirale") && el.params && Array.isArray(el.params.centre)
         ? reglerCercleSpirale(el, reglages, plateau) : el));
+    },
+    // Pièce : position et angle sur le plateau (le chemin en est dérivé).
+    reglerPose(id, { u, v, angle_deg } = {}, plateau = null) {
+      remplacer(id, (el) => {
+        if (!estPiece(el)) return el;
+        const pose = { ...el.params.pose };
+        if (Number.isFinite(u)) pose.u = plateau ? borne(u, 0, plateau.largeur) : u;
+        if (Number.isFinite(v)) pose.v = plateau ? borne(v, 0, plateau.profondeur) : v;
+        if (Number.isFinite(angle_deg)) pose.angle_deg = angle_deg % 360;
+        const inchangee = ["u", "v", "angle_deg"].every((k) => pose[k] === el.params.pose[k]);
+        return inchangee ? el : recalculerChemin({ ...el, params: { ...el.params, pose } });
+      });
     },
     reglerSinusoide(id, { amplitude, periodes } = {}) {
       remplacer(id, (el) => {

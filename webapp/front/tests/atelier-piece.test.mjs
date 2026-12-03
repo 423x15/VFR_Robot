@@ -1,0 +1,75 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { cheminPiece, brouillonPiece, zPieceManquant, hauteurPieceMax } from "../js/pages/atelier/piece.js";
+import { creerProjet } from "../js/pages/atelier/projet.js";
+import { recetteInitiale, nomElement, recalculerChemin } from "../js/pages/atelier/modele.js";
+import { construireRequete, etatBoutons } from "../js/pages/atelier/execution.js";
+
+const plateau = { largeur: 320, profondeur: 300, calibre: true };
+const proche = (a, b) => a.forEach((p, i) => p.forEach((x, k) => assert.ok(Math.abs(x - b[i][k]) < 1e-6, `${JSON.stringify(a)} ≠ ${JSON.stringify(b)}`)));
+export const TRAJECTOIRE = { chemin_local: [[-10, -5], [10, -5], [10, 5], [-10, -5]], empreinte: [[-20, -10], [20, -10], [20, 10], [-20, 10]],
+  longueur_mm: 52.4, largeur_mm: 3, hauteur_piece_mm: 20, profondeur_face_mm: 2 };
+const nouveau = () => { const p = creerProjet({ ...recetteInitiale({ z_depot_mm: 56, z_deplacement_mm: 20 }) }); p.ajouter([brouillonPiece(TRAJECTOIRE, "box.stl", plateau)]); return p; };
+const seul = (p) => p.etat().elements[0];
+
+test("pose : 90° envoie +u vers l'avant (sens horaire à l'écran)", () => {
+  proche(cheminPiece({ chemin_local: [[10, 0]], pose: { u: 0, v: 10, angle_deg: 90 } }), [[0, 20]]);
+});
+
+test("cordon créé au centre du plateau, nommé Part bead, sans Z de dépôt", () => {
+  const e = seul(nouveau());
+  assert.deepEqual(e.params.pose, { u: 160, v: 150, angle_deg: 0 });
+  proche(e.chemin.slice(0, 2), [[150, 145], [170, 145]]);
+  assert.equal(nomElement(e), "Part bead");
+  assert.equal(zPieceManquant(e), true);
+});
+
+test("le chemin suit la pose (recalcul, déplacement, réglage)", () => {
+  const p = nouveau();
+  proche(recalculerChemin({ ...seul(p), params: { ...seul(p).params, pose: { u: 100, v: 100, angle_deg: 0 } } }).chemin.slice(0, 1), [[90, 95]]);
+  p.deplacer("e1", 5, 0, plateau);
+  assert.equal(seul(p).params.pose.u, 165);
+  proche(seul(p).chemin.slice(0, 1), [[155, 145]]);
+  p.reglerPose("e1", { angle_deg: 180 }, plateau);
+  proche(seul(p).chemin.slice(0, 1), [[175, 155]]);
+  p.annuler();
+  assert.equal(seul(p).params.pose.angle_deg, 0);
+});
+
+test("réglage de pose : valeur non finie ignorée, position bornée au plateau", () => {
+  const p = nouveau(), avant = seul(p);
+  p.reglerPose("e1", { angle_deg: NaN, u: undefined }, plateau);
+  assert.equal(seul(p), avant);
+  p.reglerPose("e1", { u: 9999 }, plateau);
+  assert.equal(seul(p).params.pose.u, 320);
+});
+
+test("Z de la pièce : manquant jusqu'à la saisie, de nouveau après « Clear heights »", () => {
+  const p = nouveau();
+  p.modifierElement("e1", { z_depot_mm: 38 });
+  assert.equal(zPieceManquant(seul(p)), false);
+  p.effacerHauteurs("e1");
+  assert.equal(zPieceManquant(seul(p)), true);
+  assert.equal(zPieceManquant({ type: "cordon", forme: "ligne", z_depot_mm: null }), false);
+});
+
+test("hauteur de la plus haute pièce du projet", () => {
+  const p = nouveau();
+  assert.equal(hauteurPieceMax(p.etat().elements), 20);
+  assert.equal(hauteurPieceMax([{ type: "point" }]), null);
+});
+
+test("sans Z de pièce, Run et Dry run sont désactivés", () => {
+  const OK = { robot: { connecte: true, arme: true }, doseur: { connecte: true, defaut: false } };
+  const b = etatBoutons({ etatServeur: OK, nbElements: 1, zoneDegagee: true, enCours: false, calibre: true, zPieceManquant: true });
+  assert.equal(b.lancer.actif, false); assert.equal(b.essai.actif, false);
+  assert.equal(b.lancer.raison, "Set the dispense Z of the part bead (Check with robot)");
+});
+
+test("la requête porte les hauteurs de la pièce, et seulement pour elle", () => {
+  const p = nouveau(); p.modifierElement("e1", { z_depot_mm: 38 });
+  p.ajouter([{ type: "cordon", forme: "ligne", chemin: [[0, 0], [10, 0]], params: {} }]);
+  const [a, b] = construireRequete(p.etat(), { sansDosage: true }).elements;
+  assert.equal(a.hauteur_piece_mm, 20); assert.equal(a.profondeur_face_mm, 2); assert.equal(a.z_depot_mm, 38);
+  assert.ok(!("hauteur_piece_mm" in b));
+});
