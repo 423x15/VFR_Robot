@@ -108,3 +108,31 @@ test("rechargement : pose et hauteurs conservées, un Z absent reste absent, un 
 test("l'empreinte suit la pose", () => {
   proche(empreintePiece(seul(nouveau()).params).slice(0, 1), [[140, 140]]);
 });
+
+import { faceDuTriangle, trace3d, libelleFace, avertissementUnites } from "../js/pages/atelier/piece.js";
+import { appeler } from "../js/api.js";
+
+test("3D : triangle touché → face, et chemin local replacé sur la pièce (sans miroir)", () => {
+  const faces = [{ id: 0, triangles: [0, 1] }, { id: 1, triangles: [5] }];
+  assert.equal(faceDuTriangle(faces, 5), 1); assert.equal(faceDuTriangle(faces, 3), null);
+  assert.deepEqual(trace3d([[-10, -5]], [[0, 0, 0], [80, 50, 20]], 18), [[30, 30, 18]]);   // v négatif = arrière = y STL plus grand
+});
+
+test("libellés des faces et avertissement d'unités", () => {
+  assert.equal(libelleFace({ nature: "ring", largeur_mm: 3, profondeur_mm: 2, aire_mm2: 640 }), "Ring · 3 mm wide · 2 mm below the top");
+  assert.equal(libelleFace({ nature: "solid", profondeur_mm: 0, aire_mm2: 2368.4 }), "Plain face · 2368 mm² · top");
+  assert.equal(libelleFace({ nature: "other", profondeur_mm: 0, aire_mm2: 12 }), "Unsupported face · 12 mm² · top");
+  assert.equal(avertissementUnites([80, 50, 20], plateau), null);
+  assert.match(avertissementUnites([0.08, 0.05, 0.02], plateau), /millimetres/);
+  assert.match(avertissementUnites([800, 500, 200], plateau), /millimetres/);
+});
+
+test("appeler : un corps brut part tel quel, les erreurs restent lisibles", async () => {
+  let vu;
+  const ok = async (url, init) => { vu = init; return { ok: true, status: 200, json: async () => ({ id: "x" }) }; };
+  const octets = new Uint8Array([1, 2, 3]);
+  assert.deepEqual(await appeler("/api/piece", { methode: "POST", brut: octets }, ok), { id: "x" });
+  assert.equal(vu.body, octets); assert.equal(vu.headers["Content-Type"], "application/octet-stream");
+  const ko = async () => ({ ok: false, status: 422, json: async () => ({ detail: "unreadable file" }) });
+  await assert.rejects(appeler("/api/piece", { methode: "POST", brut: octets }, ko), /unreadable file/);
+});

@@ -24,3 +24,23 @@ export function hauteurPieceMax(elements) {
   const h = elements.filter(estPiece).map((e) => e.params.hauteur_piece_mm).filter(Number.isFinite);
   return h.length ? Math.max(...h) : null;
 }
+
+export const faceDuTriangle = (faces, index) => { const f = faces.find((x) => x.triangles.includes(index)); return f ? f.id : null; };
+
+// Chemin local (u à droite, v vers l'avant, centré) replacé dans le repère de la pièce pour la vue 3D.
+export function trace3d(chemin_local, sommets, z) {
+  const centre = (k) => { let a = Infinity, b = -Infinity; for (const s of sommets) { a = Math.min(a, s[k]); b = Math.max(b, s[k]); } return (a + b) / 2; };
+  const cx = centre(0), cy = centre(1);
+  return chemin_local.map(([u, v]) => [cx + u, cy - v, z]);
+}
+
+const nombre = (v) => String(Math.round(v * 10) / 10);
+export function libelleFace(f) {
+  const nature = f.nature === "ring" && f.largeur_mm ? `Ring · ${nombre(f.largeur_mm)} mm wide`
+    : `${f.nature === "other" ? "Unsupported face" : f.nature === "ring" ? "Ring" : "Plain face"} · ${Math.round(f.aire_mm2)} mm²`;
+  return `${nature} · ${f.profondeur_mm > 0 ? `${nombre(f.profondeur_mm)} mm below the top` : "top"}`;
+}
+
+export function avertissementUnites([dx, dy, dz], plateau) {
+  return Math.min(dx, dy, dz) < 5 || dx > plateau.largeur || dy > plateau.profondeur ? "Check units: the file is read in millimetres." : null;
+}

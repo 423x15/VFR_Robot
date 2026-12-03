@@ -271,3 +271,11 @@
 .atelier svg .curseur-pinceau { color: #ffb400; pointer-events: none; }
 .atelier svg .curseur-pinceau .anneau-pinceau { fill: none; }
 .atelier svg .anneau-durete { fill: none; stroke: var(--accent); stroke-width: 1px; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+
+/* Import d'une pièce : la vue 3D recouvre la zone du plateau */
+.atelier .vue-piece { position: absolute; inset: 0; z-index: 2; background: var(--zone); display: flex; align-items: center; justify-content: center; }
+.atelier .vue-piece[hidden] { display: none; }
+.atelier .vue-piece canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.atelier .vue-piece p { color: var(--text-2); padding: 24px; text-align: center; }
+.atelier .faces-piece { display: flex; flex-direction: column; gap: 4px; }
+.atelier .faces-piece .btn { justify-content: flex-start; text-align: left; height: auto; min-height: 36px; }
