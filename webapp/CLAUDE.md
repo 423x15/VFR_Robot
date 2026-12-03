@@ -20,10 +20,10 @@ webapp/
   api/             routes minces : robot, doseur, trajectoire (+ POST /api/execution, /api/stop, SSE /api/events), manuel (WebSocket JOG),
                    calibration, config, etat (GET /api/etat), auth, securite
   services/        logique : robot, doseur, trajectoire (executer_cordon / executer_point / executer_projet), manuel, calibration, defaut (DI2), preparation, config
-  front/           NOUVEAU front : index.html, js/ (pages banc, manuel, atelier ; store, routeur), public/ (login, polices, CSS), tests/ (node)
+  front/           NOUVEAU front : index.html, js/ (pages banc, manuel, atelier, recettes ; store, routeur), public/ (login, polices, CSS), tests/ (node)
   config.json      VRAIE config du banc (calibration, Z, vitesses) : **non suivie par git**, créée au premier enregistrement (défauts dans services/config.py) ; ne pas la modifier pendant des essais, la sauvegarder à part
   logs/            tracés M7 refusés par le robot (JSON rejouables), ignoré par git
-  tests/           pytest, tout en simulation (298 tests ; TestClient / httpx installé)
+  tests/           pytest, tout en simulation (TestClient / httpx installé)
 ```
 
 ## Dépendances externes
@@ -31,7 +31,8 @@ webapp/
 
 ## Règles
 - Les services doseur/robot sont indépendants : on doit pouvoir utiliser l'un sans l'autre.
-- Toutes les règles de sécurité de banc-dosage/CLAUDE.md s'appliquent côté service doseur.
+- Toutes les règles de sécurité du [`CLAUDE.md` racine](../CLAUDE.md) s'appliquent : « Règles de sécurité — non négociables dans le code » (doseur)
+  et « Règles de sécurité supplémentaires (robot) ».
 - **Service robot** (`services/robot.py`, routes `/robot/*`) : seul propriétaire de la connexion TCP
   (le robot n'en accepte qu'une). Actions non bloquantes en thread : `initialiser` (R0),
   `lancer_programme` (R1 vérifié par B1 + R3), `arreter` (R4 = annule le cycle, le robot repart
@@ -44,10 +45,8 @@ webapp/
   Ethernet, init R0, armement, doseur ; bandeau vert quand tout est OK. Les boutons qui font bouger le
   robot (init, armer, ramener au départ) exigent la case « zone dégagée / main sur l'arrêt d'urgence ».
   Case « Simulation » pour essayer sans matériel. Logique dans `services/preparation.py`.
-- **Tracé de chemin** : `executer_chemin` = approche du 1er point en M1 (sans dosage), puis le dosage
-  démarre (`au_depart`), puis lignes M2 / arcs M3 (`segmenter_chemin`, arcs ≤ 170°, tolérance 0,3 mm),
-  Z constant = `z_depot_mm`, vitesse ≤ 100 mm/s (validé seulement à 10 mm/s). Le robot s'arrête brièvement
-  entre deux segments. Après un arrêt (R4) le robot reste en pause : `POST /robot/annuler` le ramène au départ.
+- **Tracé de chemin** : voir « Tracé continu (M7) » plus bas et `../docs/05-trace-cordon.md`. Après un arrêt (R4) le robot reste en pause :
+  `POST /robot/retour-origine` le sort de la pause et le ramène en 0/0/0.
 - Câblage : `POST /robot/connecter` et `POST /doseur/connecter` appellent `init_services()` de
   `api/trajectoire.py`. Aucun script de lancement `--sim` n'existe : connecter via ces routes.
 - Tests : `cd webapp && python3 -m pytest -q` et `node --test "front/tests/*.test.mjs"` ; les routes sont testées avec `TestClient` et des robots/doseurs factices ou simulés.
@@ -58,7 +57,7 @@ webapp/
   passage, arcs = point d'arc + point d'arrivée) ; `trace_continu_m7: false` dans `config.json` = retour à un M2/M3 par segment.
   Chemin : ré-échantillonné à 1 mm, lissé (`lisser`, coins conservés), segmenté (tolérance `simplification_tolerance_mm` 0,8).
 - Approche du 1er point et retour 0/0/0 en M2 lent (`vitesse_approche_mm_s`), pas en M1 (trop brutal). `POST /robot/retour-origine`
-  (bouton « ↩ 0/0/0 » des pages Test/Démo) sort de la pause par R3 puis retourne en 0/0/0.
+  (bouton **Go home** de la barre du haut) sort de la pause par R3 puis retourne en 0/0/0.
 - Progression affichée = position ESTIMÉE par le serveur (événement SSE `pos`), recalée à chaque fin de tronçon.
 - Dosage : flashs courts (0,6 s) renouvelés toutes les 0,25 s ; premier flash immédiat + `pre_dosage_s` d'avance. Consigne de débit sur **AO5**.
 - `/api/stop` : doseur coupé en premier, R4 dans un thread. Le robot répond à R4 avec ~6 s de retard (non élucidé).
@@ -74,7 +73,6 @@ webapp/
 
 ## Mises à jour du 2026-12-01
 - **Bench** : calibration guidée avec le pavé `front/js/pages/manuel/pave.js` (autorisation pure `autorisationPave`, mêmes règles que Manuel) ; sous-page « Work area » supprimée (`limites` n'est plus que le repli de `_repere` sans calibration) ; « Heights and speeds » = valeurs par défaut du Workshop. Détail : `docs/superpowers/plans/2026-12-01-bench-nettoyage.md`.
-- Suite prévue : courbes (chantier 2) puis Z par points `profil_z` (chantier 3), voir `docs/superpowers/specs/2026-12-01-retours-salon-courbes-z3d-design.md`.
 - **Courbes (Workshop)** : outil « Curve » ; modèle et géométrie dans `front/js/pages/atelier/courbe.js` / `modele.js` ; sinusoïde réglable. Détail : `docs/superpowers/plans/2026-12-01-courbes-workshop.md`.
 - **Manipulation directe (Workshop)** : poignées sur le plateau (rayon des coins, sinusoïde, durée d'un point) et pinceau de débit (`atelier/peinture.js`, profil `peinture`). Ids de poignées `"<id>#<clé>"` : `#<i>` point clé, `#r<i>` rayon, `#a`/`#p` sinusoïde, `#d` durée. Détail : `docs/superpowers/plans/2026-12-01-manipulation-directe.md`.
 - **Z par point** : `z_mm` (un Z par point) dans `POST /api/execution`, tracé en lignes seulement (`segmenter_chemin(arcs=False)`, `executer_chemin(..., sans_arcs=True)`) ; `POST /api/aller-a` (Go here). Front : `atelier/hauteur.js` (repères) ; le panneau Robot d'origine a été remplacé le soir même par l'assistant (ligne suivante). Détail : `docs/05-trace-cordon.md`.

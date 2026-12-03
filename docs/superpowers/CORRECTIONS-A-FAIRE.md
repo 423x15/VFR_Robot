@@ -1,5 +1,7 @@
 # Corrections à faire avant la PR (retours d'Alexis après essai, 2026-12-01)
 
+> **ARCHIVE (2026-12-03)** : traité et fusionné dans `master` (PR 8). Les consignes ci-dessous ne s'appliquent plus ; la prochaine étape est dans [`PLAN-REFONTE-ET-VERIFICATION.md`](PLAN-REFONTE-ET-VERIFICATION.md).
+
 > **✅ Traité en simulation le 2026-12-01** (branche `feature/retours-z`) : conception `specs/2026-12-01-atelier-simplifie-design.md`, plan `plans/2026-12-01-atelier-simplifie.md`. Les points 1 à 4, Ctrl+Z global, les textes en infobulles, l'alignement du pinceau, le rayon normalisé au chargement et les `aria-label` sont faits. Faits ensuite : taille du cercle, taille et tours de la spirale (champ + poignée), curseur du pinceau qui montre la dureté. **Reste** : toucher iPad, essais au robot réel (`BANC-A-TESTER.md`, dernière section). Montrer à Alexis avant la PR.
 
 > **Pour la session qui reprend (Opus) :** lire d'abord `REPRISE.md`, puis ce fichier. Alexis a **testé tout** : les fonctionnalités marchent, mais l'**ergonomie est trop chargée**. Le but n'est plus d'ajouter des fonctions : c'est de **simplifier et guider**. Utiliser `superpowers:brainstorming` avant de coder (la refonte d'interface est un vrai choix de conception : proposer 2-3 approches avec maquettes, laisser Alexis choisir). Aucune PR tant que ces corrections ne sont pas faites.

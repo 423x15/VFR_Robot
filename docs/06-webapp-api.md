@@ -61,30 +61,22 @@ Pendant une exécution, `connecter`, `debit`, `doser`, `retraire` et `cycle` ré
 | `limites.{x,y}_{min,max}` | 0-400 | plateau |
 | `materiau.*` | | nom, viscosité, densité, `tension_debit_V`, `duree_retrait_s`, `pause_avant_retrait_s` |
 
-## Pages (`static/`)
-| Page | Rôle |
-|---|---|
-| `index.html` | accueil, liens (Démarrage en premier) |
-| `demarrage.html` + `demarrage.js` | **check-list de mise en route** avec ping, init, armement, doseur ([07](07-demarrage-exploitation.md)) |
-| `test.html` + `test.js` + `canvas.js` + `debit.js` | dessin + génération de formes + éditeur de débit, lancement réel |
-| `demo.html` + `app.js` | version démo |
-| `setup.html` + `setup.js` | paramètres (Z, vitesses, limites, matériau) |
-| `bandeau-robot.js` | barre du bas : vitesse, miroirs X/Y, bouton « ↩ 0/0/0 » |
-| `style.css` | thème sombre commun |
-
+## Pages
+Les anciennes pages `static/` ont été retirées le 2026-12-02 : l'interface est le front `webapp/front/` (voir « Nouveau front » plus bas).
 Aucun framework, aucun build ; `localStorage` seulement pour des conforts (jamais pour un état de sécurité).
 
 ## Tests
-`cd webapp && python -m pytest -q` (58 tests, `httpx` requis pour `TestClient`) ; `cd banc-dosage && python -m pytest -q` (76 tests). Tout en simulation.
+`cd webapp && python -m pytest -q` (`httpx` requis pour `TestClient`) ; `cd banc-dosage && python -m pytest -q`. Tout en simulation.
 
 
 ## Ajouts de la branche `feature/config-jog-calibration` (2026-11-25)
+> Les pages HTML citées dans ce tableau ont été retirées avec `static/` ; il reste utile pour les routes.
+
 | Page / route | Rôle |
 |---|---|
 | `configuration.html` | câblage, réseau, tests de connexion ; `POST /api/diagnostic/robot` et `/doseur` (lectures, AO5 → 0 V) |
 | `manuel.html` + `touches.js` + `editeur-touches.js` | pilotage manuel au clavier/souris ; **WebSocket `/ws/manuel`** (messages `jog`, `pas`, `doseur`, `doseur_stop`, `retrait`, `battement`, `stop`) ; chien de garde 250 ms ; touches dans `config.json` (`touches`), `GET /api/touches/defaut` |
 | `calibration.html` | relevé de Z et de 3 coins ; `GET/POST/DELETE /api/calibration` (config `calibration`, `limites_robot`) ; si calibré : canvas aux dimensions du plateau, tracé hors plateau/course **refusé**, miroirs ignorés |
-Tests : `cd webapp && python -m pytest -q` (97) ; `cd banc-dosage && python -m pytest -q` (85).
 
 
 ## Nouveau front (`webapp/front/`, servi sous `/app/`) — 2026-11-25

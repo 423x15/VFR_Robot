@@ -36,7 +36,7 @@
 - Un seul client SSE supporté ; flux non permanent (voir [09](09-refonte-webapp.md)).
 - `trace_continu_m7` absent de `PUT /api/config` (à éditer dans `config.json`).
 - La position pendant un tracé est estimée (pas lue) ; accélérations non modélisées.
-- Tracé à Z constant (pas de profil de hauteur).
+- Z variable (Z par point, relief STL) : en simulation seulement ; M7 à Z variable jamais essayé au robot.
 
 ## Idées / pistes
 - Lire N0 entre les tronçons M7 (liaison libre) pour recaler la position réelle.

@@ -1,15 +1,18 @@
 # Plan : vérifier au robot, refactorer, nettoyer, puis défendre l'architecture
 
-> **À lire au début de la prochaine session.** Créé le 2026-12-03 après l'audit de publication (voir `docs/13-guide-de-lecture.md` pour les constats détaillés).
+> **À lire au début de la prochaine session : ce fichier fixe la prochaine étape.** Créé le 2026-12-03 après l'audit de publication (voir `docs/13-guide-de-lecture.md` pour les constats détaillés).
 > **But final** : un dépôt **propre, sans partie non vérifiée, avec des fonctions claires**, dont Alexis sait justifier chaque choix devant un recruteur.
 > Le dépôt reste **privé** et tous les « dossiers de travail » (`docs/superpowers/`, `CLAUDE.md`) sont **gardés** tant qu'Alexis n'a pas décidé autrement.
 
 ## Règles pour toutes les phases
-- **Une seule tâche à la fois, un commit par tâche, tests verts avant et après.** Base de référence au 2026-12-03 : `banc-dosage` **92**, `webapp` **322** (`python -m pytest -q`), front **384** (`node --test "front/tests/*.test.mjs"` depuis `webapp/`).
+- **Une seule tâche à la fois, un commit par tâche, tests verts avant et après.** Base de référence au 2026-12-03, après la PR 12 : `banc-dosage` **92**, `webapp` **426** (`python -m pytest -q`), front **406** (`node --test "front/tests/*.test.mjs"` depuis `webapp/`).
 - **Aucun changement de comportement** pendant un refactoring. Si un test manque pour une fonction à découper, écrire d'abord un test qui fige son comportement actuel, puis découper.
 - **Sécurité robot inchangée** (règles de `CLAUDE.md`) ; essais réels : opérateur présent, zone dégagée, **main sur l'arrêt d'urgence**, vitesse basse, essai à blanc avant tout dosage.
 - Tout texte visible par l'utilisateur en **anglais** ; docs et commentaires en français.
 - Cocher ici au fur et à mesure et noter les écarts dans `docs/03` (robot), `docs/04` (doseur), `docs/10` (points ouverts).
+
+## Mis de côté jusqu'à la fin de la phase A
+Simulation de l'aiguille et sécurité autour de la pointe (demande du 2026-12-03) : contexte dans [`REPRISE.md`](REPRISE.md), à commencer par un brainstorming.
 
 ## Phase A : vérifier au robot ce qui ne l'est pas (EN PREMIER)
 **Pourquoi d'abord** : un essai peut révéler un bug qui change le code. Mieux vaut le savoir avant de refactorer, pour ne pas refaire le travail. La liste exacte, avec les protocoles d'essai, est dans [`BANC-A-TESTER.md`](BANC-A-TESTER.md) (cases `[ ]` restantes). Ordre proposé :

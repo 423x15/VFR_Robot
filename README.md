@@ -83,8 +83,8 @@ Séquence complète, réseau et dépannage : [`docs/07`](docs/07-demarrage-explo
 
 ```bash
 cd banc-dosage && python -m pytest -q        #  92 tests : pilotes et simulateurs
-cd webapp      && python -m pytest -q        # 298 tests : API, services, trajectoires, sécurité
-cd webapp      && node --test "front/tests/*.test.mjs"   # 243 tests : logique du front (Node ≥ 22)
+cd webapp      && python -m pytest -q        # 426 tests : API, services, trajectoires, sécurité
+cd webapp      && node --test "front/tests/*.test.mjs"   # 406 tests : logique du front (Node ≥ 22)
 ```
 
 ## Où en est le projet (état honnête)
