@@ -36,7 +36,7 @@ par Ethernet et module le débit du doseur pendant le déplacement. Usage : dém
 - **Pipeline de tracé** : ré-échantillonnage, lissage, segmentation lignes / arcs, tracé continu M7 découpé aux virages serrés, position **estimée** pendant le
   déplacement (la liaison est occupée), dosage synchronisé et arrêté à l'arrivée estimée ([`docs/05`](docs/05-trace-cordon.md)).
 - **Sécurité en couches** : arrêt d'urgence matériel (jamais contourné), armement explicite, verrouillage dosage / retrait dans le pilote, dosage toujours en flash court,
-  détection de défaut du doseur, chiens de garde (JOG, dosage, suivi), PIN + protection inter-sites + anti force brute.
+  chiens de garde (JOG, dosage, suivi), arrêt du tracé si le doseur ne répond plus (détection du signal de défaut du doseur **non validée** sur l'EC200 2.0, voir les points ouverts), PIN + protection inter-sites + anti force brute.
 - **Tout est simulable** : relais, module analogique et robot ont un simulateur au niveau du port série / du socket, qui décode les vraies trames. On développe et on teste
   sans matériel, et la CI tourne sans matériel.
 - **Front en JavaScript natif, sans build** : modules ES testés avec `node --test`, logique pure séparée du DOM, accessible, tactile (cibles 44 px, stylet, pincement),
