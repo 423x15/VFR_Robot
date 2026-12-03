@@ -368,3 +368,9 @@ def _bord_region(indices, sommets, toutes, cx, cy) -> list | None:
         return None
     dense = [[round(x - cx, 4), round(cy - y, 4)] for x, y in _echantillons(exterieure, PAS_CHEMIN_MM)]
     return dense + [list(dense[0])]
+
+
+def aretes_ouvertes(piece: dict) -> int:
+    """Arêtes sans triangle voisin. Sur un maillage ouvert, la surface manquante passerait pour du vide."""
+    arete = {(t[i], t[(i + 1) % 3]) for t in piece["triangles"] if len(set(t)) == 3 for i in range(3)}
+    return sum(1 for a, b in arete if (b, a) not in arete)

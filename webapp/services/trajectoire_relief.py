@@ -14,7 +14,10 @@ RAYON_POINTE_MM = 0.5
 RAYON_CORPS_MM = 5.0
 LONGUEUR_LIBRE_MM = 10.0        # le corps de l'aiguille commence à cette distance au-dessus de la pointe
 PENTE_MAX_DEG = 60.0
-PAS_MM = 0.5                    # <= rayon de la pointe : tout point d'un segment est couvert par les disques de ses extrémités
+PAS_MM = 0.5
+_SOUS_PAS = (0.25, 0.5, 0.75)   # contrôles entre deux points : le BORD de la pointe peut toucher une petite marche
+_RAYON_CONTROLE_MM = RAYON_POINTE_MM + PAS_MM / 8                # couvre aussi l'entre-deux des contrôles
+_ECART_ADMIS_MM = 0.05
 
 RAIDE = "too steep here"
 CORPS = "the needle body would hit the part"
@@ -35,11 +38,18 @@ def densifier(points: list[tuple[float, float]], pas: float = PAS_MM) -> list[tu
 
 def profil(points: list[tuple[float, float]], relief: Relief) -> tuple[list[float], list[dict]]:
     """Hauteur vue par la pointe en chaque point, et refus (le premier de chaque raison)."""
-    h = [relief.hauteur(u, v, RAYON_POINTE_MM) for u, v in points]
+    vus = [relief.hauteur(u, v, _RAYON_CONTROLE_MM) for u, v in points]
+    h = list(vus)
+    for i in range(1, len(points)):                       # la droite entre deux points doit passer au-dessus de tout
+        (au, av), (bu, bv) = points[i - 1], points[i]
+        entre = [(t, relief.hauteur(au + (bu - au) * t, av + (bv - av) * t, _RAYON_CONTROLE_MM)) for t in _SOUS_PAS]
+        if any(m > vus[i - 1] + (vus[i] - vus[i - 1]) * t + _ECART_ADMIS_MM for t, m in entre):
+            haut = max(vus[i - 1], vus[i], *(m for _, m in entre))
+            h[i - 1], h[i] = max(h[i - 1], haut), max(h[i], haut)
     refus: dict[str, dict] = {}
     pente = math.tan(math.radians(PENTE_MAX_DEG)) + 1e-9
     for i, (u, v) in enumerate(points):
-        if i and abs(h[i] - h[i - 1]) > pente * max(math.dist(points[i - 1], (u, v)), 1e-3):
+        if i and abs(vus[i] - vus[i - 1]) > pente * max(math.dist(points[i - 1], (u, v)), 1e-3):
             refus.setdefault(RAIDE, {"u": u, "v": v, "raison": RAIDE})
         if CORPS not in refus and relief.hauteur(u, v, RAYON_CORPS_MM) - h[i] > LONGUEUR_LIBRE_MM + 1e-6:
             refus[CORPS] = {"u": u, "v": v, "raison": CORPS}

@@ -43,9 +43,13 @@ def charger_relief(identifiant: str, pose: dict) -> Relief:
     if cle not in _RELIEFS:
         donnees = _lire(identifiant)
         try:
-            _RELIEFS[cle] = Relief(stl.lire_stl(donnees), pose)
+            triangles = stl.lire_stl(donnees)
         except stl.ErreurPiece as e:
             raise HTTPException(422, str(e))
+        ouvertes = piece.aretes_ouvertes(piece.analyser(triangles))
+        if ouvertes:                     # un dessus manquant ferait descendre la pointe DANS la pièce, sans autre alerte
+            raise HTTPException(422, f"Part mesh is not closed ({ouvertes} open edges): repair it or export it again.")
+        _RELIEFS[cle] = Relief(triangles, pose)
         while len(_RELIEFS) > _RELIEFS_MAX:
             _RELIEFS.popitem(last=False)
     elif not (DOSSIER / f"{identifiant}.stl").exists():

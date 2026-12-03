@@ -73,7 +73,7 @@ test("mémoire locale : pièce conservée ; un ancien cordon « piece » est ign
   const d = {}, s = { getItem: (k) => d[k] ?? null, setItem: (k, v) => { d[k] = v; }, removeItem: (k) => { delete d[k]; } };
   const p = nouveau(); p.confirmerHauteur(30); sauvegarder(p, s);
   const q = creerProjet(recetteInitiale(null)); assert.equal(restaurer(q, s), true);
-  assert.deepEqual(piece(q), piece(p)); assert.equal(q.modifie(), true);
+  assert.deepEqual(piece(q), { ...piece(p), z0: null }); assert.equal(q.modifie(), true);     // la hauteur se revérifie à l'œil
   const brut = JSON.parse(d["vfr.atelier.projet"]);
   brut.elements.push({ id: "e9", type: "cordon", forme: "piece", chemin: [[0, 0], [1, 1]], params: {} }); brut.piece = { id: 3 };
   d["vfr.atelier.projet"] = JSON.stringify(brut);
@@ -169,4 +169,17 @@ test("bord d'une face : cordon libre ordinaire à la pose courante", () => {
   assert.equal(b.forme, "libre"); assert.equal(b.type, "cordon");
   proche(b.chemin, [[100, 40], [100, 60], [100, 40]]);
   assert.equal(regionDuTriangle([{ id: 4, triangles: [2] }], 2).id, 4);
+});
+
+import { approcheDefaut } from "../js/pages/atelier/relief-plateau.js";
+
+test("recette rouverte : pièce conservée, hauteur à reconfirmer", () => {
+  const p = nouveau(); p.confirmerHauteur(30);
+  const q = creerProjet(recetteInitiale(null));
+  q.charger({ id: "r1", version: 1, ...structuredClone(p.etat()) });
+  assert.equal(q.etat().piece.z0, null); assert.equal(q.modifie(), false);
+});
+
+test("dernier réglage d'aiguille : le robot s'arrête au-dessus, jamais à la hauteur devinée", () => {
+  assert.equal(approcheDefaut(30, 5), 25); assert.equal(approcheDefaut(3, 5), 0); assert.equal(approcheDefaut(null, 5), null);
 });

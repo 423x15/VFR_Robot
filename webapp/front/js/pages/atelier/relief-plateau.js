@@ -16,6 +16,8 @@ export function z0DepuisDefaut(z_plateau_aiguille, hauteur_max) {
 }
 // Les déplacements passent à z - marge : une pointe encore tout en haut (jamais descendue) ne peut pas être enregistrée.
 export const refusEnregistrement = (z, marge) => (z < marge ? `Lower the tip first: the height must be at least the safety margin (${marge} mm).` : null);
+// Le dernier réglage d'aiguille n'est qu'une indication : le robot s'arrête une marge AU-DESSUS, l'opérateur finit à la main.
+export const approcheDefaut = (z, marge) => (Number.isFinite(z) ? Math.max(0, Math.round((z - marge) * 100) / 100) : null);
 export const cheminsDuProjet = (elements) => elements.map((e) => (e.type === "point" ? [[e.x, e.y]] : e.chemin));
 
 function image(grille) {

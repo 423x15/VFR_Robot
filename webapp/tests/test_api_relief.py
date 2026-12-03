@@ -155,3 +155,36 @@ def test_maillage_relu(banc):
     m = c.get(f"/api/piece/{i}").json()
     assert m["id"] == i and m["sommets"] and m["triangles"]
     assert c.get("/api/piece/0123456789abcdef").status_code == 404
+
+
+@pytest.mark.parametrize("enlever", [0, 1])
+def test_maillage_ouvert_refuse_la_pointe_ne_plonge_pas(banc, enlever):
+    c, robot = banc
+    octets = plan_incline(30)                                   # les deux premiers triangles sont le dessus incliné
+    n = int.from_bytes(octets[80:84], "little")
+    ouvert = octets[:80] + (n - 1).to_bytes(4, "little") + octets[84:84 + 50 * enlever] + octets[84 + 50 * (enlever + 1):]
+    i = importer(c, ouvert)
+    r = c.get(f"/api/piece/{i}/relief")
+    assert r.status_code == 422 and "not closed" in r.json()["detail"]
+    p = projet(i)
+    p["elements"] = [{"type": "point", "x": 150, "y": 150, "duree_s": 0.1, "debit_v": 3, "z_depot_mm": 1}]
+    r = lancer(c, p, True)
+    assert r.status_code == 422 and "not closed" in r.json()["detail"] and not robot.j
+
+
+@pytest.mark.parametrize("cle, valeur", [
+    ("calibration", {**CFG_CAL["calibration"], "origine": [5.0, 0.0]}), ("inverser_y", True), ("trace_continu_m7", False)])
+def test_essai_perime_si_le_banc_change(banc, monkeypatch, cle, valeur):
+    c, _ = banc
+    p = projet(importer(c))
+    assert lancer(c, p, True).status_code == 200
+    monkeypatch.setattr(config, "read_config", lambda *a, **k: {**copy.deepcopy(CFG_CAL), cle: valeur})
+    assert lancer(c, p, False).status_code == 409
+
+
+def test_essai_oublie_a_chaque_connexion(banc, monkeypatch):
+    c, robot = banc
+    p = projet(importer(c))
+    assert lancer(c, p, True).status_code == 200
+    api_trajectoire.init_services(robot=robot)                  # même objet : seule la connexion change
+    assert lancer(c, p, False).status_code == 409

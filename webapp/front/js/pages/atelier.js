@@ -304,7 +304,7 @@ export function monter(conteneur, { store, appeler }) {
     }
     bPiece.disabled = demo.actif() || barreVue.enCours();
     if (piece && (demo.actif() || barreVue.enCours())) fermerPiece();
-    if (assistant && (demo.actif() || projet.etat().selection !== assistantId)) fermerAssistant();   // démo, autre sélection, élément supprimé
+    if (assistant && (demo.actif() || projet.etat().piece || projet.etat().selection !== assistantId)) fermerAssistant();   // démo, autre sélection, élément supprimé
     suiviPiece.suivre();
     majVue3d();
     if (hauteur && (demo.actif() || barreVue.enCours())) fermerHauteur();

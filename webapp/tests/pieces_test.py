@@ -129,9 +129,19 @@ def _extrusion(profil, largeur, bouchons):
     return _binaire(t)
 
 
-def marche() -> bytes:
-    """40 × 40 : moitié gauche haute de 5, moitié droite de 15."""
-    return _extrusion([(0, 0), (40, 0), (40, 15), (20, 15), (20, 5), (0, 5)], 40, [(0, 0, 20, 5), (20, 0, 40, 15)])
+def marche(bas: float = 5, haut: float = 15) -> bytes:
+    """40 × 40 : moitié gauche haute de `bas`, moitié droite de `haut`."""
+    profil = [(0, 0), (20, 0), (40, 0), (40, haut), (20, haut), (20, bas), (0, bas)]
+    cotes = _extrusion(profil, 40, [])
+    t = [struct.unpack_from("<9f", cotes, 96 + 50 * k) for k in range(struct.unpack_from("<I", cotes, 80)[0])]
+    t = [(v[0:3], v[3:6], v[6:9]) for v in t]
+    # extrémités sans jonction en T : le maillage doit être fermé
+    for polygone in ([(0, 0), (20, 0), (20, bas), (0, bas)], [(40, 0), (40, haut), (20, haut), (20, bas), (20, 0)]):
+        for p, q in zip(polygone[1:], polygone[2:]):
+            a = polygone[0]
+            t.append(((a[0], 0, a[1]), (p[0], 0, p[1]), (q[0], 0, q[1])))
+            t.append(((a[0], 40, a[1]), (q[0], 40, q[1]), (p[0], 40, p[1])))
+    return _binaire(t)
 
 
 def rainure_etroite() -> bytes:

@@ -36,12 +36,15 @@ _queue: asyncio.Queue = asyncio.Queue()
 _robot = None
 _doseur = None
 _essai_reussi: str | None = None        # signature du dernier essai à blanc réussi sur pièce (oubliée au redémarrage)
+_connexion = 0                          # compte les connexions du robot / du doseur
 
 
 def init_services(robot=None, doseur=None) -> None:
     """Injecte le service robot et/ou doseur (appelé par /robot/connecter et /doseur/connecter).
     Un argument None laisse le service déjà en place."""
-    global _robot, _doseur
+    global _robot, _doseur, _essai_reussi, _connexion
+    if robot is not None or doseur is not None:          # nouvelle liaison : l'essai à blanc ne vaut plus
+        _essai_reussi, _connexion = None, _connexion + 1
     if robot is not None:
         _robot = robot
         robot.trace_en_cours = lambda: _en_cours or _fil_actif.is_set()
@@ -182,7 +185,7 @@ def lancer_execution(body: ExecutionBody, background_tasks: BackgroundTasks):
     z_deplacement, essai = body.z_deplacement_mm, None
     if body.piece is not None:
         elements, z_deplacement = _preparer_sur_piece(body, elements, cfg)
-        essai = _signature(body)
+        essai = _signature(body, cfg)
     erreur = valider_projet(elements, z_deplacement, cfg)
     if erreur:
         raise HTTPException(422, erreur)
@@ -222,10 +225,13 @@ def _preparer_sur_piece(body: ExecutionBody, elements: list[dict], cfg: dict) ->
     return prets, z_deplacement
 
 
-def _signature(body: ExecutionBody) -> str:
+def _signature(body: ExecutionBody, cfg: dict) -> str:
     """Empreinte de ce qui fait bouger et doser (hors Z du client, ignorés) : un essai à blanc ne vaut que pour elle."""
     contenu = {"elements": [e.model_dump(exclude={"z_depot_mm", "z_mm"}) for e in body.elements],
-               "piece": body.piece.model_dump(), "robot": id(_robot)}
+               "piece": body.piece.model_dump(), "connexion": _connexion,
+               # ce qui change la position réelle du robot pour un même dessin
+               "banc": {k: cfg.get(k) for k in ("calibration", "limites_robot", "inverser_x", "inverser_y", "trace_continu_m7",
+                                                "simplification_tolerance_mm")}}
     return hashlib.sha256(json.dumps(contenu, sort_keys=True).encode()).hexdigest()
 
 

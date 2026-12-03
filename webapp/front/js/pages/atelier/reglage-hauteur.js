@@ -6,7 +6,7 @@ import { monterPave } from "../manuel/pave.js";
 import { zDepuisPosition } from "../banc/hauteurs.js";
 import { raisonBloquee, attendreFinMouvement } from "./assistant-z.js";
 import { pointHautPiece } from "./piece.js";
-import { z0DepuisDefaut, refusEnregistrement } from "./relief-plateau.js";
+import { z0DepuisDefaut, refusEnregistrement, approcheDefaut } from "./relief-plateau.js";
 
 export function monterReglageHauteur(conteneur, { store, appeler, projet, getCalibre, getDefaut, onFermer }) {
   let enCours = false, demonte = false, arrive = "";          // arrive = pose pour laquelle le robot est au point haut
@@ -26,7 +26,7 @@ export function monterReglageHauteur(conteneur, { store, appeler, projet, getCal
 
   const montrer = (texte, genre = "ok") => { msg.hidden = !texte; msg.textContent = texte || ""; msg.className = "alerte " + genre; };
   const cle = () => { const p = projet.etat().piece; return p ? JSON.stringify([p.id, p.pose]) : ""; };
-  const proposition = () => { const p = projet.etat().piece; return p ? z0DepuisDefaut(getDefaut(), p.hauteur_max) : null; };
+  const proposition = () => { const p = projet.etat().piece; return p ? approcheDefaut(z0DepuisDefaut(getDefaut(), p.hauteur_max), p.marge) : null; };
 
   async function aller(z, texte) {
     const p = projet.etat().piece;
@@ -67,15 +67,15 @@ export function monterReglageHauteur(conteneur, { store, appeler, projet, getCal
     const raison = raisonBloquee(store.courant(), getCalibre(), pave.zoneLibre()), ici = arrive === cle(), z = proposition();
     bAller.disabled = enCours || !!raison;
     bDefaut.hidden = z === null; bDefaut.disabled = enCours || !!raison || !ici;
-    bDefaut.textContent = z === null ? "" : `Try last needle setting (Z ${decimale(z, 1)})`;
-    bDefaut.title = "Only after the robot is above the highest point. Check by eye before saving.";
+    bDefaut.textContent = z === null ? "" : `Approach last needle setting (Z ${decimale(z, 1)})`;
+    bDefaut.title = "Stops one safety margin above the last saved needle height: finish by hand and check by eye.";
     bSauver.disabled = enCours || !ici; bSauver.className = ici ? "btn pri" : "btn";
     if (!enCours && (msg.hidden || msg.classList.contains("warn"))) montrer(raison || "", "warn");
   }
 
   bFermer.addEventListener("click", () => onFermer());
   bAller.addEventListener("click", () => aller(0, "Above the highest point. Lower the tip with ▼ Down."));
-  bDefaut.addEventListener("click", () => aller(proposition(), "Last needle setting applied. Check by eye, adjust if needed."));
+  bDefaut.addEventListener("click", () => aller(proposition(), "Stopped one safety margin above the last needle setting. Lower the tip the rest of the way by hand."));
   bSauver.addEventListener("click", sauver);
   rendre();
   return { rendre, demonter() { demonte = true; pave.demonter(); racine.remove(); } };

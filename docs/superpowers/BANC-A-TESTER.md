@@ -126,5 +126,5 @@ Opérateur présent, vitesse basse (≤ 10 mm/s au début), pièce posée à pla
 - [ ] **Plan incliné** : trait montant puis descendant ; mesurer l'écart en bas, au milieu, en haut.
 - [ ] **M7 à nombreux segments et Z variable** sur une surface courbe : aucun `FFFF`, pas d'à-coup, hauteur respectée.
 - [ ] **Franchissement** : entre deux éléments, la pointe passe au-dessus du point le plus haut avec la marge réglée.
-- [ ] **STOP au milieu d'un tracé sur la pièce, puis « Go home »** : la pointe monte-t-elle avant tout mouvement XY ?
+- [ ] **Retour après STOP, À FAIRE SANS PIÈCE D'ABORD** : après STOP, « Go home » envoie R3, et le robot revient seul à son départ **avant** toute montée en Z, par une trajectoire inconnue. L'observer à vide, puis avec la hauteur enregistrée 20 mm plus haut. Tant que ce n'est pas compris : après un STOP au-dessus d'une pièce bombée, **retirer la pièce** avant « Go home ».
 - [ ] **Largeur de l'aiguille réelle** : vérifier que le corps ne frôle rien là où l'app accepte le tracé ; noter les refus injustifiés.

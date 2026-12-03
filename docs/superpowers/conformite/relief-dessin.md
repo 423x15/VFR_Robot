@@ -20,3 +20,7 @@ Conception : [`../specs/2026-12-03-relief-dessin-design.md`](../specs/2026-12-03
 - « Go home », JOG et suivi du stylet ignorent la pièce. Pièce retirée du projet mais restée sur le plateau : plus aucun contrôle.
 - Une face dont le maillage n'est pas fermé n'a pas de « Trace border ».
 - La route historique `POST /api/trajectoire` (essai en « L » de la calibration) ignore la pièce.
+- **Le serveur ne mémorise pas qu'une pièce est sur le plateau** : un second onglet ou un dessin sans pièce part à plat (à traiter avec la sécurité autour de l'aiguille).
+- **Après STOP**, le retour commence par R3 avant toute montée en Z : trajectoire inconnue au-dessus d'une pièce.
+- L'écart de dosage augmente avec la pente (pointe de rayon 0,5 : environ +0,3 mm à 30°, +0,9 mm à 60°) et près des petites marches.
+- Un maillage non fermé est refusé.

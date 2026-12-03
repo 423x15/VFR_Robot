@@ -37,7 +37,7 @@ def test_plan_incline_z_suit_la_surface():
     assert len(e["points"]) == len(e["z_mm"]) == len(e["tensions"]) >= 101
     assert e["points"][0] == (125, 150) and e["points"][-1] == (175, 150)
     for (u, v), z in zip(e["points"], e["z_mm"]):
-        assert z == pytest.approx(Z0 + r.hauteur_max - r.hauteur(u, v, 0.5), abs=1e-6)
+        assert z == pytest.approx(Z0 + r.hauteur_max - r.hauteur(u, v, 0.5), abs=0.05)
     assert valider_projet([e], zd, CFG_CAL) is None
 
 
@@ -51,7 +51,7 @@ def test_hors_piece_le_plateau_et_point_de_dosage():
     r = relief(plan_incline(30))
     (c, p), _, refus = pret([cordon([(20, 20), (40, 20)]), point(150, 150)], r)
     assert not refus and set(round(z, 6) for z in c["z_mm"]) == {round(Z0 + r.hauteur_max, 6)}
-    assert p["z_depot_mm"] == pytest.approx(Z0 + r.hauteur_max - r.hauteur(150, 150, 0.5))
+    assert p["z_depot_mm"] == pytest.approx(Z0 + r.hauteur_max - r.hauteur(150, 150, 0.5), abs=0.05)
 
 
 @pytest.mark.parametrize("piece, element, raison", [
@@ -111,3 +111,17 @@ def test_aucun_segment_envoye_ne_passe_sous_la_surface(piece, trait, continu, mo
         for k in range(21):
             x, y, z = (a[n] + (b[n] - a[n]) * k / 20 for n in range(3))
             assert z <= Z0 + r.hauteur_max - r.hauteur(x, y, 0.5) + 0.2, (x, y, z)
+
+
+@pytest.mark.parametrize("saut", [0.3, 0.7, 0.82])
+@pytest.mark.parametrize("trait", [[(140, 150), (160, 150)], [(160.13, 150), (140.0, 151.7)]])
+def test_petite_marche_le_bord_de_la_pointe_passe_au_dessus(saut, trait):
+    r = relief(marche(5, 5 + saut))
+    (e,), _, refus = pret([cordon(trait)], r)
+    assert not refus
+    h = [Z0 + r.hauteur_max - z for z in e["z_mm"]]
+    for (a, ha), (b, hb) in zip(zip(e["points"], h), zip(e["points"][1:], h[1:])):
+        for k in range(41):
+            t = k / 40
+            q = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+            assert ha + (hb - ha) * t >= r.hauteur(*q, 0.5) - 0.1, (q, saut)
