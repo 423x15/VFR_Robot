@@ -463,6 +463,7 @@ def executer_cordon(
     dosage: bool = True,
     retour_origine: bool = True,
     z_par_point: list[float] | None = None,
+    deja_echantillonne: bool = False,
 ) -> None:
     """Exécute un cordon : simplification → approche du 1er point (sans dosage) → flash glissant
     → lignes M2 / arcs M3 → retrait."""
@@ -471,9 +472,10 @@ def executer_cordon(
         on_erreur(erreur)
         return
     # courbe dense (1 mm) : la segmentation en lignes/arcs fait elle-même la simplification
-    points = reechantillonner(points, 1.0)
-    if cfg.get("lissage", True):                    # un chemin calculé (pièce STL) n'a pas de tremblement à effacer
-        points = lisser(points)
+    if not deja_echantillonne:                      # chemin calculé sur un relief : points et hauteurs vont ensemble
+        points = reechantillonner(points, 1.0)
+        if cfg.get("lissage", True):                # un chemin calculé (pièce STL) n'a pas de tremblement à effacer
+            points = lisser(points)
     if not points:
         on_erreur("empty path after simplification")
         return
@@ -487,7 +489,7 @@ def executer_cordon(
     # Z variable : un Z par point du chemin brut, interpolé sur le chemin ré-échantillonné comme les tensions
     z_chemin = None
     if z_par_point is not None and len(z_par_point) == len(points_bruts):
-        z_chemin = interpoler_tensions(z_par_point, points_bruts, points)
+        z_chemin = list(z_par_point) if deja_echantillonne else interpoler_tensions(z_par_point, points_bruts, points)
 
     tensions_interpolees: list[float] | None = None
     if tensions is not None and len(tensions) == len(points_bruts):
@@ -819,12 +821,14 @@ def executer_projet(
                 robot.deplacer_a(x0, y0, z_deplacement_mm, v_approche, z_en_dernier=False, stop_event=stop_event)
                 erreurs: list[str] = []
                 cfg_e = {**cfg, "vitesse_avance_mm_s": e["vitesse_mm_s"], "z_depot_mm": e["z_depot_mm"]}
+                if e.get("relief"):                          # hauteurs calculées sur la pièce : découpage fin
+                    cfg_e.update(simplification_tolerance_mm=TOLERANCE_PIECE_MM)
                 if e.get("hauteur_piece_mm") is not None:   # gorge étroite : le robot suit le chemin calculé, sans lissage
                     cfg_e.update(lissage=False, simplification_tolerance_mm=TOLERANCE_PIECE_MM)
                 executer_cordon(pts, robot, doseur, cfg_e, lambda *a: None, lambda: None, erreurs.append, stop_event,
                                 tensions=None if sans_dosage else e["tensions"],      # à blanc : la consigne de débit n'est pas touchée
                                 on_position=on_position, dosage=not sans_dosage,
-                                retour_origine=False, z_par_point=e.get("z_mm"))
+                                retour_origine=False, z_par_point=e.get("z_mm"), deja_echantillonne=bool(e.get("relief")))
                 if erreurs:
                     on_erreur(f"element {k + 1}: {erreurs[0]}" if erreurs[0] != "stop requested" else erreurs[0])
                     return
