@@ -82,3 +82,12 @@ def test_les_fichiers_du_front_sont_revalides_a_chaque_chargement(client):
         r = client.get(chemin)
         assert r.status_code == 200, chemin
         assert r.headers.get("cache-control") == "no-cache", chemin
+
+
+def test_bibliotheque_3d_locale(client):
+    _connecter(client)
+    html = client.get("/app/").text
+    assert 'type="importmap"' in html and '"three": "./js/vendor/three/three.module.js"' in html
+    assert html.index('type="importmap"') < html.index('type="module"')            # la carte précède le premier module
+    for nom in ("three.module.js", "three.core.js", "OrbitControls.js", "LICENSE"):
+        assert client.get(f"/app/js/vendor/three/{nom}").status_code == 200, nom

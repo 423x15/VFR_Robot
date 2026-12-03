@@ -22,7 +22,8 @@ export function monterVuePiece(conteneur, { sommets, triangles, faces, onFace })
   const aretes = new THREE.LineSegments(new THREE.EdgesGeometry(geometrie, 20), new THREE.LineBasicMaterial({ color: 0x333a45 }));
   scene.add(maillage, aretes, new THREE.AmbientLight(0xffffff, 1.4));
   const soleil = new THREE.DirectionalLight(0xffffff, 1.6); soleil.position.set(-1, -2, 3); scene.add(soleil);
-  const trace = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xe5482d, depthTest: false }));
+  // tracé en tube : une ligne WebGL ne fait qu'un pixel, illisible sur la face surlignée
+  const trace = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xe5482d, depthTest: false, transparent: true }));
   trace.renderOrder = 2; scene.add(trace);
 
   geometrie.computeBoundingSphere();
@@ -76,7 +77,12 @@ export function monterVuePiece(conteneur, { sommets, triangles, faces, onFace })
     choisir(id) { choisie = id; colorer(); },
     tracer(points) {
       trace.geometry.dispose();
-      trace.geometry = new THREE.BufferGeometry().setFromPoints(points.map(([x, y, z]) => new THREE.Vector3(x, y, z + 0.15)));
+      trace.geometry = new THREE.BufferGeometry();
+      if (points.length > 1) {
+        const v = points.map(([x, y, z]) => new THREE.Vector3(x, y, z + 0.15)), chemin = new THREE.CurvePath();
+        for (let i = 1; i < v.length; i++) chemin.add(new THREE.LineCurve3(v[i - 1], v[i]));
+        trace.geometry = new THREE.TubeGeometry(chemin, Math.min(2000, v.length * 2), radius * 0.007, 6);
+      }
       dessiner();
     },
     demonter() {
