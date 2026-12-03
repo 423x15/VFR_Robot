@@ -136,3 +136,17 @@ test("appeler : un corps brut part tel quel, les erreurs restent lisibles", asyn
   const ko = async () => ({ ok: false, status: 422, json: async () => ({ detail: "unreadable file" }) });
   await assert.rejects(appeler("/api/piece", { methode: "POST", brut: octets }, ko), /unreadable file/);
 });
+
+import { peutEntrer } from "../js/pages/atelier/demo.js";
+
+test("la requête n'hérite jamais du Z pour une pièce et porte son empreinte posée", () => {
+  const p = nouveau();
+  const [a] = construireRequete(p.etat(), { sansDosage: true }).elements;
+  assert.equal(a.z_depot_mm, null);
+  proche(a.empreinte_piece.slice(0, 1), [[140, 140]]);
+});
+
+test("mode démo refusé tant qu'un cordon de pièce est dans le dessin", () => {
+  const r = peutEntrer({ enCours: false, aUnePiece: true });
+  assert.equal(r.ok, false); assert.match(r.raison, /part bead/);
+});

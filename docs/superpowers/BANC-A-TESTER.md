@@ -121,4 +121,5 @@ Pièce posée **à plat sur le plateau** (les contrôles de hauteur le supposent
 - [ ] **Z enseigné** : « Check with robot » sur un cordon de pièce, descendre la pointe sur la face, « Save Z here » : le Z vaut pour tout le cordon.
 - [ ] **Placement** : après réglage de U, V et Angle, la pointe tombe dans la gorge à chaque arrêt (mesurer l'écart).
 - [ ] **Franchissement** : au Z de déplacement accepté, la pointe passe bien au-dessus de la pièce, y compris vers un autre élément et pendant « Check with robot ». « Go home », le JOG et le retour en 0/0/0 ne sont **pas** contrôlés vis-à-vis de la pièce : les observer.
-- [ ] **Essai à blanc puis dosage** sur la gorge : le robot reste dans la gorge malgré le lissage et le découpage M7.
+- [ ] **Essai à blanc puis dosage** sur la gorge : le robot reste dans la gorge (chemin sans lissage, découpé à 0,1 mm) ; observer le M7.
+- [ ] **STOP au milieu de la gorge, puis « Go home »** (essai à blanc, pointe d'abord au-dessus de la gorge) : la pointe remonte-t-elle bien **avant** tout mouvement XY ?

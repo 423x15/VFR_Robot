@@ -103,3 +103,26 @@ def test_contour_d_un_anneau_reste_sur_la_face():
             contour(p, fond, retrait)
     sans_largeur = {**p, "faces": [{**f, "largeur_mm": None} for f in p["faces"]]}
     assert contour(sans_largeur, fond, 1.0)["longueur_mm"] > 0
+
+
+def _prisme(dessus):
+    """Prisme 10 × 10 × 5 fermé sur les côtés ; `dessus` = triangles de la face supérieure."""
+    c = [(0, 0), (10, 0), (10, 10), (0, 10)]
+    cotes = []
+    for p, q in zip(c, c[1:] + c[:1]):
+        cotes += [((*p, 0), (*q, 0), (*q, 5)), ((*p, 0), (*q, 5), (*p, 5))]
+    return [tuple(tuple((*s, 5) for s in t) for t in dessus), cotes]
+
+
+def test_jonction_en_t_la_face_coupee_est_refusee():
+    dessus, cotes = _prisme([((0, 0), (10, 0), (10, 10)), ((0, 0), (5, 5), (0, 10)), ((5, 5), (10, 10), (0, 10))])
+    p = analyser([*dessus, *cotes])
+    assert p["faces"] and all(f["nature"] == "other" for f in p["faces"])
+
+
+def test_bruit_d_arrondi_les_sommets_restent_fondus():
+    a, b = 4.123449, 4.123451                                    # de part et d'autre d'un arrondi à 1e-4
+    dessus, cotes = _prisme([((0, 0), (10, 0), (a, a)), ((10, 0), (10, 10), (b, b)), ((10, 10), (0, 10), (a, a)),
+                             ((0, 10), (0, 0), (b, b))])
+    p = analyser([*dessus, *cotes])
+    assert [(f["nature"], f["aire_mm2"]) for f in p["faces"]] == [("solid", 100.0)]

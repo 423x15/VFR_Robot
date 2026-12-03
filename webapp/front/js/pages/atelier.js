@@ -203,7 +203,7 @@ export function monter(conteneur, { store, appeler }) {
     dlg.hidden = false; dlgCase.focus();
   }
   function entrerDemo() {
-    const ok = peutEntrer({ enCours: barreVue.enCours() });
+    const ok = peutEntrer({ enCours: barreVue.enCours(), aUnePiece: projet.etat().elements.some((e) => e.forme === "piece") });
     if (!ok.ok) { dlgErreur.textContent = ok.raison; return; }
     dlg.hidden = true;
     demo.entrer(); definirGarde(true); saisie.activerDemo(true); barreVue.definirDemo(true);

@@ -66,6 +66,7 @@ class ElementCordon(BaseModel):
     # cordon issu d'une pièce STL : les deux ou aucun ; le serveur vérifie alors les hauteurs avant tout mouvement
     hauteur_piece_mm: float | None = Field(None, gt=0, le=100)
     profondeur_face_mm: float | None = Field(None, ge=0)
+    empreinte_piece: list[tuple[float, float]] | None = Field(None, min_length=3, max_length=100)   # contour posé (plateau)
 
     @model_validator(mode="after")
     def _piece_coherente(self):

@@ -25,7 +25,8 @@ export function creerDemo(projet) {
 }
 
 const refus = (enCours) => (enCours ? { ok: false, raison: "Run in progress" } : { ok: true, raison: "" });
-export const peutEntrer = ({ enCours }) => refus(enCours);
+export const peutEntrer = ({ enCours, aUnePiece = false }) => (!enCours && aUnePiece
+  ? { ok: false, raison: "Delete the part bead first: demo mode draws as if the table were bare" } : refus(enCours));
 export const peutQuitter = ({ enCours }) => refus(enCours);
 
 // Appui long : `debut()` arme, `fin()` annule, `onValide` n'est appelé qu'une fois l'échéance atteinte.

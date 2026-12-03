@@ -451,7 +451,9 @@ def executer_cordon(
         on_erreur(erreur)
         return
     # courbe dense (1 mm) : la segmentation en lignes/arcs fait elle-même la simplification
-    points = lisser(reechantillonner(points, 1.0))
+    points = reechantillonner(points, 1.0)
+    if cfg.get("lissage", True):                    # un chemin calculé (pièce STL) n'a pas de tremblement à effacer
+        points = lisser(points)
     if not points:
         on_erreur("empty path after simplification")
         return
@@ -639,7 +641,9 @@ def executer_point(x: float, y: float, duree_s: float, debit_v: float, z_depot: 
 DUREE_POINT_MIN_S, DUREE_POINT_MAX_S = 0.1, 60.0      # le relais travaille au dixième de seconde (0,05 s → 0 → erreur en plein tracé)
 
 
+TOLERANCE_PIECE_MM = 0.1                     # découpage en lignes / arcs d'un cordon de pièce
 MARGE_FRANCHISSEMENT_MM = 5.0                # la pointe passe au moins 5 mm au-dessus de la pièce
+MARGE_EMPREINTE_MM = 5.0                     # autour de l'empreinte, un autre élément est considéré « sur la pièce »
 TOLERANCE_FOND_MM = 2.0                      # elle ne descend pas plus de 2 mm sous la hauteur de dépôt de la face
 
 
@@ -654,11 +658,46 @@ def verifier_hauteur_piece(z_deplacement: float, z_depots: list[float], hauteur_
                 f"dispense Z of {z_plateau:g} mm")
     if z_deplacement > limite + 1e-6:
         return f"the travel Z ({z_deplacement:g} mm) does not clear the part: set it to {limite:g} mm or less (Z+ lowers the tip)"
-    plus_bas = z_plateau - (hauteur_mm - profondeur_mm) + TOLERANCE_FOND_MM
+    face = hauteur_mm - profondeur_mm                    # hauteur de la face au-dessus du plateau
+    plus_bas = z_plateau - face + min(TOLERANCE_FOND_MM, face / 2)       # face mince : le Z du plateau reste refusé
     for z in z_depots:
         if z > plus_bas + 1e-6:
             return (f"the dispense Z ({z:g} mm) would drive the tip into the part: it must be {plus_bas:g} mm or less "
                     "(Z+ lowers the tip)")
+    return None
+
+
+def _sur_empreinte(p, boucle) -> bool:
+    """Point du plateau dans l'empreinte ou à moins de MARGE_EMPREINTE_MM de son bord."""
+    dedans = False
+    for a, b in zip(boucle, boucle[1:] + boucle[:1]):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy or 1.0)))
+        if math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy) <= MARGE_EMPREINTE_MM:
+            return True
+        if (a[1] > p[1]) != (b[1] > p[1]) and p[0] < a[0] + dx * (p[1] - a[1]) / dy:
+            dedans = not dedans
+    return dedans
+
+
+def _verifier_empreintes(elements: list[dict], cfg: dict) -> str | None:
+    """Un élément dessiné à la main qui passe sur une pièce doit déposer à la hauteur du dessus de la pièce, pas plus bas."""
+    pieces = [e for e in elements if e.get("hauteur_piece_mm") is not None and e.get("empreinte_piece")]
+    for k, e in enumerate(elements, start=1):
+        if e.get("hauteur_piece_mm") is not None:
+            continue
+        if e["type"] == "point":
+            pts, z = [(e["x"], e["y"])], e["z_depot_mm"]
+        else:
+            pts = reechantillonner([tuple(p) for p in e["points"]], 1.0)
+            z = max([e["z_depot_mm"], *(e.get("z_mm") or [])])
+        for piece in pieces:
+            h = piece["hauteur_piece_mm"]
+            plus_bas = float(cfg.get("z_depot_mm", 0.0)) - h + min(TOLERANCE_FOND_MM, h / 2)
+            boucle = [tuple(p) for p in piece["empreinte_piece"]]
+            if z > plus_bas + 1e-6 and any(_sur_empreinte(p, boucle) for p in pts):
+                return (f"element {k}: it goes over the part and the dispense Z ({z:g} mm) would drive the tip into it: "
+                        f"use {plus_bas:g} mm or less, or move it away from the part")
     return None
 
 
@@ -719,7 +758,7 @@ def valider_projet(elements: list[dict], z_deplacement_mm, cfg: dict) -> str | N
         _, _, erreur = _repere(cfg, pts)
         if erreur:
             return pre + erreur
-    return None
+    return _verifier_empreintes(elements, cfg)
 
 
 def executer_projet(
@@ -760,6 +799,8 @@ def executer_projet(
                 robot.deplacer_a(x0, y0, z_deplacement_mm, v_approche, z_en_dernier=False, stop_event=stop_event)
                 erreurs: list[str] = []
                 cfg_e = {**cfg, "vitesse_avance_mm_s": e["vitesse_mm_s"], "z_depot_mm": e["z_depot_mm"]}
+                if e.get("hauteur_piece_mm") is not None:   # gorge étroite : le robot suit le chemin calculé, sans lissage
+                    cfg_e.update(lissage=False, simplification_tolerance_mm=TOLERANCE_PIECE_MM)
                 executer_cordon(pts, robot, doseur, cfg_e, lambda *a: None, lambda: None, erreurs.append, stop_event,
                                 tensions=None if sans_dosage else e["tensions"],      # à blanc : la consigne de débit n'est pas touchée
                                 on_position=on_position, dosage=not sans_dosage,

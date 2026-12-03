@@ -3,7 +3,7 @@ import { longueurChemin, reglagesEffectifs } from "./modele.js";
 import { tensionA } from "./profils.js";
 import { borner } from "../manuel/debit.js";
 import { zParPoint } from "./hauteur.js";
-import { estPiece } from "./piece.js";
+import { estPiece, empreintePiece } from "./piece.js";
 
 // Tension (V) à chaque point d'un cordon : profil de débit évalué à la fraction de la distance parcourue.
 function tensionsDuCordon(e, recette) {
@@ -23,9 +23,10 @@ export function construireRequete(etatProjet, { sansDosage, recetteId = null, re
       const r = reglagesEffectifs(e, recette);
       if (e.type === "point") return { type: "point", x: e.x, y: e.y, duree_s: r.duree_s, debit_v: r.debit_v, z_depot_mm: r.z_depot_mm };
       const z = zParPoint(e, recette);                  // Z variable : une clé z_mm seulement s'il y a des repères
-      return { type: "cordon", points: e.chemin.map((p) => [...p]), tensions: tensionsDuCordon(e, recette), vitesse_mm_s: r.vitesse_mm_s, z_depot_mm: r.z_depot_mm,
+      return { type: "cordon", points: e.chemin.map((p) => [...p]), tensions: tensionsDuCordon(e, recette), vitesse_mm_s: r.vitesse_mm_s, z_depot_mm: estPiece(e) ? e.z_depot_mm : r.z_depot_mm,      // pièce : jamais hérité
         ...(z ? { z_mm: z } : {}),
-        ...(estPiece(e) ? { hauteur_piece_mm: e.params.hauteur_piece_mm, profondeur_face_mm: e.params.profondeur_face_mm } : {}) };
+        ...(estPiece(e) ? { hauteur_piece_mm: e.params.hauteur_piece_mm, profondeur_face_mm: e.params.profondeur_face_mm,
+          empreinte_piece: empreintePiece(e.params) } : {}) };
     }),
     z_deplacement_mm: recette.z_deplacement_mm,
     pre_dosage_s: recette.pre_dosage_s,

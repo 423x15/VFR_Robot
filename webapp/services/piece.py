@@ -15,6 +15,7 @@ TOLERANCE_MM = 0.1
 ANGLE_FACE_DEG = 0.5
 Z_FACE_MM = 0.01
 POINTS_MAX_BOUCLE = 3000
+FUSION_MM = 1e-3
 PAS_CHEMIN_MM = 1.0
 _PAS_CONTROLE_MM = 0.5
 
@@ -162,15 +163,26 @@ def _boucles(indices: list[tuple[int, int, int]]) -> list[list[int]] | None:
 
 
 def analyser(triangles: list[Triangle]) -> dict:
-    rangs: dict[tuple, int] = {}
     sommets: list[list[float]] = []
+    exacts: dict[tuple, int] = {}
+    cases: dict[tuple, list[int]] = {}
 
     def rang(p) -> int:
-        cle = tuple(round(c, 4) for c in p)
-        if cle not in rangs:
-            rangs[cle] = len(sommets)
-            sommets.append(list(cle))
-        return rangs[cle]
+        """Fusion à FUSION_MM près (bruit des flottants) : on cherche dans la case du point et ses voisines."""
+        if p in exacts:
+            return exacts[p]
+        case = tuple(math.floor(c / FUSION_MM) for c in p)
+        for dx in (0, -1, 1):
+            for dy in (0, -1, 1):
+                for dz in (0, -1, 1):
+                    for k in cases.get((case[0] + dx, case[1] + dy, case[2] + dz), ()):
+                        if all(abs(sommets[k][i] - p[i]) <= FUSION_MM for i in range(3)):
+                            exacts[p] = k
+                            return k
+        exacts[p] = len(sommets)
+        cases.setdefault(case, []).append(len(sommets))
+        sommets.append([round(c, 4) for c in p])
+        return exacts[p]
 
     indices = [(rang(a), rang(b), rang(c)) for a, b, c in triangles]
     bornes = [(min(c), max(c)) for c in zip(*sommets)]
@@ -187,6 +199,7 @@ def analyser(triangles: list[Triangle]) -> dict:
         for i in range(3):
             par_arete.setdefault(frozenset((t[i], t[(i + 1) % 3])), []).append(k)
 
+    toutes = {(t[i], t[(i + 1) % 3]) for t in indices for i in range(3)}
     vus: set[int] = set()
     faces = []
     for germe in aires:
@@ -204,7 +217,7 @@ def analyser(triangles: list[Triangle]) -> dict:
                     if voisin not in vus and abs(sommets[indices[voisin][0]][2] - z) <= Z_FACE_MM:
                         vus.add(voisin)
                         pile.append(voisin)
-        faces.append(_face(groupe, indices, sommets, aires, z, bornes[2][1]))
+        faces.append(_face(groupe, indices, sommets, aires, z, bornes[2][1], toutes))
     faces.sort(key=lambda f: -f["aire_mm2"])
     for i, f in enumerate(faces):
         f["id"] = i
@@ -212,8 +225,12 @@ def analyser(triangles: list[Triangle]) -> dict:
             "triangles": [list(t) for t in indices], "faces": faces}
 
 
-def _face(groupe, indices, sommets, aires, z, z_max) -> dict:
+def _face(groupe, indices, sommets, aires, z, z_max, toutes) -> dict:
     brutes = _boucles([indices[k] for k in groupe])
+    # chaque arête du bord doit être reprise par un triangle voisin (paroi) : sinon le maillage est ouvert ou la face est
+    # coupée par une jonction en T, et un « bord » traverserait la vraie face
+    if brutes and any((b[(i + 1) % len(b)], b[i]) not in toutes for b in brutes for i in range(len(b))):
+        brutes = None
     boucles = [_simplifier([tuple(sommets[i][:2]) for i in b]) for b in brutes or []]
     boucles = [b if _aire(b) > 0 else b[::-1] for b in boucles if len(b) >= 3]
     boucles.sort(key=lambda b: -_aire(b))
@@ -233,7 +250,7 @@ def _face_demandee(piece: dict, face_id: int) -> dict:
     if face is None:
         raise ErreurPiece("unknown face")
     if face["nature"] == "other":
-        raise ErreurPiece("this face is not supported: only a plain face or a ring (one hole) can be used")
+        raise ErreurPiece("this face is not supported: only a plain face or a ring (one hole) of a closed mesh can be used")
     return face
 
 
