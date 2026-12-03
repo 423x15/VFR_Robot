@@ -1,5 +1,7 @@
 # Conformité — STL vers trajectoire (2026-12-03)
 
+> **Remplacé le jour même** par le dessin sur pièce en relief : [`relief-dessin.md`](relief-dessin.md). Le cordon « pièce plate » a été retiré.
+
 Conception : [`../specs/2026-12-03-stl-trajectoire-design.md`](../specs/2026-12-03-stl-trajectoire-design.md) · plan : [`../plans/2026-12-03-stl-trajectoire.md`](../plans/2026-12-03-stl-trajectoire.md). Tout en simulation.
 
 | Objectif | Preuve | État |

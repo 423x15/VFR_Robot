@@ -119,11 +119,12 @@ Livré en simulation seulement. Robot dégagé, main sur l'arrêt d'urgence.
 - [ ] **Trait droit avec une bosse** : ligne de 100 mm, « Check with robot », hauteur du milieu 5 mm plus haute que les bouts ; essai à blanc lent (≤ 10 mm/s) : la pointe **monte puis redescend** (avant la correction, elle filait droit).
 - [ ] **M7 à segments nombreux et Z variable** (pente puis courbe) : le robot accepte-t-il le tracé (aucun `FFFF`) ? Mesurer la hauteur au sommet.
 
-## Pièces STL (2026-12-03) — simulation seulement
-Pièce posée **à plat sur le plateau** (les contrôles de hauteur le supposent). Vitesse basse, essai à blanc avant tout dosage.
-- [ ] **Référence** : le Z de dépôt du Banc (`z_depot_mm`) correspond bien à la pointe à hauteur de dépôt **au-dessus du plateau nu** (les contrôles en dépendent).
-- [ ] **Z enseigné** : « Check with robot » sur un cordon de pièce, descendre la pointe sur la face, « Save Z here » : le Z vaut pour tout le cordon.
-- [ ] **Placement** : après réglage de U, V et Angle, la pointe tombe dans la gorge à chaque arrêt (mesurer l'écart).
-- [ ] **Franchissement** : au Z de déplacement accepté, la pointe passe bien au-dessus de la pièce, y compris vers un autre élément et pendant « Check with robot ». « Go home », le JOG et le retour en 0/0/0 ne sont **pas** contrôlés vis-à-vis de la pièce : les observer.
-- [ ] **Essai à blanc puis dosage** sur la gorge : le robot reste dans la gorge (chemin sans lissage, découpé à 0,1 mm) ; observer le M7.
-- [ ] **STOP au milieu de la gorge, puis « Go home »** (essai à blanc, pointe d'abord au-dessus de la gorge) : la pointe remonte-t-elle bien **avant** tout mouvement XY ?
+## Dessin sur pièce en relief (2026-12-03) — simulation seulement
+Opérateur présent, vitesse basse (≤ 10 mm/s au début), pièce posée à plat sur le plateau, **essai à blanc regardé de près avant tout dosage**.
+- [ ] **Placement** : pièce posée à la pose affichée (U, V, Angle) ; « Go above the highest point » arrive bien au-dessus du point le plus haut (mesurer l'écart).
+- [ ] **Réglage de hauteur** : descendre la pointe, « Looks good: save height » ; « Try last needle setting » sur la pièce suivante retombe au bon écart (même aiguille).
+- [ ] **Plan incliné** : trait montant puis descendant ; mesurer l'écart en bas, au milieu, en haut.
+- [ ] **M7 à nombreux segments et Z variable** sur une surface courbe : aucun `FFFF`, pas d'à-coup, hauteur respectée.
+- [ ] **Franchissement** : entre deux éléments, la pointe passe au-dessus du point le plus haut avec la marge réglée.
+- [ ] **STOP au milieu d'un tracé sur la pièce, puis « Go home »** : la pointe monte-t-elle avant tout mouvement XY ?
+- [ ] **Largeur de l'aiguille réelle** : vérifier que le corps ne frôle rien là où l'app accepte le tracé ; noter les refus injustifiés.

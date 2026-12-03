@@ -4,7 +4,7 @@
 
 > **Corrections demandées par Alexis avant la PR : [`CORRECTIONS-A-FAIRE.md`](CORRECTIONS-A-FAIRE.md)** — ✅ faites en simulation le 2026-12-01 (Atelier simplifié, voir la section en bas). Prochaine étape : les montrer à Alexis, puis PR.
 
-> **2026-12-03 : STL → trajectoire (projet 1) livré en simulation** : `services/stl.py`, `services/piece.py`, `api/piece.py`, front `atelier/piece*.js` et `vue-piece.js` ; conception, plan et [`conformite/stl-trajectoire.md`](conformite/stl-trajectoire.md). Suite prévue : agent texte, puis potting (après étalonnage). L'aperçu intégré de l'app ne lit pas le Bureau (macOS) : essais navigateur faits sur une copie isolée.
+> **2026-12-03 : dessin sur pièce STL en relief livré en simulation** (branche `feature/stl-trajectoire`) : `services/stl.py`, `piece.py`, `relief.py`, `trajectoire_relief.py`, `api/piece.py` ; front `atelier/piece.js`, `relief-plateau.js`, `reglage-hauteur.js`, `vue-piece.js`, `vue-traces.js`. Voir [`conformite/relief-dessin.md`](conformite/relief-dessin.md). Suite prévue : essais robot, puis agent texte. L'aperçu intégré de l'app ne lit pas le Bureau (macOS) : essais navigateur sur une copie isolée.
 
 Ce fichier permet de reprendre sans le contexte des conversations. L'historique détaillé est dans `git log` ; les designs dans `specs/` ; les preuves dans `conformite/`.
 
