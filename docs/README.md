@@ -24,6 +24,7 @@ La webapp est en cours de **refonte du front** : **où on en est, la feuille de 
 | [10-points-ouverts.md](10-points-ouverts.md) | Questions techniques ouvertes (robot, doseur) |
 | [11-branchements.md](11-branchements.md) | Guide de câblage |
 | [12-journal-du-projet.md](12-journal-du-projet.md) | **Journal du projet** : chronologie, décisions, cas d'étude, limites, comment présenter (support portfolio) |
+| [13-guide-de-lecture.md](13-guide-de-lecture.md) | **Guide de lecture du code** : ordre de lecture, choix à justifier, faiblesses connues |
 
 ### Refonte du front (`superpowers/`)
 | Fichier | Contenu |

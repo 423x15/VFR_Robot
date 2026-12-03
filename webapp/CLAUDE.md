@@ -7,7 +7,7 @@ Interface web (PC du banc, iPad) pour piloter le doseur preeflow eco-PEN (via `b
 dosage, cordons) sur un plateau calibré, les exécuter (essai à blanc ou dosage), piloter à la main, configurer et calibrer le banc.
 
 ## Où en est la refonte du front
-Nouveau front (JS natif, sans build) sous `/app/` ; `/` y redirige. Les anciennes pages (`static/`, en français) restent atteignables (legacy, à retirer). **Avancement, feuille de route, acquis, pièges : [`../docs/superpowers/REPRISE.md`](../docs/superpowers/REPRISE.md).**
+Nouveau front (JS natif, sans build) sous `/app/` ; `/` y redirige. Les anciennes pages `static/` ont été retirées (2026-12-02). **Avancement, feuille de route, acquis, pièges : [`../docs/superpowers/REPRISE.md`](../docs/superpowers/REPRISE.md).**
 Essais à faire avec le robot réel (tout est en simulation pour l'instant) : [`../docs/superpowers/BANC-A-TESTER.md`](../docs/superpowers/BANC-A-TESTER.md).
 
 ## Stack
@@ -21,7 +21,6 @@ webapp/
                    calibration, config, etat (GET /api/etat), auth, securite
   services/        logique : robot, doseur, trajectoire (executer_cordon / executer_point / executer_projet), manuel, calibration, defaut (DI2), preparation, config
   front/           NOUVEAU front : index.html, js/ (pages banc, manuel, atelier ; store, routeur), public/ (login, polices, CSS), tests/ (node)
-  static/          anciennes pages (démarrage, test, démo, configuration…)
   config.json      VRAIE config du banc (calibration, Z, vitesses) : **non suivie par git**, créée au premier enregistrement (défauts dans services/config.py) ; ne pas la modifier pendant des essais, la sauvegarder à part
   logs/            tracés M7 refusés par le robot (JSON rejouables), ignoré par git
   tests/           pytest, tout en simulation (298 tests ; TestClient / httpx installé)

@@ -9,7 +9,7 @@ Points d'entrée HTTP : `POST /api/trajectoire` puis `GET /api/events` (SSE) —
 
 | # | Étape | Où | Détail |
 |---|---|---|---|
-| 1 | Dessin | `static/canvas.js` | points en mm, origine haut-gauche, Y vers le bas ; optionnellement tensions de débit par point |
+| 1 | Dessin | `front/js/pages/atelier/canvas.js` | points en mm, origine haut-gauche, Y vers le bas ; optionnellement tensions de débit par point |
 | 2 | Limites | `clamp_points` | bornage dans `limites` (x/y min/max) |
 | 3 | **Miroir canvas → robot** | `executer_cordon` | `inverser_x/y` : `x' = x_min + x_max − x` (autour du centre des limites). **Y inversé par défaut** ([03](03-janome-comportements.md)) |
 | 4 | Ré-échantillonnage | `reechantillonner(1 mm)` | courbe dense à pas constant, extrémités conservées |

@@ -154,7 +154,7 @@ Reste à décider : **licence**, suppression des **branches fusionnées** sur Gi
 - **M7** : comportement aux virages et à haute vitesse non caractérisé ; vitesse maximale sûre à établir.
 - **Détection de défaut** : écrite pour l'ancien contrôleur (signal qui clignote) ; à vérifier pour l'EC200 2.0.
 - **Suivi du stylet** par à-coups ; pas d'essai réel.
-- **Anciennes pages** (`webapp/static/`, en français) encore en place ; elles ne devraient plus servir.
+- ~~Anciennes pages (`webapp/static/`)~~ : retirées le 2026-12-02.
 - Pas de **licence** choisie ; pas de capture sur le banc réel dans le dépôt (captures faites en simulation).
 
 ## Compétences démontrées

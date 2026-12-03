@@ -22,7 +22,6 @@ VFR_Robot/
     ├── api/                   routes HTTP minces : robot, doseur, trajectoire (+ /api/execution), manuel (WebSocket JOG), calibration, config, etat, auth
     ├── services/              logique : robot, doseur, trajectoire (cordon, point, liste d'éléments), manuel, calibration, défaut DI2, preparation, config
     ├── front/                 NOUVEAU front servi sous /app/ : js/pages/{banc,manuel,atelier}, public/ (login, polices, CSS) ; tests node dans front/tests/
-    ├── static/                anciennes pages (encore servies à la racine /, à retirer à la bascule)
     └── tests/                 pytest (simulation uniquement)
 ```
 

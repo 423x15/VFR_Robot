@@ -93,12 +93,3 @@ def test_route_refuse_coins_invalides_et_cordon_en_cours(api_calibration, monkey
     with pytest.raises(HTTPException) as e:
         api_calibration.enregistrer(api_calibration.CalibrationBody(coins={k: list(v) for k, v in DIRECT.items()}))
     assert e.value.status_code == 409
-
-
-def test_page_calibration_servie_avec_ses_boutons():
-    from fastapi.testclient import TestClient
-    from main import app
-    html = TestClient(app).get("/calibration.html").text
-    for ident in ("btn-coin-arriere-gauche", "btn-coin-arriere-droit", "btn-coin-avant-gauche",
-                  "btn-z", "btn-appliquer", "btn-essai-l"):
-        assert f'id="{ident}"' in html

@@ -283,7 +283,7 @@ def test_r4_accepte_sans_reponse_finale_termine_l_action(monkeypatch):
     assert robot.derniere_action_interrompue is True
 
 
-# ------------------------------------------------------------------ M2 / M3 (format NotebookLM, non validé en réel)
+# ------------------------------------------------------------------ M2 / M3 (format du manuel, validé sur le robot réel le 2026-11-18)
 def test_encodage_vitesse():
     assert JanomeEthernet._encoder_vitesse(20.0) == "00C8"
     assert JanomeEthernet._encoder_vitesse(15.5) == "009B"

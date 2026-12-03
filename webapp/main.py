@@ -42,12 +42,12 @@ else:
 
 @app.middleware("http")
 async def exiger_pin(request: Request, call_next):
-    """Sans session valide : pages -> redirection vers /login.html, API -> 401 (voir api/auth.py)."""
+    """Sans session valide : pages -> redirection vers la page de code, API -> 401 (voir api/auth.py)."""
     chemin = request.url.path
     if auth.actif() and not auth.est_public(chemin) and not auth.session_valide(request.cookies.get(auth.COOKIE)):
         if chemin in ("/", "/app") or chemin.endswith(("/", ".html")):
-            return RedirectResponse(auth.page_login(chemin), status_code=303)
-        return JSONResponse({"detail": "PIN code required: sign in at /login.html"}, status_code=401)
+            return RedirectResponse(auth.LOGIN_PAGE, status_code=303)
+        return JSONResponse({"detail": "PIN code required: sign in at /app/public/login.html"}, status_code=401)
     return await call_next(request)
 
 
@@ -85,10 +85,9 @@ app.include_router(recettes_router, prefix="/api", tags=["recettes"])
 
 @app.get("/", include_in_schema=False)
 async def accueil():
-    """L'adresse de base ouvre le nouveau front ; les anciennes pages restent accessibles par leur adresse directe."""
+    """L'adresse de base ouvre le front."""
     return RedirectResponse("/app/", status_code=307)
 
 
-# Nouveau front (JS natif, sans build). Monté avant « / » ; les anciennes pages de static/ restent en service.
+# Front (JS natif, sans build).
 app.mount("/app", StaticFiles(directory=str(Path(__file__).parent / "front"), html=True), name="front")
-app.mount("/", StaticFiles(directory=str(Path(__file__).parent / "static"), html=True), name="static")

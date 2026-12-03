@@ -356,7 +356,7 @@ class JanomeEthernet:
         self._requete("R", "4")
 
     # ------------------------------------------------------------------ JOG (M4 / M5 / M6)
-    # Source : manuel « Communication Control » §7.4 (via NotebookLM), PAS ENCORE VALIDÉ sur le robot.
+    # Format : manuel « Communication Control » §7.4, ✅ validé sur le robot réel le 2026-11-25 (voir docs/02).
     # M4 démarre, M5 (sans réponse) doit arriver toutes les 100 ms sinon le robot s'arrête seul au
     # bout de 150 ms, M6 arrête. JR3303N-BC : 3 axes seulement (pas de R).
     JOG_AXES = {"X": 0, "Y": 1, "Z": 2}
@@ -428,7 +428,7 @@ class JanomeEthernet:
                 r_deg: float = 0.0) -> None:
         """M2 : ligne droite CP vers (x, y, z) à vitesse constante (bloque jusqu'à l'arrivée).
 
-        Trame (source NotebookLM, SUM recalculée, PAS ENCORE VALIDÉE sur le robot) :
+        Trame (✅ validée sur le robot réel le 2026-11-18, voir docs/02) :
         vitesse(4) + position(56)."""
         self._verif_arme()
         donnees = self._encoder_vitesse(vitesse_mm_s) + self._encoder_position(x_mm, y_mm, z_mm, r_deg)
@@ -440,8 +440,8 @@ class JanomeEthernet:
 
     def chemin_continu(self, points: list[tuple[float, float, float, int]], vitesse_mm_s: float,
                        timeout_s: float = 600.0) -> None:
-        """M7 : enchaîne lignes et arcs SANS arrêt entre les segments (source NotebookLM, trame à
-        valider sur le robot). `points` = points cibles (le point 1 est la position courante) :
+        """M7 : enchaîne lignes et arcs SANS arrêt entre les segments (✅ validé sur le robot réel,
+        voir docs/02). `points` = points cibles (le point 1 est la position courante) :
         (x, y, z, type) avec type M7_PASSAGE (ligne vers ce point, on continue), M7_ARC (point
         intermédiaire d'un arc, vers le milieu de l'arc, suivi du point d'arrivée) ou M7_FIN (dernier).
         Trame : nb de points N (4 hex, départ compris) + par point cible [vitesse(4) + type(4) + position(56)]."""
@@ -464,7 +464,7 @@ class JanomeEthernet:
         """M3 : arc CP depuis la position courante, par un point intermédiaire jusqu'à `fin`.
 
         Le point intermédiaire doit être à peu près au milieu de l'arc (sinon erreur 22
-        « CP Speed Over »). Trame (source NotebookLM, PAS ENCORE VALIDÉE sur le robot) :
+        « CP Speed Over »). Trame (✅ validée sur le robot réel le 2026-11-18, voir docs/02) :
         vitesse1(4) + position milieu(56) + vitesse2(4) + position fin(56)."""
         self._verif_arme()
         v2 = vitesse_mm_s if vitesse_fin_mm_s is None else vitesse_fin_mm_s

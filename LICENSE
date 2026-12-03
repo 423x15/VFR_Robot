@@ -1,0 +1,23 @@
+Copyright (c) 2026 Alexis Lalanne. All rights reserved.
+
+This source code is published for viewing and evaluation only (for example by
+people assessing the author's work). It is NOT open source.
+
+You may:
+  - read the code and the documentation;
+  - run it on your own computer in simulation mode, for evaluation.
+
+You may NOT, without prior written permission from the author:
+  - use it with real equipment (robot, dispenser) or in any commercial,
+    professional or production setting;
+  - copy, modify, redistribute, sublicense or sell it, in whole or in part;
+  - use it to build or train a competing product or service.
+
+Commercial licences are available: contact the author.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. IT CONTROLS A
+ROBOT AND A DISPENSING DEVICE AND DOES NOT REPLACE A HARDWARE EMERGENCY STOP OR
+A RISK ASSESSMENT OF YOUR INSTALLATION. THE AUTHOR IS NOT LIABLE FOR ANY CLAIM,
+DAMAGE OR INJURY ARISING FROM ITS USE.
+
+Third-party material keeps its own terms: see NOTICE.md.

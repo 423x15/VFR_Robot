@@ -1,3 +1,4 @@
+> **Plan en cours (2026-12-03) : essais robot restants → refactoring → anglais → nettoyage → architecture : `docs/superpowers/PLAN-REFONTE-ET-VERIFICATION.md`.**
 > **Reprise de travail / contexte récent : lire `docs/superpowers/REPRISE.md` en premier** (objectif, décisions, plan en cours, faits non évidents). **Corrections en attente avant la PR : `docs/superpowers/CORRECTIONS-A-FAIRE.md`.**
 
 # Banc de dosage plug'n'dose — contexte pour Claude Code
@@ -17,7 +18,7 @@ Le produit s'adresse à un public **anglophone et international** (démos de sal
 - Utiliser le glossaire ci-dessus (Atelier=Workshop, Banc=Bench, Cordon=Bead…) pour rester cohérent.
 - **Piège** : certains messages servent de condition dans le code (ex. « erreur robot ») : changer le texte ET le test/la condition ensemble.
 - **Avant de conclure une tâche** : relire le diff à la recherche de chaînes françaises visibles par l'utilisateur (accents, « le/la/pas/avec/hors… » dans des chaînes entre guillemets, hors commentaires et docstrings). Les tests qui assertent un texte sont à mettre à jour avec lui.
-- Reste en français (legacy, à retirer plutôt qu'à traduire) : `webapp/static/`, consoles `*_console.py`.
+- Reste en français (legacy, à retirer plutôt qu'à traduire) : consoles `*_console.py` (`webapp/static/` retiré le 2026-12-02).
 - Dernier reste corrigé le 2026-12-01 : messages de `services/trajectoire.py` (« Z+ fait descendre… ») et `services/robot.py` (vitesse hors limite). À la date, aucune autre chaîne française visible repérée dans `webapp/front/`, `webapp/api/`, `webapp/services/` (contrôle par analyse du code, pas par lecture de chaque écran : un texte dynamique ou rendu côté navigateur peut y échapper).
 
 ## Documentation détaillée
