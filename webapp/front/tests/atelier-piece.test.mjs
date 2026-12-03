@@ -135,3 +135,29 @@ test("hauteur non descendue : pas d'enregistrement", () => {
   assert.match(refusEnregistrement(4.9, 5), /safety margin/);
   assert.equal(refusEnregistrement(30, 5), null);
 });
+
+import { centreMaillage, plateauVers3d, point3dVersPlateau } from "../js/pages/atelier/piece.js";
+import { creerSaisie } from "../js/pages/atelier/saisie.js";
+
+test("3D ↔ plateau : aller-retour à 0°, 37° et 90°, hauteur comprise", () => {
+  const centre = centreMaillage([[0, 0, 2], [80, 50, 22]]);
+  assert.deepEqual(centre, { cx: 40, cy: 25, zmin: 2 });
+  for (const angle_deg of [0, 37, 90]) {
+    const pose = { u: 150, v: 120, angle_deg };
+    const [x, y, z] = plateauVers3d(163, 111, 7, pose, centre);
+    assert.equal(z, 9);
+    proche([point3dVersPlateau(x, y, z, pose, centre)], [[163, 111, 7]]);
+  }
+  // sans rotation : v négatif (arrière du plateau) = y du STL plus grand, aucun miroir
+  assert.deepEqual(plateauVers3d(160, 110, 0, { u: 150, v: 120, angle_deg: 0 }, centre), [50, 35, 2]);
+});
+
+test("appui sur la pièce en 3D : ajoute un point à la courbe en cours, sinon explique", () => {
+  const s = creerSaisie({ plateau });
+  assert.equal(s.ajouterPointCourbe(10, 10), false); assert.match(s.message, /Curve tool/);
+  s.choisirOutil("courbe");
+  assert.equal(s.ajouterPointCourbe(10, 10), true); assert.equal(s.ajouterPointCourbe(40, 10), true);
+  assert.equal(s.ajouterPointCourbe(9999, 10), false);
+  const r = s.validerBrouillon();
+  assert.equal(r.ok, true); assert.equal(r.elements[0].forme, "courbe"); assert.equal(r.elements[0].params.points_cles.length, 2);
+});

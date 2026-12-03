@@ -20,6 +20,19 @@ const paire = (p) => Array.isArray(p) && p.length === 2 && p.every(fini);
 export const pieceValide = (p) => !!p && typeof p.id === "string" && !!p.pose && fini(p.pose.u) && fini(p.pose.v) && fini(p.pose.angle_deg)
   && (p.z0 === null || fini(p.z0)) && fini(p.marge) && fini(p.hauteur_max) && paire(p.point_haut) && Array.isArray(p.empreinte) && p.empreinte.every(paire);
 
+// Vue 3D (repère du STL) ↔ plateau : `centre` = boîte englobante du maillage, h = hauteur au-dessus du dessous de la pièce.
+export function centreMaillage(sommets) {
+  const bornes = [0, 1, 2].map((k) => { let a = Infinity, b = -Infinity; for (const s of sommets) { a = Math.min(a, s[k]); b = Math.max(b, s[k]); } return [a, b]; });
+  return { cx: (bornes[0][0] + bornes[0][1]) / 2, cy: (bornes[1][0] + bornes[1][1]) / 2, zmin: bornes[2][0] };
+}
+export function plateauVers3d(u, v, h, pose, { cx, cy, zmin }) {
+  const a = (pose.angle_deg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), du = u - pose.u, dv = v - pose.v;
+  return [cx + du * c + dv * s, cy - (-du * s + dv * c), zmin + h];
+}
+export function point3dVersPlateau(x, y, z, pose, { cx, cy, zmin }) {
+  return [...appliquerPose([[x - cx, cy - y]], pose)[0], z - zmin];
+}
+
 export const faceDuTriangle = (faces, index) => { const f = faces.find((x) => x.triangles.includes(index)); return f ? f.id : null; };
 
 // Chemin local (u à droite, v vers l'avant, centré) replacé dans le repère de la pièce pour la vue 3D.

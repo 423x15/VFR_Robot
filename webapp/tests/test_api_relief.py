@@ -147,3 +147,11 @@ def test_recette_garde_la_piece(tmp_path):
     for mauvaise in ({"id": "../x"}, {**corps["piece"], "pose": {"u": "a"}}, {**corps["piece"], "marge": 0}):
         with pytest.raises(recettes.ErreurRecette):
             recettes.creer({**corps, "piece": mauvaise}, tmp_path)
+
+
+def test_maillage_relu(banc):
+    c, _ = banc
+    i = importer(c)
+    m = c.get(f"/api/piece/{i}").json()
+    assert m["id"] == i and m["sommets"] and m["triangles"]
+    assert c.get("/api/piece/0123456789abcdef").status_code == 404

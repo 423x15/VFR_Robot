@@ -285,3 +285,6 @@
 .atelier svg .relief { pointer-events: none; image-rendering: pixelated; opacity: .8; }
 .atelier svg .refus { fill: none; stroke: #e5482d; stroke-width: 2.5px; vector-effect: non-scaling-stroke; pointer-events: none; }
 .atelier .bloc .alerte[hidden] { display: none; }
+.atelier .zone .modes { position: relative; z-index: 3; }
+.atelier .modes .seg.seg-vue { width: 120px; }
+.atelier .modes .seg-vue[hidden] { display: none; }

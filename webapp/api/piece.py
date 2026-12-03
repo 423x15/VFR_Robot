@@ -124,3 +124,13 @@ def apercu(identifiant: str, body: ApercuBody):
         h, refus = profil(points, r)
         sortie.append({"points": [[u, v, z] for (u, v), z in zip(points, h)], "refus": refus})
     return {"chemins": sortie}
+
+
+@router.get("/piece/{identifiant}")
+def maillage(identifiant: str):
+    """Maillage et faces d'une pièce déjà importée (vue 3D après un rechargement)."""
+    _refuser_pendant_une_execution()
+    try:
+        return {"id": identifiant, **_analyser(_lire(identifiant))}
+    except stl.ErreurPiece as e:
+        raise HTTPException(422, str(e))

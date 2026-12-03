@@ -4,7 +4,9 @@ import * as THREE from "three";
 import { OrbitControls } from "../../vendor/three/OrbitControls.js";
 import { faceDuTriangle } from "./piece.js";
 
-export function monterVuePiece(conteneur, { sommets, triangles, faces, onFace }) {
+// onPoint(x, y, z) : point touché sur la pièce (repère du STL).
+
+export function monterVuePiece(conteneur, { sommets, triangles, faces = [], onFace = () => {}, onPoint = null }) {
   const rendu = new THREE.WebGLRenderer({ antialias: true, alpha: true });       // lève une erreur sans WebGL
   rendu.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   conteneur.replaceChildren(rendu.domElement);
@@ -52,16 +54,20 @@ export function monterVuePiece(conteneur, { sommets, triangles, faces, onFace })
   }
 
   const rayon = new THREE.Raycaster();
-  const faceSous = (e) => {
+  const sous = (e) => {
     const r = rendu.domElement.getBoundingClientRect();
     rayon.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-    const touche = rayon.intersectObject(maillage)[0];
-    return touche ? faceDuTriangle(faces, touche.faceIndex) : null;
+    return rayon.intersectObject(maillage)[0] || null;
   };
+  const faceSous = (e) => { const t = sous(e); return t ? faceDuTriangle(faces, t.faceIndex) : null; };
   let appui = null;
   rendu.domElement.addEventListener("pointerdown", (e) => { appui = [e.clientX, e.clientY]; });
   rendu.domElement.addEventListener("pointerup", (e) => {                       // un appui sans glisser choisit la face
-    if (appui && Math.hypot(e.clientX - appui[0], e.clientY - appui[1]) < 6) { const id = faceSous(e); if (id !== null) onFace(id); }
+    if (appui && Math.hypot(e.clientX - appui[0], e.clientY - appui[1]) < 6) {
+      const t = sous(e);
+      if (t && onPoint) onPoint(t.point.x, t.point.y, t.point.z);
+      else if (t) { const id = faceDuTriangle(faces, t.faceIndex); if (id !== null) onFace(id); }
+    }
     appui = null;
   });
   rendu.domElement.addEventListener("pointermove", (e) => {
@@ -70,11 +76,28 @@ export function monterVuePiece(conteneur, { sommets, triangles, faces, onFace })
     if (id !== survolee) { survolee = id; colorer(); }
   });
   orbite.addEventListener("change", dessiner);
+  // plusieurs tracés et marques de refus (vue des tracés posés sur la pièce)
+  const groupe = new THREE.Group(); scene.add(groupe);
+  const matiereTrace = new THREE.MeshBasicMaterial({ color: 0x14a06f }), matiereRefus = new THREE.MeshBasicMaterial({ color: 0xe5482d, depthTest: false, transparent: true });
+  const vider = () => { for (const o of [...groupe.children]) { o.geometry.dispose(); groupe.remove(o); } };
+  function tube(points, matiereTube) {
+    const v = points.map(([x, y, z]) => new THREE.Vector3(x, y, z + 0.3));
+    if (v.length === 1) { const m = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.016, 12, 8), matiereTube); m.position.copy(v[0]); return m; }
+    const chemin = new THREE.CurvePath();
+    for (let i = 1; i < v.length; i++) chemin.add(new THREE.LineCurve3(v[i - 1], v[i]));
+    return new THREE.Mesh(new THREE.TubeGeometry(chemin, Math.min(2000, v.length), radius * 0.008, 6), matiereTube);
+  }
   const observateur = new ResizeObserver(redimensionner); observateur.observe(conteneur);
   redimensionner(); colorer();
 
   return {
     choisir(id) { choisie = id; colorer(); },
+    montrer(chemins, refus = []) {
+      vider();
+      for (const c of chemins) if (c.length) groupe.add(tube(c, matiereTrace));
+      for (const p of refus) { const m = tube([p], matiereRefus); m.renderOrder = 3; groupe.add(m); }
+      dessiner();
+    },
     tracer(points) {
       trace.geometry.dispose();
       trace.geometry = new THREE.BufferGeometry();
@@ -86,7 +109,7 @@ export function monterVuePiece(conteneur, { sommets, triangles, faces, onFace })
       dessiner();
     },
     demonter() {
-      observateur.disconnect(); orbite.dispose(); geometrie.dispose(); aretes.geometry.dispose(); trace.geometry.dispose();
+      observateur.disconnect(); vider(); orbite.dispose(); geometrie.dispose(); aretes.geometry.dispose(); trace.geometry.dispose();
       rendu.dispose(); rendu.forceContextLoss(); conteneur.replaceChildren();
     },
   };

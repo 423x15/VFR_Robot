@@ -30,26 +30,28 @@ function image(grille) {
 }
 
 // Suit la pièce du projet : image du relief (une fois par pièce) et aperçu (hauteurs, refus) après chaque changement.
-export function creerSuiviPiece({ appeler, projet, onChange, delaiMs = 350 }) {
+export function creerSuiviPiece({ appeler, projet, onChange, getBrouillon = () => null, delaiMs = 350 }) {
   let relief = null, apercu = null, erreur = "", cleRelief = "", cleApercu = "", minuteur = null, demonte = false;
+  // les éléments, puis le tracé en cours (visible en 3D avant validation)
+  const chemins = () => { const b = getBrouillon(); return [...cheminsDuProjet(projet.etat().elements), ...(b && b.points.length ? [b.points] : [])]; };
   async function actualiser() {
-    const { piece, elements } = projet.etat();
+    const { piece } = projet.etat();
     try {
       if (!relief || relief.id !== piece.id) {
         const g = await appeler(`/api/piece/${piece.id}/relief?pas=1`);
         if (demonte) return;
         relief = { id: piece.id, grille: g, url: image(g) };
       }
-      const a = await appeler(`/api/piece/${piece.id}/apercu`, { methode: "POST", corps: { pose: piece.pose, chemins: cheminsDuProjet(elements) } });
+      const a = await appeler(`/api/piece/${piece.id}/apercu`, { methode: "POST", corps: { pose: piece.pose, chemins: chemins() } });
       if (demonte) return;
       apercu = a.chemins; erreur = "";
     } catch (e) { erreur = e.message || String(e); apercu = null; cleApercu = ""; }
     if (!demonte) onChange();
   }
   function suivre() {
-    const { piece, elements } = projet.etat();
+    const { piece } = projet.etat();
     if (!piece) { relief = apercu = null; erreur = ""; cleRelief = cleApercu = ""; clearTimeout(minuteur); return; }
-    const cle = JSON.stringify([piece.id, piece.pose, cheminsDuProjet(elements)]);
+    const cle = JSON.stringify([piece.id, piece.pose, chemins()]);
     if (cle === cleApercu) return;
     cleApercu = cle; clearTimeout(minuteur);
     minuteur = setTimeout(actualiser, cleRelief === piece.id ? delaiMs : 0);
@@ -59,7 +61,7 @@ export function creerSuiviPiece({ appeler, projet, onChange, delaiMs = 350 }) {
     suivre,
     relief: () => (projet.etat().piece && relief && relief.id === projet.etat().piece.id ? relief : null),
     apercu: () => apercu,
-    refus: () => (apercu || []).flatMap((c, i) => c.refus.map((r) => ({ element: i + 1, ...r }))),
+    refus: () => (apercu || []).flatMap((c, i) => c.refus.map((r) => ({ element: i + 1, ...r }))),      // le dernier peut être le tracé en cours
     erreur: () => erreur,
     demonter() { demonte = true; clearTimeout(minuteur); },
   };
