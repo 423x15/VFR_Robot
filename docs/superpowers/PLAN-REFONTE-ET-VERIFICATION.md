@@ -14,6 +14,7 @@
 ## Phase A : vérifier au robot ce qui ne l'est pas (EN PREMIER)
 **Pourquoi d'abord** : un essai peut révéler un bug qui change le code. Mieux vaut le savoir avant de refactorer, pour ne pas refaire le travail. La liste exacte, avec les protocoles d'essai, est dans [`BANC-A-TESTER.md`](BANC-A-TESTER.md) (cases `[ ]` restantes). Ordre proposé :
 
+- [ ] **A0. Refaire les sections 1 à 3 et 6** de `BANC-A-TESTER.md` (front sur le vrai robot, exécution multi-éléments, iPad et stylet, ajouts du 30/11), décochées le 2026-12-03 car cochées en bloc. Commencer par la section 1 et l'essai à blanc : les autres essais en dépendent.
 - [ ] **A1. M7 à Z variable** (le plus important, jamais essayé) : cordon à pente douce, ≤ 20 mm/s. Le robot accepte-t-il le tracé ? (`BANC-A-TESTER` §« Z par points »)
 - [ ] **A2. Go here** et **assistant de hauteur** (scénario du téléphone, arrêt au milieu d'un arc, STOP pendant Go / Next, JOG Z).
 - [ ] **A3. Banc** : calibration aux flèches, arrêt du pavé au changement de page / STOP, « Read from the robot » pour les Z.

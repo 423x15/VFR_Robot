@@ -155,7 +155,7 @@ Reste à décider : **licence**, suppression des **branches fusionnées** sur Gi
 - **Détection de défaut** : écrite pour l'ancien contrôleur (signal qui clignote) ; à vérifier pour l'EC200 2.0.
 - **Suivi du stylet** par à-coups ; pas d'essai réel.
 - ~~Anciennes pages (`webapp/static/`)~~ : retirées le 2026-12-02.
-- Pas de **licence** choisie ; pas de capture sur le banc réel dans le dépôt (captures faites en simulation).
+- **Licence** provisoire (voir `LICENSE`) ; pas de capture sur le banc réel dans le dépôt (captures faites en simulation).
 
 ## Compétences démontrées
 
