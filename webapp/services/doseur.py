@@ -51,8 +51,8 @@ class ServiceDoseur:
                  dormir: Callable[[float], None] = time.sleep):
         self.simule = bool(sim)
         # « vérifier puis agir » (dosage, retrait, arrêt) d'un seul tenant : ces appels viennent de plusieurs fils
-        # (cordon, ARRÊT, surveillance DI2, manuel). Réentrant : retraire/doser appellent d'autres méthodes du service.
-        self._verrou = threading.RLock()
+        # (cordon, ARRÊT, surveillance DI2, manuel). Non réentrant : aucune méthode qui le prend n'en appelle une autre qui le prend.
+        self._verrou = threading.Lock()
         self.port: str | None = None if sim else port   # port série réellement utilisé (None en simulation)
         self.debit_v: float | None = None        # dernière consigne écrite (lue par /api/etat sans toucher au bus)
         self._t_r_s = float(suckback_t_r_s)
