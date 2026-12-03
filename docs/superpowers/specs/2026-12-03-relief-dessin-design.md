@@ -1,6 +1,6 @@
 # Dessiner sur une pièce en relief (Z variable calculé depuis le STL) : conception
 
-Date : 2026-12-03. Statut : **à valider par Alexis**. Rien n'est codé. Remplace, pour l'usage, le « cordon de pièce » à face plate de
+Date : 2026-12-03. Statut : **validée par Alexis le 2026-12-03** ; plan : [`../plans/2026-12-03-relief-dessin.md`](../plans/2026-12-03-relief-dessin.md). Seul le correctif du Z variable est codé. Remplace, pour l'usage, le « cordon de pièce » à face plate de
 [`2026-12-03-stl-trajectoire-design.md`](2026-12-03-stl-trajectoire-design.md) (même branche `feature/stl-trajectoire`, non fusionnée).
 
 ## Intention
@@ -14,7 +14,7 @@ Constat sur ses pièces importées : l'une n'a aucune surface horizontale, la ve
 - Le tracé obtenu est visible en 3D, posé sur la pièce. En 3D, toucher la pièce ajoute un point à une courbe.
 - Les déplacements à vide passent au-dessus du point le plus haut, avec une marge.
 
-**Réussi si**, en simulation : sur un plan incliné de test, tout point envoyé au robot est à l'écart voulu (± 0,2 mm au sommet de l'aiguille, voir « Modèle d'aiguille ») ;
+**Réussi si**, en simulation : sur un plan incliné de test, tout point envoyé au robot est à l'écart voulu (± 0,2 mm au sommet de l'aiguille, voir « Largeur de l'aiguille ») ;
 sur un dôme de test, un trait droit passe par-dessus sans jamais descendre sous la surface ; une paroi ou une pente trop raide est refusée avec un message.
 
 ## Non-objectifs
