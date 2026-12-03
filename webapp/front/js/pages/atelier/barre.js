@@ -4,6 +4,7 @@
 import { el } from "../../dom.js";
 import { decimale } from "../../format.js";
 import { construireRequete, etatBoutons, libelleProgression, suiteAppuiLancer } from "./execution.js";
+import { zPieceManquant } from "./piece.js";
 
 const DELAI_CONFIRMATION_MS = 4000;
 
@@ -158,8 +159,9 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
     for (const e of masquables) e.hidden = demo;
     rendre();
   }
+  const sansZ = () => projet.etat().elements.some(zPieceManquant);
   const etatLancer = () => etatBoutons({ etatServeur: store.courant(), nbElements: projet.totaux().nb, zoneDegagee: zone.checked,
-    enCours: enCours() || envoi, calibre: getCalibre() }).lancer;
+    enCours: enCours() || envoi, calibre: getCalibre(), zPieceManquant: sansZ() }).lancer;
 
   function rendre() {
     const t = projet.totaux();
@@ -177,7 +179,7 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
     }
     if (serveurEnCours() && !flux && !enCoursLocal && !fini) { suivi = true; ecouter(); message("Run in progress…", "cours"); }   // page rechargée en cours d'exécution
     if (enCoursLocal && !serveurEnCours() && store.courant() && !flux) enCoursLocal = false;
-    const b = etatBoutons({ etatServeur: store.courant(), nbElements: t.nb, zoneDegagee: zone.checked, enCours: marche, calibre: getCalibre() });
+    const b = etatBoutons({ etatServeur: store.courant(), nbElements: t.nb, zoneDegagee: zone.checked, enCours: marche, calibre: getCalibre(), zPieceManquant: sansZ() });
     bEssai.disabled = !b.essai.actif; bEssai.title = b.essai.raison || "Same moves, no dispensing at all";
     bLancer.disabled = !b.lancer.actif; bLancer.title = b.lancer.raison || "Runs the drawing on the robot (confirmation required)";
     if (!b.lancer.actif && confirmer) annulerConfirmation();

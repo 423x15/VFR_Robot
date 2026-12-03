@@ -12,6 +12,7 @@ import { borneesPinceau } from "./peinture.js";
 import { estRectangle } from "./projet.js";
 import { courbeZ, alerteHauteur } from "./hauteur.js";
 import { arretsAssistant, dessinerProfilZ } from "./assistant-z.js";
+import { estPiece } from "./piece.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const noeudSvg = (nom, attrs) => { const n = document.createElementNS(NS, nom); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; };
@@ -34,7 +35,7 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
   let recetteOuverte = false, defautsOuverts = false, recetteConstruite = false;
 
   // Ligne « libellé + champ + unité » ; `lire()` donne la valeur affichée, `ecrire(v)` la commet (change = Entrée ou sortie du champ).
-  function champ(libelle, { lire, ecrire, unite, pas = "0.1", texte = false, heritage = null, robotZ = false }) {
+  function champ(libelle, { lire, ecrire, unite, pas = "0.1", texte = false, heritage = null, robotZ = false, videPermis = false }) {
     const ligne = el("div", "champ"), label = el("label", "", libelle);
     const saisie = el("input", "val"); saisie.type = texte ? "text" : "number";
     saisie.setAttribute("aria-label", libelle);
@@ -54,7 +55,7 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     ligne.append(label, droite);
     const pastille = el("span", "heritage", "default"); pastille.title = "Inherited from the recipe"; label.append(pastille);
     const lien = el("button", "lien", "Back to default"); lien.type = "button"; lien.hidden = true;
-    saisie.addEventListener("change", () => ecrire(texte ? saisie.value : Number(saisie.value)));
+    saisie.addEventListener("change", () => ecrire(texte ? saisie.value : videPermis && saisie.value === "" ? null : Number(saisie.value)));
     lien.addEventListener("click", () => heritage.revenir());
     const actualiser = () => {
       if (document.activeElement !== saisie) saisie.value = lire();
@@ -202,7 +203,7 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     defauts.setAttribute("aria-expanded", String(defautsOuverts));
     const resumeDefauts = () => {
       const r = eff();
-      const t = e.type === "point" ? `Z ${decimale(r.z_depot_mm, 1)}` : `${decimale(r.vitesse_mm_s, 0)} mm/s · Z ${decimale(r.z_depot_mm, 1)}`;
+      const t = e.type === "point" ? `Z ${decimale(r.z_depot_mm, 1)}` : estPiece(e) ? `${decimale(r.vitesse_mm_s, 0)} mm/s` : `${decimale(r.vitesse_mm_s, 0)} mm/s · Z ${decimale(r.z_depot_mm, 1)}`;
       defauts.textContent = `Settings: ${t} ${defautsOuverts ? "▾" : "▸ Edit"}`;
     };
     resumeDefauts(); actualisations.push(resumeDefauts);
@@ -212,7 +213,7 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     if (defautsOuverts) {
       const corps = el("div", "repli-corps");
       if (e.type !== "point") dans(corps)(champ("Speed", { unite: "mm/s", pas: "1", lire: () => eff().vitesse_mm_s, ecrire: (v) => maj({ vitesse_mm_s: v }), heritage: heritable("vitesse_mm_s") }));
-      dans(corps)(champ("Dispense Z", { unite: "mm", lire: () => eff().z_depot_mm, ecrire: (v) => maj({ z_depot_mm: v }), heritage: heritable("z_depot_mm") }));
+      if (!estPiece(e)) dans(corps)(champ("Dispense Z", { unite: "mm", lire: () => eff().z_depot_mm, ecrire: (v) => maj({ z_depot_mm: v }), heritage: heritable("z_depot_mm") }));
       blocElement.append(corps);
     }
     blocElement.append(rangee(bouton("Move up", () => projet.monter(e.id)), bouton("Move down", () => projet.descendre(e.id)),
@@ -281,6 +282,7 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
 
   // Hauteur : résumé, mini-profil de Z, « Check with robot » (mis en avant juste après le dessin), « Clear heights ».
   function rendreHauteur(e, courant) {
+    if (estPiece(e)) return rendreHauteurPiece(e, courant);
     const s = section("Height");
     const resume = el("div", "resume-z"), svg = noeudSvg("svg", { viewBox: "0 0 240 70", class: "graphe-z", role: "img", "aria-label": "Height along the path" });
     const enAvant = getMisEnAvant() === e.id;
@@ -309,9 +311,33 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     return s;
   }
 
+  // Hauteur d'un cordon de pièce : un seul Z, jamais hérité de la recette (réglée pour le plateau nu).
+  function rendreHauteurPiece(e, courant) {
+    const s = section("Height");
+    const z = champ("Dispense Z", { unite: "mm", robotZ: true, videPermis: true, lire: () => courant().z_depot_mm ?? "",
+      ecrire: (v) => projet.modifierElement(e.id, { z_depot_mm: v }) });
+    const manque = el("p", "alerte warn", "Not set: lower the tip on the part, then Robot Z.");
+    const bCheck = bouton("Check with robot", () => onAssistant(e.id), getMisEnAvant() === e.id ? "btn pri" : "btn sm",
+      "The robot comes above each point at travel height: adjust the part, lower the tip, save the height.");
+    s.append(z.noeud, manque, el("p", "hint", "Assumes the part lies flat on the table."), rangee(bCheck));
+    const actualiser = () => { z.actualiser(); manque.hidden = Number.isFinite(courant().z_depot_mm); };
+    actualiser(); actualisations.push(actualiser);
+    return s;
+  }
+
   // Forme : rayon commun (rectangle), amplitude / périodes (sinusoïde), ouverte / fermée et point touché (courbe).
   function rendreForme(e, courant, pointIndex, dans) {
     if (e.type !== "cordon") return null;
+    if (estPiece(e)) {
+      const s = section("Part"), regler = (patch) => projet.reglerPose(e.id, patch, getPlateau());
+      s.append(el("div", "point-titre", e.params.nom));
+      const arrondi = (k) => () => Math.round(courant().params.pose[k] * 10) / 10;
+      dans(s)(champ("U", { unite: "mm", pas: "0.5", lire: arrondi("u"), ecrire: (v) => regler({ u: v }) }));
+      dans(s)(champ("V", { unite: "mm", pas: "0.5", lire: arrondi("v"), ecrire: (v) => regler({ v }) }));
+      dans(s)(champ("Angle", { unite: "°", pas: "1", lire: arrondi("angle_deg"), ecrire: (v) => regler({ angle_deg: v }) }));
+      s.title = "Position of the part centre on the table. You can also drag the bead.";
+      return s;
+    }
     if (estRectangle(e)) {
       const s = section("Shape");
       dans(s)(champ("Corner radius", { unite: "mm", pas: "0.5", lire: () => courant().params.points_cles[0].rayon_mm,

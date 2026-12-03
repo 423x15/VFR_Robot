@@ -10,6 +10,7 @@ import { decimale } from "../../format.js";
 import { monterPave } from "../manuel/pave.js";
 import { zDepuisPosition } from "../banc/hauteurs.js";
 import { nomElement } from "./modele.js";
+import { estPiece, hauteurPieceMax } from "./piece.js";
 
 export const PAS_ARRET_MM = 50;          // cordons longs (spirale, cordon libre, sinusoïde) : un arrêt tous les ~50 mm
 const TOLERANCE_F = 0.005;               // même tolérance que projet.marquerZ pour reconnaître un repère existant
@@ -36,6 +37,10 @@ export function arretsAssistant(element) {
       return { u, v, f: projeterSurChemin(element.chemin, u, v).f, ref: { index: i }, z: Number.isFinite(p.z_mm) ? p.z_mm : null };
     });
   }
+  if (estPiece(element)) {                         // face horizontale : un seul Z pour tout le cordon
+    const z = Number.isFinite(element.z_depot_mm) ? element.z_depot_mm : null, long = longueurChemin(element.chemin);
+    return fractionsDe(element).map((f) => { const [u, v] = pointAFraction(element.chemin, f, long); return { u, v, f, ref: { piece: true }, z }; });
+  }
   const total = longueurChemin(element.chemin), reperes = (element.profil_z && element.profil_z.reperes) || [];
   return fractionsDe(element).map((f) => {
     const [u, v] = pointAFraction(element.chemin, f, total);
@@ -46,8 +51,14 @@ export function arretsAssistant(element) {
 
 // Enregistre le Z lu sur le robot pour un arrêt (une étape d'annulation).
 export function enregistrerZ(projet, element, arret, z_mm) {
-  if (arret.ref.point) projet.modifierElement(element.id, { z_depot_mm: z_mm });
+  if (arret.ref.point || arret.ref.piece) projet.modifierElement(element.id, { z_depot_mm: z_mm });
   else projet.marquerZ(element.id, arret.ref, z_mm);
+}
+
+// Corps de POST /api/aller-a : le déplacement passe au-dessus de tout le plateau, donc de la plus haute pièce du projet.
+export function corpsAller(cible, { recette, elements }) {
+  const h = hauteurPieceMax(elements);
+  return { u: cible.u, v: cible.v, z_deplacement_mm: recette.z_deplacement_mm, ...(h === null ? {} : { hauteur_piece_mm: h }) };
 }
 
 // Raison pour laquelle le robot ne peut pas venir (null = il peut). `etat` = état du store ; `calibre` = plateau calibré ;
@@ -120,7 +131,7 @@ export function monterAssistant(conteneur, { store, appeler, projet, id, getCali
     const cible = arrets[i];
     enCours = true; montrer("The robot is moving above the point…", "warn"); rendre();
     try {
-      await appeler("/api/aller-a", { methode: "POST", corps: { u: cible.u, v: cible.v, z_deplacement_mm: projet.etat().recette.z_deplacement_mm } });
+      await appeler("/api/aller-a", { methode: "POST", corps: corpsAller(cible, projet.etat()) });
       const fin = await attendreFinMouvement(() => appeler("/robot/etat"));
       if (demonte) return;
       if (!fin.ok) throw new Error(fin.erreur);
@@ -164,12 +175,12 @@ export function monterAssistant(conteneur, { store, appeler, projet, id, getCali
     nav.hidden = n <= 1;
     if (!enCours && (msg.hidden || msg.classList.contains("warn"))) montrer(raison || "", "warn");
     const enregistre = a && a.z !== null;
-    etatZ.textContent = enregistre ? `Saved: ${decimale(a.z, 2)} mm` : "Not saved yet (uses the dispense Z).";
+    etatZ.textContent = enregistre ? `Saved: ${decimale(a.z, 2)} mm` : estPiece(e) ? "Not saved yet: required before running." : "Not saved yet (uses the dispense Z).";
     bEnregistrer.className = enregistre || !ici ? "btn" : "btn pri";
     bSuiv.className = enregistre && index < n - 1 ? "btn pri" : "btn sm";
     bAller.className = ici ? "btn" : "btn pri";
     const faits = arrets.filter((x) => x.z !== null);
-    const montrerSvg = e.type === "cordon" && faits.length > 0;
+    const montrerSvg = e.type === "cordon" && !estPiece(e) && faits.length > 0;
     svg.toggleAttribute("hidden", !montrerSvg);
     if (montrerSvg) dessinerProfilZ(svg, courbeZ(e, projet.etat().recette), faits);
     onArret(index);

@@ -73,3 +73,38 @@ test("la requête porte les hauteurs de la pièce, et seulement pour elle", () =
   assert.equal(a.hauteur_piece_mm, 20); assert.equal(a.profondeur_face_mm, 2); assert.equal(a.z_depot_mm, 38);
   assert.ok(!("hauteur_piece_mm" in b));
 });
+
+import { arretsAssistant, enregistrerZ, corpsAller } from "../js/pages/atelier/assistant-z.js";
+import { sauvegarder, restaurer } from "../js/pages/atelier/memoire.js";
+import { empreintePiece } from "../js/pages/atelier/piece.js";
+
+test("assistant : un seul Z enregistré vaut pour tout le cordon de pièce", () => {
+  const p = nouveau();
+  assert.ok(arretsAssistant(seul(p)).every((a) => a.z === null));
+  enregistrerZ(p, seul(p), arretsAssistant(seul(p))[1], 38);
+  assert.equal(seul(p).z_depot_mm, 38);
+  assert.ok(!seul(p).profil_z);
+  assert.ok(arretsAssistant(seul(p)).every((a) => a.z === 38));
+});
+
+test("assistant : tout déplacement porte la hauteur de la plus haute pièce, même vers un autre élément", () => {
+  const p = nouveau(); p.ajouter([{ type: "point", x: 10, y: 10 }]);
+  assert.deepEqual(corpsAller({ u: 10, v: 10 }, p.etat()), { u: 10, v: 10, z_deplacement_mm: 20, hauteur_piece_mm: 20 });
+  p.supprimer("e1");
+  assert.deepEqual(corpsAller({ u: 10, v: 10 }, p.etat()), { u: 10, v: 10, z_deplacement_mm: 20 });
+});
+
+test("rechargement : pose et hauteurs conservées, un Z absent reste absent, un Z enseigné reste", () => {
+  const d = {}, s = { getItem: (k) => d[k] ?? null, setItem: (k, v) => { d[k] = v; }, removeItem: (k) => { delete d[k]; } };
+  const p = nouveau(); p.reglerPose("e1", { angle_deg: 30, u: 100 }, plateau);
+  sauvegarder(p, s);
+  const q = creerProjet(recetteInitiale(null)); assert.equal(restaurer(q, s), true);
+  assert.deepEqual(seul(q).params, seul(p).params); assert.equal(seul(q).z_depot_mm, null);
+  proche(seul(q).chemin, seul(p).chemin);
+  p.modifierElement("e1", { z_depot_mm: 38 }); sauvegarder(p, s);
+  const r = creerProjet(recetteInitiale(null)); restaurer(r, s); assert.equal(seul(r).z_depot_mm, 38);
+});
+
+test("l'empreinte suit la pose", () => {
+  proche(empreintePiece(seul(nouveau()).params).slice(0, 1), [[140, 140]]);
+});

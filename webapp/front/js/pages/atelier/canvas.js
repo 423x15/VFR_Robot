@@ -5,6 +5,7 @@ import { decimale } from "../../format.js";
 import { rayonPoint, reglagesEffectifs, longueurChemin, poigneesElement, poigneePoint } from "./modele.js";
 import { couleurTension, pointSurChemin, segmentsColores } from "./debit-trace.js";
 import { poigneesProfil } from "./profils.js";
+import { estPiece, empreintePiece } from "./piece.js";
 
 const NS = "http://www.w3.org/2000/svg";
 function noeud(tag, attrs = {}, texte) {
@@ -65,6 +66,7 @@ export function monterCanvas(plateauEl, { getPinceau = () => null, getArrets = (
         if (choisi) svg.append(noeud("circle", { cx: e.x, cy: e.y, r: r + 5 * px, class: "pt-sel" }));
       } else {
         const d = dChemin(e.chemin);
+        if (estPiece(e)) svg.append(noeud("path", { d: `${dChemin(empreintePiece(e.params))}Z`, class: "empreinte" }));
         if (choisi) svg.append(noeud("path", { d, class: "tr-sel", "data-id": e.id }));            // halo de sélection
         const profil = e.profil || { type: "constant", debit_v: reglagesEffectifs(e, recette).debit_v };
         for (const g of segmentsColores(e.chemin, profil, longueurChemin(e.chemin))) {
