@@ -279,3 +279,6 @@
 .atelier .vue-piece p { color: var(--text-2); padding: 24px; text-align: center; }
 .atelier .faces-piece { display: flex; flex-direction: column; gap: 4px; }
 .atelier .faces-piece .btn { justify-content: flex-start; text-align: left; height: auto; min-height: 36px; }
+/* champ avec « Robot Z » : la colonne de droite prend la place du bouton (sinon il sort du panneau) */
+.atelier .panneau .champ:has(.robot-z) { grid-template-columns: minmax(0, 1fr) auto; }
+.atelier .panneau .champ:has(.robot-z) .val { width: 76px; flex: none; }
