@@ -1,10 +1,11 @@
 // Bascule « Table | 3D » : la pièce et tous les tracés posés dessus (hauteurs de l'aperçu serveur) ; avec l'outil Curve,
 // un appui sur la pièce ajoute un point.
 import { el } from "../../dom.js";
+import { monterLecteur } from "./lecteur.js";
 import { centreMaillage, plateauVers3d, point3dVersPlateau, regionDuTriangle, brouillonBord } from "./piece.js";
 
 export function monterVueTraces(conteneur, { appeler, projet, suivi, onPoint, ajouteDesPoints = () => false, onCordon = () => {} }) {
-  let vue = null, centre = null, maillage = null, demonte = false;
+  let vue = null, centre = null, maillage = null, lecteur = null, trajetMontre = null, demonte = false;
   // actions sur la face touchée (hors outil Curve) : suivre son bord, ou le milieu d'une gorge plate
   const actions = el("div", "actions-face"); actions.hidden = true;
   const bBord = el("button", "btn pri", "Trace border"), bMilieu = el("button", "btn", "Trace groove centerline"), note = el("span", "hint");
@@ -44,6 +45,10 @@ export function monterVueTraces(conteneur, { appeler, projet, suivi, onPoint, aj
           const [u, v] = point3dVersPlateau(x, y, z, p.pose, centre); onPoint(u, v);
         } });
       conteneur.append(actions);
+      lecteur = monterLecteur(conteneur, { montrer: (position, profil) => {
+        const piece = projet.etat().piece;
+        vue.aiguille(profil, position && piece ? plateauVers3d(position.u, position.v, position.h, piece.pose, centre) : null, !!(position && position.raison));
+      } });
       rendre();
     } catch (e) { if (!demonte) conteneur.replaceChildren(el("p", "", `3D view unavailable: ${e.message || e}`)); }
   }
@@ -51,9 +56,15 @@ export function monterVueTraces(conteneur, { appeler, projet, suivi, onPoint, aj
     const p = projet.etat().piece, a = suivi.apercu();
     if (!vue || !p) return;
     const poser = (u, v, h) => plateauVers3d(u, v, h, p.pose, centre);
-    const refus = suivi.refus().map((r) => poser(r.u, r.v, p.hauteur_max));
-    vue.montrer((a || []).map((c) => c.points.map(([u, v, h]) => poser(u, v, h))), refus);
+    const refus = suivi.refus();
+    vue.montrer((a || []).map((c) => c.points.map(([u, v, h]) => poser(u, v, h))), refus.map((r) => poser(r.u, r.v, r.h)));
+    const trajet = suivi.trajet();
+    if (trajet !== trajetMontre) {
+      trajetMontre = trajet;
+      vue.deplacements(trajet.filter((t) => t.type !== "dose" && t.type !== "dwell").map((t) => t.points.map(([u, v, h]) => poser(u, v, h))));
+    }
+    lecteur.rendre(trajet, refus, suivi.aiguille());
   }
   ouvrir();
-  return { rendre, demonter() { demonte = true; if (vue) vue.demonter(); conteneur.replaceChildren(); } };
+  return { rendre, demonter() { demonte = true; if (lecteur) lecteur.demonter(); if (vue) vue.demonter(); conteneur.replaceChildren(); } };
 }
