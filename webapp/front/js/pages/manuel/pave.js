@@ -26,7 +26,7 @@ export function autorisationPave({ zoneLibre, etat, liaisonOuverte }) {
 // Monte le pavé dans `conteneur`. Renvoie { position(), demonter() }.
 // axes = "z" : pavé réduit de l'assistant de hauteur (le robot reste au-dessus du point) : ▲ Up / ▼ Down pleine largeur,
 // vitesses Slow / Fast, pas de flèches X/Y.
-export function monterPave(conteneur, { store, axes = "xyz" }) {
+export function monterPave(conteneur, { store, axes = "xyz", onPosition = () => {} }) {
   let niveau = 0, liaison = null, position = null, demonte = false;      // vitesse lente par défaut
 
   const pilote = creerPilote({
@@ -93,7 +93,7 @@ export function monterPave(conteneur, { store, axes = "xyz" }) {
       onOuverte: majEtat,
       onFermee: () => { pilote.toutArreter(); if (!demonte) majEtat(); },
       onErreur: (t) => { info.className = "alerte err"; info.textContent = t; },
-      onEtat: (m) => { majPosition(m.position); pilote.synchroniser(m.doseur !== null && m.doseur !== undefined); },
+      onEtat: (m) => { majPosition(m.position); pilote.synchroniser(m.doseur !== null && m.doseur !== undefined); onPosition(position); },
     });
   }
   btnReconnecter.addEventListener("click", connecter);

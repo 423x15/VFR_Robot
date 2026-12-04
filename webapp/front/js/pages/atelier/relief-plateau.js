@@ -29,6 +29,14 @@ export function corpsApercu(etatProjet, chemins) {
   return { pose: etatProjet.piece.pose, chemins, trajet: { marge: etatProjet.piece.marge, elements } };
 }
 export const cleApercu = (etatProjet, chemins, empreinte) => JSON.stringify([etatProjet.piece.id, empreinte, corpsApercu(etatProjet, chemins)]);
+// Bouton « save height » : inactif tant que l'enregistrement serait refusé, avec la marche à suivre.
+export function etatSauvegarde({ ici, enCours, z, marge }) {
+  if (!ici || enCours) return { actif: false, aide: "" };
+  if (z !== null && z < marge) {
+    return { actif: false, aide: `Tip still too high (Z ${z.toFixed(1)}): lower it with ▼ Down to the dispensing gap. Saving needs at least Z ${marge.toFixed(1)} (Z increases going down).` };
+  }
+  return { actif: true, aide: "" };
+}
 export const refusAiguille = (info) => (info && info.enregistree ? null : "Set your needle first (Bench › Needle).");
 
 function image(grille) {

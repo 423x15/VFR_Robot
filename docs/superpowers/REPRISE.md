@@ -45,10 +45,10 @@ Ce fichier permet de reprendre sans le contexte des conversations. L'historique 
 **« Simulation » = robot et doseur simulés.** Rien de ce qui est livré n'a été essayé avec le robot réel : tout est dans [`BANC-A-TESTER.md`](BANC-A-TESTER.md), **la** liste d'essais (à dérouler avec l'utilisateur présent, robot dégagé, main sur l'arrêt d'urgence).
 
 ## Pour reprendre
-1. Partir de `master` (PR 1 à 12 fusionnées), créer une branche. Priorité : la phase A de `PLAN-REFONTE-ET-VERIFICATION.md`.
+1. **État au 2026-12-04** : `feature/simulation-aiguille` poussée, **sans PR** ; elle part de `docs/contradictions` ([PR 13](https://github.com/423x15/VFR_Robot/pull/13), ouverte). Vérifier avec `gh pr list` ce qui a été fusionné depuis ; pour une nouvelle fonctionnalité, partir de `feature/simulation-aiguille` tant que ces deux branches ne sont pas dans `master`. Ensuite : partir de `master`, créer une branche. Priorité : la phase A de `PLAN-REFONTE-ET-VERIFICATION.md`.
 2. Lire : ce fichier → la spec (§ 7.4 Recettes, § 7.2 Démo, § 12) → la maquette → le code de `webapp/front/` et `services/trajectoire.py`.
 3. Méthode qui a bien marché : brainstorming court → design → plan par tâches → exécution **TDD** (un test qui échoue d'abord) → essais dans le navigateur → **une revue indépendante par un sous-agent Opus** → **une seule passe de corrections** → tableau de conformité → PR. Garder la liste des tâches de l'app à jour à chaque étape.
-4. Commandes : `cd webapp && python3 -m pytest -q` (464 tests) ; `cd webapp && node --test "front/tests/*.test.mjs"` (429, Node ≥ 22 ; la forme `node --test front/tests` échoue) ; serveur : `cd webapp && VFR_PIN=aucun python3 -m uvicorn main:app --port 8000` puis `/app/` ; connecter en simulation par `POST /robot/connecter {"sim":true}` et `/doseur/connecter {"sim":true}`.
+4. Commandes : `cd webapp && python3 -m pytest -q` (464 tests) ; `cd webapp && node --test "front/tests/*.test.mjs"` (430, Node ≥ 22 ; la forme `node --test front/tests` échoue) ; serveur : `cd webapp && VFR_PIN=aucun python3 -m uvicorn main:app --port 8000` puis `/app/` ; connecter en simulation par `POST /robot/connecter {"sim":true}` et `/doseur/connecter {"sim":true}`.
 
 ## Acquis à ne pas redécouvrir
 - Sur ce robot **Z+ fait descendre** la pointe : `z_deplacement_mm` < `z_depot_mm`. Le robot simulé est armé d'office. Course : X 0-300, Y 0-320, Z 0-100 ; plateau calibré 320 × 300 mm  ; Z de dépôt : valeur calibrée dans Banc › Heights and speeds (56,56 mm le 25/11, 50 mm au dernier essai).

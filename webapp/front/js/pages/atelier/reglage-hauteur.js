@@ -6,7 +6,7 @@ import { monterPave } from "../manuel/pave.js";
 import { zDepuisPosition } from "../banc/hauteurs.js";
 import { raisonBloquee, attendreFinMouvement } from "./assistant-z.js";
 import { pointHautPiece } from "./piece.js";
-import { z0DepuisDefaut, refusEnregistrement, approcheDefaut, refusAiguille } from "./relief-plateau.js";
+import { z0DepuisDefaut, refusEnregistrement, approcheDefaut, refusAiguille, etatSauvegarde } from "./relief-plateau.js";
 
 export function monterReglageHauteur(conteneur, { store, appeler, projet, getCalibre, getDefaut, onFermer }) {
   let enCours = false, demonte = false, arrive = "";          // arrive = pose pour laquelle le robot est au point haut
@@ -16,11 +16,13 @@ export function monterReglageHauteur(conteneur, { store, appeler, projet, getCal
   const aide = el("p", "hint", "The robot comes above the highest point of the part. Lower the tip to the dispensing gap, check by eye, then save.");
   const bAller = el("button", "btn pri", "Go above the highest point"), bDefaut = el("button", "btn sm", ""), bSauver = el("button", "btn", "Looks good: save height");
   for (const b of [bAller, bDefaut, bSauver]) b.type = "button";
+  const aideSauver = el("p", "hint"); aideSauver.hidden = true;
   const msg = el("div", "alerte"); msg.hidden = true; msg.setAttribute("role", "status");
   const zonePave = el("div", "zone-pave");
-  racine.append(entete, aide, bAller, bDefaut, msg, zonePave, bSauver);
+  racine.append(entete, aide, bAller, bDefaut, msg, zonePave, bSauver, aideSauver);
   conteneur.append(racine);
-  const pave = monterPave(zonePave, { store, axes: "z" });
+  let pave = null;
+  pave = monterPave(zonePave, { store, axes: "z", onPosition: () => { if (pave) majSauver(); } });
   racine.insertBefore(pave.caseZone, bAller);
   pave.caseZone.addEventListener("change", () => rendre());
 
@@ -63,6 +65,15 @@ export function monterReglageHauteur(conteneur, { store, appeler, projet, getCal
     if (!demonte) rendre();
   }
 
+  function majSauver() {
+    const p = projet.etat().piece;
+    if (demonte || !p) return;
+    const position = pave.position();
+    const e = etatSauvegarde({ ici: arrive === cle(), enCours, z: position ? position.z_mm : null, marge: p.marge });
+    bSauver.disabled = !e.actif; bSauver.className = e.actif ? "btn pri" : "btn";
+    aideSauver.textContent = e.aide; aideSauver.hidden = !e.aide;
+  }
+
   function rendre() {
     if (demonte) return;
     if (!projet.etat().piece) { onFermer(); return; }
@@ -71,7 +82,7 @@ export function monterReglageHauteur(conteneur, { store, appeler, projet, getCal
     bDefaut.hidden = z === null; bDefaut.disabled = enCours || !!raison || !ici;
     bDefaut.textContent = z === null ? "" : `Approach last needle setting (Z ${decimale(z, 1)})`;
     bDefaut.title = "Stops one safety margin above the last saved needle height: finish by hand and check by eye.";
-    bSauver.disabled = enCours || !ici; bSauver.className = ici ? "btn pri" : "btn";
+    majSauver();
     if (!enCours && (msg.hidden || msg.classList.contains("warn"))) montrer(raison || "", "warn");
   }
 

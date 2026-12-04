@@ -4,7 +4,7 @@ import { appliquerPose, creerPieceProjet, empreintePiece, pointHautPiece, faceDu
 import { creerProjet } from "../js/pages/atelier/projet.js";
 import { recetteInitiale } from "../js/pages/atelier/modele.js";
 import { construireRequete, etatBoutons, signatureProjet } from "../js/pages/atelier/execution.js";
-import { corpsApercu, cleApercu, refusAiguille, creerSuiviPiece } from "../js/pages/atelier/relief-plateau.js";
+import { corpsApercu, cleApercu, refusAiguille, creerSuiviPiece, etatSauvegarde } from "../js/pages/atelier/relief-plateau.js";
 import { sauvegarder, restaurer } from "../js/pages/atelier/memoire.js";
 import { peutEntrer } from "../js/pages/atelier/demo.js";
 import { appeler } from "../js/api.js";
@@ -254,4 +254,15 @@ test("dessin modifié : l'ancien trajet n'est plus jouable en attendant le nouve
   p.deplacer("e1", 1, 0, plateau); suivi.suivre();
   assert.deepEqual(suivi.trajet(), []);
   suivi.demonter();
+});
+
+test("réglage de hauteur : le bouton reste inactif tant que la pointe est trop haute, et dit quoi faire", () => {
+  const base = { ici: true, enCours: false, marge: 5 };
+  const haut = etatSauvegarde({ ...base, z: 0 });
+  assert.equal(haut.actif, false);
+  assert.equal(haut.aide, "Tip still too high (Z 0.0): lower it with ▼ Down to the dispensing gap. Saving needs at least Z 5.0 (Z increases going down).");
+  assert.deepEqual(etatSauvegarde({ ...base, z: 5 }), { actif: true, aide: "" });
+  assert.deepEqual(etatSauvegarde({ ...base, z: null }), { actif: true, aide: "" });       // position inconnue : vérifiée à l'enregistrement
+  assert.deepEqual(etatSauvegarde({ ...base, ici: false, z: 0 }), { actif: false, aide: "" });
+  assert.deepEqual(etatSauvegarde({ ...base, enCours: true, z: 20 }), { actif: false, aide: "" });
 });
