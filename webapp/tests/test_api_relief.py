@@ -1,6 +1,7 @@
 """API du dessin sur pièce : relief, aperçu, exécution (Z calculés par le serveur), essai à blanc obligatoire."""
 import copy
 import sys
+from dataclasses import asdict
 from pathlib import Path
 
 import pytest
@@ -14,7 +15,10 @@ from api import piece as api_piece
 from api import trajectoire as api_trajectoire
 from pieces_test import marche, plan_incline
 from services import config, recettes
+from services.aiguille import DEFAUT, empreinte
 from test_execution_projet import CFG_CAL, FauxDoseur, FauxRobot
+
+CFG = {**CFG_CAL, "aiguille": asdict(DEFAUT)}
 
 
 class Robot(FauxRobot):
@@ -38,7 +42,7 @@ def banc(monkeypatch, tmp_path):
     from main import app
     monkeypatch.setattr(auth, "PIN", None)
     monkeypatch.setattr(api_piece, "DOSSIER", tmp_path / "pieces")
-    monkeypatch.setattr(config, "read_config", lambda *a, **k: copy.deepcopy(CFG_CAL))
+    monkeypatch.setattr(config, "read_config", lambda *a, **k: copy.deepcopy(CFG))
     robot = Robot()
     for nom, valeur in (("_robot", robot), ("_doseur", FauxDoseur([])), ("_en_cours", False), ("_essai_reussi", None)):
         monkeypatch.setattr(api_trajectoire, nom, valeur, raising=False)
@@ -55,7 +59,7 @@ def importer(c, octets=None):
 def projet(identifiant, z0=30.0, **pose):
     return {"elements": [{"type": "cordon", "points": [[130, 150], [170, 150]], "tensions": [3, 3], "vitesse_mm_s": 50, "z_depot_mm": 1}],
             "z_deplacement_mm": 99,
-            "piece": {"id": identifiant, "nom": "coin.stl", "pose": {"u": 150, "v": 150, "angle_deg": 0, **pose}, "z0": z0, "marge": 5}}
+            "piece": {"id": identifiant, "nom": "coin.stl", "pose": {"u": 150, "v": 150, "angle_deg": 0, **pose}, "z0": z0, "marge": 5, "aiguille": empreinte(DEFAUT)}}
 
 
 def lancer(c, corps, sans_dosage):
@@ -178,7 +182,7 @@ def test_essai_perime_si_le_banc_change(banc, monkeypatch, cle, valeur):
     c, _ = banc
     p = projet(importer(c))
     assert lancer(c, p, True).status_code == 200
-    monkeypatch.setattr(config, "read_config", lambda *a, **k: {**copy.deepcopy(CFG_CAL), cle: valeur})
+    monkeypatch.setattr(config, "read_config", lambda *a, **k: {**copy.deepcopy(CFG), cle: valeur})
     assert lancer(c, p, False).status_code == 409
 
 

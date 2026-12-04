@@ -12,9 +12,8 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from api import trajectoire
-from services import piece, stl
+from services import config, piece, stl
 from services.aiguille import depuis_config
-from services.config import read_config
 from services.relief import Relief
 from services.trajectoire_relief import densifier, profil
 
@@ -128,7 +127,7 @@ def apercu(identifiant: str, body: ApercuBody):
             sortie.append({"points": [], "refus": []})
             continue
         points = densifier(chemin) if len(chemin) > 1 else [tuple(chemin[0])]
-        h, refus, _ = profil(points, r, depuis_config(read_config())[0])
+        h, refus, _ = profil(points, r, depuis_config(config.read_config())[0])
         sortie.append({"points": [[u, v, z] for (u, v), z in zip(points, h)], "refus": refus})
     return {"chemins": sortie}
 
