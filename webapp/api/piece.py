@@ -112,7 +112,7 @@ def relief(identifiant: str, pas: float = 1.0):
 
 class CordonApercu(BaseModel):
     type: Literal["cordon"]
-    points: list[tuple[float, float]] = Field(min_length=2, max_length=5000)
+    points: list[tuple[float, float]] = Field(min_length=2)       # longueur totale bornée plus bas
     vitesse_mm_s: float = Field(gt=0, le=100)
 
 

@@ -15,7 +15,7 @@ function tensionsDuCordon(e, recette) {
   });
 }
 
-const pieceEnvoyee = ({ id, nom, pose, z0, marge }) => ({ id, nom, pose: { ...pose }, z0, marge });
+const pieceEnvoyee = ({ id, nom, pose, z0, marge, aiguille = null }) => ({ id, nom, pose: { ...pose }, z0, marge, aiguille });
 
 // Ce qui fait bouger et doser : un essai à blanc ne vaut que pour la même signature (le serveur le vérifie aussi).
 export function signatureProjet(etatProjet) {

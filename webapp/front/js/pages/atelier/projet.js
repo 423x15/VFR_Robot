@@ -314,7 +314,11 @@ export function creerProjet(recette) {
       if (["u", "v", "angle_deg"].some((k) => pose[k] !== etat.piece.pose[k])) changer({ piece: { ...etat.piece, pose, z0: null } });
     },
     reglerMarge(marge) { if (etat.piece && Number.isFinite(marge)) changer({ piece: { ...etat.piece, marge: borne(marge, 1, 50) } }); },
-    confirmerHauteur(z0) { if (etat.piece && Number.isFinite(z0) && z0 >= 0) changer({ piece: { ...etat.piece, z0: Math.round(z0 * 100) / 100 } }); },
+    confirmerHauteur(z0, aiguille = null) { if (etat.piece && Number.isFinite(z0) && z0 >= 0) changer({ piece: { ...etat.piece, z0: Math.round(z0 * 100) / 100, aiguille } }); },
+    // Une hauteur ne vaut que pour l'aiguille (empreinte) avec laquelle elle a été enregistrée.
+    verifierAiguille(empreinte) {
+      if (etat.piece && etat.piece.z0 !== null && etat.piece.aiguille !== empreinte) changer({ piece: { ...etat.piece, z0: null } }, { historique: false });
+    },
     reglerSinusoide(id, { amplitude, periodes } = {}) {
       remplacer(id, (el) => {
         if (el.type !== "cordon" || el.forme !== "sinusoide") return el;

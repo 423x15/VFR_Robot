@@ -6,7 +6,7 @@ import { monterPave } from "../manuel/pave.js";
 import { zDepuisPosition } from "../banc/hauteurs.js";
 import { raisonBloquee, attendreFinMouvement } from "./assistant-z.js";
 import { pointHautPiece } from "./piece.js";
-import { z0DepuisDefaut, refusEnregistrement, approcheDefaut } from "./relief-plateau.js";
+import { z0DepuisDefaut, refusEnregistrement, approcheDefaut, refusAiguille } from "./relief-plateau.js";
 
 export function monterReglageHauteur(conteneur, { store, appeler, projet, getCalibre, getDefaut, onFermer }) {
   let enCours = false, demonte = false, arrive = "";          // arrive = pose pour laquelle le robot est au point haut
@@ -52,9 +52,11 @@ export function monterReglageHauteur(conteneur, { store, appeler, projet, getCal
       const z = zDepuisPosition(pave.position() || await appeler("/api/robot/position"));
       if (demonte) return;
       if (z.erreur) throw new Error(z.erreur);
-      const refus = refusEnregistrement(z.z, p.marge);
+      const aiguille = await appeler("/api/aiguille");             // celle qui est montée au moment où l'on enregistre
+      if (demonte) return;
+      const refus = refusAiguille(aiguille) || refusEnregistrement(z.z, p.marge);
       if (refus) { montrer(refus, "err"); return; }
-      projet.confirmerHauteur(z.z);
+      projet.confirmerHauteur(z.z, aiguille.empreinte);
       await appeler("/api/config", { methode: "PUT", corps: { z_plateau_aiguille: Math.round((z.z + p.hauteur_max) * 100) / 100 } });
       if (!demonte) montrer(`Height saved: Z ${decimale(z.z, 2)} mm above the highest point. Close, then do a dry run.`);
     } catch (e) { if (!demonte) montrer(e.message || String(e), "err"); }
