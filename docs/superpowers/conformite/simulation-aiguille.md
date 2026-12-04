@@ -17,3 +17,7 @@ Conception : [`../specs/2026-12-04-simulation-aiguille-design.md`](../specs/2026
 - L'animation montre le trajet prévu, valable seulement si la pièce est à la pose affichée et l'aiguille conforme aux cotes.
 - Trajet depuis et vers 0/0/0 non dessiné ; « Go home » après STOP inchangé.
 - Forme ronde et centrée uniquement. Durées indicatives.
+
+## Relecture finale (sous-agent, 2026-12-04)
+Aucun refus de collision manqué trouvé (`depasse` comparé au maximum exact sur 20 000 tirages, tranches de cône sur 400 formes). Corrigé : un aperçu ancien pouvait écraser le récent, et l'ancien trajet restait jouable pendant le recalcul (`atelier-piece.test.mjs`).
+Mineurs reportés : l'aiguille animée est dessinée sur la surface, sans l'écart de dosage du réglage de hauteur · Annuler peut rendre brièvement une hauteur d'une autre aiguille (le serveur refuse) · profil de Bench › Needle sans cotes dessinées (la spec en demandait) · pas de limite de points par cordon dans l'aperçu · deux aperçus au premier chargement.

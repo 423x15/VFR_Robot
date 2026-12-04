@@ -4,7 +4,7 @@ import { appliquerPose, creerPieceProjet, empreintePiece, pointHautPiece, faceDu
 import { creerProjet } from "../js/pages/atelier/projet.js";
 import { recetteInitiale } from "../js/pages/atelier/modele.js";
 import { construireRequete, etatBoutons, signatureProjet } from "../js/pages/atelier/execution.js";
-import { corpsApercu, cleApercu, refusAiguille } from "../js/pages/atelier/relief-plateau.js";
+import { corpsApercu, cleApercu, refusAiguille, creerSuiviPiece } from "../js/pages/atelier/relief-plateau.js";
 import { sauvegarder, restaurer } from "../js/pages/atelier/memoire.js";
 import { peutEntrer } from "../js/pages/atelier/demo.js";
 import { appeler } from "../js/api.js";
@@ -222,4 +222,36 @@ test("sans aiguille enregistrée la hauteur ne s'enregistre pas", () => {
   assert.equal(refusAiguille({ enregistree: false }), "Set your needle first (Bench › Needle).");
   assert.equal(refusAiguille(null), "Set your needle first (Bench › Needle).");
   assert.equal(refusAiguille({ enregistree: true }), null);
+});
+
+// ---------------------------------------------------------------- suivi : réponses lentes
+const attendre = () => new Promise((r) => setTimeout(r, 10));
+function suiviPilote() {
+  globalThis.document = { createElement: () => ({ getContext: () => ({ createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {} }), toDataURL: () => "" }) };
+  const demandes = [];
+  const appeler = (url) => (url.includes("/relief") ? Promise.resolve({ nx: 1, ny: 1, h: [0], hauteur_max: 1, pas: 1, u0: 0, v0: 0 })
+    : new Promise((repondre, rejeter) => demandes.push({ repondre: (nom) => repondre({ chemins: [], trajet: [{ nom }] }), rejeter })));
+  const p = nouveau();
+  return { p, demandes, suivi: creerSuiviPiece({ appeler, projet: p, onChange: () => {}, delaiMs: 0 }) };
+}
+
+test("une réponse ancienne n'écrase pas la plus récente, même en erreur", async () => {
+  const { p, demandes, suivi } = suiviPilote();
+  suivi.suivre(); await attendre();
+  p.deplacer("e1", 1, 0, plateau); suivi.suivre(); await attendre();
+  p.deplacer("e1", 1, 0, plateau); suivi.suivre(); await attendre();
+  assert.equal(demandes.length, 3);
+  demandes[2].repondre("neuf"); await attendre();
+  demandes[0].repondre("vieux"); demandes[1].rejeter(new Error("vieille erreur")); await attendre();
+  assert.deepEqual(suivi.trajet(), [{ nom: "neuf" }]); assert.equal(suivi.erreur(), "");
+  suivi.demonter();
+});
+
+test("dessin modifié : l'ancien trajet n'est plus jouable en attendant le nouveau", async () => {
+  const { p, demandes, suivi } = suiviPilote();
+  suivi.suivre(); await attendre(); demandes[0].repondre("un"); await attendre();
+  const avant = suivi.trajet(); suivi.suivre(); assert.equal(suivi.trajet(), avant);      // rien changé : on garde
+  p.deplacer("e1", 1, 0, plateau); suivi.suivre();
+  assert.deepEqual(suivi.trajet(), []);
+  suivi.demonter();
 });

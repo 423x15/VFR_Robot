@@ -48,7 +48,7 @@ export function creerSuiviPiece({ appeler, projet, onChange, getBrouillon = () =
   // les éléments, puis le tracé en cours (visible en 3D avant validation)
   const chemins = () => { const b = getBrouillon(); return [...cheminsDuProjet(projet.etat().elements), ...(b && b.points.length ? [b.points] : [])]; };
   async function actualiser() {
-    const { piece } = projet.etat();
+    const { piece } = projet.etat(), demandee = cle;
     try {
       if (!relief || relief.id !== piece.id) {
         const g = await appeler(`/api/piece/${piece.id}/relief?pas=1`);
@@ -56,9 +56,12 @@ export function creerSuiviPiece({ appeler, projet, onChange, getBrouillon = () =
         relief = { id: piece.id, grille: g, url: image(g) };
       }
       const a = await appeler(`/api/piece/${piece.id}/apercu`, { methode: "POST", corps: corpsApercu(projet.etat(), chemins()) });
-      if (demonte) return;
+      if (demonte || demandee !== cle) return;                  // le dessin a changé : une demande plus récente suit
       apercu = a.chemins; trajet = a.trajet || []; erreur = "";
-    } catch (e) { erreur = e.message || String(e); apercu = null; trajet = []; cle = ""; }
+    } catch (e) {
+      if (demandee !== cle) return;
+      erreur = e.message || String(e); apercu = null; trajet = []; cle = "";
+    }
     if (!demonte) onChange();
   }
   function suivre() {
@@ -67,6 +70,7 @@ export function creerSuiviPiece({ appeler, projet, onChange, getBrouillon = () =
     const suivante = cleApercu(projet.etat(), chemins(), aiguille && aiguille.empreinte);
     if (suivante === cle) return;
     cle = suivante; clearTimeout(minuteur);
+    if (trajet.length) trajet = [];                            // jamais d'animation d'un dessin qui n'existe plus
     minuteur = setTimeout(actualiser, cleRelief === piece.id ? delaiMs : 0);
     cleRelief = piece.id;
   }
