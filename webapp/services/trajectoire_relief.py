@@ -1,26 +1,22 @@
 """Projet avec pièce : chaque élément du dessin devient un chemin dont le Z suit le relief, ou un refus (rien ne bouge).
 
 Z+ fait descendre. `z0` = Z enregistré avec la pointe au-dessus du point le plus haut, à l'écart de dosage voulu ;
-partout ensuite Z = z0 + (H_max - H). La largeur de l'aiguille ne se déduit pas d'une hauteur : valeurs fixes prudentes.
+partout ensuite Z = z0 + (H_max - H). La forme de l'aiguille ne se déduit pas d'une hauteur : elle se saisit (services/aiguille.py).
 """
 from __future__ import annotations
 
 import math
 
+from services.aiguille import Aiguille, depuis_config
 from services.relief import Relief
 from services.trajectoire import interpoler_tensions
 
-RAYON_POINTE_MM = 0.5
-RAYON_CORPS_MM = 5.0
-LONGUEUR_LIBRE_MM = 10.0        # le corps de l'aiguille commence à cette distance au-dessus de la pointe
 PENTE_MAX_DEG = 60.0
 PAS_MM = 0.5
 _SOUS_PAS = (0.25, 0.5, 0.75)   # contrôles entre deux points : le BORD de la pointe peut toucher une petite marche
-_RAYON_CONTROLE_MM = RAYON_POINTE_MM + PAS_MM / 8                # couvre aussi l'entre-deux des contrôles
 _ECART_ADMIS_MM = 0.05
 
 RAIDE = "too steep here"
-CORPS = "the needle body would hit the part"
 TROP_HAUT = "the part is too tall for this height setting"
 COURSE = "height out of robot travel"
 
@@ -36,24 +32,47 @@ def densifier(points: list[tuple[float, float]], pas: float = PAS_MM) -> list[tu
     return sortie
 
 
-def profil(points: list[tuple[float, float]], relief: Relief) -> tuple[list[float], list[dict]]:
-    """Hauteur vue par la pointe en chaque point, et refus (le premier de chaque raison)."""
-    vus = [relief.hauteur(u, v, _RAYON_CONTROLE_MM) for u, v in points]
+def profil(points: list[tuple[float, float]], relief: Relief,
+           aiguille: Aiguille) -> tuple[list[float], list[dict], list[str | None]]:
+    """Hauteur vue par la pointe en chaque point, refus (le premier de chaque raison) et raison en chaque point."""
+    rayon_controle = aiguille.rayon_pointe + PAS_MM / 8           # couvre aussi l'entre-deux des contrôles
+    vus = [relief.hauteur(u, v, rayon_controle) for u, v in points]
     h = list(vus)
     for i in range(1, len(points)):                       # la droite entre deux points doit passer au-dessus de tout
         (au, av), (bu, bv) = points[i - 1], points[i]
-        entre = [(t, relief.hauteur(au + (bu - au) * t, av + (bv - av) * t, _RAYON_CONTROLE_MM)) for t in _SOUS_PAS]
+        entre = [(t, relief.hauteur(au + (bu - au) * t, av + (bv - av) * t, rayon_controle)) for t in _SOUS_PAS]
         if any(m > vus[i - 1] + (vus[i] - vus[i - 1]) * t + _ECART_ADMIS_MM for t, m in entre):
             haut = max(vus[i - 1], vus[i], *(m for _, m in entre))
             h[i - 1], h[i] = max(h[i - 1], haut), max(h[i], haut)
     refus: dict[str, dict] = {}
+    raisons: list[str | None] = [None] * len(points)
     pente = math.tan(math.radians(PENTE_MAX_DEG)) + 1e-9
+    paliers = aiguille.paliers()
+
+    def refuser(i: int, raison: str) -> None:
+        raisons[i] = raisons[i] or raison
+        refus.setdefault(raison, {"u": points[i][0], "v": points[i][1], "h": h[i], "raison": raison})
+
     for i, (u, v) in enumerate(points):
         if i and abs(vus[i] - vus[i - 1]) > pente * max(math.dist(points[i - 1], (u, v)), 1e-3):
-            refus.setdefault(RAIDE, {"u": u, "v": v, "raison": RAIDE})
-        if CORPS not in refus and relief.hauteur(u, v, RAYON_CORPS_MM) - h[i] > LONGUEUR_LIBRE_MM + 1e-6:
-            refus[CORPS] = {"u": u, "v": v, "raison": CORPS}
-    return h, list(refus.values())
+            refuser(i, RAIDE)
+        for depart, rayon, raison in paliers:                    # de bas en haut
+            if relief.hauteur_max - h[i] <= depart:              # la pièce n'atteint pas cette hauteur
+                break
+            if relief.hauteur(u, v, rayon) - h[i] > depart + 1e-6:
+                refuser(i, raison)
+                break
+    return h, list(refus.values()), raisons
+
+
+def geometrie(element: dict, relief: Relief,
+              aiguille: Aiguille) -> tuple[list[tuple[float, float]], list[float], list[dict], list[str | None]]:
+    """Points parcourus par un élément (cordon densifié, ou le point) et leur `profil`."""
+    if element["type"] == "point":
+        points = [(element["x"], element["y"])]
+    else:
+        points = densifier([tuple(p) for p in element["points"]])
+    return (points, *profil(points, relief, aiguille))
 
 
 def preparer(elements: list[dict], relief: Relief, z0: float, marge: float, cfg: dict) -> tuple[list[dict], float, list[dict]]:
@@ -61,16 +80,13 @@ def preparer(elements: list[dict], relief: Relief, z0: float, marge: float, cfg:
     course = cfg.get("limites_robot") or {"x": [0, 300], "y": [0, 320], "z": [0, 100]}
     zmin, zmax = course.get("z", [0, 100])
     z_deplacement = z0 - marge                              # au-dessus du point le plus haut, avec la marge
+    aiguille = depuis_config(cfg)[0]
     prets, refus = [], []
     if z_deplacement < zmin:
         u, v = relief.point_haut
         refus.append({"element": 1, "u": u, "v": v, "raison": TROP_HAUT})
     for k, e in enumerate(elements, start=1):
-        if e["type"] == "point":
-            points = [(e["x"], e["y"])]
-        else:
-            points = densifier([tuple(p) for p in e["points"]])
-        h, r = profil(points, relief)
+        points, h, r, _ = geometrie(e, relief, aiguille)
         z = [z0 + relief.hauteur_max - x for x in h]
         hors = next((i for i, x in enumerate(z) if x > zmax + 1e-9), None)
         if hors is not None:

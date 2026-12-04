@@ -161,3 +161,10 @@ def plaque_trouee() -> bytes:
         t += _quad((*ext[i], 0), (*ext[j], 0), (*ext[j], 5), (*ext[i], 5))
         t += _quad((*trou[j], 0), (*trou[i], 0), (*trou[i], 5), (*trou[j], 5))
     return _binaire(t)
+
+
+def paroi(distance: float, hauteur: float = 20.0) -> bytes:
+    """Dalle 80 × 40 × 1 avec un muret de 5 dont la face proche est à `distance` à droite du milieu (x = 40)."""
+    a, b = 40 + distance, 45 + distance
+    profil = [(0, 0), (a, 0), (b, 0), (80, 0), (80, 1), (b, 1), (b, hauteur), (a, hauteur), (a, 1), (0, 1)]
+    return _extrusion(profil, 40, [(0, 0, a, 1), (a, 0, b, 1), (b, 0, 80, 1), (a, 1, b, hauteur)])
