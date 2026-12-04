@@ -33,7 +33,7 @@ module pur (`services/trajet.py`) décrit le trajet complet à partir des mêmes
 
 ---
 
-### Tâche 1 : forme de l'aiguille et collisions par partie
+### Task 1: forme de l'aiguille et collisions par partie
 
 **Files:**
 - Create: `webapp/services/aiguille.py`, `webapp/tests/test_aiguille.py`
@@ -77,7 +77,7 @@ def test_partie_plus_haute_que_la_piece_non_calculee(): ...     # relief espion 
 - [ ] **Étape 4 :** suite `webapp` complète verte.
 - [ ] **Étape 5 :** `git commit -m "feat(aiguille): forme réglable et collisions par partie"`
 
-### Tâche 2 : enregistrement, empreinte et refus au lancement
+### Task 2: enregistrement, empreinte et refus au lancement
 
 **Files:**
 - Modify: `webapp/api/config.py`, `webapp/api/trajectoire.py` (`PieceProjet`, `_preparer_sur_piece`, `_signature`)
@@ -104,7 +104,7 @@ def test_lancement_sans_piece_inchange(...)                # aucune aiguille : 2
 - [ ] **Étape 4 :** suite `webapp` verte.
 - [ ] **Étape 5 :** `git commit -m "feat(aiguille): enregistrement et lancement lié à l'aiguille du réglage"`
 
-### Tâche 3 : trajet complet dans l'aperçu
+### Task 3: trajet complet dans l'aperçu
 
 **Files:**
 - Create: `webapp/services/trajet.py`, `webapp/tests/test_trajet.py`
@@ -134,7 +134,7 @@ def test_duree_raisonnable_corps_large(...)  # pièce générée, 1 m de dessin,
 - [ ] **Étape 2 :** échec. **Étape 3 :** implémenter (la limite de 40 000 mm existante couvre aussi `trajet`). **Étape 4 :** vert. Si le test de durée échoue, le signaler à Alexis avant d'assouplir un contrôle.
 - [ ] **Étape 5 :** `git commit -m "feat(aiguille): trajet complet dans l'aperçu"`
 
-### Tâche 4 : Bench › Needle
+### Task 4: Bench › Needle
 
 **Files:**
 - Create: `webapp/front/js/pages/atelier/aiguille3d.js`, `webapp/front/js/pages/banc/aiguille.js`, `webapp/front/tests/aiguille.test.mjs`
@@ -150,7 +150,7 @@ Champs : `Needle diameter`, `Needle length`, `Cone bottom diameter`, `Cone top d
 - [ ] **Étape 5 :** vérifier dans le navigateur sur une copie isolée de `webapp` + `banc-dosage` (scratchpad, `VFR_PIN=none`, port 8010) : saisir, enregistrer, recharger.
 - [ ] **Étape 6 :** `git commit -m "feat(aiguille): réglage de la forme dans le Banc"`
 
-### Tâche 5 : projet et réglage de hauteur liés à l'aiguille
+### Task 5: projet et réglage de hauteur liés à l'aiguille
 
 **Files:**
 - Modify: `webapp/front/js/pages/atelier/projet.js`, `execution.js` (`pieceEnvoyee`), `reglage-hauteur.js`, `relief-plateau.js` (`creerSuiviPiece`), `webapp/front/js/pages/atelier.js`
@@ -164,7 +164,7 @@ Champs : `Needle diameter`, `Needle length`, `Cone bottom diameter`, `Cone top d
 - [ ] **Étape 2 :** échec. **Étape 3 :** implémenter. L'Atelier lit `/api/aiguille` au montage et avec sa relecture périodique de la config. Dans « Set height », sans aiguille enregistrée : enregistrement bloqué, message `Set your needle first (Bench › Needle).` **Étape 4 :** vert.
 - [ ] **Étape 5 :** `git commit -m "feat(aiguille): hauteur confirmée liée à l'aiguille"`
 
-### Tâche 6 : animation dans la vue 3D
+### Task 6: animation dans la vue 3D
 
 **Files:**
 - Modify: `webapp/front/js/pages/atelier/aiguille3d.js`, `vue-piece.js`, `vue-traces.js`, CSS de l'Atelier
@@ -181,7 +181,7 @@ Commandes sous la vue : `Play` / `Pause`, `×1` `×4` `×16`, curseur, `Travel` 
 - [ ] **Étape 5 : navigateur** (copie isolée, calibration de test) : pièce inclinée puis paroi ; lecture complète ; refus rouge et partie nommée ; supprimer tous les éléments pendant la lecture ; changer l'aiguille puis revenir ; aucune erreur console ; capture d'écran. Chronométrer l'aperçu avec une pièce réelle d'Alexis si disponible (jamais commitée).
 - [ ] **Étape 6 :** `git commit -m "feat(aiguille): animation du trajet en 3D"`
 
-### Tâche 7 : documentation et conformité
+### Task 7: documentation et conformité
 
 **Files:** `docs/05-trace-cordon.md`, `docs/06-webapp-api.md`, `docs/10-points-ouverts.md`, `docs/superpowers/BANC-A-TESTER.md`, `docs/superpowers/REPRISE.md`, `README.md` (nombres de tests), Create `docs/superpowers/conformite/simulation-aiguille.md`
 
