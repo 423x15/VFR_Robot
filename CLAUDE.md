@@ -288,8 +288,8 @@ Principes :
 | Waveshare **Modbus RTU Relay (D)** (8 relais 10 A + 8 entrées 5-36 V NPN/PNP) | RS485 | Modbus **1** |
 | Waveshare **Modbus RTU Analog Output 8CH (B)** (8 × 0-10 V, 12 bits) | RS485, même bus | Modbus **2** (à régler, sort d'usine à 1) |
 | Adaptateur USB → RS485 (FTDI) | Port COM « Modbus » | 9600 8N1 par défaut |
-| Adaptateur Waveshare USB to RS232/485 (FT232RNL), en RS232 | Port COM « robot » → COM1 du Janome | Liaison établie ; type de câble (droit / null-modem) et flux (RTS/CTS) **à confirmer en essai** |
-| Robot Janome JR3303N-BC | RS232 COM1 + E/S DB37 (I/O-SYS) | Alimentation secteur propre |
+| Adaptateur Waveshare USB to RS232/485 (FT232RNL), en RS232 | Port COM « robot » → COM1 du Janome | **En pause** : adaptateur non détecté par Windows ; liaison jamais établie |
+| Robot Janome JR3303N-BC | **Ethernet** (TCP 10031) ; E/S DB37 (I/O-SYS) optionnelles, non câblées | Alimentation secteur propre |
 | plug'n'dose ancien modèle + eco-PEN | Fils vers Relay et AO | Alimentation 24 V 3 A |
 | Potentiomètre + résistance série + inverseur PC/Manuel | Fil vert (consigne) | Mode démo manuel |
 
@@ -337,7 +337,7 @@ Trames de référence : `01 05 00 00 FF 00 8C 3A` (CH1 ON), `01 01 00 00 00 08 3
 1. ✅ Client Modbus + Relay (D) + simulateur + console + tests.
 2. ✅ Relay, AO 8CH, doseur et modulation du débit validés sur le matériel.
 3. ✅ Robot Janome par Ethernet : lecture, R0, R1, R3, R4, M1/M2/M3/M7, JOG validés.
-4. ✅ Webapp (tracé continu, arrêt, retour 0/0/0, dosage synchronisé, défaut DI2, suck-back, CH1/CH2) puis **refonte du front** en cours : étapes et état dans `docs/superpowers/REPRISE.md`.
+4. ✅ Webapp (tracé continu, arrêt, retour 0/0/0, dosage synchronisé) validée au banc le 2026-11-18. 🔶 Défaut DI2, suck-back et verrou CH1/CH2 : **simulation seulement**. Puis **refonte du front** : étapes et état dans `docs/superpowers/REPRISE.md`.
 5. À venir : voir `docs/superpowers/PLAN-REFONTE-ET-VERIFICATION.md` (essais au robot d'abord, liste dans `docs/superpowers/BANC-A-TESTER.md`).
 
 ## Points ouverts

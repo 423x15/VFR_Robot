@@ -76,6 +76,8 @@ python -m uvicorn main:app --port 8000      # le PIN d'accès s'affiche dans la 
 ```
 Ouvrir `http://localhost:8000`, saisir le PIN, puis **Bench › Start-up** : cocher « Simulation » et dérouler la check-list.
 
+Sur macOS, double-clic sur `Lancer-VFR-Robot.command`.
+
 **Sur le banc (Windows)** : double-clic sur `Lancer-VFR-Robot.bat` (met à jour le code, démarre le serveur, ouvre le navigateur et affiche l'adresse à taper sur l'iPad).
 Séquence complète, réseau et dépannage : [`docs/07`](docs/07-demarrage-exploitation.md).
 

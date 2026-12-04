@@ -38,7 +38,7 @@ PC (USB) → adaptateur USB→RS485 → Relay (D) → AO 8CH (B)
 |---|---|---|
 | Blanc | NO1 | Démarrage dosage — CH1 fermé = +24 V sur le blanc |
 | Marron | NO2 | Retrait anti-goutte — CH2 fermé = +24 V sur le marron |
-| Rose | DI3 | Défaut — le plug'n'dose envoie 24 V clignotant à 0,5 s |
+| Rose | DI2 | Défaut — le plug'n'dose envoie 24 V clignotant à 0,5 s |
 | +24 V (via arrêt d'urgence) | COM1 et COM2 | Chaque relais a son propre COM |
 | 0 V | COM des entrées | Nécessaire pour lire un signal PNP comme le rose |
 
@@ -69,7 +69,7 @@ Vérification :
 
 ```bash
 python -m pytest -q
-# 16 passed
+# 92 passed
 ```
 
 ---
@@ -154,7 +154,7 @@ info              version du firmware
 ```bash
 python dosage_console.py --port /dev/cu.usbmodem5C682229601
 python dosage_console.py --sim
-python dosage_console.py --port COM5 --defaut   # active la surveillance du défaut DI3
+python dosage_console.py --port COM5 --defaut   # active la surveillance du défaut DI2
 ```
 
 Commandes :
@@ -212,7 +212,7 @@ banc/
 
 relay_console.py   Console interactive pour tester le Relay seul.
 dosage_console.py  Console de dosage : vitesse + cycle + mode live + détection défaut.
-tests/             pytest — 16 tests, tous contre le simulateur.
+tests/             pytest — 92 tests, tous contre le simulateur.
 ```
 
 ### Principe du bus partagé
@@ -234,4 +234,4 @@ Chaque requête Modbus précise l'adresse esclave dans la trame. Le module visé
 3. **CH1 et CH2 jamais simultanément fermés** : `cycle` attend la fin du dosage avant de lancer le retrait.
 4. **Pause 70 ms** entre fin de dosage et retrait (sûr pour tous les modèles eco-PEN).
 5. **Retrait toujours plus court que le dosage** : vérifié par le code, refus sinon.
-6. **Détection de défaut** (optionnelle, `--defaut`) : si DI3 change d'état 3 fois en 1,5 s → arrêt immédiat.
+6. **Détection de défaut** (optionnelle, `--defaut`) : si DI2 change d'état 3 fois en 1,5 s → arrêt immédiat.

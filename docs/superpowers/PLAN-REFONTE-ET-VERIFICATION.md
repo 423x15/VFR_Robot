@@ -23,7 +23,7 @@ Simulation de l'aiguille et sécurité autour de la pointe (demande du 2026-12-0
 - [ ] **A3. Banc** : calibration aux flèches, arrêt du pavé au changement de page / STOP, « Read from the robot » pour les Z.
 - [ ] **A4. Courbes** : coins vifs (M7 coupé à 110°, aucun `FFFF`), coins arrondis, courbe à 5 points, sinusoïde modifiée.
 - [ ] **A5. Pinceau de débit** et durée étirée d'un point.
-- [ ] **A6. Doseur** : suck-back, **défaut DI2 réel**, verrouillage CH1/CH2, latence `doser` → écoulement, étalonnage à la balance (1 à 10 V), fil vert AO5 ou AO1.
+- [ ] **A6. Doseur** : suck-back, **défaut DI2 réel**, verrouillage CH1/CH2, latence `doser` → écoulement, étalonnage à la balance (1 à 10 V), fil rose bien sur DI2.
 - [ ] **A7. DB37** (optionnel) : brochage, sortie robot → DI3, CH4 → entrée robot.
 - [ ] **A8. Décider du pilote COM1** (`janome.py`) : jamais validé sur le JR3303N-BC. Soit l'essayer (adaptateur non détecté jusqu'ici), soit le retirer et le dire dans la doc.
 - [ ] **A9. Corriger** ce que A1 à A8 révèlent, avec un test par bug ; mettre à jour `docs/02`, `03`, `04`, `10`.
@@ -33,13 +33,13 @@ Simulation de l'aiguille et sécurité autour de la pointe (demande du 2026-12-0
 ## Phase B : refactoring pour la lisibilité
 Détail des constats : `docs/13-guide-de-lecture.md`. Chaque tâche garde les **mêmes noms exportés** (ré-exports) pour que les tests existants ne changent pas.
 
-- [ ] **B1. Découper `executer_cordon`** (171 lignes, `webapp/services/trajectoire.py`) en phases nommées : préparer le repère et les Z · interpoler les tensions · approche sans dosage · tracé avec dosage · retrait et retour. Chaque phase ≤ 40 lignes, un docstring d'une phrase. Écrire d'abord un test de caractérisation si la couverture est faible.
-- [ ] **B2. Éclater `trajectoire.py`** (757 lignes) en `geometrie.py` (pur : simplification, arcs, segmentation, formes), `cordon.py` (`executer_cordon`, `executer_point`), `projet.py` (`valider_projet`, `executer_projet`). `trajectoire.py` ré-exporte pendant la transition.
-- [ ] **B3. Alléger `ServiceRobot`** (599 lignes, `services/robot.py`) : sortir le JOG, le suivi du stylet et le tracé continu M7 en classes ou modules dédiés, la connexion et l'armement restant dans `ServiceRobot`.
+- [ ] **B1. Découper `executer_cordon`** (205 lignes, `webapp/services/trajectoire.py`) en phases nommées : préparer le repère et les Z · interpoler les tensions · approche sans dosage · tracé avec dosage · retrait et retour. Chaque phase ≤ 40 lignes, un docstring d'une phrase. Écrire d'abord un test de caractérisation si la couverture est faible.
+- [ ] **B2. Éclater `trajectoire.py`** (820 lignes) en `geometrie.py` (pur : simplification, arcs, segmentation, formes), `cordon.py` (`executer_cordon`, `executer_point`), `projet.py` (`valider_projet`, `executer_projet`). `trajectoire.py` ré-exporte pendant la transition.
+- [ ] **B3. Alléger `ServiceRobot`** (605 lignes, `services/robot.py`) : sortir le JOG, le suivi du stylet et le tracé continu M7 en classes ou modules dédiés, la connexion et l'armement restant dans `ServiceRobot`.
 - [ ] **B4. Simulateur sans bloc de `if`** : `FauxJanomeEthernet._traiter` (149 lignes) devient une table `commande -> méthode` (`_cmd_b1`, `_cmd_m7`…). Mêmes trames en sortie (les tests de trames le prouvent).
 - [ ] **B5. `construire_etapes`** (121 lignes, `services/preparation.py`) : une fonction par étape de la check-list (`_etape_reseau`, `_etape_ping`…).
 - [ ] **B6. Un seul chemin d'import des pilotes** : remplacer les 3 `sys.path.insert` (`main.py`, `services/robot.py`, `api/robot.py`) par un point d'entrée unique (`pyproject.toml` ou module d'initialisation), et adapter la CI et `Lancer-VFR-Robot.bat`.
-- [ ] **B7. Front** : relire les fichiers > 300 lignes (`atelier.js` 410, `panneau.js` 373, `manuel.js` 369, `projet.js` 344) ; sortir la logique pure restante du DOM.
+- [ ] **B7. Front** : relire les fichiers > 300 lignes (`atelier.js` 493, `panneau.js` 407, `manuel.js` 369, `projet.js` 361) ; sortir la logique pure restante du DOM.
 - [ ] **B8. Outil de contrôle** : ajouter un petit test (ou script CI) qui échoue si une fonction dépasse ~80 lignes, pour ne pas y retomber.
 
 **Fini quand** : aucune fonction de plus de ~60 lignes hors cas justifié (écrit en commentaire), aucun fichier de plus de ~400 lignes qui mélange plusieurs métiers, les 3 suites toujours vertes, et `docs/01-architecture.md` reflète les nouveaux fichiers.

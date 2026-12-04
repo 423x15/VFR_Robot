@@ -33,7 +33,7 @@ Pendant une exécution, `connecter`, `debit`, `doser`, `retraire` et `cycle` ré
 | `POST /api/execution` | seul lancement d'un tracé (liste d'éléments, voir plus bas) |
 | `GET /api/events` | **SSE** : flux d'événements du cordon (ci-dessous) ; se ferme sur `fin`/`erreur` |
 | `POST /api/stop` | arrêt d'urgence logiciel : doseur coupé, R4 en thread |
-| `POST /api/armer` · `/api/desarmer` | idem robot (raccourci pour les pages Démo/Test) |
+| `POST /api/armer` · `/api/desarmer` | idem `/robot/armer` · `/robot/desarmer` |
 | `GET /api/robot/position` · `GET /api/statut` | position robot · `{en_cours, robot}` |
 
 ### Événements SSE
@@ -50,12 +50,12 @@ Pendant une exécution, `connecter`, `debit`, `doser`, `retraire` et `cycle` ré
 | Clé | Défaut | Rôle |
 |---|---|---|
 | `robot_ip` | 192.168.200.180 | IP du robot |
-| `z_depot_mm` | 5.0 | altitude de dépôt (réglée via « Lire Z » en Setup) |
-| `vitesse_avance_mm_s` | 50 (30 dans `config.json`) | vitesse du tracé (1-100) — champ dans la barre du bas des pages Démo/Test |
+| `z_depot_mm` | 5.0 | altitude de dépôt (Bench › Heights and speeds, « Read from the robot ») |
+| `vitesse_avance_mm_s` | 50 | vitesse de tracé par défaut (1-100), Bench › Heights and speeds |
 | `vitesse_approche_mm_s` | 30 | approche du 1ᵉʳ point et retour 0/0/0 |
 | `pre_dosage_s` | 0.2 | avance du dosage sur le départ du robot |
 | `decalage_arret_dosage_s` | 0.0 | décale la coupure du dosage (négatif = plus tôt) |
-| `inverser_x`, `inverser_y` | false, **true** | miroir canvas → robot (cases « Miroir X/Y » de la barre du bas) |
+| `inverser_x`, `inverser_y` | false, **true** | miroir canvas → robot, **ignoré** si le plateau est calibré ; pas de réglage dans l'interface |
 | `simplification_tolerance_mm` | 0.8 | tolérance de segmentation lignes/arcs |
 | `trace_continu_m7` | true | M7 ; `false` = un M2/M3 par segment (clé lue sans passer par `PUT /api/config`, à éditer à la main) |
 | `limites.{x,y}_{min,max}` | 0-400 | plateau |
@@ -85,19 +85,19 @@ Aucun framework, aucun build ; `localStorage` seulement pour des conforts (jamai
 | `GET /api/etat` | état global en lecture seule, **toujours 200** : `{robot:{connecte, arme, position:{x_mm,y_mm,z_mm}\|null, execution}, doseur:{connecte, defaut, debit_v}, cordon_en_cours, pin_actif}` (consommé par la barre du haut, sondage 1 s) |
 | `z_deplacement_mm` (config) | hauteur de déplacement entre deux éléments ; `PUT /api/config` refuse (422) `z_deplacement_mm >= z_depot_mm` (Z+ descend) et `x_min >= x_max` / `y_min >= y_max` |
 | `/app/` | coquille ; seul `/app/public/` (login, CSS, polices, `theme.js`) est accessible sans session PIN ; un module importé par une page publique doit être public (test `test_les_modules_du_login_sont_tous_publics`) |
-| Écrans | `#/banc/{miseenroute,calibration,zone,hauteurs,reseau,acces}` construits ; `#/atelier`, `#/manuel`, `#/recettes` : gabarit « bientôt » |
+| Écrans | `#/banc/{miseenroute,calibration,hauteurs,reseau,acces}`, `#/atelier`, `#/manuel`, `#/recettes` |
 Tests JS : `cd webapp && node --test "front/tests/*.test.mjs"` (Node ≥ 22, développement seulement).
 
 
 ## Recettes (`/api/recettes`, plan 5 — 2026-11-27, simulation seulement)
 Un fichier JSON par recette dans `webapp/data/recettes/<id>.json` (`services/recettes.py`, écriture atomique). Corps : `{nom (≤ 80), materiau, reglages{vitesse_mm_s, z_depot_mm, z_deplacement_mm, debit_v, duree_point_s}, elements[] (modèle de l'Atelier, repère plateau)}` ; la recette complète ajoute `id` (slug généré par le serveur), `cree`, `modifie`, `version`, `teste_reel`, `teste_version`.
-- `GET /api/recettes` (résumés : `nb_elements`, `duree_s`, `statut` `teste_reel`/`simulation`, `categorie` `cordons`/`potting`, `elements` pour la vignette) · `POST` (201) · `GET|PUT|DELETE /api/recettes/{id}` · `GET /api/recettes/{id}/export` (téléchargement). 404 id inconnu ou hostile, 422 recette invalide (message en français). Fichier corrompu : ignoré dans la liste.
+- `GET /api/recettes` (résumés : `nb_elements`, `duree_s`, `statut` `teste_reel`/`simulation`, `categorie` `cordons`/`potting`, `elements` pour la vignette) · `POST` (201) · `GET|PUT|DELETE /api/recettes/{id}` · `GET /api/recettes/{id}/export` (téléchargement). 404 id inconnu ou hostile, 422 recette invalide (message en anglais). Fichier corrompu : ignoré dans la liste.
 - **Statut « testé en réel » automatique** : `POST /api/execution` accepte `recette_id` (optionnel). À la fin réussie d'un Lancer **réel** (ni essai à blanc, ni robot simulé, ni ARRÊT, ni erreur) le serveur pose `teste_reel` si la `version` n'a pas changé depuis le lancement ; tout `PUT` incrémente `version` et efface le statut. L'Atelier n'envoie `recette_id` que si le dessin n'est pas modifié depuis son enregistrement.
 
 ## Exécution multi-éléments (`POST /api/execution`, plan 4 — 2026-11-26, simulation seulement)
 Liste d'éléments de l'Atelier (repère du **plateau**, mm). Corps : `{elements, z_deplacement_mm, sans_dosage}`.
 - Cordon : `{type:"cordon", points:[[u,v]…], tensions:[V…] (une par point), vitesse_mm_s, z_depot_mm}` ; point : `{type:"point", x, y, duree_s (0,05–60), debit_v (0–10), z_depot_mm}`.
-- Tout est vérifié **avant** le premier mouvement (`services/trajectoire.py::valider_projet`) : plateau **calibré** obligatoire, `z_deplacement_mm < z_depot_mm` (Z+ descend) et dans la course Z, chaque élément dans le plateau et la course (message « élément k : … points n° … »), tensions 0–10 V, vitesse ≤ 100 mm/s. 422 avec le message ; 403 robot non armé ; 409 exécution déjà en cours (partagé avec `/api/trajectoire`) ; 503 robot ou doseur absent (même en essai à blanc : l'arrêt du dosage passe par le doseur).
+- Tout est vérifié **avant** le premier mouvement (`services/trajectoire.py::valider_projet`) : plateau **calibré** obligatoire, `z_deplacement_mm < z_depot_mm` (Z+ descend) et dans la course Z, chaque élément dans le plateau et la course (message « élément k : … points n° … »), tensions 0–10 V, vitesse ≤ 100 mm/s. 422 avec le message ; 403 robot non armé ; 409 exécution déjà en cours ; 503 robot ou doseur absent (même en essai à blanc : l'arrêt du dosage passe par le doseur).
 - Réponse `{ok:true}` ; exécution en fond. Événements SSE `/api/events` : `element {index, total, kind}` au début de chaque élément, `pos`, `fin`, `erreur`. `POST /api/stop` inchangé (doseur coupé, R4). `GET /api/etat` : `cordon_en_cours` vrai pendant l'exécution (la page rechargée la retrouve).
 - Les événements émis avant toute connexion SSE sont conservés dans la file (avant : perdus au premier lancement).
 

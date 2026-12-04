@@ -17,7 +17,7 @@
 | Vitesse de **M1** | non réglable par la trame | inutile pour la webapp (M2 lent à la place) |
 | **MT1/MT2** | toujours 0 (l'exemple constructeur met 1) | confirmer l'effet si besoin |
 | Repère | Y inversé confirmé ; X non inversé ; pas de rotation | valider sur un tracé en « L » asymétrique après tout changement mécanique |
-| Limites mécaniques | plateau supposé 0-400 mm | mesurer et renseigner `limites` |
+| Limites mécaniques | course X 0-300, Y 0-320 et plateau 320 × 300 mm confirmés le 2026-11-25 ; `limites` (0-400) n'est que le repli sans calibration | comportement à la butée |
 | DB37 (E/S) | brochage, NPN/PNP non relevés | manuel « External Control I (I/O-SYS) » ; 0 V de l'alim 24 V sur la masse E/S, jamais le +24 V |
 
 ## Doseur
@@ -28,6 +28,7 @@
 | Étalonnage débit ↔ tension ↔ masse | non fait (balance) | courbe `tension_debit_V` → g/s par matériau |
 | Latence démarrage / arrêt du doseur | `pre_dosage_s = 0.2` et décalage 0 = valeurs de départ | mesurer par matériau, intégrer à la recette |
 | Fin du flash à l'ouverture du relais | non vérifié directement (le port COM était tenu par la webapp) | test relais seul : flash 5 s puis OFF, relire |
+| Fil rose (défaut) | DI2 dans la webapp, la console `dosage_console.py` et les docs | vérifier le câblage physique (`BANC-A-TESTER` § 4) |
 | Adresse AO | 2 (changée par `changer_adresse_ao.py`) | ne pas modifier |
 | Port COM RS485 | COM5 (CH343) ; peut changer de prise | lister avant chaque session |
 
@@ -47,8 +48,7 @@
 ## À valider au banc (ajout 2026-11-25) — voir `docs/superpowers/REPRISE.md`
 - **JOG M4/M5/M6** : ✅ validé le 2026-11-25 (format, chien de garde, N0 pendant JOG, vitesses ; voir `docs/02`). Reste : comportement à la butée (`m6` non sollicité ?), course réelle des axes.
 - **Course et axes** annoncés par le manuel : X 300, Y 320, Z 100 mm, pas d'axe R, Z+ vers le bas, X = avant/arrière, Y = gauche/droite → **course confirmée au banc le 2026-11-25** par la calibration des 3 coins (X 0-300, Y 0-320 ; plateau 320 × 300 mm), Z de dépôt 56,56 mm ; pas d'axe R (R reste à 0 en JOG), Z+ descend, X+ = plateau qui recule, Y+ = droite. Les limites ne sont **pas** dans `B1` (80 car., pas de champs 100-171) ; `SI`/`SH-5` non décodés.
-- **Calibration** : tout est testé en simulation seulement ; faire la calibration réelle et l'essai en « L ».
-- Branchement du fil vert : AO5 (code) vs AO1 (guide d'origine) → confirmer physiquement.
+- **Calibration** : faite sur le robot réel le 2026-11-25 avec l'ancienne page ([03](03-janome-comportements.md)) ; celle du nouveau front (Bench) et l'essai en « L » restent à faire.
 
 ## Projet / dépôt (ajout 2026-11-30)
 - **Licence** : source-available, tous droits réservés (fichier `LICENSE`, provisoire ; piste : PolyForm Noncommercial 1.0.0 + licence commerciale), marques et logo exclus (voir `NOTICE.md`) ; accord écrit ViscoTec France à joindre avant le passage en public.

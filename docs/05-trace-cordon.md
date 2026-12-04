@@ -15,8 +15,8 @@ erreur : le tracé n'est jamais déclaré réussi. Testé en simulation seulemen
 | # | Étape | Où | Détail |
 |---|---|---|---|
 | 1 | Dessin | `front/js/pages/atelier/canvas.js` | points en mm, origine haut-gauche, Y vers le bas ; optionnellement tensions de débit par point |
-| 2 | Limites | `clamp_points` | bornage dans `limites` (x/y min/max) |
-| 3 | **Miroir canvas → robot** | `executer_cordon` | `inverser_x/y` : `x' = x_min + x_max − x` (autour du centre des limites). **Y inversé par défaut** ([03](03-janome-comportements.md)) |
+| 2 | Repère et limites | `_repere` | plateau **calibré** (obligatoire pour `POST /api/execution`) : plateau → robot, tout point hors plateau ou course est **refusé**. Sans calibration (repli interne) : bornage dans `limites` |
+| 3 | Miroir (sans calibration seulement) | `_repere` | `inverser_x/y` : `x' = x_min + x_max − x` (autour du centre des limites) ; **ignorés** dès que le plateau est calibré |
 | 4 | Ré-échantillonnage | `reechantillonner(1 mm)` | courbe dense à pas constant, extrémités conservées |
 | 5 | Lissage | `lisser(demi_fenêtre=5, coin 35°)` | moyenne glissante qui enlève le tremblement ; **les coins ne sont pas lissés** |
 | 6 | Segmentation | `segmenter_chemin(tol = simplification_tolerance_mm = 0,8)` | gloutonne : à chaque point, plus long arc (≤170°, ≥4 pts, sens constant, tous les points à ≤ tol du cercle) vs plus longue ligne ; on garde le plus loin (ligne si égalité). Cercle ≈ 3 segments, rectangle = 4 lignes |

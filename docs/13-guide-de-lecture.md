@@ -13,11 +13,11 @@ Il ne remplace pas [01 Architecture](01-architecture.md) ni les décisions de [1
 | 2 | `banc-dosage/banc/relay_d.py` | Règles de sécurité **dans le pilote** : verrou dosage/retrait (`InterlockRelais`), dosage en `flash_on` | 130 |
 | 3 | `banc-dosage/banc/janome_ethernet.py` | Le protocole robot : trame, accusé puis réponse finale, armement (`mouvements_autorises`), M1/M2/M3/M7, JOG | 473 |
 | 4 | `banc-dosage/banc/simulation.py` | Les faux matériels : ils décodent les **vraies trames** (voir la décision « un simulateur par pilote ») | 468 |
-| 5 | `webapp/services/doseur.py`, `defaut.py` | Dosage en service, détection du défaut clignotant (DI2), acquittement verrouillé | 192 / 106 |
-| 6 | `webapp/services/robot.py` | `ServiceRobot` : **propriétaire unique** de la connexion, actions de fond, arrêt, tracé continu M7 | 599 |
-| 7 | `webapp/services/trajectoire.py` | Du dessin à la trajectoire : simplification, segmentation lignes/arcs, puis `executer_cordon` | 757 |
-| 8 | `webapp/api/*.py`, `webapp/main.py` | Routes minces, PIN (`auth.py`), anti-CSRF (`securite.py`) | ~1 200 |
-| 9 | `webapp/front/js/` : `main.js`, `etat.js`, puis `pages/atelier/modele.js` | Le front : routeur, store, modèle des éléments (logique pure) | ~4 900 |
+| 5 | `webapp/services/doseur.py`, `defaut.py` | Dosage en service, détection du défaut clignotant (DI2), acquittement verrouillé | 205 / 106 |
+| 6 | `webapp/services/robot.py` | `ServiceRobot` : **propriétaire unique** de la connexion, actions de fond, arrêt, tracé continu M7 | 605 |
+| 7 | `webapp/services/trajectoire.py` | Du dessin à la trajectoire : simplification, segmentation lignes/arcs, puis `executer_cordon` | 820 |
+| 8 | `webapp/api/*.py`, `webapp/main.py` | Routes minces, PIN (`auth.py`), anti-CSRF (`securite.py`) | ~1 600 |
+| 9 | `webapp/front/js/` : `main.js`, `etat.js`, puis `pages/atelier/modele.js` | Le front : routeur, store, modèle des éléments (logique pure) | ~5 500 |
 | 10 | `docs/superpowers/conformite/` | Ce qui a été vérifié, et ce qui ne l'a pas été | |
 
 Les tests se lisent avec le code : `banc-dosage/tests/` (trames de référence, CRC, SUM), `webapp/tests/`, `webapp/front/tests/` (JS pur, `node --test`).
@@ -43,8 +43,8 @@ Les tests se lisent avec le code : `banc-dosage/tests/` (trames de référence, 
 
 Constats du 2026-12-03 (plan de correction : [PLAN-REFONTE-ET-VERIFICATION](superpowers/PLAN-REFONTE-ET-VERIFICATION.md)), par lecture et mesure, **sans modification** du code concerné (vous y travaillez encore) :
 
-1. **Fonctions longues** : `executer_cordon` (171 lignes, `trajectoire.py`), `FauxJanomeEthernet._traiter` (149 lignes, une longue suite de `if` par commande), `construire_etapes` (121 lignes, `preparation.py`). Elles marchent et sont testées, mais se lisent mal ; `executer_cordon` mélange repère, Z, tensions, approche, dosage, tracé et retrait.
-2. **Fichiers qui font plusieurs métiers** : `trajectoire.py` (757 lignes) réunit géométrie pure, exécution d'un cordon et exécution d'un projet ; `ServiceRobot` (599 lignes) réunit JOG, suivi du stylet et tracé.
+1. **Fonctions longues** : `executer_cordon` (205 lignes, `trajectoire.py`), `FauxJanomeEthernet._traiter` (149 lignes, une longue suite de `if` par commande), `construire_etapes` (121 lignes, `preparation.py`). Elles marchent et sont testées, mais se lisent mal ; `executer_cordon` mélange repère, Z, tensions, approche, dosage, tracé et retrait.
+2. **Fichiers qui font plusieurs métiers** : `trajectoire.py` (820 lignes) réunit géométrie pure, exécution d'un cordon et exécution d'un projet ; `ServiceRobot` (605 lignes) réunit JOG, suivi du stylet et tracé.
 3. **Chemin d'import bricolé** : `sys.path.insert(…, "banc-dosage")` dans `main.py`, `services/robot.py` et `api/robot.py`. Fonctionne, mais fragile ; un `pyproject.toml` ou un seul point d'entrée serait plus propre.
 4. **Deux pilotes robot** : `janome.py` (COM1, en pause : jamais validé sur le JR3303N-BC) et `janome_ethernet.py` (validé). Garder le premier se justifie par le même protocole ASCII, mais il est **non éprouvé** : à dire.
 5. **Consoles** `*_console.py` et sondes (`robot_sonde*.py`, `trouver_robot.py`) en français, restes de la phase de mise au point.
