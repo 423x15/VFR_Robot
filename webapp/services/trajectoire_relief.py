@@ -59,7 +59,7 @@ def profil(points: list[tuple[float, float]], relief: Relief,
         for depart, rayon, raison in paliers:                    # de bas en haut
             if relief.hauteur_max - h[i] <= depart:              # la pièce n'atteint pas cette hauteur
                 break
-            if relief.hauteur(u, v, rayon) - h[i] > depart + 1e-6:
+            if relief.depasse(u, v, rayon, h[i] + depart + 1e-6):
                 refuser(i, raison)
                 break
     return h, list(refus.values()), raisons

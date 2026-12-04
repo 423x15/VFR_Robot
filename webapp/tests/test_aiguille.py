@@ -85,7 +85,8 @@ def test_diametre_de_pointe_change_la_hauteur_de_dosage():
 def test_partie_plus_haute_que_la_piece_non_calculee(monkeypatch):
     r = relief(paroi(5, hauteur=9))
     rayons = []
-    vraie = r.hauteur
+    vraie, vrai_depasse = r.hauteur, r.depasse
     monkeypatch.setattr(r, "hauteur", lambda u, v, rayon=0.0: rayons.append(rayon) or vraie(u, v, rayon))
+    monkeypatch.setattr(r, "depasse", lambda u, v, rayon, seuil: rayons.append(rayon) or vrai_depasse(u, v, rayon, seuil))
     geometrie(TRAIT, r, forme(corps_mm=60))
     assert rayons and max(rayons) < 1.0

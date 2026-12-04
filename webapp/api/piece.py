@@ -5,7 +5,7 @@ import re
 import secrets
 from collections import OrderedDict
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal, Union
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -15,7 +15,8 @@ from api import trajectoire
 from services import config, piece, stl
 from services.aiguille import depuis_config
 from services.relief import Relief
-from services.trajectoire_relief import densifier, profil
+from services.trajet import construire
+from services.trajectoire_relief import geometrie
 
 router = APIRouter()
 DOSSIER = Path(__file__).parent.parent / "data" / "pieces"
@@ -109,27 +110,64 @@ def relief(identifiant: str, pas: float = 1.0):
             "empreinte_locale": r.empreinte_locale, "point_haut_local": r.point_haut_local}
 
 
+class CordonApercu(BaseModel):
+    type: Literal["cordon"]
+    points: list[tuple[float, float]] = Field(min_length=2, max_length=5000)
+    vitesse_mm_s: float = Field(gt=0, le=100)
+
+
+class PointApercu(BaseModel):
+    type: Literal["point"]
+    x: float = Field(ge=-2000, le=2000)
+    y: float = Field(ge=-2000, le=2000)
+    duree_s: float = Field(ge=0.1, le=60)
+
+
+class TrajetBody(BaseModel):
+    marge: float = Field(ge=1.0, le=50.0)
+    elements: list[Annotated[Union[CordonApercu, PointApercu], Field(discriminator="type")]] = Field(max_length=500)
+
+
 class ApercuBody(BaseModel):
     pose: trajectoire.PoseBody
     chemins: list[list[tuple[float, float]]] = Field(max_length=500)
+    trajet: TrajetBody | None = None              # demande le trajet complet (animation)
+
+
+def _longueur(chemins) -> float:
+    return sum(abs(b[0] - a[0]) + abs(b[1] - a[1]) for c in chemins for a, b in zip(c, c[1:]))
 
 
 @router.post("/piece/{identifiant}/apercu")
 def apercu(identifiant: str, body: ApercuBody):
     """Hauteur et refus le long des chemins dessinés (repère plateau) : aperçu, indépendant du réglage de hauteur."""
     _refuser_pendant_une_execution()
-    if sum(sum(abs(b[0] - a[0]) + abs(b[1] - a[1]) for a, b in zip(c, c[1:])) for c in body.chemins) > 40_000:
+    elements = [e.model_dump() for e in body.trajet.elements] if body.trajet else []
+    if max(_longueur(body.chemins), _longueur(e["points"] for e in elements if e["type"] == "cordon")) > 40_000:
         raise HTTPException(422, "drawing too long for a preview")
     r = charger_relief(identifiant, body.pose.model_dump())
+    cfg = config.read_config()
+    forme = depuis_config(cfg)[0]
+    deja: dict = {}                              # un même tracé n'est calculé qu'une fois (aperçu et trajet)
+
+    def calculer(element: dict, *_):
+        cle = ((element["x"], element["y"]),) if element["type"] == "point" \
+            else tuple(map(tuple, element["points"]))
+        if cle not in deja:
+            deja[cle] = geometrie(element, r, forme)
+        return deja[cle]
+
     sortie = []
     for chemin in body.chemins:
         if not chemin:
             sortie.append({"points": [], "refus": []})
             continue
-        points = densifier(chemin) if len(chemin) > 1 else [tuple(chemin[0])]
-        h, refus, _ = profil(points, r, depuis_config(config.read_config())[0])
+        points, h, refus, _ = calculer({"type": "cordon", "points": chemin} if len(chemin) > 1
+                                       else {"type": "point", "x": chemin[0][0], "y": chemin[0][1]})
         sortie.append({"points": [[u, v, z] for (u, v), z in zip(points, h)], "refus": refus})
-    return {"chemins": sortie}
+    complet = construire(elements, r, body.trajet.marge, forme, float(cfg.get("vitesse_approche_mm_s", 30.0)), calculer) \
+        if body.trajet else []
+    return {"chemins": sortie, "trajet": complet}
 
 
 @router.get("/piece/{identifiant}")

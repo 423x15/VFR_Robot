@@ -114,7 +114,9 @@ def dome(pas: float = 2.0) -> bytes:
         a, b = i * pas, (i + 1) * pas
         for p, q in (((a, 0), (b, 0)), ((80, a), (80, b)), ((b, 80), (a, 80)), ((0, b), (0, a))):
             t += _quad((*p, 0), (*q, 0), haut(*q), haut(*p))
-    t += _quad((0, 0, 0), (0, 80, 0), (80, 80, 0), (80, 0, 0))
+    bord = ([(i * pas, 0) for i in range(n)] + [(80, i * pas) for i in range(n)]       # dessous fermé, sans jonction en T
+            + [(80 - i * pas, 80) for i in range(n)] + [(0, 80 - i * pas) for i in range(n)])
+    t += _eventail(bord, (40, 40), 0, vers_le_haut=False)
     return _binaire(t)
 
 
