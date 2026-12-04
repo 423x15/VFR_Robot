@@ -7,7 +7,7 @@
 
 > **2026-12-03 : dessin sur pièce STL en relief livré en simulation** (PR 11, fusionnée dans `master`) : `services/stl.py`, `piece.py`, `relief.py`, `trajectoire_relief.py`, `api/piece.py` ; front `atelier/piece.js`, `relief-plateau.js`, `reglage-hauteur.js`, `vue-piece.js`, `vue-traces.js`. Voir [`conformite/relief-dessin.md`](conformite/relief-dessin.md). Suite prévue : essais robot, puis agent texte. L'aperçu intégré de l'app ne lit pas le Bureau (macOS) : essais navigateur sur une copie isolée.
 
-> **2026-12-04 : simulation de l'aiguille livrée en simulation** (branche `feature/simulation-aiguille`, avancée avant les essais robot à la demande d'Alexis) : forme réglable (Bench › Needle), collisions par partie, animation 3D. Voir [`conformite/simulation-aiguille.md`](conformite/simulation-aiguille.md). Reste de la demande ci-dessous : mémoire « pièce posée », retour après STOP, JOG.
+> **2026-12-04 : simulation de l'aiguille livrée en simulation** (PR 14, avancée avant les essais robot à la demande d'Alexis) : forme réglable (Bench › Needle), collisions par partie, animation 3D. Voir [`conformite/simulation-aiguille.md`](conformite/simulation-aiguille.md). Reste de la demande ci-dessous : mémoire « pièce posée », retour après STOP, JOG.
 
 ## Demande d'origine : simulation de l'aiguille et sécurité autour de la pointe (2026-12-03)
 **But, ses mots :** « améliorer le mode simulation pour qu'on puisse **voir vraiment la pointe venir** et se rendre compte si ça va pas toucher d'autres parties de la pièce
@@ -45,7 +45,7 @@ Ce fichier permet de reprendre sans le contexte des conversations. L'historique 
 **« Simulation » = robot et doseur simulés.** Rien de ce qui est livré n'a été essayé avec le robot réel : tout est dans [`BANC-A-TESTER.md`](BANC-A-TESTER.md), **la** liste d'essais (à dérouler avec l'utilisateur présent, robot dégagé, main sur l'arrêt d'urgence).
 
 ## Pour reprendre
-1. **État au 2026-12-04** : `feature/simulation-aiguille` poussée, **sans PR** ; elle part de `docs/contradictions` ([PR 13](https://github.com/423x15/VFR_Robot/pull/13), ouverte). Vérifier avec `gh pr list` ce qui a été fusionné depuis ; pour une nouvelle fonctionnalité, partir de `feature/simulation-aiguille` tant que ces deux branches ne sont pas dans `master`. Ensuite : partir de `master`, créer une branche. Priorité : la phase A de `PLAN-REFONTE-ET-VERIFICATION.md`.
+1. Partir de `master` à jour (PR 1 à 14 fusionnées, dont la simulation de l'aiguille) et suivre le **process de travail** du [`CLAUDE.md` racine](../../CLAUDE.md). Priorité : la phase A de `PLAN-REFONTE-ET-VERIFICATION.md`.
 2. Lire : ce fichier → la spec (§ 7.4 Recettes, § 7.2 Démo, § 12) → la maquette → le code de `webapp/front/` et `services/trajectoire.py`.
 3. Méthode qui a bien marché : brainstorming court → design → plan par tâches → exécution **TDD** (un test qui échoue d'abord) → essais dans le navigateur → **une revue indépendante par un sous-agent Opus** → **une seule passe de corrections** → tableau de conformité → PR. Garder la liste des tâches de l'app à jour à chaque étape.
 4. Commandes : `cd webapp && python3 -m pytest -q` (464 tests) ; `cd webapp && node --test "front/tests/*.test.mjs"` (430, Node ≥ 22 ; la forme `node --test front/tests` échoue) ; serveur : `cd webapp && VFR_PIN=aucun python3 -m uvicorn main:app --port 8000` puis `/app/` ; connecter en simulation par `POST /robot/connecter {"sim":true}` et `/doseur/connecter {"sim":true}`.

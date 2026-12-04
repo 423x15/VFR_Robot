@@ -11,6 +11,21 @@ Logiciel Python qui pilote depuis un PC Windows :
 Usage : démos clients ViscoTec France et essais de dosage (points, cordons, suivi de forme).
 Langue du projet : **français** (commentaires, documentation, noms métier) ; **l'interface et les messages affichés à l'utilisateur sont en anglais** (depuis le 2026-11-30, décision d'Alexis : app webapp, erreurs serveur, diagnostics, `Lancer-VFR-Robot.bat`). Les anciennes pages `webapp/static/` et les consoles `*_console.py` restent en français (legacy). Glossaire : Atelier=Workshop, Banc=Bench, Cordon=Bead, Plateau=Table, Doseur=Dispenser, Retrait=Suck-back, Essai à blanc=Dry run. Identifiants Python en français quand c'est du vocabulaire métier (`allumer`, `entrees`, `debit`), en anglais pour le reste si plus clair.
 
+## Process de travail (validé par Alexis le 2026-12-04)
+Alexis travaille seul sur le dépôt ; ce process s'applique à chaque fonctionnalité ou correction de code.
+
+1. **Branche** depuis un `master` à jour.
+2. **Cadrage** : court pour un petit changement ; conception et plan pour une vraie fonctionnalité.
+3. **Travail** : test d'abord, un commit par tâche.
+4. **Essai** par Alexis en simulation.
+5. **Relecture du diff** par un sous-agent pour tout changement de code qui touche le robot, le doseur ou plusieurs fichiers, puis **une seule passe** de corrections. Petit changement sans risque : relecture par Claude lui-même.
+6. **PR** (gardée même en solo : la CI y tourne avant que le code n'atteigne `master`, que le lanceur télécharge sur le PC du banc), avec ce qui est vérifié et ce qui ne l'est pas.
+7. **Fusion** quand la CI est verte **et qu'Alexis a dit oui**.
+8. **Nettoyage** : branche supprimée sur GitHub et en local, `master` mis à jour.
+
+**Exception** : une correction de documentation ou une faute de frappe va directement sur `master`, sans branche ni PR.
+Ce process vaut accord pour les commits sur la branche de travail ; **la fusion attend toujours le oui d'Alexis**.
+
 ## Règle permanente : tout texte visible par l'utilisateur est en ANGLAIS
 Le produit s'adresse à un public **anglophone et international** (démos de salon, clients ViscoTec). Alexis échange en français avec Claude, mais **tout ce qui sera lu par un utilisateur final s'écrit en anglais, pour chaque nouvelle fonctionnalité ou modification**, sans attendre une demande :
 - **Anglais** : libellés, boutons, titres, infobulles (`title`, `aria-label`, `placeholder`), messages d'erreur / d'avertissement / de confirmation, textes d'aide, messages renvoyés par l'API (`detail`, `msg`), diagnostics, `Lancer-VFR-Robot.bat`, noms de recettes d'exemple, texte des captures du README.
