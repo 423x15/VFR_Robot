@@ -41,6 +41,12 @@ _essai_reussi: str | None = None        # signature du dernier essai à blanc r�
 _connexion = 0                          # compte les connexions du robot / du doseur
 
 
+def oublier_essai() -> None:
+    """Le dernier essai à blanc sur pièce ne vaut plus (nouvelle aiguille)."""
+    global _essai_reussi
+    _essai_reussi = None
+
+
 def init_services(robot=None, doseur=None) -> None:
     """Injecte le service robot et/ou doseur (appelé par /robot/connecter et /doseur/connecter).
     Un argument None laisse le service déjà en place."""
@@ -114,6 +120,7 @@ class PieceProjet(BaseModel):
     pose: PoseBody
     z0: float | None = None                       # Z enregistré au-dessus du point le plus haut ; None = pas confirmé
     marge: float = Field(5.0, ge=1.0, le=50.0)    # écart des déplacements au-dessus du point le plus haut
+    aiguille: str | None = None                   # empreinte de l'aiguille en place quand `z0` a été enregistré
 
 
 class ExecutionBody(BaseModel):
@@ -230,12 +237,18 @@ def _verifier_et_lancer(body: ExecutionBody, background_tasks: BackgroundTasks, 
 def _preparer_sur_piece(body: ExecutionBody, elements: list[dict], cfg: dict) -> tuple[list[dict], float]:
     """Éléments à Z calculé sur la pièce et Z de déplacement ; HTTPException (rien ne bouge) sinon."""
     from api.piece import charger_relief
+    from services.aiguille import depuis_config, empreinte
     from services.trajectoire_relief import preparer
 
     if _en_cours or _fil_actif.is_set():
         raise HTTPException(409, "A run is already in progress (or the robot is still stopping).")
+    forme, enregistree = depuis_config(cfg)
+    if not enregistree:
+        raise HTTPException(422, "Set your needle first (Bench › Needle).")
     if body.piece.z0 is None:
         raise HTTPException(422, "Set the part height first.")
+    if body.piece.aiguille != empreinte(forme):
+        raise HTTPException(422, "The needle changed since the part height was set: set the height again.")
     relief = charger_relief(body.piece.id, body.piece.pose.model_dump())
     prets, z_deplacement, refus = preparer(elements, relief, body.piece.z0, body.piece.marge, cfg)
     if refus:
@@ -250,7 +263,7 @@ def _signature(body: ExecutionBody, cfg: dict) -> str:
                "piece": body.piece.model_dump(), "connexion": _connexion,
                # ce qui change la position réelle du robot pour un même dessin
                "banc": {k: cfg.get(k) for k in ("calibration", "limites_robot", "inverser_x", "inverser_y", "trace_continu_m7",
-                                                "simplification_tolerance_mm")}}
+                                                "simplification_tolerance_mm", "aiguille")}}
     return hashlib.sha256(json.dumps(contenu, sort_keys=True).encode()).hexdigest()
 
 

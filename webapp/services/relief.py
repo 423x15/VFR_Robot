@@ -36,7 +36,8 @@ class Relief:
                 gy = ((ez - az) * (bx - ax) - (bz - az) * (ex - ax)) / det
             else:
                 gx = gy = None                                  # triangle vertical : seules ses arêtes comptent
-            fiche = (hz, p, det, gx, gy)
+            boite = (min(ax, bx, ex) - 1e-6, max(ax, bx, ex) + 1e-6, min(ay, by, ey) - 1e-6, max(ay, by, ey) + 1e-6)
+            fiche = (hz, p, det, gx, gy, boite)
             if min(q[2] for q in p) >= self.hauteur_max - 1e-6 and abs(det) > aire_haute:
                 aire_haute, haut = abs(det), (sum(q[0] for q in p) / 3, sum(q[1] for q in p) / 3)
             for i in range(int(min(q[0] for q in p) // CASE_MM), int(max(q[0] for q in p) // CASE_MM) + 1):
@@ -73,6 +74,19 @@ class Relief:
         """Maximum EXACT de la surface sur le disque de centre (u, v) et de rayon `rayon` ; 0 s'il n'y a rien."""
         return self._local(*self.vers_local(u, v), rayon)
 
+    def depasse(self, u: float, v: float, rayon: float, seuil: float) -> bool:
+        """La surface dépasse-t-elle `seuil` quelque part sur le disque ? Même réponse que `hauteur(…) > seuil`
+        (seuil positif), mais ne regarde que les triangles assez hauts et s'arrête au premier qui dépasse."""
+        x, y = self.vers_local(u, v)
+        for i in range(int((x - rayon) // CASE_MM), int((x + rayon) // CASE_MM) + 1):
+            for j in range(int((y - rayon) // CASE_MM), int((y + rayon) // CASE_MM) + 1):
+                for fiche in self._cases.get((i, j), ()):
+                    if fiche[0] <= seuil:
+                        break
+                    if _max_sur_disque(fiche, x, y, rayon) > seuil:
+                        return True
+        return False
+
     def _local(self, x: float, y: float, r: float) -> float:
         meilleur = 0.0
         for i in range(int((x - r) // CASE_MM), int((x + r) // CASE_MM) + 1):
@@ -108,8 +122,10 @@ def _dedans(p, det: float, x: float, y: float) -> bool:
 def _max_sur_disque(fiche, x: float, y: float, r: float) -> float:
     """Maximum du triangle sur le disque : le maximum d'un plan sur (disque ∩ triangle) est atteint au centre (r = 0),
     à un sommet dans le disque, sur une arête coupant le cercle, ou sur le cercle dans le sens de la pente."""
-    _, p, det, gx, gy = fiche
+    _, p, det, gx, gy, (x0, x1, y0, y1) = fiche
     meilleur = -math.inf
+    if x + r < x0 or x - r > x1 or y + r < y0 or y - r > y1:      # rien de ce triangle sous le disque
+        return meilleur
     plan = gx is not None
     if plan and _dedans(p, det, x, y):
         meilleur = p[0][2] + gx * (x - p[0][0]) + gy * (y - p[0][1])

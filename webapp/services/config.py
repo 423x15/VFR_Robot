@@ -16,6 +16,8 @@ _DEFAUTS: dict = {
     "inverser_x": False,
     "inverser_y": True,
     "decalage_arret_dosage_s": 0.0,
+    # Forme de l'aiguille (services/aiguille.py) ; None = jamais saisie : aucun lancement sur pièce.
+    "aiguille": None,
     "limites": {"x_min": 0, "x_max": 400, "y_min": 0, "y_max": 400},
     "simplification_tolerance_mm": 0.8,
     # t_R du suck-back du contrôleur (s) = quantité de retour / vitesse de retour x 60 (réglage « SUCK-BACK » du

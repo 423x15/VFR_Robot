@@ -1,11 +1,13 @@
 """Routes FastAPI pour la configuration : GET/PUT /api/config."""
 from __future__ import annotations
 
+from dataclasses import asdict
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from services.aiguille import depuis_config, empreinte, valider
 from services.config import read_config, write_config
 
 router = APIRouter()
@@ -78,6 +80,12 @@ class ConfigParams(BaseModel):
             raise ValueError("the speed must be between 1 and 100 mm/s")
         return v
 
+    @field_validator("aiguille")
+    @classmethod
+    def _aiguille_valide(cls, v):
+        return None if v is None else asdict(valider(v))
+
+    aiguille: dict | None = None                 # forme complète (services/aiguille.py), toutes les cotes
     robot_ip: str | None = None
     z_depot_mm: float | None = None
     z_deplacement_mm: float | None = None
@@ -122,6 +130,11 @@ def _valider_coherence(cfg: dict, update: dict) -> None:
                 raise HTTPException(422, f"Invalid work area: {axe.upper()} min must be smaller than {axe.upper()} max.")
 
 
+def _aiguille_enregistree(cfg: dict) -> str | None:
+    forme, enregistree = depuis_config(cfg)
+    return empreinte(forme) if enregistree else None
+
+
 @router.put("/config")
 def put_config(params: ConfigParams) -> dict[str, Any]:
     cfg = read_config()
@@ -131,9 +144,16 @@ def put_config(params: ConfigParams) -> dict[str, Any]:
         cfg["limites"] = {**cfg.get("limites", {}), **update.pop("limites")}
     if "materiau" in update and isinstance(update["materiau"], dict):
         cfg["materiau"] = {**cfg.get("materiau", {}), **update.pop("materiau")}
+    ancienne = _aiguille_enregistree(cfg)
     cfg.update(update)
     _valider_coherence(cfg, update_brut)
+    changee = "aiguille" in update and _aiguille_enregistree(cfg) != ancienne
+    if changee:                                  # la pointe n'est plus au même endroit : hauteur et essai à refaire
+        cfg["z_plateau_aiguille"] = None
     write_config(cfg)
+    if changee:
+        from api.trajectoire import oublier_essai
+        oublier_essai()
     return cfg
 
 

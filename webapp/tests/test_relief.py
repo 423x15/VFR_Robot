@@ -75,3 +75,17 @@ def test_gros_maillage_rapide():
     for k in range(200):
         r.hauteur(120 + k * 0.3, 150, 5.0)
     assert time.time() - t0 < 8
+
+
+def test_depasse_repond_comme_le_maximum_exact():
+    import random
+    from pieces_test import dome
+    from services.relief import Relief
+    from services.stl import lire_stl
+    r = Relief(lire_stl(dome()), {"u": 150.0, "v": 150.0, "angle_deg": 30.0})
+    alea = random.Random(1)
+    for _ in range(400):
+        u, v, rayon = alea.uniform(90, 210), alea.uniform(90, 210), alea.choice([0.0, 0.6, 5.5, 20.5])
+        haut = r.hauteur(u, v, rayon)
+        for seuil in (haut - 0.01, haut + 0.01, alea.uniform(0, 12)):
+            assert r.depasse(u, v, rayon, seuil) == (haut > seuil) or seuil < 0

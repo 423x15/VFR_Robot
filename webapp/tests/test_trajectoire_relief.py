@@ -57,7 +57,7 @@ def test_hors_piece_le_plateau_et_point_de_dosage():
 @pytest.mark.parametrize("piece, element, raison", [
     (marche(), cordon([(140, 150), (160, 150)]), "too steep"),
     (plaque_trouee(), cordon([(135, 150), (165, 150)]), "too steep"),
-    (rainure_etroite(), point(150, 150), "needle body"),
+    (rainure_etroite(), point(150, 150), "dispenser body"),
     (marche(), point(149.0, 150), None),
 ])
 def test_refus(piece, element, raison):
@@ -71,7 +71,7 @@ def test_corps_de_l_aiguille_dans_une_rainure():
     r = relief(rainure_etroite())
     assert r.hauteur(150, 150, 0.5) == pytest.approx(5) and r.hauteur(150, 150, 5) == pytest.approx(20)
     _, _, refus = pret([cordon([(150, 140), (150, 160)])], r)
-    assert refus and "needle body" in refus[0]["raison"]
+    assert refus and "dispenser body" in refus[0]["raison"]
 
 
 def test_reglage_trop_haut_ou_hors_course():

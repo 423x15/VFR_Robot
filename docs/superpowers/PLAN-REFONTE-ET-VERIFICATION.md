@@ -12,6 +12,7 @@
 - Cocher ici au fur et à mesure et noter les écarts dans `docs/03` (robot), `docs/04` (doseur), `docs/10` (points ouverts).
 
 ## Mis de côté jusqu'à la fin de la phase A
+> 2026-12-04 : la simulation de l'aiguille a été avancée à la demande d'Alexis (voir `conformite/simulation-aiguille.md`) ; le reste attend.
 Simulation de l'aiguille et sécurité autour de la pointe (demande du 2026-12-03) : contexte dans [`REPRISE.md`](REPRISE.md), à commencer par un brainstorming.
 
 ## Phase A : vérifier au robot ce qui ne l'est pas (EN PREMIER)

@@ -114,7 +114,9 @@ def dome(pas: float = 2.0) -> bytes:
         a, b = i * pas, (i + 1) * pas
         for p, q in (((a, 0), (b, 0)), ((80, a), (80, b)), ((b, 80), (a, 80)), ((0, b), (0, a))):
             t += _quad((*p, 0), (*q, 0), haut(*q), haut(*p))
-    t += _quad((0, 0, 0), (0, 80, 0), (80, 80, 0), (80, 0, 0))
+    bord = ([(i * pas, 0) for i in range(n)] + [(80, i * pas) for i in range(n)]       # dessous fermé, sans jonction en T
+            + [(80 - i * pas, 80) for i in range(n)] + [(0, 80 - i * pas) for i in range(n)])
+    t += _eventail(bord, (40, 40), 0, vers_le_haut=False)
     return _binaire(t)
 
 
@@ -161,3 +163,10 @@ def plaque_trouee() -> bytes:
         t += _quad((*ext[i], 0), (*ext[j], 0), (*ext[j], 5), (*ext[i], 5))
         t += _quad((*trou[j], 0), (*trou[i], 0), (*trou[i], 5), (*trou[j], 5))
     return _binaire(t)
+
+
+def paroi(distance: float, hauteur: float = 20.0) -> bytes:
+    """Dalle 80 × 40 × 1 avec un muret de 5 dont la face proche est à `distance` à droite du milieu (x = 40)."""
+    a, b = 40 + distance, 45 + distance
+    profil = [(0, 0), (a, 0), (b, 0), (80, 0), (80, 1), (b, 1), (b, hauteur), (a, hauteur), (a, 1), (0, 1)]
+    return _extrusion(profil, 40, [(0, 0, a, 1), (a, 0, b, 1), (b, 0, 80, 1), (a, 1, b, hauteur)])

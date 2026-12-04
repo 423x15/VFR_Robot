@@ -472,10 +472,19 @@ export function monter(conteneur, { store, appeler }) {
     return true;
   }
 
+  // Aiguille du Banc : l'aperçu la suit, et une hauteur enregistrée avec une autre aiguille est à refaire.
+  const lireAiguille = () => appeler("/api/aiguille").then((a) => {
+    if (demonte) return;
+    const avant = suiviPiece.aiguille(), piece = projet.etat().piece;
+    suiviPiece.definirAiguille(a); projet.verifierAiguille(a.empreinte);
+    if (!avant || avant.empreinte !== a.empreinte || avant.enregistree !== a.enregistree || projet.etat().piece !== piece) majUI();
+  }).catch(() => { /* on réessaie au prochain tour */ });
+
   // Page déjà ouverte (iPad pendant que la calibration se fait ailleurs) : la config est relue régulièrement.
   const minuteurZ = setInterval(() => {
     if (demonte || document.hidden) return;
     appeler("/api/config").then((cfg) => { if (!demonte && reprendreZCalibres(cfg)) majUI(); }).catch(() => { /* on réessaie au prochain tour */ });
+    lireAiguille();
   }, 4000);
   nettoyages.push(() => clearInterval(minuteurZ));
 
@@ -486,6 +495,8 @@ export function monter(conteneur, { store, appeler }) {
     reprendreZCalibres(cfg);
     majUI();
   }).catch(() => { /* configuration illisible : course par défaut, puce « non calibré » */ });
+
+  lireAiguille();
 
   if (location.search.includes("debug")) window.__atelier = { projet, saisie, plateau: () => plateau };
 

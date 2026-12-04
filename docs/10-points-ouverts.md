@@ -57,3 +57,8 @@
 - **Message de la check-list réseau** : distinguer « pas de route » de « robot muet » (cas d'étude 3 de `docs/12`).
 - **Branches** `feature/config-jog-calibration` et `feature/front-demo` : fusionnées, à supprimer sur GitHub si on veut un dépôt net.
 - **Captures sur le banc réel** pour le portfolio (celles du dépôt sont faites en simulation).
+
+## Aiguille et trajet animé (ajout 2026-12-04)
+- **Retour après STOP** : le code envoie R3 avant toute montée en Z. Un M2 pur Z est-il accepté en pause ? (`BANC-A-TESTER`).
+- Le serveur ne mémorise pas qu'une pièce est posée ; JOG, suivi du stylet et « Go home » l'ignorent.
+- Aperçu d'une pièce très maillée avec un corps large : 4,5 s (188 000 triangles).

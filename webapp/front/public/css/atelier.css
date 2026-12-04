@@ -288,5 +288,17 @@
 .atelier .zone .modes { position: relative; z-index: 3; }
 .atelier .modes .seg.seg-vue { width: 120px; }
 .atelier .modes .seg-vue[hidden] { display: none; }
-.atelier .vue-piece .actions-face { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); padding: 8px; }
+.atelier .vue-piece .actions-face { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); padding: 8px; }
 .atelier .vue-piece .actions-face[hidden], .atelier .vue-piece .actions-face [hidden] { display: none; }
+
+/* lecteur du trajet sous la vue 3D */
+.atelier .vue-piece .lecteur { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); padding: 8px 10px; }
+.atelier .vue-piece .lecteur .commandes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.atelier .vue-piece .lecteur .commandes .btn { width: auto; min-height: 44px; min-width: 52px; }
+.atelier .vue-piece .lecteur input[type=range] { flex: 1 1 160px; min-height: 44px; touch-action: none; }
+.atelier .vue-piece .lecteur .instant { font-size: 13px; color: var(--text-2); }
+.atelier .vue-piece .lecteur .instant.refuse { color: #c4341b; font-weight: 600; }
+.atelier .vue-piece .lecteur .liste-refus { display: flex; flex-wrap: wrap; gap: 6px; max-height: 96px; overflow: auto; }
+.atelier .vue-piece .lecteur .liste-refus:empty, .atelier .vue-piece .lecteur [hidden] { display: none; }
+.atelier .vue-piece .lecteur .liste-refus .btn { width: auto; min-height: 44px; color: #c4341b; }
+.atelier .vue-piece .lecteur p { margin: 0; padding: 0; text-align: left; font-size: 12px; }

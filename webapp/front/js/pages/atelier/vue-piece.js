@@ -87,6 +87,14 @@ export function monterVuePiece(conteneur, { sommets, triangles, faces = [], onFa
     for (let i = 1; i < v.length; i++) chemin.add(new THREE.LineCurve3(v[i - 1], v[i]));
     return new THREE.Mesh(new THREE.TubeGeometry(chemin, Math.min(2000, v.length), radius * 0.008, 6), matiereTube);
   }
+  // aiguille animée (profil de révolution autour de Z) et déplacements à vide en trait distinct
+  const matiereAiguille = new THREE.MeshLambertMaterial({ color: 0x6b7686, transparent: true, opacity: 0.75, side: THREE.DoubleSide });
+  const aiguille = new THREE.Mesh(new THREE.BufferGeometry(), matiereAiguille); aiguille.visible = false; aiguille.renderOrder = 1; scene.add(aiguille);
+  let cleProfil = "";
+  const matiereVide = new THREE.LineDashedMaterial({ color: 0xd98a00, dashSize: radius * 0.04, gapSize: radius * 0.025 });
+  const vide = new THREE.Group(); scene.add(vide);
+  const viderVide = () => { for (const o of [...vide.children]) { o.geometry.dispose(); vide.remove(o); } };
+
   const observateur = new ResizeObserver(redimensionner); observateur.observe(conteneur);
   redimensionner(); colorer();
 
@@ -96,6 +104,27 @@ export function monterVuePiece(conteneur, { sommets, triangles, faces = [], onFa
       vider();
       for (const c of chemins) if (c.length) groupe.add(tube(c, matiereTrace));
       for (const p of refus) { const m = tube([p], matiereRefus); m.renderOrder = 3; groupe.add(m); }
+      dessiner();
+    },
+    aiguille(profil, position, rouge = false) {
+      aiguille.visible = !!position;
+      if (position) {
+        const cle = JSON.stringify(profil);
+        if (cle !== cleProfil) {
+          cleProfil = cle; aiguille.geometry.dispose();
+          aiguille.geometry = new THREE.LatheGeometry(profil.map(([r, z]) => new THREE.Vector2(r, z)), 32).rotateX(Math.PI / 2);
+        }
+        aiguille.position.set(...position);
+        matiereAiguille.color.set(rouge ? 0xe5482d : 0x6b7686);
+      }
+      dessiner();
+    },
+    deplacements(chemins) {
+      viderVide();
+      for (const c of chemins) {
+        const ligne = new THREE.Line(new THREE.BufferGeometry().setFromPoints(c.map((p) => new THREE.Vector3(...p))), matiereVide);
+        ligne.computeLineDistances(); vide.add(ligne);
+      }
       dessiner();
     },
     tracer(points) {
@@ -109,7 +138,7 @@ export function monterVuePiece(conteneur, { sommets, triangles, faces = [], onFa
       dessiner();
     },
     demonter() {
-      observateur.disconnect(); vider(); orbite.dispose(); geometrie.dispose(); aretes.geometry.dispose(); trace.geometry.dispose();
+      observateur.disconnect(); vider(); viderVide(); aiguille.geometry.dispose(); matiereAiguille.dispose(); matiereVide.dispose(); orbite.dispose(); geometrie.dispose(); aretes.geometry.dispose(); trace.geometry.dispose();
       rendu.dispose(); rendu.forceContextLoss(); conteneur.replaceChildren();
     },
   };

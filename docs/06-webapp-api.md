@@ -127,3 +127,9 @@ Liste d'éléments de l'Atelier (repère du **plateau**, mm). Corps : `{elements
 - `POST /api/piece/{id}/apercu` : `{pose, chemins}` → hauteurs et refus le long des tracés.
 - `POST /api/execution` avec `piece = {id, nom, pose, z0, marge}` : **le serveur calcule tous les Z** (`Z = z0 + H_max − H`, déplacement `z0 − marge`) et ignore ceux du client ; 422 sans `z0`, pente ou collision ; 404 fichier absent ; **409 dosage sans essai à blanc réussi** du même dessin, de la même pose et du même `z0`.
 - Config `z_plateau_aiguille` : `z0 + H_max` du dernier réglage de hauteur.
+
+## Aiguille (2026-12-04)
+- `GET /api/aiguille` → `{aiguille: {diametre_mm, longueur_mm, cone_bas_mm, cone_haut_mm, cone_longueur_mm, corps_mm}, enregistree, empreinte}` ; défauts fictifs tant que rien n'est enregistré.
+- `PUT /api/config {aiguille}` : les six cotes (diamètres 0,1 à 150 mm, longueurs 0 à 150 mm, haut du cône ≥ bas), 422 sinon. Une forme différente efface `z_plateau_aiguille` et l'essai à blanc.
+- `POST /api/piece/{id}/apercu` : champ optionnel `trajet: {marge, elements}` → réponse `trajet` (tronçons avec points `[u, v, h]`, `raisons`, `duree_s`) ; les refus portent `h`.
+- `POST /api/execution` avec `piece` : `piece.aiguille` = empreinte ; 422 « Set your needle first (Bench › Needle). » ou « The needle changed since the part height was set: set the height again. ».

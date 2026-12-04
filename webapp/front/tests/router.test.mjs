@@ -24,4 +24,4 @@ import { SOUS_PAGES } from "../js/router.js";
 test("ancien signet #/banc/zone : retombe sur la page par défaut du Banc", () =>
   assert.deepEqual(routeDepuisHash("#/banc/zone"), { page: "banc", sous: null }));
 test("sous-pages du Banc sans « zone »", () =>
-  assert.deepEqual(SOUS_PAGES.banc, ["miseenroute", "calibration", "hauteurs", "reseau", "acces"]));
+  assert.deepEqual(SOUS_PAGES.banc, ["miseenroute", "calibration", "hauteurs", "aiguille", "reseau", "acces"]));

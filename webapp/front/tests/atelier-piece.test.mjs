@@ -4,6 +4,7 @@ import { appliquerPose, creerPieceProjet, empreintePiece, pointHautPiece, faceDu
 import { creerProjet } from "../js/pages/atelier/projet.js";
 import { recetteInitiale } from "../js/pages/atelier/modele.js";
 import { construireRequete, etatBoutons, signatureProjet } from "../js/pages/atelier/execution.js";
+import { corpsApercu, cleApercu, refusAiguille, creerSuiviPiece, etatSauvegarde } from "../js/pages/atelier/relief-plateau.js";
 import { sauvegarder, restaurer } from "../js/pages/atelier/memoire.js";
 import { peutEntrer } from "../js/pages/atelier/demo.js";
 import { appeler } from "../js/api.js";
@@ -47,7 +48,7 @@ test("marge réglable et bornée, sans perdre la hauteur ; retirer la pièce", (
 
 test("la requête porte la pièce (sans les données d'affichage)", () => {
   const p = nouveau(); p.confirmerHauteur(30);
-  assert.deepEqual(construireRequete(p.etat(), { sansDosage: true }).piece, { id: IMPORT.id, nom: "coin.stl", pose: { u: 160, v: 150, angle_deg: 0 }, z0: 30, marge: 5 });
+  assert.deepEqual(construireRequete(p.etat(), { sansDosage: true }).piece, { id: IMPORT.id, nom: "coin.stl", pose: { u: 160, v: 150, angle_deg: 0 }, z0: 30, marge: 5, aiguille: null });
   p.retirerPiece(); assert.ok(!("piece" in construireRequete(p.etat(), { sansDosage: true })));
 });
 
@@ -182,4 +183,86 @@ test("recette rouverte : pièce conservée, hauteur à reconfirmer", () => {
 
 test("dernier réglage d'aiguille : le robot s'arrête au-dessus, jamais à la hauteur devinée", () => {
   assert.equal(approcheDefaut(30, 5), 25); assert.equal(approcheDefaut(3, 5), 0); assert.equal(approcheDefaut(null, 5), null);
+});
+
+// ---------------------------------------------------------------- aiguille
+
+test("la hauteur confirmée porte l'aiguille, envoyée à l'exécution", () => {
+  const p = nouveau(); p.confirmerHauteur(30, "abc");
+  assert.equal(piece(p).aiguille, "abc");
+  assert.equal(construireRequete(p.etat(), { sansDosage: true }).piece.aiguille, "abc");
+});
+
+test("une autre aiguille annule la hauteur, hors historique ; la même la garde", () => {
+  const p = nouveau(); p.confirmerHauteur(30, "abc"); p.deplacer("e1", 1, 0, plateau);
+  const avant = piece(p);
+  p.verifierAiguille("abc"); assert.equal(piece(p), avant);
+  p.verifierAiguille("def"); assert.equal(piece(p).z0, null);
+  p.annuler(); assert.equal(p.etat().elements[0].chemin[0][0], 140);     // le pas annulé est le déplacement, pas la vérification
+});
+
+test("hauteur confirmée sans empreinte d'aiguille : à régler de nouveau", () => {
+  const p = nouveau(); p.confirmerHauteur(30);
+  p.verifierAiguille("abc"); assert.equal(piece(p).z0, null);
+});
+
+test("corps de l'aperçu : mêmes éléments que l'exécution, et la clé suit l'aiguille", () => {
+  const p = nouveau(); p.ajouter([{ type: "point", x: 150, y: 140, params: {} }]);
+  const chemins = [[[140, 150], [180, 150]], [[150, 140]]];
+  const c = corpsApercu(p.etat(), chemins);
+  const [cordon, point] = construireRequete(p.etat(), { sansDosage: true }).elements;
+  assert.deepEqual(c.pose, piece(p).pose); assert.deepEqual(c.chemins, chemins);
+  assert.deepEqual(c.trajet, { marge: 5, elements: [{ type: "cordon", points: cordon.points, vitesse_mm_s: cordon.vitesse_mm_s },
+    { type: "point", x: 150, y: 140, duree_s: point.duree_s }] });
+  assert.notEqual(cleApercu(p.etat(), chemins, "abc"), cleApercu(p.etat(), chemins, "def"));
+  assert.notEqual(cleApercu(p.etat(), chemins, "abc"), cleApercu(p.etat(), [], "abc"));
+});
+
+test("sans aiguille enregistrée la hauteur ne s'enregistre pas", () => {
+  assert.equal(refusAiguille({ enregistree: false }), "Set your needle first (Bench › Needle).");
+  assert.equal(refusAiguille(null), "Set your needle first (Bench › Needle).");
+  assert.equal(refusAiguille({ enregistree: true }), null);
+});
+
+// ---------------------------------------------------------------- suivi : réponses lentes
+const attendre = () => new Promise((r) => setTimeout(r, 10));
+function suiviPilote() {
+  globalThis.document = { createElement: () => ({ getContext: () => ({ createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {} }), toDataURL: () => "" }) };
+  const demandes = [];
+  const appeler = (url) => (url.includes("/relief") ? Promise.resolve({ nx: 1, ny: 1, h: [0], hauteur_max: 1, pas: 1, u0: 0, v0: 0 })
+    : new Promise((repondre, rejeter) => demandes.push({ repondre: (nom) => repondre({ chemins: [], trajet: [{ nom }] }), rejeter })));
+  const p = nouveau();
+  return { p, demandes, suivi: creerSuiviPiece({ appeler, projet: p, onChange: () => {}, delaiMs: 0 }) };
+}
+
+test("une réponse ancienne n'écrase pas la plus récente, même en erreur", async () => {
+  const { p, demandes, suivi } = suiviPilote();
+  suivi.suivre(); await attendre();
+  p.deplacer("e1", 1, 0, plateau); suivi.suivre(); await attendre();
+  p.deplacer("e1", 1, 0, plateau); suivi.suivre(); await attendre();
+  assert.equal(demandes.length, 3);
+  demandes[2].repondre("neuf"); await attendre();
+  demandes[0].repondre("vieux"); demandes[1].rejeter(new Error("vieille erreur")); await attendre();
+  assert.deepEqual(suivi.trajet(), [{ nom: "neuf" }]); assert.equal(suivi.erreur(), "");
+  suivi.demonter();
+});
+
+test("dessin modifié : l'ancien trajet n'est plus jouable en attendant le nouveau", async () => {
+  const { p, demandes, suivi } = suiviPilote();
+  suivi.suivre(); await attendre(); demandes[0].repondre("un"); await attendre();
+  const avant = suivi.trajet(); suivi.suivre(); assert.equal(suivi.trajet(), avant);      // rien changé : on garde
+  p.deplacer("e1", 1, 0, plateau); suivi.suivre();
+  assert.deepEqual(suivi.trajet(), []);
+  suivi.demonter();
+});
+
+test("réglage de hauteur : le bouton reste inactif tant que la pointe est trop haute, et dit quoi faire", () => {
+  const base = { ici: true, enCours: false, marge: 5 };
+  const haut = etatSauvegarde({ ...base, z: 0 });
+  assert.equal(haut.actif, false);
+  assert.equal(haut.aide, "Tip still too high (Z 0.0): lower it with ▼ Down to the dispensing gap. Saving needs at least Z 5.0 (Z increases going down).");
+  assert.deepEqual(etatSauvegarde({ ...base, z: 5 }), { actif: true, aide: "" });
+  assert.deepEqual(etatSauvegarde({ ...base, z: null }), { actif: true, aide: "" });       // position inconnue : vérifiée à l'enregistrement
+  assert.deepEqual(etatSauvegarde({ ...base, ici: false, z: 0 }), { actif: false, aide: "" });
+  assert.deepEqual(etatSauvegarde({ ...base, enCours: true, z: 20 }), { actif: false, aide: "" });
 });
