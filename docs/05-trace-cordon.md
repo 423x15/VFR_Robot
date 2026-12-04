@@ -75,3 +75,10 @@ La recette de l'Atelier est mémorisée dans le navigateur (`vfr.atelier.projet`
 - **Tracé** : le Z est interpolé sur le chemin ré-échantillonné comme les tensions ; **lignes seulement, aucun arc M3** (`segmenter_chemin(arcs=False)`), un Z par cible M7 / par `ligne_a`. L'approche se fait à Z de déplacement puis descend à `z[0]`.
 - **Jamais essayé au robot réel** : M7 avec un Z qui change. Voir `superpowers/BANC-A-TESTER.md`.
 - **Aller au-dessus d'un point** (« Go here ») : `POST /api/aller-a` `{u, v, z_deplacement_mm?}` (plateau calibré obligatoire) ; Z d'abord puis XY, lentement ; 403 non armé, 409 occupé / pas en standby, 422 cible refusée, 503 robot absent.
+
+## Aiguille et trajet animé (pièce STL) — 2026-12-04, simulation seulement
+- Forme (`services/aiguille.py`, `config.json` › `aiguille`) : aiguille (diamètre, longueur), cône (diamètres bas et haut, longueur), corps du doseur (diamètre, sans limite de hauteur). Rayon de pointe = diamètre / 2 pour la hauteur de dosage ; cône et corps contrôlés avec 0,5 mm de jeu, cône en tranches d'au plus 1 mm.
+- Lancement sur pièce : aiguille enregistrée obligatoire et identique à celle du réglage de hauteur (empreinte `piece.aiguille`). Changer de forme efface `z_plateau_aiguille` et l'essai à blanc.
+- Trajet (`services/trajet.py`) : `travel` · `descend` · `dose` / `dwell` · `lift` par élément, hauteurs au-dessus du plateau, calculé par les mêmes fonctions que l'exécution (`test_trajet_egal_aux_mouvements_du_robot`). Le trajet depuis et vers 0/0/0 n'y figure pas.
+- Vue 3D (`atelier/lecteur.js`) : lecture ×1 / ×4 / ×16, curseur, refus touchables ; durées indicatives. Le navigateur ne calcule aucune collision.
+- Coût mesuré (1 m de dessin, corps de 40 mm) : ≤ 0,15 s pour des pièces de 9 000 triangles, 4,5 s pour une pièce de 188 000 triangles (au-dessus de la cible de 2 s).

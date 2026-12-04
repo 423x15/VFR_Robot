@@ -8,7 +8,7 @@ par Ethernet et module le débit du doseur pendant le déplacement. Usage : dém
 
 > *English summary — A FastAPI + vanilla-JS web app that drives a dispensing robot (Janome JR3303N-BC over the Ethernet external-control protocol documented in the manufacturer's manual) and a
 > ViscoTec dispenser (Modbus RTU relays + 0-10 V flow setpoint). Draw dots and beads on an iPad, run them with synchronised flow control, with layered
-> safety (hardware e-stop, software watchdogs, PIN). Hardware drivers have simulators, so the whole stack (≈ 800 tests) runs without any hardware.
+> safety (hardware e-stop, software watchdogs, PIN). Hardware drivers have simulators, so the whole stack (≈ 980 tests) runs without any hardware.
 > The UI and messages are in English; code comments and docs are in French.*
 
 ![Atelier (Workshop) : dessin de cordons et de points, débit en couleur](docs/img/atelier-clair.jpg)
@@ -85,8 +85,8 @@ Séquence complète, réseau et dépannage : [`docs/07`](docs/07-demarrage-explo
 
 ```bash
 cd banc-dosage && python -m pytest -q        #  92 tests : pilotes et simulateurs
-cd webapp      && python -m pytest -q        # 426 tests : API, services, trajectoires, sécurité
-cd webapp      && node --test "front/tests/*.test.mjs"   # 406 tests : logique du front (Node ≥ 22)
+cd webapp      && python -m pytest -q        # 464 tests : API, services, trajectoires, sécurité
+cd webapp      && node --test "front/tests/*.test.mjs"   # 427 tests : logique du front (Node ≥ 22)
 ```
 
 ## Où en est le projet (état honnête)
