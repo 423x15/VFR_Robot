@@ -60,7 +60,7 @@ puis écran **Banc → Mise en route** jusqu'au bout (connexion, armement, R0, d
 - [ ] Suck-back (`suckback_t_r_s`), défaut DI2 clignotant (provoquer un vrai défaut), verrouillage CH1/CH2.
 - [ ] Latence réelle entre `doser` et l'écoulement visible (règle `pre_dosage_s` et `decalage_arret_dosage_s` par matériau).
 - [ ] Étalonnage à la balance : débit mesuré pour 1, 2, 4, 6, 8, 10 V → table tension → débit ; essai qualitatif « dosage pendant un déplacement ».
-- [ ] Branchement du fil vert : AO5 (code) ou AO1 (guide d'origine) ? Confirmer physiquement.
+- [ ] Branchement du fil rose (défaut) : vérifier physiquement qu'il arrive sur **DI2** (la console `dosage_console.py` lisait DI3 jusqu'au 2026-12-04). Fil vert : AO5, déjà confirmé (`docs/04`).
 
 ## 5. E/S DB37 — synchronisation robot ↔ doseur (optionnel)
 - [ ] Brochage réel (manuel « External Control I (I/O-SYS) ») : sorties « prêt/en position », entrées « dosage terminé » ; lire `es 0` / `es 3` pendant un programme.

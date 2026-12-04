@@ -1,12 +1,12 @@
-> **Plan en cours (2026-12-03) : essais robot restants → refactoring → anglais → nettoyage → architecture : `docs/superpowers/PLAN-REFONTE-ET-VERIFICATION.md`.**
-> **Reprise de travail / contexte récent : lire `docs/superpowers/REPRISE.md` en premier** (objectif, décisions, plan en cours, faits non évidents). **Corrections en attente avant la PR : `docs/superpowers/CORRECTIONS-A-FAIRE.md`.**
+> **Prochaine étape et plan : `docs/superpowers/PLAN-REFONTE-ET-VERIFICATION.md`** (essais robot → refactoring → anglais → nettoyage → architecture).
+> **Contexte pour reprendre (acquis, décisions, pièges) : `docs/superpowers/REPRISE.md`.**
 
 # Banc de dosage plug'n'dose — contexte pour Claude Code
 
 ## Projet
 Logiciel Python qui pilote depuis un PC Windows :
 - un doseur **preeflow eco-PEN** via son contrôleur **plug'n'dose (ancien modèle)** : dosage, retrait, débit 0-10 V ;
-- un **robot de table Janome JR3303N-BC** (trajectoires), plus tard.
+- un **robot de table Janome JR3303N-BC** (trajectoires), par Ethernet.
 
 Usage : démos clients ViscoTec France et essais de dosage (points, cordons, suivi de forme).
 Langue du projet : **français** (commentaires, documentation, noms métier) ; **l'interface et les messages affichés à l'utilisateur sont en anglais** (depuis le 2026-11-30, décision d'Alexis : app webapp, erreurs serveur, diagnostics, `Lancer-VFR-Robot.bat`). Les anciennes pages `webapp/static/` et les consoles `*_console.py` restent en français (legacy). Glossaire : Atelier=Workshop, Banc=Bench, Cordon=Bead, Plateau=Table, Doseur=Dispenser, Retrait=Suck-back, Essai à blanc=Dry run. Identifiants Python en français quand c'est du vocabulaire métier (`allumer`, `entrees`, `debit`), en anglais pour le reste si plus clair.
@@ -40,7 +40,9 @@ leçons, recommandations de refonte, points ouverts). Ce fichier garde l'histori
   (aucun pilote FTDI/CH340/CP210/Prolific visible). On est passés par Ethernet à la place, qui
   fonctionne. À reprendre seulement si besoin du COM1 spécifiquement.
 
-## Étape en cours : robot Janome par COM1
+## Robot Janome par COM1 (en pause, gardé pour référence)
+
+> La liaison utilisée est **Ethernet** (section plus bas), où les déplacements M1/M2/M3/M7 et le JOG sont implémentés. Cette section ne concerne que le COM1.
 
 ### Source et niveau de confiance
 Protocole tiré du manuel **« JR2000N External Control II (COM) »** (famille JR, même principe que la JR3000N). **Pas encore confirmé pour le JR3303N-BC.** Si une commande répond `e2` (commande inconnue), c'est probablement une différence de modèle : demander à Alexis le manuel JR3000N « External Control II (COM) » et ne rien deviner. L'annexe A (format de position 24 octets), les annexes B et C, les réponses N0/N1/N2, F1/F2, M6/M7 ne sont **pas connus** : les déplacements `M*` ne sont donc **pas implémentés**.
@@ -136,8 +138,8 @@ actions que le COM1 — seul l'encadrement change. Implémenté dans `banc/janom
 `B0`, `B1`, `N0`, `N1`, `F1`, `F2`, `I0`, `K0` (type sur **4 car. hex**, pas 2 — corrigé aussi dans
 le pilote COM1 puisque c'est le même protocole ASCII), `K1` (4 car. type + 8 car. numéro), `R0`.
 `R1` aussi (voir résultats 2026-11-14). `R4` renvoie `e2`.
-Pas testées : R2/R3/M1 (actions — mêmes garde-fous `mouvements_autorises` que COM1, à tester
-avec Alexis présent, robot dégagé, main sur l'arrêt d'urgence).
+R3 et M1/M2/M3/M7 validés ensuite (voir résultats plus bas). Pas testée : R2 (mêmes garde-fous
+`mouvements_autorises` que COM1 ; Alexis présent, robot dégagé, main sur l'arrêt d'urgence).
 
 ### B1 : disposition confirmée (point ouvert « mode 04 » résolu)
 Données B1 : `mode(2) sous-mode(2) canal(2) extension(2) programme(4) état(8) …`. Observé :
@@ -234,7 +236,7 @@ vérifiés par un test réel avant d'être considérés acquis — exactement ce
 
 ### Commandes listées par Ethernet mais **non implémentées, non testées**
 Vu dans un des textes (origine : NotebookLM sur le manuel, donc probablement réel, mais pas encore
-vérifié un par un) : `R1/R2/R3/R5/R7/R8/R9`, `M1-M7` (mouvements), `K2-K9`/`KA`/`KB` (piloter des
+vérifié un par un) : `R2/R5/R7/R8/R9`, `K2-K9`/`KA`/`KB` (piloter des
 sorties — pourrait inclure le doseur), `S*/SA-SE/S7/SH/SI` (édition de points/programmes), `J0-J4`,
 `F8` (**changer l'IP du robot** — ne jamais appeler sans certitude absolue, risque de perdre l'accès),
 `T3` (**redémarrage à distance** — idem, prudence). Ne pas implémenter sans vérifier chacune
@@ -257,8 +259,9 @@ python -m pytest -q                         # tests (sans matériel)
 ## Architecture du code
 ```
 banc/
-  modbus_rtu.py   client Modbus RTU maison sur pyserial (CRC, FC01/02/03/05/06, erreurs en français)
+  modbus_rtu.py   client Modbus RTU maison sur pyserial (CRC, FC01/02/03/05/06, erreurs en anglais)
   relay_d.py      pilote du Waveshare Relay (D) : relais, entrées, flash, modes
+  ao_b.py         pilote du Waveshare AO 8CH (B) : sorties 0-10 V
   janome.py          client COM1 du robot Janome (trames $…SUM CR), lecture seule + actions armées
   janome_ethernet.py client Ethernet du robot Janome (trame longueur+0x0303+ASCII, port 10031),
                      même interface publique que janome.py, actions armées pareil
@@ -269,6 +272,7 @@ robot_console.py  console du robot Janome (info, statut, E/S, puis actions aprè
                   `--port` (COM1) ou `--ip` (Ethernet)
 tests/            pytest contre le simulateur
 ```
+(Arborescence de `banc-dosage/` ; la webapp est décrite dans `webapp/CLAUDE.md`.)
 Principes :
 - **Un seul objet `ModbusRTU` par port**, partagé par tous les modules du bus (verrou interne).
 - **Tout pilote matériel a un simulateur** au niveau du port série, pour développer et tester sans matériel. Tout nouveau code doit tourner en `--sim`.
@@ -277,13 +281,15 @@ Principes :
 - Python 3.10+, annotations de type, fonctions courtes, messages d'erreur qui disent quoi vérifier (câblage, adresse, vitesse).
 
 ## Matériel du système complet
+> Depuis le 2026-11-30 le contrôleur utilisé est l'**EC200 2.0** ; le câblage et la règle du défaut clignotant ci-dessous décrivent l'**ancien plug'n'dose** (voir `docs/04-doseur.md` et `docs/10-points-ouverts.md`).
+
 | Élément | Liaison | Adresse / port |
 |---|---|---|
 | Waveshare **Modbus RTU Relay (D)** (8 relais 10 A + 8 entrées 5-36 V NPN/PNP) | RS485 | Modbus **1** |
 | Waveshare **Modbus RTU Analog Output 8CH (B)** (8 × 0-10 V, 12 bits) | RS485, même bus | Modbus **2** (à régler, sort d'usine à 1) |
 | Adaptateur USB → RS485 (FTDI) | Port COM « Modbus » | 9600 8N1 par défaut |
-| Adaptateur Waveshare USB to RS232/485 (FT232RNL), en RS232 | Port COM « robot » → COM1 du Janome | Liaison établie ; type de câble (droit / null-modem) et flux (RTS/CTS) **à confirmer en essai** |
-| Robot Janome JR3303N-BC | RS232 COM1 + E/S DB37 (I/O-SYS) | Alimentation secteur propre |
+| Adaptateur Waveshare USB to RS232/485 (FT232RNL), en RS232 | Port COM « robot » → COM1 du Janome | **En pause** : adaptateur non détecté par Windows ; liaison jamais établie |
+| Robot Janome JR3303N-BC | **Ethernet** (TCP 10031) ; E/S DB37 (I/O-SYS) optionnelles, non câblées | Alimentation secteur propre |
 | plug'n'dose ancien modèle + eco-PEN | Fils vers Relay et AO | Alimentation 24 V 3 A |
 | Potentiomètre + résistance série + inverseur PC/Manuel | Fil vert (consigne) | Mode démo manuel |
 
@@ -296,7 +302,7 @@ Principes :
 | CH5-8 | libres | Lampe, colonne lumineuse… |
 | DI2 | plug'n'dose **rose** | Défaut (**clignote à 0,5 s**) |
 | DI3 | Sortie robot (DB37) | « En position, dose » |
-| AO1 (module AO) | plug'n'dose **vert** | Débit 0-10 V |
+| AO5 (module AO) | plug'n'dose **vert** | Débit 0-10 V (`AO_DEBIT = 5`) |
 | AGND | plug'n'dose **gris** | Référence consigne |
 Pendant l'étape 1, la lampe est sur CH1 (`LAMPE = 1` dans `relay_console.py`).
 
@@ -331,10 +337,10 @@ Trames de référence : `01 05 00 00 FF 00 8C 3A` (CH1 ON), `01 01 00 00 00 08 3
 1. ✅ Client Modbus + Relay (D) + simulateur + console + tests.
 2. ✅ Relay, AO 8CH, doseur et modulation du débit validés sur le matériel.
 3. ✅ Robot Janome par Ethernet : lecture, R0, R1, R3, R4, M1/M2/M3/M7, JOG validés.
-4. ✅ Webapp (tracé continu, arrêt, retour 0/0/0, dosage synchronisé, défaut DI2, suck-back, CH1/CH2) puis **refonte du front** en cours : étapes et état dans `docs/superpowers/REPRISE.md`.
-5. À venir : mode démo salon, finitions iPad ; essais robot réel (`docs/superpowers/BANC-A-TESTER.md`) ; synchronisation DB37 ; balance pour l'étalonnage débit/tension.
+4. ✅ Webapp (tracé continu, arrêt, retour 0/0/0, dosage synchronisé) validée au banc le 2026-11-18. 🔶 Défaut DI2, suck-back et verrou CH1/CH2 : **simulation seulement**. Puis **refonte du front** : étapes et état dans `docs/superpowers/REPRISE.md`.
+5. À venir : voir `docs/superpowers/PLAN-REFONTE-ET-VERIFICATION.md` (essais au robot d'abord, liste dans `docs/superpowers/BANC-A-TESTER.md`).
 
 ## Points ouverts
 - Robot (COM1, en pause) : le protocole vient du manuel JR2000N ; obtenir le manuel JR3000N « External Control II (COM) » (annexes A, B, C, formats N/M/F) et « External Control I (I/O-SYS) » (brochage DB37, NPN/PNP) si on reprend cette voie. Adaptateur USB-RS232 pas détecté par Windows pour l'instant.
-- Robot (Ethernet) : rôle exact du code mode `04` observé en B1 (voir section Ethernet) ; vérifier R1/R2/R3/R4/M1 avec Alexis présent ; confirmer ou non les commandes K2-K9/M2-M7/S*/F8/T3 listées par une source tierce mais jamais testées — ne pas les utiliser sans vérification individuelle.
+- Robot (Ethernet) : R1 intermittent (non élucidé) ; R2 jamais testé ; K2-K9/S*/F8/T3 listées par une source tierce mais jamais testées : ne pas les utiliser sans vérification individuelle. Liste à jour : `docs/10-points-ouverts.md`.
 - Fonctionnement du robot sans télécommande (boucle d'arrêt d'urgence).

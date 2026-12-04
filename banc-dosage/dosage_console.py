@@ -17,7 +17,7 @@ from banc import AoB, ModbusError, ModbusRTU, RelayD
 
 CH_DOSAGE = 1
 CH_RETRAIT = 2
-DI_DEFAUT = 3       # DI3, fil rose, clignote à 0,5 s en cas de défaut
+DI_DEFAUT = 2       # DI2, fil rose, clignote à 0,5 s en cas de défaut
 AO_DEBIT = 5        # AO5, fil vert, consigne 0-10 V
 PAUSE_RETRAIT_S = 0.070  # 70 ms, sûr pour tous les modèles eco-PEN
 
@@ -37,7 +37,7 @@ Commandes :
 
 
 class SurveilleurDefaut:
-    """Lit DI3 toutes les 150 ms ; 3 changements d'état en 1,5 s = défaut."""
+    """Lit DI2 toutes les 150 ms ; 3 changements d'état en 1,5 s = défaut."""
 
     def __init__(self, relay: RelayD, callback):
         self._relay = relay
@@ -223,7 +223,7 @@ def main() -> int:
     p.add_argument("--debug", action="store_true")
     p.add_argument("--lister", action="store_true")
     p.add_argument("--defaut", action="store_true",
-                   help="active la surveillance du défaut sur DI3 (fil rose branché)")
+                   help="active la surveillance du défaut sur DI2 (fil rose branché)")
     a = p.parse_args()
 
     if a.lister:
@@ -253,7 +253,7 @@ def main() -> int:
 
     def on_defaut():
         defaut_detecte.set()
-        print("\n*** DÉFAUT plug'n'dose détecté sur DI3 — arrêt immédiat ***")
+        print("\n*** DÉFAUT plug'n'dose détecté sur DI2 — arrêt immédiat ***")
         try:
             relay.tout_eteindre()
             ao.ecrire(AO_DEBIT, 0.0)
@@ -270,7 +270,7 @@ def main() -> int:
         afficher_etat(relay, ao)
         if a.defaut:
             surveilleur.demarrer()
-            print("Surveillance défaut DI3 active.")
+            print("Surveillance défaut DI2 active.")
         else:
             print("(Surveillance défaut désactivée — ajoutez --defaut quand le fil rose est branché.)")
         print("Tapez « aide » pour la liste des commandes.")

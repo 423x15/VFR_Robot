@@ -2,10 +2,10 @@
 
 Banc de dosage **preeflow eco-PEN** (contrôleur **EC200 2.0**, ancien modèle plug'n'dose) monté sur un **robot de table Janome JR3303N-BC**, piloté depuis un PC Windows
 par une webapp (FastAPI + JS vanilla). Usage : démos clients ViscoTec France et essais de dosage (points, cordons, suivi de forme).
-Langue : documentation et code en français, **interface et messages affichés en anglais** (depuis le 2026-11-30). Dernière mise à jour : 2026-11-30 (nouveau front complet en simulation : Atelier, Recettes, mode démo, suivi du stylet ; tracé continu M7 validé sur le robot réel le 2026-11-18 ; interface en anglais ; dépôt assaini).
+Langue : documentation et code en français, **interface et messages affichés en anglais** (depuis le 2026-11-30). Dernière mise à jour : 2026-12-03 (dessin sur pièce STL en relief et corrections de sécurité, en simulation ; état au 2026-11-30 : nouveau front complet en simulation : Atelier, Recettes, mode démo, suivi du stylet ; tracé continu M7 validé sur le robot réel le 2026-11-18 ; interface en anglais ; dépôt assaini).
 
 Cette documentation décrit ce qui est établi (testé sur le matériel), ce qui ne l'est pas, et les pièges déjà rencontrés.
-La webapp est en cours de **refonte du front** : **où on en est, la feuille de route et comment reprendre → [`superpowers/REPRISE.md`](superpowers/REPRISE.md)** ;
+**Prochaine étape → [`superpowers/PLAN-REFONTE-ET-VERIFICATION.md`](superpowers/PLAN-REFONTE-ET-VERIFICATION.md)** ; **contexte pour reprendre → [`superpowers/REPRISE.md`](superpowers/REPRISE.md)** ;
 **ce qu'il reste à essayer avec le robot réel → [`superpowers/BANC-A-TESTER.md`](superpowers/BANC-A-TESTER.md)** (la seule liste d'essais).
 
 ## Sommaire
@@ -26,14 +26,17 @@ La webapp est en cours de **refonte du front** : **où on en est, la feuille de 
 | [12-journal-du-projet.md](12-journal-du-projet.md) | **Journal du projet** : chronologie, décisions, cas d'étude, limites, comment présenter (support portfolio) |
 | [13-guide-de-lecture.md](13-guide-de-lecture.md) | **Guide de lecture du code** : ordre de lecture, choix à justifier, faiblesses connues |
 
-### Refonte du front (`superpowers/`)
+### Suivi et conception (`superpowers/`)
 | Fichier | Contenu |
 |---|---|
-| [superpowers/REPRISE.md](superpowers/REPRISE.md) | **Point d'entrée** : plan principal et avancement, comment reprendre, acquis, pièges, dette connue |
+| [superpowers/PLAN-REFONTE-ET-VERIFICATION.md](superpowers/PLAN-REFONTE-ET-VERIFICATION.md) | **Prochaine étape** : plan en cours, phases A à E |
+| [superpowers/REPRISE.md](superpowers/REPRISE.md) | Contexte : avancement, comment reprendre, acquis, pièges, dette connue |
 | [superpowers/specs/2026-11-25-refonte-frontend-design.md](superpowers/specs/2026-11-25-refonte-frontend-design.md) | **Spécification du nouveau front** (le plan principal, § 12 = découpage) |
 | [superpowers/specs/2026-11-26-execution-multi-elements-design.md](superpowers/specs/2026-11-26-execution-multi-elements-design.md) · [2026-11-25-config-jog-calibration-design.md](superpowers/specs/2026-11-25-config-jog-calibration-design.md) | Designs des étapes déjà livrées |
 | [superpowers/conformite/](superpowers/conformite/) | Preuves : ce qui a été vérifié par rapport à la maquette/spec, écarts, mineurs reportés |
 | [superpowers/BANC-A-TESTER.md](superpowers/BANC-A-TESTER.md) | Liste unique des essais à faire avec le robot réel |
+| [superpowers/plans/](superpowers/plans/) | Plans d'implémentation passés (archives, cases non tenues à jour) |
+| [superpowers/CORRECTIONS-A-FAIRE.md](superpowers/CORRECTIONS-A-FAIRE.md) | Archive : retours du 2026-12-01, traités |
 | [maquette/maquette.html](maquette/maquette.html) | Maquette (4 écrans, thèmes clair/sombre, mode démo) |
 
 Présentation du projet (captures, architecture, démarrage) : [`../README.md`](../README.md). Documents de contexte : [`../CLAUDE.md`](../CLAUDE.md) (contexte projet + historique détaillé des essais robot), [`../banc-dosage/GUIDE.md`](../banc-dosage/GUIDE.md), [`../webapp/CLAUDE.md`](../webapp/CLAUDE.md).

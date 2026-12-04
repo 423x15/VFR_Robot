@@ -1,6 +1,6 @@
 # Banc de dosage ViscoTec : guide de tous les branchements
 
-> Copie de `Banc de dosage ViscoTec guide de tous les branchements.md` (Alexis Lalanne, 2026-11-25) avec deux corrections faites par Claude : (1) la consigne de débit est sur **AO5** (le code et le banc l'utilisent ; le guide d'origine disait AO1) — **à confirmer sur le câblage physique** ; (2) la liaison Ethernet du robot est **validée** (voir le tableau réseau). Le reste est inchangé.
+> Copie de `Banc de dosage ViscoTec guide de tous les branchements.md` (Alexis Lalanne, 2026-11-25) avec deux corrections faites par Claude : (1) la consigne de débit est sur **AO5** (le code et le banc l'utilisent ; le guide d'origine disait AO1) — confirmé au banc par la modulation du 2026-11-25 ([04](04-doseur.md)) ; (2) la liaison Ethernet du robot est **validée** (voir le tableau réseau). Le reste est inchangé.
 
 Nov 25, 2026 · @Alexis Lalanne
 

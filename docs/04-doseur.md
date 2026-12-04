@@ -48,7 +48,7 @@ Nous n'utilisons **que** AO5 (voie du débit). Ne jamais modifier l'adresse Modb
 3. **Dosage toujours en flash court** : le module rouvre le relais seul, un plantage du PC ne laisse jamais tourner le doseur.
 4. Pause minimale entre fin de dosage et retrait : 20 ms (XS 180), 30 ms (300/330/450), 70 ms (600/700).
 5. Retrait toujours **plus court** que le dosage (marche à sec = stator détruit). Éviter de faire tourner la pompe à vide.
-6. Défaut clignotant (DI2) : plusieurs changements d'état en ~1,5 s ⇒ arrêt immédiat de tout. (Lecture 100-200 ms — **pas encore implémentée** dans la webapp.)
+6. Défaut clignotant (DI2) : plusieurs changements d'état en ~1,5 s ⇒ arrêt immédiat de tout. (Lecture 100-200 ms ; implémentée dans la webapp, en simulation seulement : voir plus bas.)
 7. L'arrêt d'urgence matériel coupe le +24 V des COM des relais : le logiciel n'est jamais la seule sécurité.
 
 ## Flash et arrêt du dosage ✅ (leçon du 2026-11-18)
@@ -74,7 +74,7 @@ d'un tronçon M7, donc tout d'un coup après le cordon → débit resté constan
   Le retrait par CH2 n'est plus nécessaire pour l'anti-goutte (à confirmer avec le manuel).
 - Test au banc du 2026-11-25 (stator non installé) : le Relay (D) sur **COM5** (adaptateur CH343), adresse 1, flashs CH1 de 0,3 / 0,5 / 1 s, cycle dosage → pause 70 ms →
   retrait CH2 : relais conformes, DI à 0 (pas de défaut). Le module AO 8CH n'était **pas** sur le bus ce jour-là (adresses 2 à 10 muettes).
-- Le pilote `RelayD` n'a **pas** de verrouillage CH1/CH2 (règle n° 2) : à ajouter dans la classe `Doseur`.
+- Constat de ce jour-là : le pilote `RelayD` n'avait pas de verrouillage CH1/CH2 ; il a été ajouté ensuite (voir « Verrouillage dosage / retrait » plus bas).
 
 ## Modulation 0-10 V sur AO5 avec le contrôleur branché directement ✅ (2026-11-25)
 - Il faut **mettre le contrôleur en mode « Analog input Voltage »** : au premier essai ce mode n'était pas activé, la consigne n'avait aucun effet ; au second, activé, la modulation fonctionne.

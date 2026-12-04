@@ -11,7 +11,7 @@ from typing import Callable
 from services.doseur import ServiceDoseur
 from services.robot import ServiceRobot
 
-DI_DEFAUT = 1                 # DI2 (index 1) : défaut de l'EC200 2.0, clignote à 0,5 s
+DI_DEFAUT = 1                 # DI2 (index 1) : défaut de l'ancien plug'n'dose, clignote à 0,5 s
 LECTURES_DI2 = 11             # 10 intervalles de 150 ms = 1,5 s : au moins un cycle de clignotement à 0,5 s
 PAUSE_DI2_S = 0.15
 CHANGEMENTS_DEFAUT = 2        # 2 changements d'état ou plus en 1,5 s = défaut clignotant

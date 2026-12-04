@@ -2,6 +2,9 @@
 
 Le contexte complet et à jour est dans [`../CLAUDE.md`](../CLAUDE.md) (racine du projet) ; la documentation détaillée dans [`../docs/README.md`](../docs/README.md).
 
+**Règles de sécurité (non négociables)** : elles sont dans le `CLAUDE.md` racine, sections « Règles de sécurité — non négociables dans le code » et
+« Règles de sécurité supplémentaires (robot) ». Les lire avant de toucher un pilote.
+
 ## Ce dossier contient
 Les **pilotes matériel** (aucune dépendance à la webapp) et leurs simulateurs.
 ```

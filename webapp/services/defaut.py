@@ -1,6 +1,6 @@
 """Détection du défaut du plug'n'dose (ancien modèle) : la sortie défaut (fil rose, DI2 du relais) clignote à 0,5 s.
 
-Règle de sécurité n°6 de banc-dosage/CLAUDE.md : lire DI2 toutes les 100-200 ms ; plusieurs changements d'état en
+Règle de sécurité n°6 du CLAUDE.md racine : lire DI2 toutes les 100-200 ms ; plusieurs changements d'état en
 ~1,5 s = défaut -> arrêt immédiat de tout. Le défaut est VERROUILLÉ jusqu'à acquittement par l'opérateur, et
 l'acquittement est refusé tant que DI2 clignote encore.
 Attention : cette logique vaut pour l'ancien plug'n'dose. Le contrôleur EC200 2.0 signale un défaut par un niveau
@@ -67,7 +67,7 @@ class SurveillanceDefaut:
             if not clignote or self.defaut_actif:
                 return
             self.defaut_actif = True
-            self.detail = (f"EC200 2.0 fault: DI2 is blinking ({self._detecteur.changements_recents(maintenant)} "
+            self.detail = (f"Dispenser fault: DI2 is blinking ({self._detecteur.changements_recents(maintenant)} "
                            f"changes in {FENETRE_S:.1f} s) — everything stopped")
             detail = self.detail
         if self._on_defaut is not None:

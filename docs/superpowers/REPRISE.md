@@ -1,12 +1,13 @@
-# Reprise de travail — lire en premier (mis à jour le 2026-12-01)
+# Reprise de travail — contexte (mis à jour le 2026-12-03)
 
-> **Plan de vérification et de refactoring (2026-12-03) : [`PLAN-REFONTE-ET-VERIFICATION.md`](PLAN-REFONTE-ET-VERIFICATION.md)** — à suivre après les corrections en cours.
+> **La prochaine étape est fixée par [`PLAN-REFONTE-ET-VERIFICATION.md`](PLAN-REFONTE-ET-VERIFICATION.md) : les essais au robot (phase A).**
+> Ce fichier-ci garde le contexte : acquis, décisions, pièges, dette, historique.
 
-> **Corrections demandées par Alexis avant la PR : [`CORRECTIONS-A-FAIRE.md`](CORRECTIONS-A-FAIRE.md)** — ✅ faites en simulation le 2026-12-01 (Atelier simplifié, voir la section en bas). Prochaine étape : les montrer à Alexis, puis PR.
+> **2026-12-03 : corrections de sécurité P0 fusionnées** (PR 12) : exécution, doseur, verrou ; ancienne route `POST /api/trajectoire` supprimée.
 
 > **2026-12-03 : dessin sur pièce STL en relief livré en simulation** (PR 11, fusionnée dans `master`) : `services/stl.py`, `piece.py`, `relief.py`, `trajectoire_relief.py`, `api/piece.py` ; front `atelier/piece.js`, `relief-plateau.js`, `reglage-hauteur.js`, `vue-piece.js`, `vue-traces.js`. Voir [`conformite/relief-dessin.md`](conformite/relief-dessin.md). Suite prévue : essais robot, puis agent texte. L'aperçu intégré de l'app ne lit pas le Bureau (macOS) : essais navigateur sur une copie isolée.
 
-## ▶ Prochaine étape (demandée par Alexis le 2026-12-03) : simulation de l'aiguille et sécurité autour de la pointe
+## Ensuite, après les essais robot : simulation de l'aiguille et sécurité autour de la pointe (demandé le 2026-12-03)
 **But, ses mots :** « améliorer le mode simulation pour qu'on puisse **voir vraiment la pointe venir** et se rendre compte si ça va pas toucher d'autres parties de la pièce
 importée, et régler la partie **sécurité autour de la pointe et de l'aiguille** qui va venir doser. » Il a essayé le dessin sur relief dans son navigateur (« très cool »).
 **À commencer par un brainstorming** (rien de conçu). Ce qui existe pour s'appuyer :
@@ -16,7 +17,7 @@ importée, et régler la partie **sécurité autour de la pointe et de l'aiguill
 - Vue 3D : `atelier/vue-piece.js` (Three.js copié dans `js/vendor`) et `vue-traces.js` ; l'aiguille animée n'existe pas. Les déplacements à vide ne sont pas dessinés en 3D.
 - **Priorités de sécurité laissées par la relecture** : mémoire côté serveur « une pièce est posée » (refuser tout mouvement à plat tant qu'on ne l'a pas retirée) ;
   retour après STOP (R3 avant montée en Z) ; écart de dosage sur pente ; aperçu (une seule requête à la fois, cache des reliefs avec verrou).
-- Non contrôlés vis-à-vis de la pièce : « Go home », JOG, suivi du stylet, `POST /api/trajectoire`, pièce retirée du projet mais restée sur le plateau.
+- Non contrôlés vis-à-vis de la pièce : « Go home », JOG, suivi du stylet, pièce retirée du projet mais restée sur le plateau.
 - Conformité et limites : [`conformite/relief-dessin.md`](conformite/relief-dessin.md) ; essais robot : `BANC-A-TESTER.md` (aucun fait).
 - Voir l'écran en simulation depuis Claude : l'aperçu intégré ne lit pas le Bureau (macOS) ; copier `webapp` + `banc-dosage` dans le scratchpad et lancer le serveur dans un
   onglet de terminal (`VFR_PIN=none … --port 8010`), avec une calibration de test.
@@ -24,7 +25,7 @@ importée, et régler la partie **sécurité autour de la pointe et de l'aiguill
 Ce fichier permet de reprendre sans le contexte des conversations. L'historique détaillé est dans `git log` ; les designs dans `specs/` ; les preuves dans `conformite/`.
 
 ## Le plan principal (refonte du front)
-**Spécification validée** : [`specs/2026-11-25-refonte-frontend-design.md`](specs/2026-11-25-refonte-frontend-design.md) · **maquette** : [`../maquette/maquette.html`](../maquette/maquette.html) (4 écrans, clair/sombre, mode démo). Front en **JS natif sans build** servi sous `/app/` (`webapp/front/`) ; les anciennes pages (`webapp/static/`) restent en service tant que la racine `/` n'est pas basculée.
+**Spécification validée** : [`specs/2026-11-25-refonte-frontend-design.md`](specs/2026-11-25-refonte-frontend-design.md) · **maquette** : [`../maquette/maquette.html`](../maquette/maquette.html) (4 écrans, clair/sombre, mode démo). Front en **JS natif sans build** servi sous `/app/` (`webapp/front/`) ; `/` redirige vers `/app/` ; les anciennes pages `webapp/static/` ont été retirées le 2026-12-02.
 
 | # | Étape | État | Détails |
 |---|---|---|---|
@@ -37,15 +38,15 @@ Ce fichier permet de reprendre sans le contexte des conversations. L'historique 
 | 6 | **Mode démo salon** : le plateau seul pour dessiner/signer, Effacer, Lancer (confirmation 2 temps), ARRÊT, sortie protégée | ✅ simulation | PR 7 · [`specs/2026-11-27-mode-demo-design.md`](specs/2026-11-27-mode-demo-design.md) · [`plans/2026-11-27-mode-demo.md`](plans/2026-11-27-mode-demo.md) · [`conformite/mode-demo.md`](conformite/mode-demo.md) |
 | 7 | Bascule de `/` vers `/app/`, accès iPad (lanceur `.bat`), finitions : mise en page sans recouvrement, panneaux repliables, erreurs lisibles | ✅ simulation (30/11) | [`../12-journal-du-projet.md`](../12-journal-du-projet.md) |
 | 8 | Outils d'exploitation : **Go home**, vitesse de déplacement (Banc), Z calibré repris par l'Atelier, **suivi du stylet** (Manuel), M7 coupé aux virages, diagnostic `FFFF`, **interface en anglais** | ✅ simulation ; M7 / vitesse : essais réels partiels | § « Session du 2026-11-30 » plus bas |
-| 9 | Reste : liste des appareils connectés, essais réels du front, retrait des anciennes pages `static/`, licence | à faire | |
+| 9 | Reste : liste des appareils connectés, essais réels du front, licence définitive | à faire | |
 
 **« Simulation » = robot et doseur simulés.** Rien de ce qui est livré n'a été essayé avec le robot réel : tout est dans [`BANC-A-TESTER.md`](BANC-A-TESTER.md), **la** liste d'essais (à dérouler avec l'utilisateur présent, robot dégagé, main sur l'arrêt d'urgence).
 
 ## Pour reprendre
-1. Partir de `master` (PR 1 à 7 fusionnées), créer une branche. Priorité : **les essais réels** de `BANC-A-TESTER.md` (section 6 = ajouts du 30/11), puis la ligne 9 du tableau.
+1. Partir de `master` (PR 1 à 12 fusionnées), créer une branche. Priorité : la phase A de `PLAN-REFONTE-ET-VERIFICATION.md`.
 2. Lire : ce fichier → la spec (§ 7.4 Recettes, § 7.2 Démo, § 12) → la maquette → le code de `webapp/front/` et `services/trajectoire.py`.
 3. Méthode qui a bien marché : brainstorming court → design → plan par tâches → exécution **TDD** (un test qui échoue d'abord) → essais dans le navigateur → **une revue indépendante par un sous-agent Opus** → **une seule passe de corrections** → tableau de conformité → PR. Garder la liste des tâches de l'app à jour à chaque étape.
-4. Commandes : `cd webapp && python3 -m pytest -q` (298 tests) ; `cd webapp && node --test "front/tests/*.test.mjs"` (243, Node ≥ 22 ; la forme `node --test front/tests` échoue) ; serveur : `cd webapp && VFR_PIN=aucun python3 -m uvicorn main:app --port 8000` puis `/app/` ; connecter en simulation par `POST /robot/connecter {"sim":true}` et `/doseur/connecter {"sim":true}`.
+4. Commandes : `cd webapp && python3 -m pytest -q` (426 tests) ; `cd webapp && node --test "front/tests/*.test.mjs"` (406, Node ≥ 22 ; la forme `node --test front/tests` échoue) ; serveur : `cd webapp && VFR_PIN=aucun python3 -m uvicorn main:app --port 8000` puis `/app/` ; connecter en simulation par `POST /robot/connecter {"sim":true}` et `/doseur/connecter {"sim":true}`.
 
 ## Acquis à ne pas redécouvrir
 - Sur ce robot **Z+ fait descendre** la pointe : `z_deplacement_mm` < `z_depot_mm`. Le robot simulé est armé d'office. Course : X 0-300, Y 0-320, Z 0-100 ; plateau calibré 320 × 300 mm  ; Z de dépôt : valeur calibrée dans Banc › Heights and speeds (56,56 mm le 25/11, 50 mm au dernier essai).
@@ -84,7 +85,7 @@ Front JS natif sans build (phase B de refonte à confirmer à la fin) · ordre d
 ## Dette connue (mineurs reportés, aucun ne bloque la simulation)
 - **Plan 1 / bascule** : `confirm()` natif de « Supprimer la calibration » (bloque la page, ARRÊT compris) ; « Tester le doseur » écrit AO5 = 0 V (libellé « lectures seules » faux, à refuser pendant un cordon) ; positions périmées acceptées pour « Lire Z » et les coins ; échec d'import d'une page non signalé (`front/js/main.js`) ; double envoi possible dans Mise en route ; NaN accepté dans la config par un client forgé ; liste des appareils connectés (iPad) à faire.
 - **Plan 2 (Manuel)** : message d'erreur serveur « collant » ; double clic « Reconnecter » ; le clavier contourne le grisage de Start/Retrait en cas de défaut ; `Minus`/`Equal` mal libellées en AZERTY ; appui long « Maintenir » sur iPad sans blocage du menu contextuel ; keyup perdu avec Cmd sur macOS (filet 10 s) ; un *pas* (M2 ≤ 50 mm) en cours n'est interrompu que par ARRÊT.
-- **Revue du 2026-11-25** : deux clients WebSocket peuvent empiler deux M4 ; fenêtre de quelques µs entre contrôle du défaut et `flash_on` ; échec de renouvellement d'un flash sans message ; `doseur_maintenu` non refusé pendant un cordon (autre onglet) ; `limites_robot` non validée ; réponses non sollicitées de M5/M6.
+- **Revue du 2026-11-25** : deux clients WebSocket peuvent empiler deux M4 ; `limites_robot` non validée ; réponses non sollicitées de M5/M6.
 - **Plan 3 (Atelier)** : après Entrée un champ garde la valeur non bornée jusqu'à sa sortie ; perte de focus au premier réglage du débit d'un cordon hérité ; un champ vidé est enregistré à la valeur minimale sans avertissement ; bornes incomplètes (Z sans maximum, sinus min > max, poignée de ligne sur l'autre extrémité) ; toucher la pastille de numéro désélectionne ; recette initiale liée à l'existence du projet (config tardive) ; deux définitions de « calibré » ; une annulation en plein glissement ne remet pas l'élément en place ; le projet est perdu au rechargement (→ Recettes).
 - **Plan 4** : M1–M7 listés dans [`conformite/execution-multi-elements.md`](conformite/execution-multi-elements.md).
 
@@ -100,7 +101,7 @@ Front JS natif sans build (phase B de refonte à confirmer à la fin) · ordre d
 - **Journal du serveur** : `GET /api/etat` n'y apparaît plus.
 - **Dépôt** : README racine, CI (`.github/workflows/tests.yml`), `.gitattributes`, `.mailmap`, `config.json` sorti du suivi, captures dans `docs/img/`.
 
-- **Session du 2026-11-30** : suivi du stylet par à-coups (pas d'essai réel) ; détection de défaut du doseur écrite pour l'ancien contrôleur (clignotement de DI2), à revoir pour l'EC200 2.0 ; M7 à haute vitesse non caractérisé (`docs/10`) ; anciennes pages `webapp/static/` (français) encore atteignables ; `GET /robot/preparation` confond « pas de route » et « robot muet » (voir `docs/12`, cas d'étude 3) ; pas de licence.
+- **Session du 2026-11-30** : suivi du stylet par à-coups (pas d'essai réel) ; détection de défaut du doseur écrite pour l'ancien contrôleur (clignotement de DI2), à revoir pour l'EC200 2.0 ; M7 à haute vitesse non caractérisé (`docs/10`) ; anciennes pages `webapp/static/` (français) encore atteignables (retirées depuis, le 2026-12-02) ; `GET /robot/preparation` confond « pas de route » et « robot muet » (voir `docs/12`, cas d'étude 3) ; pas de licence.
 
 ## Session du 2026-12-01 : retours du salon (branche `feature/retours-bench`)
 Retours d'Alexis après essais sur le PC Windows du salon : voir la conception `specs/2026-12-01-retours-salon-courbes-z3d-design.md` (trois chantiers) et le plan `plans/2026-12-01-bench-nettoyage.md`.
@@ -108,7 +109,6 @@ Retours d'Alexis après essais sur le PC Windows du salon : voir la conception `
 - ✅ **Chantier 2 (courbes) livré en simulation** (branche `feature/retours-courbes`, plan `plans/2026-12-01-courbes-workshop.md`) : outil « Curve » (touche U), points Smooth / Corner avec rayon, courbe ouverte ou fermée, poignées sur le plateau, sinusoïde réglable (Amplitude, Periods). Reporté : poignée de rayon sur le plateau, insertion d'un point par clic sur la courbe (bouton « Add point after » à la place).
 - ✅ **Chantier 2b (manipulation directe) livré en simulation** (plan `plans/2026-12-01-manipulation-directe.md`) : flèche de rayon sur chaque coin (tirer = arrondi en direct, plafonné à 45 % du côté), Rectangle = courbe fermée à 4 coins, un appui sur un point le bascule Smooth/Corner, poignées de la sinusoïde (↔ période, ◇ amplitude), durée d'un point en tirant, **pinceau de débit** (touche B : débit, taille, dureté, intensité, gomme, annulation) stocké comme profil `peinture` (échantillons par fraction de longueur ; serveur inchangé).
 - ✅ **Chantier 3 (Z par points) livré en simulation** (branche `feature/retours-z`, plan `plans/2026-12-01-z-par-points.md`) : serveur (`z_mm` par point, tracé en lignes seulement, `POST /api/aller-a`), front (outil Height touche H : repères Z glissables, panneau Robot avec pavé, Go here, Set Z, Add point at robot ; Curve : « Mark robot position » ; boutons « Robot Z » à côté des champs Z). **M7 à Z variable jamais essayé au robot réel.**
-- (ancien intitulé) Chantier 3 (Z par points, `profil_z`, mode « Teach by robot ») : plans à rédiger, dans cet ordre.
 - **Règle permanente** : tout texte visible par l'utilisateur est en anglais (voir `CLAUDE.md`).
 - Reste à valider au robot réel : `BANC-A-TESTER.md`, section « Retours du salon ». M7 avec Z variable (chantier 3) jamais essayé.
 
