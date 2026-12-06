@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { autorisationPave } from "../js/pages/manuel/pave.js";
+import { autorisationPave, PAS_Z_MM, PAS_Z_DEFAUT_MM } from "../js/pages/manuel/pave.js";
+
+test("pavé Z seul : pas courts seulement, pas par défaut proposé", () => {
+  assert.ok(PAS_Z_MM.every((p) => p > 0 && p <= 5));
+  assert.ok(PAS_Z_MM.includes(PAS_Z_DEFAUT_MM));
+});
 
 const etat = (robot) => ({ robot: { connecte: true, arme: true, simule: false, ...robot } });
 const tout = { zoneLibre: true, etat: etat({}), liaisonOuverte: true };

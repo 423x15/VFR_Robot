@@ -201,7 +201,7 @@ export function monter(conteneur, { store, appeler }) {
     getRefus: () => suiviPiece.refus(), getErreurPiece: () => suiviPiece.erreur(), onHauteur: () => ouvrirHauteur(),
     onNoeud: (i) => { noeudProfil = i; canvas.rendre(); },
   }), barreVue = monterBarre(barre, {
-    projet, store, appeler, getCalibre: () => plateau.calibre,
+    projet, store, appeler, getCalibre: () => plateau.calibre, getVitesseApproche: () => (config && config.vitesse_approche_mm_s) || 30,
     onVerrou: (v) => { racine.classList.toggle("verrou", v); if (v) { saisie.annulerBrouillon(); finAppui(); } majUI(); },
     onPosition: (p) => { positionDirecte = p; canvas.rendre(); },
   });

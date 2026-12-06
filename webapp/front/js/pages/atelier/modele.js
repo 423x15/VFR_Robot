@@ -136,6 +136,26 @@ export function dureeTotale(elements, recette) {
   return elements.reduce((s, e) => s + dureeElement(e, recette), 0);
 }
 
+// Durée estimée de l'exécution complète : dosage + déplacements à vide (montées/descentes à la vitesse d'approche, trajets XY
+// entre éléments) + retrait des points. Le premier trajet XY depuis 0/0/0 et le retour final en XY ne sont pas comptés
+// (position de départ inconnue ici) : seule leur partie verticale l'est. `vApproche` = vitesse_approche_mm_s du Banc.
+export const SUPPLEMENT_POINT_S = 0.2;        // pause avant retrait + retrait d'un point
+export function dureeEstimee(elements, recette, vApproche) {
+  const v = vApproche > 0 ? vApproche : 30;
+  const zDep = recette.z_deplacement_mm || 0;
+  let total = elements.length ? zDep / v : 0;              // 0/0/0 -> Z de déplacement
+  let fin = null;
+  for (const e of elements) {
+    const r = reglagesEffectifs(e, recette);
+    const debut = e.type === "point" ? [e.x, e.y] : e.chemin[0];
+    if (fin) total += Math.hypot(debut[0] - fin[0], debut[1] - fin[1]) / v;
+    total += 2 * Math.abs(r.z_depot_mm - zDep) / v;        // descente puis remontée
+    total += e.type === "point" ? Math.max(1, Math.round(r.duree_s * 10)) / 10 + SUPPLEMENT_POINT_S : dureeElement(e, recette);
+    fin = e.type === "point" ? [e.x, e.y] : e.chemin[e.chemin.length - 1];
+  }
+  return total + (elements.length ? zDep / v : 0);         // retour : Z de déplacement -> 0
+}
+
 export function recetteInitiale(config) {
   const c = config || {};
   const nb = (v, defaut) => (typeof v === "number" && Number.isFinite(v) ? v : defaut);

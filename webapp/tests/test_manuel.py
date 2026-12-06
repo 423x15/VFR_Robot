@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent / "banc-dosage"))
 
 from banc.janome import JanomeError
 from services.doseur import ServiceDoseur
-from services.manuel import ServiceManuel
+from services.manuel import ServiceManuel, vitesse_pas
 from services.robot import ServiceRobot
 
 
@@ -107,6 +107,15 @@ def test_pas_borne_aux_limites(manuel, robot):
     assert x_mm(robot) == 300.0                                     # borné à la course, pas de FFFF
     with pytest.raises(ValueError):
         manuel.pas("X", 1, 10)                                      # déjà en butée : aucun déplacement
+
+
+def test_vitesse_du_pas_proportionnelle_pour_un_mouvement_doux():
+    assert vitesse_pas(0.1, 30.0) == 2.0                            # plancher : 0,1 mm ne descend pas sous 2 mm/s
+    assert vitesse_pas(0.5, 30.0) == 2.0
+    assert vitesse_pas(1, 30.0) == 4.0                              # ~0,25 s par pas
+    assert vitesse_pas(5, 30.0) == 20.0
+    assert vitesse_pas(50, 30.0) == 30.0                            # jamais plus vite que la vitesse réglée
+    assert vitesse_pas(5, 1.5) == 1.5                               # réglage plus lent que le plancher : le réglage gagne
 
 
 def test_pas_refuse_pendant_un_jog(manuel):

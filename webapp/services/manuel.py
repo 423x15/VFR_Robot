@@ -26,6 +26,15 @@ DUREE_RETRAIT_S = 0.07
 DUREE_MAX_JOG_S = 10.0
 # Même filet pour un dosage maintenu ou verrouillé (Start) : coupé après cette durée, il suffit de relancer.
 DUREE_MAX_DOSAGE_S = 30.0
+DUREE_PAS_S = 0.25            # un pas dure ~0,25 s quelle que soit sa taille : sinon un pas de 0,5 mm à 30 mm/s « sursaute »
+VITESSE_PAS_MIN_MM_S = 2.0
+
+
+def vitesse_pas(pas_mm: float, vitesse_max_mm_s: float) -> float:
+    """Vitesse d'un pas à pas : proportionnelle à sa taille (mouvement doux), jamais au-dessus de `vitesse_max_mm_s`."""
+    return min(vitesse_max_mm_s, max(VITESSE_PAS_MIN_MM_S, pas_mm / DUREE_PAS_S))
+
+
 COURSE_DEFAUT = {"x": (0.0, 300.0), "y": (0.0, 320.0), "z": (0.0, 100.0)}
 # Suivi du pointeur : sans nouvelle cible du navigateur pendant ce délai, le robot n'est plus poussé (le navigateur renvoie la
 # cible toutes les 100 ms tant que le point rouge est tenu).
@@ -91,7 +100,7 @@ class ServiceManuel:
             raise ValueError(f"invalid step: direction {sens}, {pas_mm} mm (0 < step <= 50)")
         cfg = self._config()
         limites = {k: tuple(v) for k, v in (cfg.get("limites_robot") or COURSE_DEFAUT).items()}
-        vitesse = float(cfg.get("vitesse_approche_mm_s", 30.0))
+        vitesse = vitesse_pas(pas_mm, float(cfg.get("vitesse_approche_mm_s", 30.0)))
         self._robot.deplacer_relatif(axe, sens * pas_mm, vitesse, limites)
 
     # ------------------------------------------------------------------ suivi du pointeur

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   creerElementPoint, creerElementCordon, longueurChemin, reglagesEffectifs,
-  resumeElement, dureeElement, dureeTotale, recetteInitiale,
+  resumeElement, dureeElement, dureeTotale, dureeEstimee, recetteInitiale,
 } from "../js/pages/atelier/modele.js";
 
 const recette = { debit_v: 3, vitesse_mm_s: 50, z_depot_mm: 56.56, z_deplacement_mm: 46.56, duree_point_s: 0.3 };
@@ -173,4 +173,17 @@ test("dureeDepuisPosition : inverse arrondi à 0,05 s, borné 0,1–60", () => {
   }
   assert.equal(dureeDepuisPosition(pt, [50.5, 40]), 0.1);
   assert.equal(dureeDepuisPosition(pt, [50 + 5000, 40]), 60);
+});
+
+test("durée estimée : inclut montées/descentes et trajets à vide à la vitesse d'approche", () => {
+  const r = { ...recette, z_depot_mm: 74, z_deplacement_mm: 50, duree_point_s: 0.5 };
+  const p = (id, x, y) => ({ ...creerElementPoint({ id, x, y }), duree_s: 0.5 });
+  assert.equal(dureeEstimee([], r, 30), 0);
+  // 1 point : 50/30 (départ) + 2*24/30 (descente+montée) + 0,5 + 0,2 + 50/30 (retour)
+  const un = dureeEstimee([p("a", 0, 0)], r, 30);
+  assert.ok(Math.abs(un - (50 / 30 + 48 / 30 + 0.7 + 50 / 30)) < 1e-9);
+  // 2 points distants de 90 mm : + 90/30 de trajet XY + un second dépôt
+  const deux = dureeEstimee([p("a", 0, 0), p("b", 90, 0)], r, 30);
+  assert.ok(Math.abs(deux - un - (3 + 48 / 30 + 0.7)) < 1e-9);
+  assert.ok(deux > dureeTotale([p("a", 0, 0), p("b", 90, 0)], r) * 5);       // bien plus que le dosage seul
 });
