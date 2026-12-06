@@ -20,6 +20,7 @@ puis écran **Banc → Mise en route** jusqu'au bout (connexion, armement, R0, d
 
 - ✅ **Pas à pas Z de l'assistant et « Check with robot »** : fonctionnent sur le robot réel (Alexis, 2026-12-06). **Doseur débranché** : signalé « disconnected » (constaté). Les petits pas (quelques mm) étaient trop brusques à 30 mm/s : la vitesse d'un pas est maintenant proportionnelle à sa taille (~0,25 s par pas, plancher 2 mm/s) ; à re-essayer.
 - ✅ **Essai à blanc multi-éléments** (2 cordons + 2 points, Dry run, 30 mm/s) : « tout s'est bien passé » selon Alexis, sans refus ni erreur. Non relevé : la durée réelle contre la durée estimée (rapport à mesurer), et le détail de chaque point de la liste ci-dessous (ordre, montées, retour unique) n'a été confirmé que globalement.
+- ✅ **STOP en plein cordon (à blanc) puis retour au départ** : « ça marche bien » selon Alexis (2026-12-06). Détails non relevés : délai de réponse à R4, verrouillage ~8 s, trajet du retour après STOP.
 - ✅ **JOG** (Manuel) : fonctionne sur le robot réel (à 30 mm/s de déplacement).
 - ❌ **JOG de l'assistant « Check with robot » (Z) : le robot a cogné le plateau** (il ne s'arrête que 260-360 ms après le relâchement). Corrigé le 2026-12-06 : le pavé « Z seul » (assistant + réglage de hauteur) est maintenant en **pas à pas** (0,1 / 0,5 / 1 / 5 mm par clic). À réessayer au robot.
 - ❌ **Doseur : `element 1: WriteFile failed (PermissionError(13, 'Accès refusé.'))`** au lancement d'un dosage. Ce message sur un port série Windows = la liaison USB-série (CH343 sur COM5) s'est coupée ou ré-énumérée alors que le logiciel gardait l'ancien handle ; l'état « connecté » affiché était périmé. Corrigé le 2026-12-06 : le service détecte la perte (aussi au repos, via la lecture de DI2), affiche « Dispenser link lost… Reconnect » et passe le doseur en « disconnected ». À refaire au banc : Bench › Start-up › Dispenser › Reconnect, puis débrancher/rebrancher l'USB pour vérifier le message.
@@ -43,7 +44,7 @@ puis écran **Banc → Mise en route** jusqu'au bout (connexion, armement, R0, d
 - [ ] Premier lancement après démarrage du serveur : progression et « Terminé » arrivent bien (correctif SSE).
 
 **Arrêts et sécurités**
-- [ ] **ARRÊT en plein cordon** : doseur coupé tout de suite, et il **ne se rouvre pas** (CH1) pendant les ~6 s où le robot met à répondre à R4 ; AO5 non réécrit.
+- [ ] (à blanc OK le 2026-12-06 ; reste à faire AVEC dosage) **ARRÊT en plein cordon** : doseur coupé tout de suite, et il **ne se rouvre pas** (CH1) pendant les ~6 s où le robot met à répondre à R4 ; AO5 non réécrit.
 - [ ] **ARRÊT pendant la montée / l'approche d'un point** : aucun mouvement XY ni descente ne part après l'arrêt.
 - [ ] **ARRÊT entre deux éléments** et pendant un point : doseur coupé, plus aucun mouvement, « ↩ 0/0/0 » ramène le robot.
 - [ ] **Robot en pause après ARRÊT** : Lancer refusé (« le ramener au départ ») ; après « Ramener au départ » (Banc → Mise en route) il repart. Observer aussi ce que ferait un M2 reçu en pause (jamais vu).
