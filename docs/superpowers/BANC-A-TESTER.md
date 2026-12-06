@@ -12,6 +12,16 @@ puis écran **Banc → Mise en route** jusqu'au bout (connexion, armement, R0, d
 > **2026-12-03 : sections 1 à 3 et 6 décochées.** Elles avaient été cochées en bloc le 2026-11-30 (commit `3ffe9a4`) sans résultats notés (vitesse maximale du M7, lecture de DI2…).
 > À refaire une par une : cocher seulement ce qui a été essayé, avec le résultat observé.
 
+## Résultats des essais réels (journal, à jour au fil de la séance)
+**2026-12-06 — première séance avec le nouveau front sur le robot réel** (robot standby, mode 02, canal Ethernet, doseur EC200 sur COM5)
+- ✅ **Mise en route** : réseau, ping, connexion, mode/canal, armement, doseur : tout vert sur le robot réel.
+- ✅ **Calibration des 3 coins** : refusée tant que le 4ᵉ coin déduit sortait de la course (Y 334,6 > 320, coins posés en bout de course) ; acceptée une fois les coins ramenés à l'intérieur (marge ~10-15 mm). À retenir : garder une marge et des côtés bien perpendiculaires.
+- ✅ **Cause trouvée : un M2 en Z à 100 mm/s est refusé.** Z+ 5 mm à 100 mm/s (`vitesse_approche_mm_s`) → `r2FFFF`, robot immobile, F1 = F2 = 0, standby (reproduit deux fois). Avec la vitesse de déplacement réglée à 30 mm/s dans Bench › Heights and speeds : le pas Z passe (constaté par Alexis). La vitesse maximale acceptée sur Z reste à mesurer (entre 30 et 100 mm/s). Le message `M4 refused (FFFE)` vu au JOG Z juste avant est **non élucidé** : à revérifier maintenant que la vitesse est basse.
+
+- ✅ **JOG** (Manuel) : fonctionne sur le robot réel (à 30 mm/s de déplacement).
+- ❌ **JOG de l'assistant « Check with robot » (Z) : le robot a cogné le plateau** (il ne s'arrête que 260-360 ms après le relâchement). Corrigé le 2026-12-06 : le pavé « Z seul » (assistant + réglage de hauteur) est maintenant en **pas à pas** (0,1 / 0,5 / 1 / 5 mm par clic). À réessayer au robot.
+- ❌ **Doseur : `element 1: WriteFile failed (PermissionError(13, 'Accès refusé.'))`** au lancement d'un dosage. Ce message sur un port série Windows = la liaison USB-série (CH343 sur COM5) s'est coupée ou ré-énumérée alors que le logiciel gardait l'ancien handle ; l'état « connecté » affiché était périmé. À refaire : Bench › Start-up › Dispenser › Reconnect.
+
 ## 1. Le nouveau front sur le vrai robot (plans 1 à 3)
 - [ ] **Banc** : Mise en route, calibration des 3 coins, zone de travail, hauteurs Z (dont Z de déplacement), réseau, accès (PIN).
 - [ ] **Manuel** : JOG continu et pas à pas, vitesses, doseur (Start/Stop/Maintenir/Retrait, débit ± ), Échap = ARRÊT, défaut doseur + Acquitter.

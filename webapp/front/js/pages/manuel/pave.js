@@ -10,6 +10,10 @@ import { creerLiaison } from "./liaison.js";
 const NIVEAUX = [["Slow", 5], ["Medium", 7], ["Fast", 47]];
 // Vitesses proposées : [libellé, mm/s, niveau JOG]. Pavé « Z seul » (assistant de hauteur) : lent et rapide seulement.
 export const niveauxPave = (axes = "xyz") => NIVEAUX.map(([nom, v], i) => [nom, v, i]).filter(([, , i]) => axes !== "z" || i !== 1);
+// Pavé « Z seul » : pas à pas uniquement (un clic = un petit déplacement, rien ne continue ensuite). Le JOG ne s'arrête
+// que ~300 ms après le relâchement : trop tard près du plateau (le robot a cogné le 2026-12-06). Pas en mm, 5 mm au plus.
+export const PAS_Z_MM = [0.1, 0.5, 1, 5];
+export const PAS_Z_DEFAUT_MM = 1;
 const robot = (axe, sens) => ({ action: "robot_continu", params: { axe, sens } });
 
 // Autorisation de bouger : pure. `etat` = état du store (etat.robot.connecte / arme / simule), ou null.
@@ -28,10 +32,12 @@ export function autorisationPave({ zoneLibre, etat, liaisonOuverte }) {
 // vitesses Slow / Fast, pas de flèches X/Y.
 export function monterPave(conteneur, { store, axes = "xyz", onPosition = () => {} }) {
   let niveau = 0, liaison = null, position = null, demonte = false;      // vitesse lente par défaut
+  let pasMm = PAS_Z_DEFAUT_MM;
+  const modePas = axes === "z";                                           // Z seul : pas à pas ; sinon JOG
 
   const pilote = creerPilote({
     envoyer: (m) => liaison && liaison.envoyer(m),
-    getNiveau: () => niveau, getPasMm: () => 1, getModePas: () => false, getDebit: () => 0,
+    getNiveau: () => niveau, getPasMm: () => pasMm, getModePas: () => modePas, getDebit: () => 0,
     onChange: () => majEtat(),
   });
 
@@ -61,12 +67,17 @@ export function monterPave(conteneur, { store, axes = "xyz", onPosition = () => 
   if (zSeul) paveZ.append(touche("▲ Up", "", robot("Z", -1)), touche("▼ Down", "", robot("Z", 1)));   // Z+ fait descendre
   else paveZ.append(touche("Z + (down)", "", robot("Z", 1)), touche("Z − (up)", "", robot("Z", -1)));
   const segVitesse = el("div", "seg");
-  const afficherVitesse = () => segVitesse.replaceChildren(...niveauxPave(axes).map(([nom, v, i]) => {
+  const afficherVitesse = () => segVitesse.replaceChildren(...(modePas ? PAS_Z_MM.map((p) => {
+    const b = el("button", p === pasMm ? "on" : "", `${p} mm`); b.type = "button"; b.title = `Each click moves ${p} mm`;
+    b.setAttribute("aria-pressed", String(p === pasMm));
+    b.addEventListener("click", () => { pasMm = p; afficherVitesse(); });
+    return b;
+  }) : niveauxPave(axes).map(([nom, v, i]) => {
     const b = el("button", i === niveau ? "on" : "", nom); b.type = "button"; b.title = `${v} mm/s`;
     b.setAttribute("aria-pressed", String(i === niveau));
     b.addEventListener("click", () => { niveau = i; afficherVitesse(); });
     return b;
-  }));
+  })));
   const posLigne = el("div", "pos-ligne mono");
   if (zSeul) racine.classList.add("pave-z-seul");
   racine.append(cote, info, btnReconnecter, ...(zSeul ? [] : [pave]), paveZ, segVitesse, posLigne);
