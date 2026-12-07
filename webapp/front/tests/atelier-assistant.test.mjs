@@ -105,3 +105,11 @@ test("peutEnregistrer : seulement au point où le robot est arrivé, et si ce po
   assert.equal(peutEnregistrer({ index: 0, u: 15, v: 20 }, 0, arret), false);
   assert.equal(peutEnregistrer({ index: 0, u: 10, v: 20 }, 0, arret), true);
 });
+test("assistantAFermer : une pièce posée ne ferme PAS l'assistant (hauteurs au-dessus de la pièce) ; démo ou autre sélection, si", async () => {
+  const { assistantAFermer } = await import("../js/pages/atelier/assistant-z.js");
+  assert.equal(assistantAFermer({ demo: false, selection: "a", assistantId: "a", piece: { id: "p" } }), false);
+  assert.equal(assistantAFermer({ demo: false, selection: "a", assistantId: "a", piece: null }), false);
+  assert.equal(assistantAFermer({ demo: true, selection: "a", assistantId: "a", piece: null }), true);
+  assert.equal(assistantAFermer({ demo: false, selection: "b", assistantId: "a", piece: null }), true);
+  assert.equal(assistantAFermer({ demo: false, selection: null, assistantId: "a", piece: null }), true);
+});

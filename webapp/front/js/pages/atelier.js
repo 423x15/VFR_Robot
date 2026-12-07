@@ -15,7 +15,7 @@ import { plateauDepuisConfig, positionVersPlateau, vueInitiale, boiteVue, zoomer
 import { creerSaisie, outilDepuisTouche } from "./atelier/saisie.js";
 import { zDepuisPosition } from "./banc/hauteurs.js";
 import { monterPanneau } from "./atelier/panneau.js";
-import { monterAssistant, arretsAssistant } from "./atelier/assistant-z.js";
+import { monterAssistant, arretsAssistant, assistantAFermer } from "./atelier/assistant-z.js";
 import { monterBarre } from "./atelier/barre.js";
 import { monterPiecePanneau } from "./atelier/piece-panneau.js";
 import { creerSuiviPiece } from "./atelier/relief-plateau.js";
@@ -324,7 +324,7 @@ export function monter(conteneur, { store, appeler }) {
     if (contours && (demo.actif() || barreVue.enCours())) fermerContours();
     if (placement && (demo.actif() || barreVue.enCours() || (placement === "piece" && !projet.etat().piece))) placement = null;
     if (hauteur && verifCle !== null && verifCle !== cleVerif()) { fermerHauteur(); saisie.message = "The part or image changed: check its position again."; }
-    if (assistant && (demo.actif() || projet.etat().piece || projet.etat().selection !== assistantId)) fermerAssistant();   // démo, autre sélection, élément supprimé
+    if (assistant && assistantAFermer({ demo: demo.actif(), selection: projet.etat().selection, assistantId })) fermerAssistant();
     suiviPiece.suivre();
     majVue3d();
     if (hauteur && (demo.actif() || barreVue.enCours())) fermerHauteur();

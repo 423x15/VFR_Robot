@@ -62,6 +62,14 @@ export function raisonBloquee(etat, calibre, zoneLibre) {
   return null;
 }
 
+// L'assistant se ferme en mode démo ou quand l'élément n'est plus sélectionné (autre sélection, élément supprimé).
+// Une pièce posée ne le ferme PAS : les hauteurs enregistrées sont mesurées au-dessus de la pièce et le serveur les
+// applique point par point (`preparer_hauteurs`). L'ancienne règle (fermer dès qu'une pièce est posée) datait du modèle à
+// Z0 du 2026-12-03 et rendait « Check with robot » inopérant sur une pièce.
+export function assistantAFermer({ demo, selection, assistantId }) {
+  return !!demo || selection !== assistantId;
+}
+
 // /api/aller-a est NON bloquant (action de fond côté serveur) : on relit l'état jusqu'à la fin du mouvement.
 // `lire()` renvoie GET /robot/etat ({ execution: { en_cours, erreur } }). Résultat : { ok, erreur }.
 export async function attendreFinMouvement(lire, { delaiMs = 400, maxEssais = 150 } = {}) {
