@@ -12,6 +12,7 @@ import time
 import weakref
 from typing import Callable
 
+from services import plateau
 from services.config import read_config
 from services.doseur import ServiceDoseur
 from services.robot import ServiceRobot
@@ -31,6 +32,10 @@ COURSE_DEFAUT = {"x": (0.0, 300.0), "y": (0.0, 320.0), "z": (0.0, 100.0)}
 # cible toutes les 100 ms tant que le point rouge est tenu).
 DELAI_GARDE_SUIVI_S = 0.6
 PERIODE_SUIVI_S = 0.03
+# Près du plateau, plus de JOG continu vers le bas : le robot s'arrête 260-360 ms après le dernier M5, soit ~15 mm en
+# rapide (aiguille cassée le 2026-12-06) et ~2 mm en lent. Dans cette bande au-dessus du zéro du plateau : pas à pas seulement.
+BANDE_JOG_MM = 20.0
+PRES_DU_PLATEAU = "Near the table: use steps (continuous moves stop 20 mm above the table zero)"
 
 
 _ACTIFS: "weakref.WeakSet[ServiceManuel]" = weakref.WeakSet()
@@ -77,6 +82,14 @@ class ServiceManuel:
         with self._verrou:
             if self._jog is not None:
                 raise RuntimeError("a manual move is already in progress")
+            if self._descend(axe, sens):
+                cfg = self._config()
+                if not plateau.zero_mesure(cfg):
+                    if niveau > 0:
+                        raise RuntimeError("Table zero not set: continuous downward moves at slow speed only "
+                                           "(measure it in Bench › Calibration)")
+                elif self._dans_la_bande(cfg):
+                    raise RuntimeError(PRES_DU_PLATEAU)
             self._robot.jog_demarrer(axe, sens, niveau)
             self._jog = {"axe": axe, "sens": sens, "niveau": niveau}
             self._jog_debut = self._horloge()
@@ -92,7 +105,7 @@ class ServiceManuel:
         cfg = self._config()
         limites = {k: tuple(v) for k, v in (cfg.get("limites_robot") or COURSE_DEFAUT).items()}
         vitesse = float(cfg.get("vitesse_approche_mm_s", 30.0))
-        self._robot.deplacer_relatif(axe, sens * pas_mm, vitesse, limites)
+        self._robot.deplacer_relatif(axe, sens * pas_mm, vitesse, limites, plancher=self._plancher(cfg))
 
     # ------------------------------------------------------------------ suivi du pointeur
     def suivre(self, x_mm: float, y_mm: float) -> None:
@@ -124,7 +137,8 @@ class ServiceManuel:
                     break                                                 # relâché, ou plus de nouvelles du navigateur
                 cfg = self._config()
                 limites = {k: tuple(v) for k, v in (cfg.get("limites_robot") or COURSE_DEFAUT).items()}
-                if not self._robot.suivi_pas(cible[0], cible[1], float(cfg.get("vitesse_approche_mm_s", 30.0)), limites):
+                if not self._robot.suivi_pas(cible[0], cible[1], float(cfg.get("vitesse_approche_mm_s", 30.0)), limites,
+                                             plancher=self._plancher(cfg)):
                     time.sleep(PERIODE_SUIVI_S)                           # arrivé : on attend une nouvelle cible
         except Exception as exc:                                          # noqa: BLE001  (liaison, arrêt du robot…)
             self.derniere_erreur = f"follow: {exc}"
@@ -208,6 +222,20 @@ class ServiceManuel:
                 "defaut_doseur": defaut, "suivi": self._suivi_cible is not None}
 
     # ------------------------------------------------------------------ interne
+    @staticmethod
+    def _descend(axe: str, sens: int) -> bool:
+        return axe.lower() == "z" and sens > 0                             # Z+ fait descendre
+
+    @staticmethod
+    def _plancher(cfg: dict):
+        return (lambda x, y: plateau.plancher(cfg, x, y)) if plateau.zero_mesure(cfg) else None
+
+    def _dans_la_bande(self, cfg: dict) -> bool:
+        """La pointe est à moins de BANDE_JOG_MM au-dessus du plateau (position illisible : on considère que oui)."""
+        pos = self._robot.position()
+        if not all(isinstance(pos.get(k), (int, float)) for k in ("x_mm", "y_mm", "z_mm")) or pos.get("perime"):
+            return True
+        return pos["z_mm"] >= plateau.plancher(cfg, pos["x_mm"], pos["y_mm"]) - BANDE_JOG_MM
     def _refuser_pendant_un_trace(self) -> None:
         """Le tracé est seul maître du doseur (le JOG et le suivi sont déjà refusés par le service robot)."""
         if self._robot.trace_en_cours():
@@ -244,6 +272,13 @@ class ServiceManuel:
                     self.arreter()
                     return
                 try:
+                    if self._jog is not None and self._descend(self._jog["axe"], self._jog["sens"]):
+                        cfg = self._config()
+                        if plateau.zero_mesure(cfg) and self._dans_la_bande(cfg):
+                            self.derniere_erreur = PRES_DU_PLATEAU
+                            self.arreter_jog()
+                            if self._dosage_tension is None:
+                                return
                     if self._jog is not None:
                         self._robot.jog_entretenir()
                     if self._dosage_tension is not None and \

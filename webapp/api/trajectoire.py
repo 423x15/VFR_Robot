@@ -168,6 +168,9 @@ def aller_a(body: AllerABody):
     if erreur:
         raise HTTPException(422, erreur)
     x, y = points[0]
+    from services.plateau import plancher
+    if float(z) > plancher(cfg, x, y) + 1e-6:
+        raise HTTPException(422, f"Z {float(z):.2f} mm is below the table here (table zero at Z {plancher(cfg, x, y):.2f} mm)")
     try:
         _robot.aller_au_dessus(x, y, float(z), float(cfg.get("vitesse_approche_mm_s", 30.0)))
     except PermissionError as e:
