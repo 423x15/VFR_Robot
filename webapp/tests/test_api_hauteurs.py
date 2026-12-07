@@ -143,3 +143,16 @@ def test_apercu_hauteurs_de_mauvaise_longueur_422(banc):
     c, _, _ = banc
     r = c.post("/api/apercu", json={"elements": [{"type": "cordon", "points": [[10, 10], [60, 10]], "vitesse_mm_s": 20, "hauteurs_mm": [5]}]})
     assert r.status_code == 422
+
+
+def test_aller_a_refuse_une_descente_ou_le_corps_toucherait_la_piece(banc):
+    """« Check with robot » sur une pièce : même contrôle de collision qu'au Lancer, rien ne bouge si refus."""
+    c, robot, etat = banc
+    i = importer(c)                                                     # coin incliné à 30°, point haut côté u = 180
+    etat["cfg"]["aiguille"] = {**etat["cfg"]["aiguille"], "longueur_mm": 1.0, "corps_mm": 40.0}
+    vus = []
+    robot.aller_au_dessus = lambda x, y, z, v: vus.append(z)
+    robot.position = lambda: {"x_mm": 125.0, "y_mm": 150.0, "z_mm": 30.0}
+    piece = {"id": i, "nom": "coin.stl", "pose": {"u": 150, "v": 150, "angle_deg": 0}}
+    r = c.post("/api/aller-a", json={"u": 125, "v": 150, "hauteur_mm": 1, "piece": piece})
+    assert r.status_code == 422 and "would hit the part" in r.json()["detail"] and not vus

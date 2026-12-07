@@ -177,6 +177,8 @@ def aller_a(body: AllerABody):
         if sol is None:
             raise HTTPException(422, "Measure the table zero first (Bench › Calibration).")
         z = sol - (_surface(body.u, body.v, body.epaisseur_mm, body.piece, cfg) + body.hauteur_mm)
+        if body.piece is not None:                   # même contrôle de collision (aiguille, cône, corps) qu'au Lancer
+            _refuser_collision(body.u, body.v, body.hauteur_mm, body.piece, cfg)
         _exiger_au_dessus(cfg, body.u, body.v)       # descente verticale seulement : jamais de trajet latéral à la hauteur de dépôt
     elif body.hauteur_deplacement_mm is not None:            # même Z de déplacement qu'au Lancer : au-dessus du point le plus haut
         from services.hauteurs import z_deplacement
@@ -218,6 +220,18 @@ def _exiger_au_dessus(cfg: dict, u: float, v: float) -> None:
     pu, pv = robot_vers_canvas(cfg["calibration"], pos["x_mm"], pos["y_mm"])
     if abs(pu - u) > 1.0 or abs(pv - v) > 1.0:
         raise HTTPException(409, "Go above the point at travel height first: the tip only goes down vertically.")
+
+
+def _refuser_collision(u: float, v: float, hauteur_mm: float, piece, cfg: dict) -> None:
+    """Descente sur une pièce (« Check with robot ») : HTTPException 422 si l'aiguille, le cône ou le corps du doseur toucherait
+    la pièce à cette hauteur — le contrôle `profil` du Lancer, appliqué au seul point visé."""
+    from api.piece import charger_relief
+    from services.aiguille import depuis_config
+    from services.trajectoire_relief import profil
+    relief = charger_relief(piece.id, piece.pose.model_dump())
+    _, refus, _ = profil([(u, v)], relief, depuis_config(cfg)[0], [hauteur_mm])
+    if refus:
+        raise HTTPException(422, f"Not going down: {refus[0]['raison']} at {hauteur_mm:.1f} mm. Raise the dispense height.")
 
 
 def _surface(u: float, v: float, epaisseur_mm: float, piece, cfg: dict) -> float:

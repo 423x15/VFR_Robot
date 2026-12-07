@@ -180,3 +180,12 @@ test("surfaceNommee : les hauteurs se lisent au-dessus de la pièce 3D si elle e
   assert.equal(surfaceNommee({ piece: { id: "p" } }), "the part");
   assert.equal(surfaceNommee({ piece: null }), "the table");
 });
+test("ecartsAuBanc : une valeur du Banc hors bornes est comparée bornée (sinon réappliquée à chaque relecture)", () => {
+  const r = { vitesse_mm_s: 50, hauteur_mm: 5, hauteur_deplacement_mm: 20, pre_dosage_s: 2 };
+  assert.equal(ecartsAuBanc(r, { pre_dosage_s: 3 }), null);
+  assert.deepEqual(ecartsAuBanc(r, { pre_dosage_s: 1 }), { pre_dosage_s: 1 });
+});
+test("surfaceNommee : avec une épaisseur, les hauteurs se lisent au-dessus de la surface (feuille, boîte)", () => {
+  assert.equal(surfaceNommee({ piece: null, recette: { epaisseur_mm: 3 } }), "the surface");
+  assert.equal(surfaceNommee({ piece: null, recette: { epaisseur_mm: 0 } }), "the table");
+});

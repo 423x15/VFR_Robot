@@ -168,3 +168,4 @@ Conception : [`specs/2026-12-07-zero-plateau-vue-3d-design.md`](specs/2026-12-07
 ## Panneau épuré (2026-12-07) — simulation seulement
 - [ ] Pièce 3D posée, cercle dessus, onglet Height › « Check with robot » : Go to point, la pointe arrive à la hauteur « above the part » réglée ; Save height here ; essai à blanc : la pointe suit ces hauteurs au-dessus de la pièce.
 - [ ] Recette enregistrée avec une autre vitesse que le Banc : à l'ouverture, la durée estimée et le tracé utilisent la vitesse du Banc.
+- [ ] « Check with robot » sur une pièce dont la position n'est pas vérifiée : Go to point grisé (« Check the part position with the robot first »). Hauteur trop basse près d'une paroi : refus « … would hit the part », le robot ne descend pas.

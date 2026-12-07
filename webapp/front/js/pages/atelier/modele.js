@@ -1,7 +1,7 @@
 // Modèle d'éléments de l'Atelier : logique pure. Repère du plateau : u vers la droite, v vers l'avant, en mm.
 // Un réglage à null sur un élément est hérité de la recette.
 import { decimale } from "../../format.js";
-import { libelleProfil, borneDuree } from "./profils.js";
+import { libelleProfil, borneDuree, borneVitesse, borneHauteur, borneHauteurDeplacement, borneLatence } from "./profils.js";
 import { echantillonnerCourbe, positionPoigneeRayon } from "./courbe.js";
 import { cheminSinusoide, poigneesSinusoide, cheminCercle, cheminSpirale } from "./formes.js";
 
@@ -160,7 +160,9 @@ export function ecartsAuBanc(recette, config) {
   const c = config || {}, fini = (v) => typeof v === "number" && Number.isFinite(v);
   const latence = c.materiau && fini(c.materiau.pre_dosage_s) ? c.materiau.pre_dosage_s : c.pre_dosage_s;
   const banc = { vitesse_mm_s: c.vitesse_avance_mm_s, hauteur_mm: c.hauteur_depot_mm, hauteur_deplacement_mm: c.hauteur_deplacement_mm, pre_dosage_s: latence };
-  const ecarts = Object.fromEntries(Object.entries(banc).filter(([k, v]) => fini(v) && recette[k] !== v));
+  // comparées BORNÉES comme la recette les garde : une valeur du Banc hors bornes ne serait sinon jamais « égale »
+  const bornes = { vitesse_mm_s: borneVitesse, hauteur_mm: borneHauteur, hauteur_deplacement_mm: borneHauteurDeplacement, pre_dosage_s: borneLatence };
+  const ecarts = Object.fromEntries(Object.entries(banc).filter(([, v]) => fini(v)).map(([k, v]) => [k, bornes[k](v)]).filter(([k, v]) => recette[k] !== v));
   return Object.keys(ecarts).length ? ecarts : null;
 }
 
@@ -175,5 +177,9 @@ export function rayonPoint(duree_s) {
   return Math.min(20, Math.max(6, 9 + (duree_s - 0.3) * 10));
 }
 
-// Ce au-dessus de quoi se mesurent les hauteurs, pour les libellés : la pièce 3D posée, sinon la table (épaisseur comprise).
-export const surfaceNommee = (etat) => (etat && etat.piece ? "the part" : "the table");
+// Ce au-dessus de quoi se mesurent les hauteurs, pour les libellés : la pièce 3D posée, la surface (feuille, boîte) s'il y a
+// une épaisseur, sinon la table.
+export const surfaceNommee = (etat) => {
+  if (etat && etat.piece) return "the part";
+  return etat && etat.recette && etat.recette.epaisseur_mm > 0 ? "the surface" : "the table";
+};

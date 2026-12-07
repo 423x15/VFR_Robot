@@ -113,3 +113,11 @@ test("assistantAFermer : une pièce posée ne ferme PAS l'assistant (hauteurs au
   assert.equal(assistantAFermer({ demo: false, selection: "b", assistantId: "a", piece: null }), true);
   assert.equal(assistantAFermer({ demo: false, selection: null, assistantId: "a", piece: null }), true);
 });
+test("raisonAssistant : sur une pièce dont la position n'a pas été vérifiée au robot, le robot ne descend pas", async () => {
+  const { raisonAssistant } = await import("../js/pages/atelier/assistant-z.js");
+  const pret = { robot: { connecte: true, arme: true, execution: null } };
+  assert.equal(raisonAssistant(pret, true, true, null), null);
+  assert.equal(raisonAssistant(pret, true, true, { id: "p", verifiee: true }), null);
+  assert.match(raisonAssistant(pret, true, true, { id: "p", verifiee: false }), /Check the part position/);
+  assert.match(raisonAssistant(pret, true, false, { id: "p", verifiee: false }), /Area clear/);   // les autres raisons d'abord
+});

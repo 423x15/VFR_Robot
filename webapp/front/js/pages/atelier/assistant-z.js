@@ -70,6 +70,15 @@ export function assistantAFermer({ demo, selection, assistantId }) {
   return !!demo || selection !== assistantId;
 }
 
+// Raison propre à l'assistant : en plus des conditions du robot, une pièce 3D doit avoir sa position vérifiée au robot
+// (Part › Check position with robot) — sinon la surface virtuelle peut ne pas être sous la pointe et la descente la heurter.
+export function raisonAssistant(etat, calibre, zoneLibre, piece) {
+  const r = raisonBloquee(etat, calibre, zoneLibre);
+  if (r) return r;
+  if (piece && !piece.verifiee) return "Check the part position with the robot first (Part › Check position with robot).";
+  return null;
+}
+
 // /api/aller-a est NON bloquant (action de fond côté serveur) : on relit l'état jusqu'à la fin du mouvement.
 // `lire()` renvoie GET /robot/etat ({ execution: { en_cours, erreur } }). Résultat : { ok, erreur }.
 export async function attendreFinMouvement(lire, { delaiMs = 400, maxEssais = 150 } = {}) {
@@ -123,7 +132,7 @@ export function monterAssistant(conteneur, { store, appeler, projet, id, getCali
     const e = element(), arrets = arretsAssistant(e);
     if (!arrets[i] || enCours) return;
     index = i; arrive = null; onArret(index);
-    const raison = raisonBloquee(store.courant(), getCalibre(), pave.zoneLibre());
+    const raison = raisonAssistant(store.courant(), getCalibre(), pave.zoneLibre(), projet.etat().piece);
     if (raison) { montrer(raison, "warn"); rendre(); return; }
     const cible = arrets[i];
     enCours = true; montrer("The robot is moving above the point…", "warn"); rendre();
@@ -168,7 +177,7 @@ export function monterAssistant(conteneur, { store, appeler, projet, id, getCali
     const a = arrets[index];
     titre.textContent = `Check with robot · ${nomElement(e)}`;
     numero.textContent = n > 1 ? `Point ${index + 1} / ${n}` : "Point";
-    const raison = raisonBloquee(store.courant(), getCalibre(), pave.zoneLibre());
+    const raison = raisonAssistant(store.courant(), getCalibre(), pave.zoneLibre(), projet.etat().piece);
     const ici = peutEnregistrer(arrive, index, a);
     bEnregistrer.disabled = enCours || !ici;
     bPrec.disabled = enCours || index <= 0 || !!raison;
