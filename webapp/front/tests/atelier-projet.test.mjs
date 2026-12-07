@@ -589,3 +589,51 @@ test("cercle déplacé : le centre suit, une retouche ne le fait pas sauter", ()
   p.reglerForme("e1", { tours: 4 }, plateau);
   assert.deepEqual(el1(p).chemin[0].map((x) => Math.round(x)), [110, 105]);
 });
+
+// ---- Sélection multiple (2026-12-08)
+test("selectionnerPlusieurs : 2 et plus = groupe sans élément ouvert ; 1 = sélection simple ; 0 = rien", () => {
+  const p = trois();
+  p.selectionnerPlusieurs(["e1", "e3", "inconnu"]);
+  assert.deepEqual(p.etat().groupe, ["e1", "e3"]);
+  assert.equal(p.etat().selection, null);
+  p.selectionnerPlusieurs(["e2"]);
+  assert.deepEqual(p.etat().groupe, []);
+  assert.equal(p.etat().selection, "e2");
+  p.selectionnerPlusieurs([]);
+  assert.equal(p.etat().selection, null);
+  assert.deepEqual(p.selectionnes(), []);
+});
+
+test("basculerSelection : ajoute à la sélection simple, retire du groupe", () => {
+  const p = trois();
+  p.selectionner("e1");
+  p.basculerSelection("e2");
+  assert.deepEqual(p.selectionnes(), ["e1", "e2"]);
+  p.basculerSelection("e3");
+  assert.deepEqual(p.selectionnes(), ["e1", "e2", "e3"]);
+  p.basculerSelection("e1"); p.basculerSelection("e2");
+  assert.deepEqual(p.selectionnes(), ["e3"]);
+  assert.equal(p.etat().selection, "e3");
+});
+
+test("toutSelectionner puis supprimerSelection : une seule étape d'annulation remet tout", () => {
+  const p = trois();
+  p.toutSelectionner();
+  assert.deepEqual(p.etat().groupe, ["e1", "e2", "e3"]);
+  assert.equal(p.supprimerSelection(), 3);
+  assert.deepEqual(ids(p), []);
+  assert.deepEqual(p.selectionnes(), []);
+  p.annuler();
+  assert.deepEqual(ids(p), ["e1", "e2", "e3"]);
+  assert.deepEqual(p.etat().groupe, []);
+});
+
+test("selectionner un seul élément vide le groupe ; supprimer un élément le retire du groupe", () => {
+  const p = trois();
+  p.selectionnerPlusieurs(["e1", "e2", "e3"]);
+  p.supprimer("e2");
+  assert.deepEqual(p.etat().groupe, ["e1", "e3"]);
+  p.selectionner("e1");
+  assert.deepEqual(p.etat().groupe, []);
+  assert.equal(p.etat().selection, "e1");
+});

@@ -33,7 +33,9 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
   const blocListe = el("div", "bloc"), blocElement = el("div", "bloc vue-element"), blocRecette = el("div", "bloc bloc-recette");
   const blocHauteurs = el("div", "bloc bloc-hauteurs"), blocImage = el("div", "bloc"), blocPlacement = el("div", "bloc");
   blocRecette.style.borderBottom = "0";
-  racine.replaceChildren(blocAriane, blocImage, blocListe, blocHauteurs, blocRecette, blocElement, blocPlacement);
+  // Épaisseur au-dessus de la liste : ce qui est posé sur le plateau (image, pièce, carton) d'abord, puis les éléments
+  // (une image peut en créer des dizaines : sous la liste, le champ sortait de l'écran).
+  racine.replaceChildren(blocAriane, blocImage, blocHauteurs, blocListe, blocRecette, blocElement, blocPlacement);
   let ongletEl = "forme";                            // onglet de la vue élément : forme | debit | hauteur
 
   let signatureListe = null, cleElement = null, actualisations = [], actualisationsRecette = [];
@@ -83,13 +85,23 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
 
   // ---------------------------------------------------------------- vue liste
   function rendreListe() {
-    const { selection } = projet.etat();
+    const { selection, groupe = [] } = projet.etat();
     const resumes = projet.resumes();
     // Le sondage d'état rappelle rendre() chaque seconde : ne pas reconstruire une liste identique (un glisser en cours serait perdu).
-    const signature = JSON.stringify([selection, resumes]);
+    const signature = JSON.stringify([selection, groupe, resumes]);
     if (signature === signatureListe) return;
     signatureListe = signature;
-    blocListe.replaceChildren(el("h4", "", `Elements · ${resumes.length}`));
+    const tete = el("div", "tete-liste");
+    tete.append(el("h4", "", `Elements · ${resumes.length}`));
+    if (resumes.length >= 2) tete.append(bouton("Select all", () => projet.toutSelectionner(), "lien", "Select every element (Ctrl/Cmd+A)"));
+    blocListe.replaceChildren(tete);
+    if (groupe.length) {                       // plusieurs éléments sélectionnés : suppression groupée (une seule annulation)
+      const barre = el("div", "barre-selection");
+      barre.append(el("span", "", `${groupe.length} elements selected`),
+        bouton("Delete", () => projet.supprimerSelection(), "btn sm", "Delete the selected elements (Delete key). Undo brings them back."),
+        bouton("Deselect", () => projet.selectionner(null), "btn sm"));
+      blocListe.append(barre);
+    }
     if (!resumes.length) {
       blocListe.append(el("p", "hint", "Pick a tool on the left and draw on the table."));
       return;
@@ -97,11 +109,11 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     const liste = el("div", "liste");
     liste.title = "Run order = list order. Drag the number to reorder.";
     for (const r of resumes) {
-      const ligne = el("div", "el"); ligne.dataset.id = r.id;
+      const ligne = el("div", groupe.includes(r.id) ? "el on" : "el"); ligne.dataset.id = r.id;
       const num = el("span", "num", String(r.numero)); num.title = "Drag to reorder";
       const texte = el("div", "", r.titre); texte.append(el("small", "", r.detail));
       ligne.append(num, texte, el("span", "hint mono", `${decimale(r.duree_s, 1)} s`));
-      ligne.addEventListener("click", () => projet.selectionner(r.id));
+      ligne.addEventListener("click", (ev) => (ev.shiftKey ? projet.basculerSelection(r.id) : projet.selectionner(r.id)));
       glisser(num, ligne, r.id, liste);
       liste.append(ligne);
     }

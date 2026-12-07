@@ -65,7 +65,9 @@ function reglerCercleSpirale(el, { rayon, tours } = {}, plateau = null) {
 }
 
 export function creerProjet(recette) {
-  let etat = { recette: { ...recette }, elements: [], selection: null, piece: null };
+  // selection : l'élément ouvert à droite (un seul) ; groupe : 2 éléments ou plus sélectionnés ensemble (cadre, Maj + clic,
+  // Select all), jamais en même temps qu'une sélection simple.
+  let etat = { recette: { ...recette }, elements: [], selection: null, groupe: [], piece: null };
   let compteur = 0;
   let source = null;                     // recette enregistrée dont vient le projet : {id, instantane}
   let abonnes = [];
@@ -89,7 +91,7 @@ export function creerProjet(recette) {
   };
   const viderHistorique = () => { passe = []; futur = []; geste = null; recetteAuto = {}; };
   const restaurerInstantane = (cible) => changer({ ...cible, recette: { ...cible.recette, ...recetteAuto },
-    selection: cible.elements.some((e) => e.id === etat.selection) ? etat.selection : null }, { historique: false });
+    selection: cible.elements.some((e) => e.id === etat.selection) ? etat.selection : null, groupe: [] }, { historique: false });
   const indexDe = (id) => etat.elements.findIndex((e) => e.id === id);
   const remplacer = (id, fn) => {
     let change = false;
@@ -121,7 +123,8 @@ export function creerProjet(recette) {
       return crees.map((e) => e.id);
     },
     supprimer(id) {
-      changer({ elements: etat.elements.filter((e) => e.id !== id), selection: etat.selection === id ? null : etat.selection });
+      changer({ elements: etat.elements.filter((e) => e.id !== id), selection: etat.selection === id ? null : etat.selection,
+        groupe: etat.groupe.filter((g) => g !== id) });
     },
     // ---- Recettes : le projet vient d'une recette enregistrée (ou non) et sait s'il a été modifié depuis.
     instantane: () => texte(etat),
@@ -135,7 +138,7 @@ export function creerProjet(recette) {
       const num = copie.elements.map((e) => Number(/^e(\d+)$/.exec(e.id || "")?.[1] || 0));
       compteur = Math.max(0, ...num);
       source = id ? { id, version, instantane: instantane ?? texte(copie) } : null;
-      changer({ recette: copie.recette, elements: copie.elements.map(migrerElement), piece: copie.piece, selection: null }, { historique: false });
+      changer({ recette: copie.recette, elements: copie.elements.map(migrerElement), piece: copie.piece, selection: null, groupe: [] }, { historique: false });
       viderHistorique();
     },
     // Anciens Z absolus (projets et recettes d'avant le 2026-12-07) convertis en hauteurs dès que le zéro du plateau est connu.
@@ -150,11 +153,32 @@ export function creerProjet(recette) {
     nouveau(recette, { annulable = false } = {}) {
       if (!annulable) compteur = 0;
       source = null;
-      changer({ recette: { ...recette }, elements: [], selection: null, piece: null }, { historique: annulable });
+      changer({ recette: { ...recette }, elements: [], selection: null, groupe: [], piece: null }, { historique: annulable });
       if (!annulable) viderHistorique();
     },
 
-    selectionner(id) { if (id !== etat.selection) changer({ selection: id }); },
+    selectionner(id) { if (id !== etat.selection || etat.groupe.length) changer({ selection: id, groupe: [] }); },
+
+    // ---- Sélection multiple : 2 éléments ou plus = groupe (rien d'ouvert à droite) ; 1 = sélection simple.
+    selectionnes: () => (etat.groupe.length ? [...etat.groupe] : etat.selection ? [etat.selection] : []),
+    selectionnerPlusieurs(ids) {
+      const voulus = new Set(ids);
+      const garde = etat.elements.filter((e) => voulus.has(e.id)).map((e) => e.id);   // ordre de la liste, ids inconnus écartés
+      if (garde.length >= 2) changer({ selection: null, groupe: garde });
+      else changer({ selection: garde[0] || null, groupe: [] });
+    },
+    basculerSelection(id) {
+      const actuels = projet.selectionnes();
+      projet.selectionnerPlusieurs(actuels.includes(id) ? actuels.filter((x) => x !== id) : [...actuels, id]);
+    },
+    toutSelectionner() { projet.selectionnerPlusieurs(etat.elements.map((e) => e.id)); },
+    // Supprime tout ce qui est sélectionné, en une seule étape d'annulation ; renvoie le nombre d'éléments retirés.
+    supprimerSelection() {
+      const retires = new Set(projet.selectionnes());
+      if (!retires.size) return 0;
+      changer({ elements: etat.elements.filter((e) => !retires.has(e.id)), selection: null, groupe: [] });
+      return retires.size;
+    },
 
     reordonner(id, nouvelIndex) {
       const i = indexDe(id);

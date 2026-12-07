@@ -212,3 +212,16 @@ test("zDeplacementApproche : zéro du plateau - surface la plus haute - hauteur 
   assert.equal(zDeplacementApproche({ calibration: {} }, etat), 0);
   assert.equal(zDeplacementApproche(null, etat), 0);
 });
+
+// ---- Cadre de sélection (2026-12-08) : un élément est pris s'il touche le cadre
+import { elementsDansCadre } from "../js/pages/atelier/modele.js";
+test("elementsDansCadre : point dedans, cordon qui traverse sans point dedans, élément hors du cadre", () => {
+  const els = [
+    { id: "a", type: "point", x: 15, y: 15 },
+    { id: "b", type: "cordon", chemin: [[0, 20], [100, 20]] },          // traverse le cadre, aucun point dedans
+    { id: "c", type: "cordon", chemin: [[50, 50], [60, 60]] },
+    { id: "d", type: "point", x: 31, y: 15 },
+  ];
+  assert.deepEqual(elementsDansCadre(els, { u0: 10, v0: 10, u1: 30, v1: 30 }), ["a", "b"]);
+  assert.deepEqual(elementsDansCadre(els, { u0: 0, v0: 0, u1: 0.5, v1: 0.5 }), []);
+});

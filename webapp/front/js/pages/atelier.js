@@ -7,7 +7,7 @@ import { creerImageFond, monterContoursPanneau, hauteurImage, coinsImage } from 
 import { monterVerifPosition } from "./atelier/verif-position.js";
 import { empreintePiece } from "./atelier/piece.js";
 import { projetCourant, projetExiste } from "./atelier/projet.js";
-import { recetteInitiale, ecartsAuBanc, reglagesEffectifs, zDeplacementApproche } from "./atelier/modele.js";
+import { recetteInitiale, ecartsAuBanc, reglagesEffectifs, zDeplacementApproche, elementsDansCadre } from "./atelier/modele.js";
 import { surfaceEnvoyee } from "./atelier/execution.js";
 import { sauvegarder } from "./atelier/memoire.js";
 import { prendre } from "./recettes/intention.js";
@@ -56,6 +56,8 @@ export function monter(conteneur, { store, appeler }) {
       if (m.pincement) vue = zoomerAutour(plateau, vue, m.pincement.facteur, m.pincement.centre);
     },
     onSelection: (id) => projet.selectionner(id),
+    onCadre: (c) => projet.selectionnerPlusieurs(elementsDansCadre(projet.etat().elements, c)),
+    onBasculer: (id) => projet.basculerSelection(id),
     onDeplacer: (id, du, dv) => projet.deplacer(id, du, dv, plateau),
     onPoignee: (id, i, u, v, mm) => projet.deplacerPoignee(id, i, u, v, plateau, mm),
     onPointCle: (id, index) => { projet.selectionner(id); pointChoisi = { id, index }; majUI(); },
@@ -512,6 +514,7 @@ export function monter(conteneur, { store, appeler }) {
     // dernier point de la courbe en cours et ne touche pas au dessin validé.
     // e.key et non e.code : sur un clavier AZERTY, la touche Z n'est pas à la place de KeyZ.
     const mod = (e.ctrlKey || e.metaKey) && !e.altKey, k = (e.key || "").toLowerCase();
+    if (mod && k === "a" && !saisie.brouillon) { e.preventDefault(); projet.toutSelectionner(); return; }
     if (mod && (k === "z" || k === "y")) {
       e.preventDefault();
       const refaire = k === "y" || e.shiftKey;
@@ -523,11 +526,16 @@ export function monter(conteneur, { store, appeler }) {
     const outil = outilDepuisTouche(e);
     if (outil) { e.preventDefault(); saisie.choisirOutil(outil); majUI(); return; }
     if (e.code === "KeyB") { e.preventDefault(); basculerPeinture(); return; }       // B : bascule « Paint » sur le cordon sélectionné
-    if ((e.code === "Delete" || e.code === "Backspace") && projet.etat().selection) {
-      e.preventDefault(); projet.supprimer(projet.etat().selection);
+    if ((e.code === "Delete" || e.code === "Backspace") && projet.selectionnes().length) {
+      e.preventDefault(); projet.supprimerSelection();
     }
+    if (e.code === "Space") { e.preventDefault(); saisie.espace = true; }       // barre d'espace maintenue : la souris déplace la vue
   }
   window.addEventListener("keydown", touche); nettoyages.push(() => window.removeEventListener("keydown", touche));
+  const relache = (e) => { if (e.code === "Space") saisie.espace = false; };
+  const perdu = () => { saisie.espace = false; };
+  window.addEventListener("keyup", relache); window.addEventListener("blur", perdu);
+  nettoyages.push(() => { window.removeEventListener("keyup", relache); window.removeEventListener("blur", perdu); });
 
   nettoyages.push(projet.abonner(majUI), projet.abonner(() => { if (demo.peutSauvegarder()) sauvegarder(projet); }), store.abonner(majUI));
   const demande = prendre();

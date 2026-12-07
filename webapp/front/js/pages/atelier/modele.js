@@ -214,3 +214,27 @@ export const surfaceNommee = (etat) => {
   if (etat && etat.piece) return "the part";
   return etat && etat.recette && etat.recette.epaisseur_mm > 0 ? "the surface" : "the table";
 };
+
+// ---- Cadre de sélection (Select : glisser sur le vide) : un élément est pris dès qu'il TOUCHE le cadre {u0, v0, u1, v1}
+// (u0 <= u1, v0 <= v1) : un point dedans, ou un segment de son chemin qui le traverse.
+const dansCadre = ([u, v], c) => u >= c.u0 && u <= c.u1 && v >= c.v0 && v <= c.v1;
+function segmentCoupeCadre([a, b], [c, d], cadre) {
+  // Liang-Barsky : portion [t0, t1] du segment à l'intérieur du cadre
+  let t0 = 0, t1 = 1;
+  const du = c - a, dv = d - b;
+  for (const [p, q] of [[-du, a - cadre.u0], [du, cadre.u1 - a], [-dv, b - cadre.v0], [dv, cadre.v1 - b]]) {
+    if (p === 0) { if (q < 0) return false; continue; }
+    const t = q / p;
+    if (p < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; }
+  }
+  return true;
+}
+export function elementsDansCadre(elements, cadre) {
+  return elements.filter((e) => {
+    if (e.type === "point") return dansCadre([e.x, e.y], cadre);
+    const ch = e.chemin || [];
+    if (ch.some((p) => dansCadre(p, cadre))) return true;
+    for (let i = 0; i + 1 < ch.length; i++) if (segmentCoupeCadre(ch[i], ch[i + 1], cadre)) return true;
+    return false;
+  }).map((e) => e.id);
+}
