@@ -724,3 +724,8 @@ test("durée et résumé d'une forme remplie", () => {
   p.modifierRemplissage(r, { ecart_mm: 20 });
   assert.match(p.resumes()[0].detail, /too small to fill/);
 });
+
+test("trousDe : un trou rempli sans contour est signalé sans bord", () => {
+  const grand = { id: "a", ...cercle(100, 100, 50) }, trou = { id: "b", ...cercle(100, 100, 20), remplissage: { ...REMPLISSAGE_DEFAUT, contour: false } };
+  assert.deepEqual(trousDe(grand, [grand, trou]), [{ chemin: trou.chemin, sansBord: true }]);
+});

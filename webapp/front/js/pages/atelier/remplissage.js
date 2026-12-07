@@ -111,16 +111,15 @@ function soustraire(intervalles, [lo, hi]) {
   return sortie;
 }
 
-// Demi-tour arrondi de P à Q (courbe de Bézier cubique, tangentes horizontales aux deux bouts, renflement de r vers `s`).
-function demiTour(P, Q, s, r) {
-  const h = (4 / 3) * r;
-  const C1 = [P[0] + s * h, P[1]], C2 = [Q[0] + s * h, Q[1]];
-  const n = Math.max(8, Math.ceil((Math.hypot(Q[0] - P[0], Q[1] - P[1]) + Math.PI * r) / PAS_DEMI_TOUR_MM));
+// Demi-tour : vrai demi-cercle de rayon r à l'abscisse x, de la ligne yA à la ligne yB, renflé vers `s` (+1 droite, −1 gauche).
+// Rayon constant = écartement / 2 : après le découpage du serveur (0,1 mm) aucun virage ne dépasse 110° (pas de coupure M7).
+function demiCercle(x, yA, yB, s) {
+  const r = (yB - yA) / 2, yc = (yA + yB) / 2;
+  const n = Math.max(8, Math.ceil((Math.PI * Math.abs(r)) / PAS_DEMI_TOUR_MM));
   const pts = [];
   for (let i = 1; i < n; i++) {
-    const t = i / n, m = 1 - t;
-    pts.push([m ** 3 * P[0] + 3 * m * m * t * C1[0] + 3 * m * t * t * C2[0] + t ** 3 * Q[0],
-      m ** 3 * P[1] + 3 * m * m * t * C1[1] + 3 * m * t * t * C2[1] + t ** 3 * Q[1]]);
+    const phi = -Math.PI / 2 + (Math.PI * i) / n;
+    pts.push([x + s * Math.abs(r) * Math.cos(phi), yc + r * Math.sin(phi)]);
   }
   return pts;
 }
@@ -139,10 +138,13 @@ export function passesRemplissage(polygone, trous, reglages) {
   const th = (r.angle_deg * Math.PI) / 180, c = Math.cos(th), sn = Math.sin(th);
   const tourner = ([u, v]) => [u * c + v * sn, -u * sn + v * c];             // repère où les lignes sont horizontales
   const retour = ([x, y]) => [x * c - y * sn, x * sn + y * c];
-  const anneauExt = ext.map(tourner), anneauxTrous = trous.map((t) => polygoneDe(t).map(tourner)).filter((t) => t.length >= 3);
-  const anneaux = [anneauExt, ...anneauxTrous];
+  // trou : un chemin (bord = cordon dosé, retrait e) ou {chemin, sansBord} (trou lui-même rempli sans contour, retrait e/2)
+  const lesTrous = trous.map((t) => (Array.isArray(t) ? { chemin: t, sansBord: false } : t))
+    .map((t) => ({ anneau: polygoneDe(t.chemin).map(tourner), d: t.sansBord ? e / 2 : e })).filter((t) => t.anneau.length >= 3);
+  const anneauExt = ext.map(tourner);
+  const anneaux = [anneauExt, ...lesTrous.map((t) => t.anneau)];
   const aretes = [];
-  for (const [poly, d] of [[anneauExt, dExt], ...anneauxTrous.map((t) => [t, e])]) {
+  for (const [poly, d] of [[anneauExt, dExt], ...lesTrous.map((t) => [t.anneau, t.d])]) {
     for (let i = 0; i < poly.length; i++) aretes.push([poly[i], poly[(i + 1) % poly.length], d]);
   }
   const ys = anneauExt.map((p) => p[1]), ymin = Math.min(...ys), ymax = Math.max(...ys);
@@ -162,31 +164,59 @@ export function passesRemplissage(polygone, trous, reglages) {
     lignes.push({ y, segments: intervalles.filter(([a, b]) => b - a >= LONGUEUR_MIN_MM).map(([a, b]) => ({ x0: a, x1: b, pris: false })) });
   }
 
-  // chaînage en allers-retours ; un demi-tour qui sortirait de la zone termine la passe
+  // chaînage en allers-retours. Entre deux lignes voisines : la plus courte est prolongée jusqu'au bout de l'autre, puis un
+  // demi-cercle ; sinon la plus longue est raccourcie ; si aucun raccord ne reste dans la zone, la passe s'arrête (montée,
+  // déplacement, descente). Un point du raccord peut s'approcher d'un bord jusqu'au retrait moins le renflement (e/2), et
+  // toucher le bord lui-même (sans contour, le demi-cercle arrive juste au bord).
+  const valide = (q) => {
+    let dmin = Infinity;
+    for (const [a, b, d] of aretes) {
+      const dist = distanceSegment(q, a, b);
+      if (dist < d - e / 2 - 1e-6) return false;
+      dmin = Math.min(dmin, dist);
+    }
+    return dmin <= 1e-6 || dansZone(q, anneaux);
+  };
   const passes = [];
   for (;;) {
     const k0 = lignes.findIndex((l) => l.segments.some((sg) => !sg.pris));
     if (k0 < 0) break;
-    let k = k0, sg = lignes[k].segments.filter((x) => !x.pris).sort((p, q) => p.x0 - q.x0)[0], dir = 1;
+    let k = k0, dir = 1;
+    let sg = lignes[k].segments.filter((x) => !x.pris).sort((p, q) => p.x0 - q.x0)[0];
     sg.pris = true;
-    const pts = ligne(sg.x0, sg.x1, lignes[k].y);
+    let debut = sg.x0;                                         // départ de la ligne en cours (pour un raccourcissement)
+    let pts = ligne(sg.x0, sg.x1, lignes[k].y);
     for (;;) {
       const suivante = lignes[k + 1];
       if (!suivante) break;
-      const P = pts[pts.length - 1];
-      const proche = (x) => (dir > 0 ? x.x1 : x.x0);
+      const P = pts[pts.length - 1], yA = lignes[k].y, yB = suivante.y;
+      const proche = (x) => (dir > 0 ? x.x1 : x.x0), loin = (x) => (dir > 0 ? x.x0 : x.x1);
       const candidats = suivante.segments.filter((x) => !x.pris).sort((p, q) => Math.abs(proche(p) - P[0]) - Math.abs(proche(q) - P[0]));
-      let choisi = null, raccord = null;
+      let trouve = null;
       for (const cand of candidats) {
-        const Q = [proche(cand), suivante.y];
-        const courbe = demiTour(P, Q, dir, e / 2);
-        // dans la zone, et pas plus près d'un bord que le retrait moins le renflement (r = écart/2)
-        const valide = courbe.every((q) => dansZone(q, anneaux) && aretes.every(([a, b, d]) => distanceSegment(q, a, b) >= d - e / 2 - 1e-6));
-        if (valide) { choisi = cand; raccord = courbe; break; }
+        const xQ = proche(cand), xFin = loin(cand);
+        // a) prolonger la plus courte jusqu'au bout de la plus longue
+        const xt = dir > 0 ? Math.max(P[0], xQ) : Math.min(P[0], xQ);
+        const prolong = [...(Math.abs(xt - P[0]) > 1e-9 ? ligne(P[0], xt, yA).slice(1) : []), ...demiCercle(xt, yA, yB, dir),
+          ...ligne(xt, xFin, yB)];
+        if (prolong.every(valide)) { trouve = { cand, ajout: prolong }; break; }
+        // b) raccourcir la plus longue jusqu'au bout de la plus courte (si les deux lignes se recouvrent encore)
+        const xi = dir > 0 ? Math.min(P[0], xQ) : Math.max(P[0], xQ);
+        const dansCourante = dir > 0 ? xi > debut + LONGUEUR_MIN_MM : xi < debut - LONGUEUR_MIN_MM;
+        const dansSuivante = dir > 0 ? xi > xFin + LONGUEUR_MIN_MM : xi < xFin - LONGUEUR_MIN_MM;
+        if (dansCourante && dansSuivante) {
+          const arc = demiCercle(xi, yA, yB, dir);
+          if (arc.every(valide)) { trouve = { cand, ajout: [...arc, ...ligne(xi, xFin, yB)], couper: xi }; break; }
+        }
       }
-      if (!choisi) break;
-      choisi.pris = true; k += 1; dir = -dir;
-      pts.push(...raccord, ...(dir > 0 ? ligne(choisi.x0, choisi.x1, suivante.y) : ligne(choisi.x1, choisi.x0, suivante.y)));
+      if (!trouve) break;
+      if (trouve.couper !== undefined) {                       // ligne courante raccourcie à couper
+        while (pts.length > 1 && dir * (pts[pts.length - 1][0] - trouve.couper) > 1e-9) pts.pop();
+        if (Math.abs(pts[pts.length - 1][0] - trouve.couper) > 1e-9) pts.push([trouve.couper, yA]);
+      }
+      trouve.cand.pris = true;
+      pts = [...pts, ...trouve.ajout];
+      debut = proche(trouve.cand); k += 1; dir = -dir;
     }
     passes.push(pts.map(retour));
   }
@@ -210,7 +240,8 @@ export function trousDe(element, elements) {
   if (!estFerme(element)) return [];
   const poly = polygoneDe(element.chemin);
   const dedans = elements.filter((e) => e !== element && (e.id === undefined || e.id !== element.id) && estFerme(e) && contient(poly, e.chemin));
-  return dedans.filter((e) => !dedans.some((x) => x !== e && contient(polygoneDe(x.chemin), e.chemin))).map((e) => e.chemin);
+  return dedans.filter((e) => !dedans.some((x) => x !== e && contient(polygoneDe(x.chemin), e.chemin)))
+    .map((e) => (e.remplissage && !normaliserRemplissage(e.remplissage).contour ? { chemin: e.chemin, sansBord: true } : e.chemin));
 }
 
 const VIDE = Object.freeze({ passes: [], erreur: null });

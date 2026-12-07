@@ -111,3 +111,47 @@ test("normaliserRemplissage : écart borné 1..20, angle ramené dans [0,180), n
   assert.deepEqual(normaliserRemplissage({ ...REMPLISSAGE_DEFAUT, ecart_mm: 50, angle_deg: -45 }), { ...REMPLISSAGE_DEFAUT, ecart_mm: 20, angle_deg: 135 });
   assert.equal(normaliserRemplissage(null), null);
 });
+
+// ---- Relecture finale (2026-12-08) : demi-tours vraiment arrondis après simplification, demi-tours sans contour, trou rempli
+// Simplification de Douglas-Peucker à 0,1 mm : proche du découpage en lignes du serveur (segmenter_chemin, tolérance 0,1).
+function simplifier(pts, tol = 0.1) {
+  if (pts.length < 3) return pts;
+  const [a, b] = [pts[0], pts[pts.length - 1]];
+  let iMax = 0, dMax = 0;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, ((pts[i][0] - a[0]) * dx + (pts[i][1] - a[1]) * dy) / l2)) : 0;
+    const d = Math.hypot(pts[i][0] - (a[0] + t * dx), pts[i][1] - (a[1] + t * dy));
+    if (d > dMax) { dMax = d; iMax = i; }
+  }
+  if (dMax <= tol) return [a, b];
+  return [...simplifier(pts.slice(0, iMax + 1), tol).slice(0, -1), ...simplifier(pts.slice(iMax), tol)];
+}
+const cercleP = (cx, cy, r, n = 200) => Array.from({ length: n }, (_, i) => [cx + r * Math.cos(2 * Math.PI * i / n), cy + r * Math.sin(2 * Math.PI * i / n)]);
+
+test("après simplification à 0,1 mm, aucun virage de plus de 110° (cercle, losange, carré incliné, triangle)", () => {
+  const cas = [
+    [cercleP(50, 50, 10), 1, 0], [cercleP(100, 100, 75), 1, 0],
+    [[[50, 30], [70, 50], [50, 70], [30, 50]], 1, 0],
+    [[[0, 0], [20, 0], [20, 20], [0, 20]], 2, 30],
+    [[[0, 0], [60, 0], [30, 25]], 1.5, 0],
+  ];
+  for (const [poly, ecart, angle] of cas) {
+    const { passes } = passesRemplissage(poly, [], { ...REMPLISSAGE_DEFAUT, ecart_mm: ecart, angle_deg: angle });
+    for (const p of passes) assert.ok(angleMaxDeg(simplifier(p)) <= 110, `écart ${ecart}, angle ${angle} : ${angleMaxDeg(simplifier(p)).toFixed(0)}°`);
+  }
+});
+
+test("sans contour, un rectangle se remplit en une seule passe (demi-tours au ras du bord acceptés)", () => {
+  const { passes } = passesRemplissage([[0, 0], [20, 0], [20, 20], [0, 20]], [], { ...REMPLISSAGE_DEFAUT, contour: false });
+  assert.equal(passes.length, 1);
+});
+
+test("trou lui-même rempli sans contour : la forme extérieure s'arrête à un demi-écart de son bord (pas de bande sèche)", () => {
+  // bord du trou à v = 9 : lignes de l'extérieur à v = 2, 4, 6, 8 ; à 1 mm du trou, la ligne v = 8 n'est gardée que si le trou est sans bord
+  const trou = [[10, 9], [30, 9], [30, 30], [10, 30]];
+  const sous = (t) => Math.max(...passesRemplissage([[0, 0], [40, 0], [40, 40], [0, 40]], [t], { ...REMPLISSAGE_DEFAUT }).passes.flat()
+    .filter(([u]) => u > 12 && u < 28).map((q) => q[1]).filter((v) => v < 9));
+  assert.ok(Math.abs(sous({ chemin: trou, sansBord: true }) - 8) < 1e-6);
+  assert.ok(Math.abs(sous(trou) - 6) < 1e-6);                    // bord dosé : un écart entier
+});
