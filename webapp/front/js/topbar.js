@@ -1,4 +1,5 @@
 // Top bar: logo, navigation, robot/doser states, position, theme, STOP (always visible).
+import { alerteVersion } from "./version.js";
 import { PAGES, hashPour } from "./router.js";
 import { badgesDepuis } from "./etat.js";
 import { decimale } from "./format.js";
@@ -67,6 +68,8 @@ export function monterBarre(conteneur, { store, appeler, theme }) {
     badgeDoseur.className = "badge " + b.doseur.classe; badgeDoseur.textContent = b.doseur.texte;
     position.textContent = formaterPosition(etat && etat.robot.position);
     majAccueil(etat);
+    const alerte = alerteVersion(etat);
+    if (alerte) afficherErreur(alerte);
   });
 
   // Go home : ramène le robot en 0/0/0 (utile après une erreur, quand il reste en position). Le robot BOUGE : confirmation en

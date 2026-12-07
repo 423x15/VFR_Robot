@@ -74,3 +74,8 @@ def test_etat_expose_pin_actif(client, monkeypatch):
     c = client.__class__(client.app)
     c.post("/api/login", json={"pin": "123456"})
     assert c.get("/api/etat").json()["pin_actif"] is True
+
+
+def test_version_api_annoncee():
+    from api.etat import VERSION_API, etat
+    assert etat()["version_api"] == VERSION_API == 2

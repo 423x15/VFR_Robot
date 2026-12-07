@@ -341,3 +341,11 @@
 .atelier .etapes-verif .etape.on b { background: var(--accent); color: #fff; }
 .atelier .etapes-verif .etape.fait b { background: var(--ok-tx); color: #fff; }
 .atelier .etapes-verif .etape small { display: block; color: var(--text-2); font-size: 12px; }
+
+/* En-tête du panneau : « ‹ Back » et titre sur une ligne ; bouton « Robot height » sous son champ, aligné à droite */
+.atelier .ariane { display: flex; align-items: center; gap: 10px; }
+.atelier .ariane .chemin { flex: none; }
+.atelier .ariane h3 { margin: 0; }
+.atelier .lire-z { display: flex; justify-content: flex-end; margin: -4px 0 8px; }
+.atelier .section-el { margin-bottom: 8px; }
+.atelier .rangee { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }

@@ -19,6 +19,10 @@ from api import robot as api_robot
 from api import trajectoire
 
 router = APIRouter()
+# Version du contrat entre la page et le serveur : à augmenter quand le front dépend d'une route ou d'un champ nouveau. Le front
+# compare (front/js/version.js) et affiche « server out of date » : un serveur lancé avant une mise à jour ignorerait en silence
+# les champs nouveaux (vu le 2026-12-07 : « Check with robot » qui ne bougeait pas, sans message).
+VERSION_API = 2
 
 _CLES_POSITION = ("x_mm", "y_mm", "z_mm")
 PERIODE_LECTURE_S = 0.5        # intervalle minimal entre deux lectures de position
@@ -103,4 +107,5 @@ def etat() -> dict:
         # le fil d'exécution peut survivre quelques secondes à ARRÊT (le robot répond à R4 en ~6 s) : pas de nouveau lancement
         "cordon_actif": bool(trajectoire._fil_actif.is_set()),
         "pin_actif": auth.actif(),
+        "version_api": VERSION_API,
     }

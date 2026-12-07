@@ -34,7 +34,7 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
   const blocHauteurs = el("div", "bloc bloc-hauteurs"), blocImage = el("div", "bloc"), blocPlacement = el("div", "bloc");
   blocRecette.style.borderBottom = "0";
   racine.replaceChildren(blocAriane, blocImage, blocHauteurs, blocListe, blocRecette, blocElement, blocPlacement);
-  let ongletEl = "reglages";                         // onglet de la vue élément : reglages | debit | hauteur
+  let ongletEl = "forme";                            // onglet de la vue élément : forme | debit | hauteur
 
   let signatureListe = null, cleElement = null, actualisations = [], actualisationsRecette = [];
   let recetteOuverte = false, recetteConstruite = false;
@@ -47,7 +47,7 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     if (!texte) saisie.step = pas;
     const droite = el("div"); droite.style.cssText = "display:flex;align-items:center";
     droite.append(saisie); if (unite) droite.append(el("span", "unite", unite));
-    let erreurZ = null;
+    let erreurZ = null, ligneRobot = null;
     if (robotZ && lireZRobot) {                                          // « Robot height » : écart actuel de la pointe à la surface
       const b = el("button", "btn sm robot-z", "Robot height"); b.type = "button"; b.title = "Read how high the robot's tip is above the surface";
       erreurZ = el("div", "hint err"); erreurZ.hidden = true;
@@ -55,7 +55,7 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
         try { erreurZ.hidden = true; saisie.value = await lireZRobot(); saisie.dispatchEvent(new Event("change")); }
         catch (e) { erreurZ.textContent = e.message || String(e); erreurZ.hidden = false; }
       });
-      droite.append(b);
+      ligneRobot = el("div", "lire-z"); ligneRobot.append(b);
     }
     ligne.append(label, droite);
     const pastille = el("span", "heritage", "default"); pastille.title = "Inherited from the recipe"; label.append(pastille);
@@ -68,7 +68,7 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
       pastille.hidden = !herite; lien.hidden = !heritage || herite;
     };
     actualiser();
-    const noeud = el("div"); noeud.append(ligne); if (erreurZ) noeud.append(erreurZ); if (heritage) noeud.append(lien);
+    const noeud = el("div"); noeud.append(ligne); if (ligneRobot) noeud.append(ligneRobot); if (erreurZ) noeud.append(erreurZ); if (heritage) noeud.append(lien);
     return { noeud, actualiser };
   }
   const bouton = (libelle, action, classe = "btn sm", info = "") => {
@@ -201,41 +201,37 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     const heritable = (k) => ({ herite: () => courant()[k] === null, revenir: () => maj({ [k]: null }) });
     const dans = (conteneur) => (c) => { conteneur.append(c.noeud); actualisations.push(c.actualiser); };
 
-    // Onglets : Settings (hauteur, vitesse, débit, forme) par défaut ; Flow profile et Height along path à part.
-    const onglets = e.type === "point" ? [["reglages", "Settings"]] : [["reglages", "Settings"], ["debit", "Flow profile"], ["hauteur", "Height along path"]];
-    const onglet = getPeinture() ? "debit" : (onglets.some(([k]) => k === ongletEl) ? ongletEl : "reglages");
+    // Onglets sans doublon : chaque réglage n'existe qu'à un endroit. Cordon : Shape (vitesse, forme) · Flow · Height.
+    // Point : Dot (durée, débit) · Height. Check with robot est dans Height (c'est là qu'on règle la hauteur).
+    const onglets = e.type === "point" ? [["forme", "Dot"], ["hauteur", "Height"]] : [["forme", "Shape"], ["debit", "Flow"], ["hauteur", "Height"]];
+    const onglet = getPeinture() ? "debit" : (onglets.some(([k]) => k === ongletEl) ? ongletEl : "forme");
     const barre = el("div", "onglets-el"); barre.setAttribute("role", "tablist");
     for (const [k, nom] of onglets) {
       const b = bouton(nom, () => { ongletEl = k; if (k !== "debit" && getPeinture()) onPeinture(false); rendreElement(true); }, k === onglet ? "onglet on" : "onglet");
       b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(k === onglet));
       barre.append(b);
     }
-    blocElement.replaceChildren(...(onglets.length > 1 ? [barre] : []));
+    blocElement.replaceChildren(barre);
 
-    if (onglet === "reglages") {
-      const sReg = section("Settings");
-      dans(sReg)(champ("Dispense height", { unite: "mm", lire: () => eff().hauteur_mm, ecrire: (v) => maj({ hauteur_mm: v }), heritage: heritable("hauteur_mm"), robotZ: true }));
+    if (onglet === "forme") {
+      const s = el("section", "section-el");
       if (e.type === "point") {
-        dans(sReg)(champ("Duration", { unite: "s", pas: "0.1", lire: () => eff().duree_s, ecrire: (v) => maj({ duree_s: v }), heritage: heritable("duree_s") }));
-        dans(sReg)(champ("Flow", { unite: "V", lire: () => eff().debit_v, ecrire: (v) => maj({ debit_v: v }), heritage: heritable("debit_v") }));
-      } else {
-        dans(sReg)(champ("Speed", { unite: "mm/s", pas: "1", lire: () => eff().vitesse_mm_s, ecrire: (v) => maj({ vitesse_mm_s: v }), heritage: heritable("vitesse_mm_s") }));
-        if (!e.profil || e.profil.type === "constant") dans(sReg)(champ("Flow", { unite: "V", lire: () => eff().debit_v, ecrire: (v) => maj({ debit_v: v }), heritage: heritable("debit_v") }));
-        else sReg.append(el("p", "hint", `Flow: ${NOMS_PROFILS[e.profil.type] || "profile"} (see Flow profile).`));
-      }
-      sReg.append(el("p", "hint", "Same as the project unless you change it here."));
-      blocElement.append(sReg);
+        dans(s)(champ("Duration", { unite: "s", pas: "0.1", lire: () => eff().duree_s, ecrire: (v) => maj({ duree_s: v }), heritage: heritable("duree_s") }));
+        dans(s)(champ("Flow", { unite: "V", lire: () => eff().debit_v, ecrire: (v) => maj({ debit_v: v }), heritage: heritable("debit_v") }));
+      } else dans(s)(champ("Speed", { unite: "mm/s", pas: "1", lire: () => eff().vitesse_mm_s, ecrire: (v) => maj({ vitesse_mm_s: v }), heritage: heritable("vitesse_mm_s") }));
+      blocElement.append(s);
       const sForme = rendreForme(e, courant, pointIndex, dans);
       if (sForme) blocElement.append(sForme);
-      const enAvant = getMisEnAvant() === e.id;
-      blocElement.append(rangee(bouton("Check with robot", () => onAssistant(e.id), enAvant ? "btn pri" : "btn sm",
-        "The robot comes above each point: adjust the object, lower the tip, save the height.")));
     } else if (onglet === "debit") {
-      const sFlow = section("Flow profile");
+      const sFlow = el("section", "section-el");
       rendreFlow(e, sFlow, courant, eff, maj, dans(sFlow));
       blocElement.append(sFlow);
     } else {
-      blocElement.append(rendreHauteur(e, courant));
+      const s = el("section", "section-el");
+      dans(s)(champ("Dispense height", { unite: "mm", lire: () => eff().hauteur_mm, ecrire: (v) => maj({ hauteur_mm: v }), heritage: heritable("hauteur_mm"), robotZ: true }));
+      blocElement.append(s);
+      if (e.type === "point") blocElement.append(rangee(bouton("Check with robot", () => onAssistant(e.id), "btn sm", "The robot comes above the dot: adjust the object, set the height.")));
+      else blocElement.append(rendreHauteur(e, courant));
     }
     blocElement.append(rangee(bouton("Move up", () => projet.monter(e.id)), bouton("Move down", () => projet.descendre(e.id)),
       bouton("Delete", () => projet.supprimer(e.id), "btn sm danger", "Delete this element (Ctrl+Z to undo)")));
@@ -303,7 +299,7 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
 
   // Hauteur : résumé, mini-profil de Z, « Check with robot » (mis en avant juste après le dessin), « Clear heights ».
   function rendreHauteur(e, courant) {
-    const s = section("Height");
+    const s = el("section", "section-el");                  // dans l'onglet Height : pas de second titre
     const resume = el("div", "resume-z"), svg = noeudSvg("svg", { viewBox: "0 0 240 70", class: "graphe-z", role: "img", "aria-label": "Height along the path" });
     const enAvant = getMisEnAvant() === e.id;
     const bCheck = bouton("Check with robot", () => onAssistant(e.id), enAvant ? "btn pri" : "btn sm",
@@ -440,9 +436,11 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
       ...(exact ? [exact] : []), bouton("Done: lock it", () => pl.fini(), "btn pri plein"));
   }
 
-  function majAriane(chemin, titre, retour = null) {
+  // En-tête : « ‹ Back » (vers la liste) à gauche du titre quand il y a un retour possible, le titre seul sinon.
+  function majAriane(retour, titre) {
     cheminAriane.replaceChildren();
-    if (retour) { const a = bouton(chemin, retour, "lien"); cheminAriane.append(a); } else cheminAriane.textContent = chemin;
+    cheminAriane.hidden = !retour;
+    if (retour) cheminAriane.append(bouton("‹ Back", retour, "btn sm retour", "Back to the list of elements"));
     titreAriane.textContent = titre;
   }
 
@@ -454,12 +452,13 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     blocListe.hidden = blocRecette.hidden = blocHauteurs.hidden = !vueListe;
     blocElement.hidden = !vueElement;
     rendrePiece(vueListe); rendreImage(vueListe); rendrePlacement(pl);
-    if (pl) majAriane("Workshop › Project", pl.titre);
+    blocAriane.hidden = vueListe;                   // la liste n'a pas de titre : elle est l'écran de départ
+    if (pl) majAriane(null, pl.titre);
     else if (vueElement) {
       const e = elements.find((x) => x.id === selection);
-      majAriane("‹ Workshop › Project", `${elements.indexOf(e) + 1} · ${nomElement(e)}`, () => projet.selectionner(null));
+      majAriane(() => projet.selectionner(null), `${elements.indexOf(e) + 1} · ${nomElement(e)}`);
       rendreElement(false);
-    } else { majAriane("Workshop", "Project"); cleElement = null; blocElement.replaceChildren(); rendreListe(); rendreHauteurs(); rendreRecette(); }
+    } else { cleElement = null; blocElement.replaceChildren(); rendreListe(); rendreHauteurs(); rendreRecette(); }
   }
   rendre();
   return { rendre };
