@@ -8,6 +8,7 @@ import { borner } from "../manuel/debit.js";
 import { RAYON_MAX_MM, rayonDepuisPosition, normaliserPointsCles, rayonMaxPoint } from "./courbe.js";
 import { restaurer } from "./memoire.js";
 import { pieceValide } from "./piece.js";
+import { estFerme, normaliserRemplissage, REMPLISSAGE_DEFAUT } from "./remplissage.js";
 import { normaliserProfil, borneVitesse, borneDuree, borneLatence, borneHauteur, borneHauteurDeplacement, borneEpaisseur } from "./profils.js";
 
 const pointsDe = (e) => (e.type === "point" ? [[e.x, e.y]] : e.chemin);
@@ -366,6 +367,23 @@ export function creerProjet(recette) {
     },
 
     modifierElement(id, patch) { remplacer(id, (el) => appliquer(BORNES_ELEMENT, patch, el)); },
+    // Remplissage d'une forme fermée : `null` le retire, sinon fusion avec l'existant (ou les valeurs par défaut), bornée.
+    modifierRemplissage(id, patch) {
+      remplacer(id, (el) => (!estFerme(el) ? el
+        : { ...el, remplissage: patch === null ? null : normaliserRemplissage({ ...(el.remplissage || REMPLISSAGE_DEFAUT), ...patch }) }));
+    },
+    // Fill / No fill sur la sélection : formes fermées seulement, une seule étape d'annulation ; renvoie le nombre de formes changées.
+    remplirSelection(actif) {
+      const ids = new Set(projet.selectionnes());
+      let n = 0;
+      const elements = etat.elements.map((el) => {
+        if (!ids.has(el.id) || !estFerme(el) || !!el.remplissage === actif) return el;
+        n++;
+        return { ...el, remplissage: actif ? { ...REMPLISSAGE_DEFAUT } : null };
+      });
+      if (n) changer({ elements });
+      return n;
+    },
     // { historique: false } : mise à jour automatique (Z repris du Bench, recette initiale) que Ctrl+Z ne doit pas défaire.
     modifierRecette(patch, options = {}) {
       const recette = appliquer(BORNES_RECETTE, patch, etat.recette);
@@ -376,11 +394,11 @@ export function creerProjet(recette) {
 
     resumes() {
       return etat.elements.map((e, i) => {
-        const resume = resumeElement(e, etat.recette);
+        const resume = resumeElement(e, etat.recette, etat.elements);
         return {
           id: e.id, numero: i + 1, type: e.type, titre: e.type === "point" ? "Dot" : "Bead",
           detail: e.type === "point" ? resume.replace(/^Dot · /, "") : resume,
-          duree_s: dureeElement(e, etat.recette),
+          duree_s: dureeElement(e, etat.recette, etat.elements),
         };
       });
     },

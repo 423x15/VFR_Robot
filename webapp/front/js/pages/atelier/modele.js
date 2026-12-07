@@ -1,6 +1,7 @@
 // Modèle d'éléments de l'Atelier : logique pure. Repère du plateau : u vers la droite, v vers l'avant, en mm.
 // Un réglage à null sur un élément est hérité de la recette.
 import { decimale } from "../../format.js";
+import { parcoursRemplissage, ERREUR_RECOUPE } from "./remplissage.js";
 import { libelleProfil, borneDuree, borneVitesse, borneHauteur, borneHauteurDeplacement, borneLatence } from "./profils.js";
 import { echantillonnerCourbe, positionPoigneeRayon } from "./courbe.js";
 import { cheminSinusoide, poigneesSinusoide, cheminCercle, cheminSpirale } from "./formes.js";
@@ -115,7 +116,15 @@ export function nomElement(element) {
   return NOMS_FORMES[element.forme] || "Bead";
 }
 
-export function resumeElement(element, recette) {
+// Suffixe du résumé d'une forme remplie (vide sinon).
+function suffixeRemplissage(element, elements) {
+  if (!element.remplissage) return "";
+  const { passes, erreur } = parcoursRemplissage(element, elements);
+  if (erreur === ERREUR_RECOUPE) return " · cannot be filled";
+  return passes.length ? ` · filled, ${decimale(element.remplissage.ecart_mm, 1).replace(/\.0$/, "")} mm` : " · too small to fill";
+}
+
+export function resumeElement(element, recette, elements = []) {
   if (element.type === "point") {
     const r = reglagesEffectifs(element, recette);
     return `Dot · ${decimale(r.duree_s, 2)} s · ${decimale(r.debit_v, 1)} V`;
@@ -124,12 +133,20 @@ export function resumeElement(element, recette) {
   const taille = element.forme === "cercle" && element.params && element.params.rayon
     ? `Ø ${Math.round(element.params.rayon * 2)} mm`
     : `${Math.round(longueurChemin(element.chemin))} mm`;
-  return `${nom} · ${taille} · ${libelleDebit(element, recette)}`;
+  return `${nom} · ${taille} · ${libelleDebit(element, recette)}${suffixeRemplissage(element, elements)}`;
 }
 
-export function dureeElement(element, recette) {
+// Sous-chemins dosés d'un cordon : son contour (sauf remplissage sans contour) puis ses passes de remplissage.
+export function cheminsDoses(element, elements = []) {
+  const { passes } = parcoursRemplissage(element, elements);
+  if (!passes.length) return [element.chemin];
+  return element.remplissage.contour ? [element.chemin, ...passes] : passes;
+}
+
+export function dureeElement(element, recette, elements = []) {
   const r = reglagesEffectifs(element, recette);
-  return element.type === "point" ? r.duree_s : longueurChemin(element.chemin) / r.vitesse_mm_s;
+  if (element.type === "point") return r.duree_s;
+  return cheminsDoses(element, elements).reduce((s, c) => s + longueurChemin(c), 0) / r.vitesse_mm_s;
 }
 
 export function dureeTotale(elements, recette) {
@@ -149,11 +166,14 @@ export function dureeEstimee(elements, recette, vApproche, zDeplacement = 0) {
   let fin = null;
   for (const e of elements) {
     const r = reglagesEffectifs(e, recette);
-    const debut = e.type === "point" ? [e.x, e.y] : e.chemin[0];
-    if (fin) total += Math.hypot(debut[0] - fin[0], debut[1] - fin[1]) / v;
-    total += 2 * Math.max(0, (recette.hauteur_deplacement_mm || 0) - r.hauteur_mm) / v;   // descente puis remontée
-    total += e.type === "point" ? Math.max(1, Math.round(r.duree_s * 10)) / 10 + SUPPLEMENT_POINT_S : dureeElement(e, recette);
-    fin = e.type === "point" ? [e.x, e.y] : e.chemin[e.chemin.length - 1];
+    // une forme remplie = plusieurs cordons à la suite (contour, passes) : chacun a son trajet, sa descente et sa remontée
+    for (const c of e.type === "point" ? [[[e.x, e.y]]] : cheminsDoses(e, elements)) {
+      const debut = c[0];
+      if (fin) total += Math.hypot(debut[0] - fin[0], debut[1] - fin[1]) / v;
+      total += 2 * Math.max(0, (recette.hauteur_deplacement_mm || 0) - r.hauteur_mm) / v;   // descente puis remontée
+      total += e.type === "point" ? Math.max(1, Math.round(r.duree_s * 10)) / 10 + SUPPLEMENT_POINT_S : longueurChemin(c) / r.vitesse_mm_s;
+      fin = c[c.length - 1];
+    }
   }
   return total + (elements.length ? zDep / v : 0);         // retour : Z de déplacement -> 0
 }

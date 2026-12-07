@@ -647,3 +647,80 @@ test("ajouter pendant une sélection groupée : le groupe est vidé (Suppr ne re
   p.supprimerSelection();
   assert.deepEqual(ids(p), ["e1", "e2", "e3"]);
 });
+
+// ---- Remplissage (2026-12-08)
+import { REMPLISSAGE_DEFAUT, trousDe, parcoursRemplissage } from "../js/pages/atelier/remplissage.js";
+import { sauvegarder, restaurer } from "../js/pages/atelier/memoire.js";
+const rectRempli = (u0, v0, u1, v1) => ({ type: "cordon", forme: "courbe", chemin: [[u0, v0], [u1, v0], [u1, v1], [u0, v1], [u0, v0]],
+  params: { points_cles: [{ u: u0, v: v0, rayon_mm: 0 }, { u: u1, v: v0, rayon_mm: 0 }, { u: u1, v: v1, rayon_mm: 0 }, { u: u0, v: v1, rayon_mm: 0 }], ferme: true, modele: "rectangle" } });
+const cercle = (cu, cv, r) => ({ type: "cordon", forme: "cercle", chemin: Array.from({ length: 65 }, (_, i) => [cu + r * Math.cos(i * Math.PI / 32), cv + r * Math.sin(i * Math.PI / 32)]), params: { rayon: r, centre: [cu, cv] } });
+const ligneEl = { type: "cordon", forme: "ligne", chemin: [[0, 0], [10, 0]], params: { longueur: 10 } };
+
+test("modifierRemplissage : valeurs par défaut, fusion, retrait ; ignoré sur une forme ouverte", () => {
+  const p = creerProjet(recetteInitiale(null));
+  const [r, l] = p.ajouter([rectRempli(10, 10, 50, 50), ligneEl]);
+  p.modifierRemplissage(r, {});
+  assert.deepEqual(p.etat().elements[0].remplissage, { ...REMPLISSAGE_DEFAUT });
+  p.modifierRemplissage(r, { ecart_mm: 3 });
+  assert.deepEqual(p.etat().elements[0].remplissage, { ...REMPLISSAGE_DEFAUT, ecart_mm: 3 });
+  p.modifierRemplissage(l, {});
+  assert.equal(p.etat().elements[1].remplissage, undefined);
+  p.modifierRemplissage(r, null);
+  assert.equal(p.etat().elements[0].remplissage, null);
+});
+
+test("remplirSelection : seules les formes fermées du groupe, une seule annulation", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.ajouter([rectRempli(10, 10, 50, 50), cercle(100, 100, 20), ligneEl]);
+  p.toutSelectionner();
+  assert.equal(p.remplirSelection(true), 2);
+  assert.deepEqual(p.etat().elements.map((e) => !!e.remplissage), [true, true, false]);
+  p.annuler();
+  assert.deepEqual(p.etat().elements.map((e) => !!e.remplissage), [false, false, false]);
+});
+
+test("trousDe : seul le cercle directement dans le grand est un trou (l'île dans le trou ne l'est pas)", () => {
+  const grand = { id: "a", ...cercle(100, 100, 50) }, trou = { id: "b", ...cercle(100, 100, 20) }, ile = { id: "c", ...cercle(100, 100, 5) };
+  const t = trousDe(grand, [grand, trou, ile]);
+  assert.equal(t.length, 1);
+  assert.equal(t[0], trou.chemin);
+});
+
+test("le remplissage suit : un trou sorti de la forme n'est plus contourné", () => {
+  const p = creerProjet(recetteInitiale(null));
+  const [r, c] = p.ajouter([rectRempli(10, 10, 90, 90), cercle(50, 50, 10)]);
+  p.modifierRemplissage(r, {});
+  const avant = parcoursRemplissage(p.etat().elements[0], p.etat().elements).passes;
+  p.deplacer(c, 150, 150, plateau);
+  const apres = parcoursRemplissage(p.etat().elements[0], p.etat().elements).passes;
+  assert.notDeepEqual(apres, avant);
+  assert.ok(apres.flat().some(([u, v]) => Math.hypot(u - 50, v - 50) < 5));      // le centre est maintenant rempli
+});
+
+test("parcoursRemplissage : vide sans remplissage (projet ancien) ou sur une forme ouverte", () => {
+  assert.deepEqual(parcoursRemplissage(rectRempli(0, 0, 20, 20), []), { passes: [], erreur: null });
+  assert.deepEqual(parcoursRemplissage({ ...ligneEl, remplissage: { ...REMPLISSAGE_DEFAUT } }, []), { passes: [], erreur: null });
+});
+
+test("mémoire locale : le remplissage est gardé à la sauvegarde et au rechargement", () => {
+  const stock = new Map(), stockage = { setItem: (k, v) => stock.set(k, v), getItem: (k) => stock.get(k) ?? null };
+  const p = creerProjet(recetteInitiale(null));
+  const [r] = p.ajouter([rectRempli(10, 10, 50, 50)]);
+  p.modifierRemplissage(r, { ecart_mm: 4 });
+  sauvegarder(p, stockage);
+  const q = creerProjet(recetteInitiale(null));
+  assert.equal(restaurer(q, stockage), true);
+  assert.deepEqual(q.etat().elements[0].remplissage, { ...REMPLISSAGE_DEFAUT, ecart_mm: 4 });
+});
+
+test("durée et résumé d'une forme remplie", () => {
+  const p = creerProjet(recetteInitiale(null));
+  const [r] = p.ajouter([rectRempli(10, 10, 50, 50)]);
+  const seul = p.resumes()[0].duree_s;
+  p.modifierRemplissage(r, {});
+  const [res] = p.resumes();
+  assert.ok(res.duree_s > seul * 3);
+  assert.match(res.detail, /filled, 2 mm/);
+  p.modifierRemplissage(r, { ecart_mm: 20 });
+  assert.match(p.resumes()[0].detail, /too small to fill/);
+});

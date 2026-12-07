@@ -192,3 +192,41 @@ export function passesRemplissage(polygone, trous, reglages) {
   }
   return passes.length ? { passes, erreur: null } : { passes: [], erreur: ERREUR_TROP_PETIT };
 }
+
+// ---- Dans le projet : trous et parcours d'une forme remplie
+
+function pointDans([x, y], poly) {
+  let dedans = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) dedans = !dedans;
+  }
+  return dedans;
+}
+const contient = (poly, chemin) => chemin.every((q) => pointDans(q, poly));
+
+// Chemins des autres formes fermées entièrement dans `element` ; une forme contenue dans un de ces trous (une île) n'en est pas un.
+export function trousDe(element, elements) {
+  if (!estFerme(element)) return [];
+  const poly = polygoneDe(element.chemin);
+  const dedans = elements.filter((e) => e !== element && (e.id === undefined || e.id !== element.id) && estFerme(e) && contient(poly, e.chemin));
+  return dedans.filter((e) => !dedans.some((x) => x !== e && contient(polygoneDe(x.chemin), e.chemin))).map((e) => e.chemin);
+}
+
+const VIDE = Object.freeze({ passes: [], erreur: null });
+const cache = new Map();
+const TAILLE_CACHE = 200;
+
+// Passes de remplissage d'un élément (vide s'il n'est pas rempli ou pas fermé). Mis en cache : le plateau est redessiné souvent.
+export function parcoursRemplissage(element, elements) {
+  if (!element || !element.remplissage || !estFerme(element)) return VIDE;
+  const trous = trousDe(element, elements);
+  const cle = JSON.stringify([element.chemin, trous, element.remplissage]);
+  let r = cache.get(cle);
+  if (!r) {
+    r = passesRemplissage(element.chemin, trous, element.remplissage);
+    if (cache.size >= TAILLE_CACHE) cache.clear();
+    cache.set(cle, r);
+  }
+  return r;
+}
