@@ -82,14 +82,14 @@ class ServiceManuel:
         with self._verrou:
             if self._jog is not None:
                 raise RuntimeError("a manual move is already in progress")
-            if self._descend(axe, sens):
-                cfg = self._config()
-                if not plateau.zero_mesure(cfg):
-                    if niveau > 0:
-                        raise RuntimeError("Table zero not set: continuous downward moves at slow speed only "
-                                           "(measure it in Bench › Calibration)")
-                elif self._dans_la_bande(cfg):
-                    raise RuntimeError(PRES_DU_PLATEAU)
+            cfg = self._config()
+            monte = axe.lower() == "z" and sens < 0
+            if self._descend(axe, sens) and not plateau.zero_mesure(cfg) and niveau > 0:
+                raise RuntimeError("Table zero not set: continuous downward moves at slow speed only "
+                                   "(measure it in Bench › Calibration)")
+            # près du plateau, seul le JOG qui remonte reste continu : X/Y aussi, car un plateau incliné remonte sous la pointe
+            if not monte and plateau.zero_mesure(cfg) and self._dans_la_bande(cfg):
+                raise RuntimeError(PRES_DU_PLATEAU)
             self._robot.jog_demarrer(axe, sens, niveau)
             self._jog = {"axe": axe, "sens": sens, "niveau": niveau}
             self._jog_debut = self._horloge()
@@ -254,6 +254,12 @@ class ServiceManuel:
 
     def _boucle(self) -> None:
         while True:
+            # position lue HORS du verrou (aller-retour réseau) : STOP et jog_stop n'attendent jamais N0
+            jog = self._jog
+            bande = False
+            if jog is not None and self._descend(jog["axe"], jog["sens"]):
+                cfg = self._config()
+                bande = plateau.zero_mesure(cfg) and self._dans_la_bande(cfg)
             with self._verrou:
                 if self._jog is None and self._dosage_tension is None:
                     return
@@ -272,13 +278,11 @@ class ServiceManuel:
                     self.arreter()
                     return
                 try:
-                    if self._jog is not None and self._descend(self._jog["axe"], self._jog["sens"]):
-                        cfg = self._config()
-                        if plateau.zero_mesure(cfg) and self._dans_la_bande(cfg):
-                            self.derniere_erreur = PRES_DU_PLATEAU
-                            self.arreter_jog()
-                            if self._dosage_tension is None:
-                                return
+                    if bande and self._jog is jog:
+                        self.derniere_erreur = PRES_DU_PLATEAU
+                        self.arreter_jog()
+                        if self._dosage_tension is None:
+                            return
                     if self._jog is not None:
                         self._robot.jog_entretenir()
                     if self._dosage_tension is not None and \

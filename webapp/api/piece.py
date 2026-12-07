@@ -9,7 +9,7 @@ from typing import Annotated, Literal, Union
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, model_validator, Field
 
 from api import trajectoire
 from services import config, piece, stl
@@ -115,7 +115,13 @@ class CordonApercu(BaseModel):
     points: list[tuple[float, float]] = Field(min_length=2)       # longueur totale bornée plus bas
     vitesse_mm_s: float = Field(gt=0, le=100)
     hauteur_mm: float = Field(0.0, ge=0, le=100)                 # écart pointe-surface affiché (0 : pointe sur la surface)
-    hauteurs_mm: list[float] | None = None
+    hauteurs_mm: list[Annotated[float, Field(ge=0.2, le=100)]] | None = None
+
+    @model_validator(mode="after")
+    def _une_hauteur_par_point(self):
+        if self.hauteurs_mm is not None and len(self.hauteurs_mm) != len(self.points):
+            raise ValueError("heights must be one per point")
+        return self
 
 
 class PointApercu(BaseModel):

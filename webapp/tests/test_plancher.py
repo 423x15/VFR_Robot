@@ -144,3 +144,12 @@ def test_valider_projet_refuse_un_z_sous_le_plateau():
     point = {"type": "point", "x": 90, "y": 10, "duree_s": 0.5, "debit_v": 3.0, "z_depot_mm": 23.5}
     assert valider_projet([point], 5.0, INCLINE) is None                         # plateau à 23,8 en x = 90
     assert "below the table" in valider_projet([{**point, "z_depot_mm": 24.0}], 5.0, INCLINE)
+
+
+def test_jog_lateral_refuse_pres_du_plateau_monter_permis(robot, doseur):
+    m = manuel_avec(robot, doseur, INCLINE)
+    placer(robot, 50, 50, 22.5)
+    with pytest.raises(RuntimeError, match="steps"):
+        m.jog("X", 1, 0)
+    m.jog("Z", -1, 0)
+    m.arreter()

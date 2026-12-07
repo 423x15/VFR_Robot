@@ -164,7 +164,7 @@ def _ip_robot(ip: str | None) -> str:
     try:
         return verifier_ip(ip or read_config().get("robot_ip", "192.168.200.180"))
     except ValueError as e:
-        raise HTTPException(400, f"IP robot invalide : {e}")
+        raise HTTPException(400, f"Invalid robot IP: {e}")
 
 
 @router.get("/preparation")

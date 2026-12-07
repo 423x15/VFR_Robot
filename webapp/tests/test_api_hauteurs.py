@@ -78,6 +78,10 @@ def test_aller_a_en_hauteur(banc):
     c, robot, _ = banc
     vus = []
     robot.aller_au_dessus = lambda x, y, z, v: vus.append(z)
+    robot.position = lambda: {"x_mm": 10.0, "y_mm": 10.0, "z_mm": 30.0}
+    r = c.post("/api/aller-a", json={"u": 50, "v": 50, "hauteur_mm": 3, "epaisseur_mm": 2})
+    assert r.status_code == 409 and "travel height first" in r.text and not vus      # jamais de trajet en biais à la hauteur de dépôt
+    robot.position = lambda: {"x_mm": 50.3, "y_mm": 50.0, "z_mm": 30.0}
     r = c.post("/api/aller-a", json={"u": 50, "v": 50, "hauteur_mm": 3, "epaisseur_mm": 2})
     assert r.status_code == 200, r.text
     assert vus == [pytest.approx(55.0)]
@@ -103,7 +107,9 @@ def test_aller_a_au_dessus_de_la_piece(banc):
     vus = []
     robot.aller_au_dessus = lambda x, y, z, v: vus.append(z)
     piece = {"id": i, "nom": "coin.stl", "pose": {"u": 150, "v": 150, "angle_deg": 0}}
+    robot.position = lambda: {"x_mm": 100.0, "y_mm": 150.0, "z_mm": 30.0}
     assert c.post("/api/aller-a", json={"u": 100, "v": 150, "hauteur_mm": 5, "piece": piece}).status_code == 200
+    robot.position = lambda: {"x_mm": 170.0, "y_mm": 150.0, "z_mm": 30.0}
     assert c.post("/api/aller-a", json={"u": 170, "v": 150, "hauteur_mm": 5, "piece": piece}).status_code == 200
     assert vus[0] == pytest.approx(55.0, abs=0.01) and vus[1] < 55.0 - 20            # la pointe monte avec la pente
 
@@ -123,3 +129,17 @@ def test_aller_a_a_la_hauteur_de_deplacement(banc):
     robot.aller_au_dessus = lambda x, y, z, v: vus.append(z)
     assert c.post("/api/aller-a", json={"u": 50, "v": 50, "hauteur_deplacement_mm": 20, "epaisseur_mm": 5}).status_code == 200
     assert vus == [pytest.approx(35.0)]
+
+
+def test_le_z_absolu_du_client_est_ignore_en_mode_hauteurs(banc):
+    c, robot, _ = banc
+    b = corps(epaisseur_mm=10)
+    b["elements"][0]["z_mm"] = [59.9, 59.9]
+    assert c.post("/api/execution", json=b).status_code == 200
+    assert chemins(robot)[0][2] == pytest.approx(45.0)
+
+
+def test_apercu_hauteurs_de_mauvaise_longueur_422(banc):
+    c, _, _ = banc
+    r = c.post("/api/apercu", json={"elements": [{"type": "cordon", "points": [[10, 10], [60, 10]], "vitesse_mm_s": 20, "hauteurs_mm": [5]}]})
+    assert r.status_code == 422

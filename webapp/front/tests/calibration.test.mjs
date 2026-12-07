@@ -38,3 +38,5 @@ test("consigneCoin : une consigne par coin, vide si inconnu", () => {
   assert.match(consigneCoin("avant_gauche"), /front-left/);
   assert.equal(consigneCoin("x"), "");
 });
+test("positionCoin : refuse une position périmée (robot encore en mouvement)", () =>
+  assert.match(positionCoin({ x_mm: 1, y_mm: 2, z_mm: 3, perime: true }).erreur, /still moving/));

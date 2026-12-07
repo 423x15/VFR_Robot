@@ -143,6 +143,7 @@ export function monterAssistant(conteneur, { store, appeler, projet, id, getCali
       const lu = await appeler("/api/hauteur-pointe", { methode: "POST", corps: surfaceEnvoyee(projet.etat()) });
       if (demonte) return;
       if (!(lu.hauteur_mm >= 0.2)) throw new Error(`The tip is ${decimale(lu.hauteur_mm, 2)} mm above the surface: raise it a little before saving.`);
+      if (lu.hauteur_mm > 100) throw new Error(`The tip is ${decimale(lu.hauteur_mm, 1)} mm above the surface: lower it (100 mm at most).`);
       enregistrerZ(projet, e, a, lu.hauteur_mm);
       const n = arretsAssistant(element()).length;
       montrer(index < n - 1 ? `${decimale(lu.hauteur_mm, 2)} mm saved. Next point when ready.` : `${decimale(lu.hauteur_mm, 2)} mm saved. All points done: close to finish.`);

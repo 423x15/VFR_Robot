@@ -333,7 +333,8 @@ class ServiceRobot:
         if plancher is not None and cle == "z" and delta_mm > 0:
             sol = plancher(courant["x"], courant["y"])
             if courant["z"] >= sol - 0.001:
-                raise ValueError(f"Stopped at the table: the tip touches the table (Z {sol:.2f} mm)")
+                raise ValueError(f"Stopped at the table: the tip touches the measured table zero (Z {sol:.2f} mm). "
+                                 "If the table has moved, delete the calibration (Bench › Calibration) and measure again.")
             cible = min(cible, sol)
         if abs(cible - courant[cle]) < 0.001:
             raise ValueError(f"already at the limit on {axe.upper()} ({courant[cle]} mm, limits {bas}-{haut})")

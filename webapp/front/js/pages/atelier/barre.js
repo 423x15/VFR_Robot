@@ -103,9 +103,9 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, getZer
   // ---- Enregistrer dans Recettes
   const corpsRecette = () => {
     const { recette, elements, piece } = projet.etat();
-    const { vitesse_mm_s, hauteur_mm, hauteur_deplacement_mm, debit_v, duree_point_s, pre_dosage_s } = recette;
+    const { vitesse_mm_s, hauteur_mm, hauteur_deplacement_mm, debit_v, duree_point_s, pre_dosage_s, epaisseur_mm = 0 } = recette;
     return { nom: champNom.value.trim(), materiau: recette.materiau || "",
-      reglages: { vitesse_mm_s, hauteur_mm, hauteur_deplacement_mm, debit_v, duree_point_s, pre_dosage_s }, elements, piece };
+      reglages: { vitesse_mm_s, hauteur_mm, hauteur_deplacement_mm, debit_v, duree_point_s, pre_dosage_s, epaisseur_mm }, elements, piece };
   };
   function ouvrirEnreg() {
     champNom.value = projet.etat().recette.nom || "";
@@ -117,6 +117,8 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, getZer
   async function enregistrer(ecraser) {
     const corps = corpsRecette();
     if (!corps.nom) { message("Give the recipe a name.", "err"); champNom.focus(); return; }
+    // anciennes hauteurs en Z absolus pas encore converties : enregistrer les perdrait (remplacées par les valeurs par défaut)
+    if (projet.aDesZAbsolus()) { message("This drawing still has old absolute heights: measure the table zero (Bench › Calibration) before saving it.", "err"); return; }
     projet.modifierRecette({ nom: corps.nom });
     const instantane = projet.instantane();                // ce qui part : une retouche pendant l'envoi restera « modifiée »
     try {

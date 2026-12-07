@@ -177,6 +177,7 @@ def aller_a(body: AllerABody):
         if sol is None:
             raise HTTPException(422, "Measure the table zero first (Bench › Calibration).")
         z = sol - (_surface(body.u, body.v, body.epaisseur_mm, body.piece, cfg) + body.hauteur_mm)
+        _exiger_au_dessus(cfg, body.u, body.v)       # descente verticale seulement : jamais de trajet latéral à la hauteur de dépôt
     elif body.hauteur_deplacement_mm is not None:            # même Z de déplacement qu'au Lancer : au-dessus du point le plus haut
         from services.hauteurs import z_deplacement
         if not cfg["calibration"].get("plan_z"):
@@ -206,6 +207,17 @@ def aller_a(body: AllerABody):
     except RuntimeError as e:
         raise HTTPException(409, str(e))
     return {"ok": True}
+
+
+def _exiger_au_dessus(cfg: dict, u: float, v: float) -> None:
+    """Le robot doit déjà être au-dessus du point (à 1 mm près) : on descend à la verticale, jamais en biais près de la surface."""
+    from services.calibration import robot_vers_canvas
+    pos = _robot.position()
+    if pos.get("perime") or not all(isinstance(pos.get(k), (int, float)) for k in ("x_mm", "y_mm")):
+        raise HTTPException(409, "Robot position unreadable: wait for the robot to stop, then try again.")
+    pu, pv = robot_vers_canvas(cfg["calibration"], pos["x_mm"], pos["y_mm"])
+    if abs(pu - u) > 1.0 or abs(pv - v) > 1.0:
+        raise HTTPException(409, "Go above the point at travel height first: the tip only goes down vertically.")
 
 
 def _surface(u: float, v: float, epaisseur_mm: float, piece, cfg: dict) -> float:

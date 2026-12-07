@@ -31,6 +31,7 @@ export function positionCoin(p) {
   if (!p || p.erreur || !Number.isFinite(p.x_mm) || !Number.isFinite(p.y_mm) || !Number.isFinite(p.z_mm)) {
     return { erreur: "Robot position unreadable: " + ((p && p.erreur) || "X/Y/Z missing") };
   }
+  if (p.perime) return { erreur: "The robot is still moving: wait for it to stop, then record the corner." };
   return { xyz: [p.x_mm, p.y_mm, p.z_mm] };
 }
 
@@ -73,7 +74,7 @@ export function monter(conteneur, { appeler, store }) {
       annuler.addEventListener("click", fermerEtape);
       enregistrer.addEventListener("click", async () => {
         try {
-          const p = pave.position() || await appeler("/api/robot/position");
+          const p = await appeler("/api/robot/position");          // position fraîche : le Z du coin fait le zéro du plateau
           const r = positionCoin(p);
           if (r.erreur) throw new Error(r.erreur);
           coins[nom] = r.xyz;

@@ -98,7 +98,7 @@ def preparer_hauteurs(elements: list[dict], relief: Relief, cfg: dict,
         if hors is not None:
             r.append({"u": points[hors][0], "v": points[hors][1], "raison": COURSE})
         refus += [{"element": k, **x} for x in r]
-        base = {key: val for key, val in e.items() if key not in ("hauteur_mm", "hauteurs_mm")}
+        base = {key: val for key, val in e.items() if key not in ("hauteur_mm", "hauteurs_mm", "z_depot_mm", "z_mm")}
         if e["type"] == "point":
             prets.append({**base, "z_depot_mm": z[0], "relief": True})
         else:

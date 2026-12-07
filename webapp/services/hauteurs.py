@@ -50,7 +50,7 @@ def vers_absolu(elements: list[dict], hauteur_deplacement_mm: float, epaisseur_m
         verifier_sous_deplacement(k, hs, hauteur_deplacement_mm)
         sols = [plateau.z_plateau(calib, u, v) for u, v in pts]
         zs = [sol - (epaisseur_mm + h) for sol, h in zip(sols, hs)]
-        absolu = {key: val for key, val in e.items() if key not in ("hauteur_mm", "hauteurs_mm")}
+        absolu = {key: val for key, val in e.items() if key not in ("hauteur_mm", "hauteurs_mm", "z_depot_mm", "z_mm")}
         if e["type"] == "point":
             absolu["z_depot_mm"] = zs[0]
         elif e.get("hauteurs_mm") is None and max(sols) - min(sols) <= TOLERANCE_PLAN_MM:

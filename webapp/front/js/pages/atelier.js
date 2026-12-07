@@ -468,7 +468,7 @@ export function monter(conteneur, { store, appeler }) {
   function convertirAnciensZ(cfg) {
     const r = projet.convertirAnciensZ(cfg && cfg.calibration);
     if (!r.converti) return false;
-    saisie.message = "Heights converted from the old absolute Z: check them before running." +
+    saisie.message = "Heights converted from the old absolute Z (assuming the same needle): check them before running." +
       (r.ajustes ? ` ${r.ajustes} value(s) were below the table and were set to the minimum.` : "");
     return true;
   }
