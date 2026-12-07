@@ -30,7 +30,7 @@ par Ethernet et module le débit du doseur pendant le déplacement. Usage : dém
 
 ## Points techniques marquants
 
-- **Protocole du robot reconstitué et validé sur le matériel** : trames Ethernet (longueur + `0x0303` + ASCII), positions en 0,0005 mm/compte, commandes R0/R1/R3/R4,
+- **Pilotage du robot implémenté à partir du manuel constructeur et validé sur le matériel** : trames Ethernet (longueur + `0x0303` + ASCII), positions en 0,0005 mm/compte, commandes R0/R1/R3/R4,
   M1/M2/M3, **M7 (chemin continu sans arrêt)**, JOG M4/M5/M6. Chaque détail a été vérifié par un essai réel, jamais pris pour acquis d'une source tierce
   (leçons : [`docs/08`](docs/08-lecons-pieges.md)).
 - **Pipeline de tracé** : ré-échantillonnage, lissage, segmentation lignes / arcs, tracé continu M7 découpé aux virages serrés, position **estimée** pendant le
@@ -93,7 +93,8 @@ cd webapp      && node --test "front/tests/*.test.mjs"   # 430 tests : logique d
 
 - ✅ **Validé sur le matériel réel** : relais, module analogique, doseur et modulation du débit, robot par Ethernet (lecture, R0/R1/R3/R4, M1/M2/M3, **M7**, JOG),
   calibration du plateau, webapp historique de bout en bout (tracé continu, arrêt d'urgence, dosage synchronisé).
-- 🔶 **Livré et testé en simulation seulement** : le nouveau front (Atelier multi-éléments, Recettes, mode démo, suivi du stylet) et plusieurs sécurités du doseur.
+- ✅ **Nouveau front essayé sur le robot réel (décembre 2026)**, validation qualitative à 30 mm/s : mise en route, calibration, JOG, suivi du stylet, essai à blanc multi-éléments, dosages (points, lignes, carré, spirale), profils de débit et débit peint, arrêt en plein dosage, Z variable, retour au départ, recettes, mode démo, accès iPad.
+- 🔶 **Pas encore essayé sur le robot** : dessin sur pièce STL importée, animation de l'aiguille, détection d'un défaut réel du doseur, volumes à la balance, vitesses élevées (100 mm/s a bloqué le robot).
   La liste des essais à dérouler avec le robot réel est dans [`docs/superpowers/BANC-A-TESTER.md`](docs/superpowers/BANC-A-TESTER.md).
 - 🔶 **Dessin sur pièce STL (simulation seulement)** : pièce en relief sur le plateau et en 3D, hauteur de la pointe calculée en tout point, refus des pentes et collisions, essai à blanc obligatoire avant de doser.
 - ❓ **Points ouverts** : comportement du M7 aux virages serrés et à haute vitesse, détection de défaut propre à l'EC200 2.0 (niveau fixe ou clignotement ?),

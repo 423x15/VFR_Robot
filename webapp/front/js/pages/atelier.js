@@ -7,7 +7,7 @@ import { creerImageFond, monterContoursPanneau, hauteurImage, coinsImage } from 
 import { monterVerifPosition } from "./atelier/verif-position.js";
 import { empreintePiece } from "./atelier/piece.js";
 import { projetCourant, projetExiste } from "./atelier/projet.js";
-import { recetteInitiale, ecartsAuBanc, reglagesEffectifs } from "./atelier/modele.js";
+import { recetteInitiale, ecartsAuBanc, reglagesEffectifs, zDeplacementApproche } from "./atelier/modele.js";
 import { surfaceEnvoyee } from "./atelier/execution.js";
 import { sauvegarder } from "./atelier/memoire.js";
 import { prendre } from "./recettes/intention.js";
@@ -214,7 +214,8 @@ export function monter(conteneur, { store, appeler }) {
     getRefus: () => suiviPiece.refus(), getErreurPiece: () => suiviPiece.erreur(), 
     onNoeud: (i) => { noeudProfil = i; canvas.rendre(); },
   }), barreVue = monterBarre(barre, {
-    projet, store, appeler, getCalibre: () => plateau.calibre,
+    projet, store, appeler, getCalibre: () => plateau.calibre, getVitesseApproche: () => (config && config.vitesse_approche_mm_s) || 30,
+    getZDeplacement: () => zDeplacementApproche(config, projet.etat()),
     getZero: () => !!(config && config.calibration && config.calibration.plan_z),
     onVerrou: (v) => { racine.classList.toggle("verrou", v); if (v) { saisie.annulerBrouillon(); finAppui(); } majUI(); },
     onPosition: (p) => { positionDirecte = p; canvas.rendre(); },

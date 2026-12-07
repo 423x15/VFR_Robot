@@ -94,7 +94,9 @@ def _doseur() -> dict:
         defaut = bool(d.defaut_actif)
     except Exception:
         pass
-    return {"connecte": True, "defaut": defaut, "simule": bool(getattr(d, "simule", False)),
+    perdue = getattr(d, "liaison_perdue", None)          # port série muet (adaptateur débranché/réinitialisé)
+    return {"connecte": perdue is None, "liaison_perdue": perdue, "defaut": defaut,
+            "simule": bool(getattr(d, "simule", False)),
             "debit_v": getattr(d, "debit_v", None), "port": getattr(d, "port", None)}
 
 

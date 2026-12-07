@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import threading
 import time
+from contextlib import contextmanager
 from typing import Callable
 
 from banc.modbus_rtu import ModbusRTU
@@ -32,6 +33,10 @@ class SuckbackEnCours(RuntimeError):
     def __init__(self, reste_s: float):
         self.reste_s = reste_s
         super().__init__(f"suck-back en cours : attendre encore {reste_s:.2f} s avant de relancer un dosage")
+
+
+class LiaisonDoseurPerdue(RuntimeError):
+    """Le port série du doseur ne répond plus (adaptateur USB débranché ou réinitialisé, port pris par un autre logiciel)."""
 
 
 class DefautDoseur(RuntimeError):
@@ -61,6 +66,7 @@ class ServiceDoseur:
         self._dosage_jusqua: float | None = None   # instant où le dernier flash de dosage prend fin
         self.surveillance = None                   # SurveillanceDefaut (voir demarrer_surveillance)
         self._on_defaut: Callable[[str], None] | None = None
+        self.liaison_perdue: str | None = None     # message tant que le dernier accès au bus a échoué (OSError)
         if sim:
             bus_relay = ModbusRTU(ser=FauxRelayD(adresse_relay))
             bus_ao   = ModbusRTU(ser=FauxAoB(adresse_ao))
@@ -76,6 +82,24 @@ class ServiceDoseur:
                             exclusifs=((self.CH_DOSAGE, self.CH_RETRAIT),))
         self.ao    = AoB(bus_ao,   adresse=adresse_ao)
 
+    @contextmanager
+    def _liaison(self):
+        """Tout accès au bus passe ici : une erreur système (OSError dont `serial.SerialException`, ex. « WriteFile failed,
+        accès refusé » quand l'adaptateur USB a été débranché ou réinitialisé) est mémorisée et relevée en message clair ;
+        un accès réussi efface la perte. Les autres erreurs (Modbus…) ne sont pas une perte de liaison."""
+        try:
+            yield
+        except OSError as exc:
+            self.liaison_perdue = (f"Dispenser link lost ({self.port or 'serial port'}): {exc}. The USB adapter was probably "
+                                   "unplugged or reset, or another program uses the port: Reconnect the dispenser in "
+                                   "Bench › Start-up.")
+            raise LiaisonDoseurPerdue(self.liaison_perdue) from exc
+        else:
+            self.liaison_perdue = None
+
+    def etat_liaison(self) -> dict:
+        return {"perdue": self.liaison_perdue is not None, "detail": self.liaison_perdue}
+
     def etat(self) -> dict:
         return {
             "relais": self.relay.relais(),
@@ -86,7 +110,8 @@ class ServiceDoseur:
         }
 
     def regler_debit(self, tension_v: float) -> None:
-        self.ao.ecrire(self.AO_DEBIT, tension_v)
+        with self._liaison():
+            self.ao.ecrire(self.AO_DEBIT, tension_v)
         self.debit_v = float(tension_v)
 
     # ------------------------------------------------------------------ dosage et suck-back
@@ -120,10 +145,14 @@ class ServiceDoseur:
             self.surveillance.arreter()
         self._on_defaut = on_defaut
         self.surveillance = SurveillanceDefaut(
-            lire=lambda: self.relay.entrees()[self.DI_DEFAUT - 1], horloge=self._horloge,
+            lire=self._lire_defaut, horloge=self._horloge,
             on_defaut=self._sur_defaut, periode_s=periode_s)
         if thread:
             self.surveillance.demarrer()
+
+    def _lire_defaut(self) -> bool:
+        with self._liaison():
+            return self.relay.entrees()[self.DI_DEFAUT - 1]
 
     def _sur_defaut(self, detail: str) -> None:
         try:
@@ -170,13 +199,15 @@ class ServiceDoseur:
     def doser(self, duree_s: float) -> None:
         with self._verrou:
             self.verifier_pret_a_doser()
-            self.relay.flash_on(self.CH_DOSAGE, duree_s)
+            with self._liaison():
+                self.relay.flash_on(self.CH_DOSAGE, duree_s)
             self._dosage_jusqua = self._horloge() + duree_s
 
     def couper_dosage(self) -> None:
         """Ouvre le relais de dosage : le suck-back du contrôleur démarre à cet instant."""
         with self._verrou:
-            self.relay.eteindre(self.CH_DOSAGE)
+            with self._liaison():
+                self.relay.eteindre(self.CH_DOSAGE)
             self._marquer_fin_dosage()
 
     def retraire(self, duree_s: float) -> None:
@@ -188,7 +219,8 @@ class ServiceDoseur:
                 reste = self._dosage_jusqua + PAUSE_MIN_RETRAIT_S - maintenant
                 if self._dosage_jusqua <= maintenant and reste > 0:
                     self._dormir(reste)
-            self.relay.flash_on(self.CH_RETRAIT, duree_s)
+            with self._liaison():
+                self.relay.flash_on(self.CH_RETRAIT, duree_s)
 
     def arret_urgence(self) -> None:
         with self._verrou:

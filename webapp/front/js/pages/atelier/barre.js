@@ -4,13 +4,14 @@
 import { el } from "../../dom.js";
 import { decimale } from "../../format.js";
 import { construireRequete, etatBoutons, libelleProgression, suiteAppuiLancer, signatureProjet } from "./execution.js";
+import { dureeEstimee } from "./modele.js";
 
 const DELAI_CONFIRMATION_MS = 4000;
 let essaiReussi = null;              // signature du dernier essai à blanc réussi (survit au changement de page)
 
-export function monterBarre(racine, { projet, store, appeler, getCalibre, getZero = () => true, onVerrou = () => {}, onPosition = () => {} }) {
+export function monterBarre(racine, { projet, store, appeler, getCalibre, getZero = () => true, getVitesseApproche = () => 30, getZDeplacement = () => 0, onVerrou = () => {}, onPosition = () => {} }) {
   const kv = (valeur, libelle, titre) => { const d = el("div", "kv"); const b = el("b", "", valeur); const s = el("span", "", libelle); if (titre) d.title = titre; d.append(b, s); return { d, b }; };
-  const nb = kv("0", "elements"), duree = kv("≈ 0 s", "estimated time", "Estimate, travel moves excluded");
+  const nb = kv("0", "elements"), duree = kv("≈ 0 s", "estimated time", "Dispensing plus travel moves (rise/descent and moves between elements); the first move from home and the final return are only partly counted");
 
   const progression = el("div", "progression"); progression.hidden = true; progression.setAttribute("role", "status");
   const texteProg = el("div", "progression-texte"), jauge = el("div", "jauge"), remplissage = el("div", "jauge-pleine");
@@ -177,7 +178,8 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, getZer
     bEnreg.disabled = t.nb === 0; bEnreg.title = t.nb === 0 ? "Draw at least one element" : "Save the drawing to the recipes";
     modif.hidden = demo || t.nb === 0 || !projet.modifie();
     modif.textContent = projet.source() ? "Modified" : "Not saved";
-    duree.b.textContent = `≈ ${t.duree_s < 10 ? decimale(t.duree_s, 1) : Math.round(t.duree_s)} s`;
+    const dureeS = dureeEstimee(projet.etat().elements, projet.etat().recette, getVitesseApproche(), getZDeplacement());
+    duree.b.textContent = `≈ ${dureeS < 10 ? decimale(dureeS, 1) : Math.round(dureeS)} s`;
     const marche = enCours() || envoi;
     // Le sondage de l'état peut avoir une seconde de retard : une exécution qu'on vient de voir finir (`fini`) n'est pas
     // « suivie » de nouveau tant que le serveur ne l'a pas déclarée terminée.

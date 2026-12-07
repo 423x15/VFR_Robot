@@ -136,6 +136,37 @@ export function dureeTotale(elements, recette) {
   return elements.reduce((s, e) => s + dureeElement(e, recette), 0);
 }
 
+// Durée estimée de l'exécution complète : dosage + déplacements à vide (montées/descentes à la vitesse d'approche, trajets XY
+// entre éléments) + retrait des points. Le premier trajet XY depuis 0/0/0 et le retour final en XY ne sont pas comptés
+// (position de départ inconnue ici) : seule leur partie verticale l'est. `vApproche` = vitesse_approche_mm_s du Banc ;
+// `zDeplacement` = Z absolu de déplacement (distance depuis 0/0/0), 0 s'il est inconnu (zéro du plateau non mesuré).
+// Montée / descente d'un élément = hauteur de déplacement - hauteur de dépose (au-dessus de la surface).
+export const SUPPLEMENT_POINT_S = 0.2;        // pause avant retrait + retrait d'un point
+export function dureeEstimee(elements, recette, vApproche, zDeplacement = 0) {
+  const v = vApproche > 0 ? vApproche : 30;
+  const zDep = zDeplacement > 0 ? zDeplacement : 0;
+  let total = elements.length ? zDep / v : 0;              // 0/0/0 -> Z de déplacement
+  let fin = null;
+  for (const e of elements) {
+    const r = reglagesEffectifs(e, recette);
+    const debut = e.type === "point" ? [e.x, e.y] : e.chemin[0];
+    if (fin) total += Math.hypot(debut[0] - fin[0], debut[1] - fin[1]) / v;
+    total += 2 * Math.max(0, (recette.hauteur_deplacement_mm || 0) - r.hauteur_mm) / v;   // descente puis remontée
+    total += e.type === "point" ? Math.max(1, Math.round(r.duree_s * 10)) / 10 + SUPPLEMENT_POINT_S : dureeElement(e, recette);
+    fin = e.type === "point" ? [e.x, e.y] : e.chemin[e.chemin.length - 1];
+  }
+  return total + (elements.length ? zDep / v : 0);         // retour : Z de déplacement -> 0
+}
+
+// Z absolu de déplacement approché pour la durée estimée : zéro du plateau (plan_z.z0) moins la hauteur de déplacement
+// au-dessus de la surface la plus haute (épaisseur, ou hauteur max de la pièce). 0 si le zéro n'est pas mesuré.
+export function zDeplacementApproche(config, etat) {
+  const z0 = config && config.calibration && config.calibration.plan_z && config.calibration.plan_z.z0;
+  if (!(typeof z0 === "number" && Number.isFinite(z0))) return 0;
+  const surface = etat.piece ? etat.piece.hauteur_max || 0 : etat.recette.epaisseur_mm || 0;
+  return Math.max(0, z0 - surface - (etat.recette.hauteur_deplacement_mm || 0));
+}
+
 export function recetteInitiale(config) {
   const c = config || {};
   const nb = (v, defaut) => (typeof v === "number" && Number.isFinite(v) ? v : defaut);

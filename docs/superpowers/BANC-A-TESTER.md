@@ -12,6 +12,34 @@ puis écran **Banc → Mise en route** jusqu'au bout (connexion, armement, R0, d
 > **2026-12-03 : sections 1 à 3 et 6 décochées.** Elles avaient été cochées en bloc le 2026-11-30 (commit `3ffe9a4`) sans résultats notés (vitesse maximale du M7, lecture de DI2…).
 > À refaire une par une : cocher seulement ce qui a été essayé, avec le résultat observé.
 
+## Résultats des essais réels (journal, à jour au fil de la séance)
+**2026-12-06 — première séance avec le nouveau front sur le robot réel** (robot standby, mode 02, canal Ethernet, doseur EC200 sur COM5)
+- ✅ **Mise en route** : réseau, ping, connexion, mode/canal, armement, doseur : tout vert sur le robot réel.
+- ✅ **Calibration des 3 coins** : refusée tant que le 4ᵉ coin déduit sortait de la course (Y 334,6 > 320, coins posés en bout de course) ; acceptée une fois les coins ramenés à l'intérieur (marge ~10-15 mm). À retenir : garder une marge et des côtés bien perpendiculaires.
+- ✅ **Cause trouvée : un M2 en Z à 100 mm/s est refusé.** Z+ 5 mm à 100 mm/s (`vitesse_approche_mm_s`) → `r2FFFF`, robot immobile, F1 = F2 = 0, standby (reproduit deux fois). Avec la vitesse de déplacement réglée à 30 mm/s dans Bench › Heights and speeds : le pas Z passe (constaté par Alexis). La vitesse maximale acceptée sur Z reste à mesurer (entre 30 et 100 mm/s). Le message `M4 refused (FFFE)` vu au JOG Z juste avant est **non élucidé** : à revérifier maintenant que la vitesse est basse.
+
+- ✅ **Pas à pas Z de l'assistant et « Check with robot »** : fonctionnent sur le robot réel (Alexis, 2026-12-06). **Doseur débranché** : signalé « disconnected » (constaté). Les petits pas (quelques mm) étaient trop brusques à 30 mm/s : la vitesse d'un pas est maintenant proportionnelle à sa taille (~0,25 s par pas, plancher 2 mm/s) ; à re-essayer.
+- ✅ **Essai à blanc multi-éléments** (2 cordons + 2 points, Dry run, 30 mm/s) : « tout s'est bien passé » selon Alexis, sans refus ni erreur. Non relevé : la durée réelle contre la durée estimée (rapport à mesurer), et le détail de chaque point de la liste ci-dessous (ordre, montées, retour unique) n'a été confirmé que globalement.
+- ✅ **STOP en plein cordon (à blanc) puis retour au départ** : « ça marche bien » selon Alexis (2026-12-06). Détails non relevés : délai de réponse à R4, verrouillage ~8 s, trajet du retour après STOP.
+- ❌→🔧 **Durée estimée fausse** (≈ 8 s annoncées, ~30 s réelles, constaté par Alexis) : l'estimation excluait les déplacements à vide. Corrigée le 2026-12-06 (`dureeEstimee` : dosage + montées/descentes + trajets XY à la vitesse d'approche) ; le premier trajet XY depuis 0/0/0 et le retour XY final restent non comptés. À revérifier au chronomètre (noter le rapport estimé/réel).
+- ✅ **Dosages réels** : points, lignes, carré, spirale « nickel » selon Alexis (2026-12-06). Non relevés : volumes mesurés, goutte/fil au retrait, débit de repos, profils de débit, arrêt en plein dosage.
+- ✅ **ARRÊT en plein dosage (réel)** : « fonctionne » selon Alexis (2026-12-06). Non relevé : le doseur ne s'est-il pas rouvert pendant les ~6 s de réponse à R4 (CH1) ?
+- ✅ **Petits pas Z** (0,5 / 1 mm) après le réglage de vitesse : robot « doux » (Alexis, 2026-12-06).
+- ✅ **Durée estimée** corrigée : « c'est bon » selon Alexis (chiffres estimé/réel non relevés).
+- ✅ **Z variable** (bosse, M7 à Z variable) : « ok, testé » selon Alexis, sans détail (hauteur au sommet, vitesse maximale non relevées).
+- ✅ **Go home après STOP, sans pièce** : le robot **monte d'abord, puis va en 0/0/0** (observé par Alexis). Répond à la question « trajectoire inconnue » de la section Dessin sur pièce en relief (à confirmer avec une pièce).
+- ✅ **Recettes, mode démo, accès iPad** : « ça marche » / « ok » selon Alexis, sans détail.
+- ⏳ **Pas encore essayés** : profils de débit, défaut réel du doseur (DI2), Atelier avancé (M7 à vitesses croissantes, courbes à coins vifs, débit peint, pièce en relief), volumes à la balance.
+- ✅ **JOG** (Manuel) : fonctionne sur le robot réel (à 30 mm/s de déplacement).
+- ❌ **JOG de l'assistant « Check with robot » (Z) : le robot a cogné le plateau** (il ne s'arrête que 260-360 ms après le relâchement). Corrigé le 2026-12-06 : le pavé « Z seul » (assistant + réglage de hauteur) est maintenant en **pas à pas** (0,1 / 0,5 / 1 / 5 mm par clic). À réessayer au robot.
+- ❌ **Doseur : `element 1: WriteFile failed (PermissionError(13, 'Accès refusé.'))`** au lancement d'un dosage. Ce message sur un port série Windows = la liaison USB-série (CH343 sur COM5) s'est coupée ou ré-énumérée alors que le logiciel gardait l'ancien handle ; l'état « connecté » affiché était périmé. Corrigé le 2026-12-06 : le service détecte la perte (aussi au repos, via la lecture de DI2), affiche « Dispenser link lost… Reconnect » et passe le doseur en « disconnected ». À refaire au banc : Bench › Start-up › Dispenser › Reconnect, puis débrancher/rebrancher l'USB pour vérifier le message.
+
+**Essais complémentaires (déclarés par Alexis le 2026-12-07, sans mesures)**
+- ✅ **Profils de débit**, **débit peint**, **suivi du stylet** : « ça marche ».
+- ✅ **Z variable** : la hauteur modifiée est bien suivie par le robot.
+- ℹ️ **Vitesse** : 100 mm/s trop rapide (blocage), 30 mm/s fonctionne très bien. **Courbes à coins vifs à grande vitesse** : non essayées, jugées hors usage prévu.
+- ⏳ **Pas essayés** : import d'une pièce STL et dessin dessus, défaut réel du doseur (DI2), volumes (idée : reprendre dans la webapp la quantité affichée par le contrôleur).
+
 ## 1. Le nouveau front sur le vrai robot (plans 1 à 3)
 - [ ] **Banc** : Mise en route, calibration des 3 coins, zone de travail, hauteurs Z (dont Z de déplacement), réseau, accès (PIN).
 - [ ] **Manuel** : JOG continu et pas à pas, vitesses, doseur (Start/Stop/Maintenir/Retrait, débit ± ), Échap = ARRÊT, défaut doseur + Acquitter.
@@ -19,19 +47,19 @@ puis écran **Banc → Mise en route** jusqu'au bout (connexion, armement, R0, d
 
 ## 2. Exécution multi-éléments (plan 4)
 **Essai à blanc d'abord (aucun dosage)**
-- [ ] 2 cordons + 2 points : l'ordre est respecté, la pointe monte au **Z de déplacement** entre éléments, aucun frottement ; Z+ descend bien (déplacement < dépôt).
+- [x] (2026-12-06, confirmé globalement) 2 cordons + 2 points : l'ordre est respecté, la pointe monte au **Z de déplacement** entre éléments, aucun frottement ; Z+ descend bien (déplacement < dépôt).
 - [ ] Montée/descente en M2 pur Z : pas de diagonale, pas de rebond à l'arrivée en Z.
 - [ ] **Un seul** retour en 0/0/0 à la fin (Z d'abord), pas entre les éléments.
 - [ ] Durée réelle comparée à la « durée estimée » de la barre du bas (hors déplacements à vide) : noter le rapport (sert à calibrer une vitesse à vide).
 
 **Avec dosage**
-- [ ] **Point** : placer → descendre → doser `duree_s` → retrait → remonter ; volume selon `duree_s` et débit ; goutte au retrait ; suck-back respecté entre deux points rapprochés (pas de défaut DI2). Durée minimale 0,1 s (le relais travaille au dixième de seconde).
+- [x] (2026-12-06, qualitatif) **Point** : placer → descendre → doser `duree_s` → retrait → remonter ; volume selon `duree_s` et débit ; goutte au retrait ; suck-back respecté entre deux points rapprochés (pas de défaut DI2). Durée minimale 0,1 s (le relais travaille au dixième de seconde).
 - [ ] **Cordon → point → cordon** : dosage coupé avant de remonter, pas de fil, retrait à chaque fin d'élément ; débit de repos (`tension_debit_V`) correct sur AO5 après un point et après le dernier cordon.
 - [ ] **Profil de débit** (rampe, sinus, perso) : le débit change **au bon endroit** du virage (nœuds du graphique ↔ position réelle). Le décalage vient de la position **estimée** (`docs/05`) : mesurer l'écart en mm.
 - [ ] Premier lancement après démarrage du serveur : progression et « Terminé » arrivent bien (correctif SSE).
 
 **Arrêts et sécurités**
-- [ ] **ARRÊT en plein cordon** : doseur coupé tout de suite, et il **ne se rouvre pas** (CH1) pendant les ~6 s où le robot met à répondre à R4 ; AO5 non réécrit.
+- [x] (à blanc et avec dosage OK le 2026-12-06, confirmé globalement) **ARRÊT en plein cordon** : doseur coupé tout de suite, et il **ne se rouvre pas** (CH1) pendant les ~6 s où le robot met à répondre à R4 ; AO5 non réécrit.
 - [ ] **ARRÊT pendant la montée / l'approche d'un point** : aucun mouvement XY ni descente ne part après l'arrêt.
 - [ ] **ARRÊT entre deux éléments** et pendant un point : doseur coupé, plus aucun mouvement, « ↩ 0/0/0 » ramène le robot.
 - [ ] **Robot en pause après ARRÊT** : Lancer refusé (« le ramener au départ ») ; après « Ramener au départ » (Banc → Mise en route) il repart. Observer aussi ce que ferait un M2 reçu en pause (jamais vu).

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   creerElementPoint, creerElementCordon, longueurChemin, reglagesEffectifs,
-  resumeElement, dureeElement, dureeTotale, recetteInitiale,
+  resumeElement, dureeElement, dureeTotale, dureeEstimee, recetteInitiale,
 } from "../js/pages/atelier/modele.js";
 
 const recette = { debit_v: 3, vitesse_mm_s: 50, hauteur_mm: 56.56, hauteur_deplacement_mm: 46.56, duree_point_s: 0.3 };
@@ -188,4 +188,27 @@ test("ecartsAuBanc : une valeur du Banc hors bornes est comparée bornée (sinon
 test("surfaceNommee : avec une épaisseur, les hauteurs se lisent au-dessus de la surface (feuille, boîte)", () => {
   assert.equal(surfaceNommee({ piece: null, recette: { epaisseur_mm: 3 } }), "the surface");
   assert.equal(surfaceNommee({ piece: null, recette: { epaisseur_mm: 0 } }), "the table");
+});
+test("durée estimée : inclut montées/descentes (hauteurs) et trajets à vide à la vitesse d'approche", () => {
+  const r = { ...recette, hauteur_mm: 26, hauteur_deplacement_mm: 50, duree_point_s: 0.5 };
+  const p = (id, x, y) => ({ ...creerElementPoint({ id, x, y }), duree_s: 0.5 });
+  assert.equal(dureeEstimee([], r, 30, 50), 0);
+  // 1 point : 50/30 (départ : 0 -> Z de déplacement) + 2*24/30 (descente+montée) + 0,5 + 0,2 + 50/30 (retour)
+  const un = dureeEstimee([p("a", 0, 0)], r, 30, 50);
+  assert.ok(Math.abs(un - (50 / 30 + 48 / 30 + 0.7 + 50 / 30)) < 1e-9);
+  // 2 points distants de 90 mm : + 90/30 de trajet XY + un second dépôt
+  const deux = dureeEstimee([p("a", 0, 0), p("b", 90, 0)], r, 30, 50);
+  assert.ok(Math.abs(deux - un - (3 + 48 / 30 + 0.7)) < 1e-9);
+  assert.ok(deux > dureeTotale([p("a", 0, 0), p("b", 90, 0)], r) * 5);       // bien plus que le dosage seul
+  // Z de déplacement absolu inconnu (zéro du plateau non mesuré) : départ et retour non comptés
+  assert.ok(Math.abs(dureeEstimee([p("a", 0, 0)], r, 30) - (48 / 30 + 0.7)) < 1e-9);
+});
+
+import { zDeplacementApproche } from "../js/pages/atelier/modele.js";
+test("zDeplacementApproche : zéro du plateau - surface la plus haute - hauteur de déplacement ; 0 sans zéro mesuré", () => {
+  const etat = { piece: null, recette: { epaisseur_mm: 5, hauteur_deplacement_mm: 20 } };
+  assert.equal(zDeplacementApproche({ calibration: { plan_z: { z0: 60 } } }, etat), 35);
+  assert.equal(zDeplacementApproche({ calibration: { plan_z: { z0: 60 } } }, { ...etat, piece: { hauteur_max: 12 } }), 28);
+  assert.equal(zDeplacementApproche({ calibration: {} }, etat), 0);
+  assert.equal(zDeplacementApproche(null, etat), 0);
 });

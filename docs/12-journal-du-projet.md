@@ -9,7 +9,7 @@ chiffres viennent de `git log` et des suites de tests.
 ## En deux minutes
 
 > « J'ai construit une application web qui permet de **dessiner au stylet sur un iPad** des points et des cordons de colle, puis de les faire **déposer par un robot de table
-> Janome** avec un **doseur ViscoTec** dont le débit varie le long du trajet. Le robot est piloté par un protocole Ethernet que j'ai dû reconstituer et valider commande par
+> Janome** avec un **doseur ViscoTec** dont le débit varie le long du trajet. J'ai implémenté le pilotage Ethernet du robot à partir du manuel constructeur, puis je l'ai validé commande par
 > commande sur le matériel ; le doseur par Modbus RTU. Le plus important pour moi : la **sécurité** (arrêt d'urgence, armement, verrouillages, chiens de garde) et la
 > **testabilité** : tous les pilotes ont un simulateur, donc les ~630 tests tournent sans matériel. Le projet sert aux démos clients de ViscoTec France. »
 
@@ -21,7 +21,7 @@ Chiffres : **29 jours** (2 → 30 novembre 2026), **plus de 130 commits**, ~**6 
 | Date | Étape | Ce qui a été fait | Preuve |
 |---|---|---|---|
 | 2 nov | Départ | Pilotes Modbus (relais, module 0-10 V), console, simulateurs ; squelette FastAPI | 1er commit |
-| 5 nov | **Robot par Ethernet** | Reconstitution du protocole du Janome, confirmé en envoyant un vrai `R0` (initialisation mécanique observée) | `docs/02`, `docs/08` |
+| 5 nov | **Robot par Ethernet** | Implémentation du protocole du Janome d'après le manuel, confirmée en envoyant un vrai `R0` (initialisation mécanique observée) | `docs/02`, `docs/08` |
 | 8 nov | Première webapp | Services robot / doseur / configuration, simplification de tracé (Douglas-Peucker) et formes, exécution d'un cordon avec retour d'événements (SSE), pages de test / démo, profils de débit (constant, rampe, sinus, personnalisé) | 15 commits |
 | 14 nov | Essais réels | R1, R3, **R4** (arrêt en plein mouvement), M1 ; constat : après un arrêt, le robot **ne reprend pas**, il retourne au départ | `docs/03` |
 | 18 nov | **Tracé fluide** | M2 / M3 validés, puis **M7 (chemin continu)** : fini les à-coups entre segments ; page de démarrage, retour 0/0/0, dosage synchronisé et arrêté à l'arrivée estimée | `docs/05` |
@@ -45,9 +45,9 @@ Chiffres : **29 jours** (2 → 30 novembre 2026), **plus de 130 commits**, ~**6 
 | `config.json` **hors dépôt** | Réglages propres à chaque banc (calibration, Z) ; les défauts sont dans le code. Évite de commiter par erreur un réglage d'essai |
 | Interface en **anglais**, docs en français | Demande du client / de l'utilisateur ; les messages des pilotes remontent dans l'interface, donc eux aussi |
 
-## Cas d'étude 1 — Reconstituer un protocole sans documentation fiable
+## Cas d'étude 1 — Passer du manuel constructeur à un pilotage qui marche
 
-**Problème.** Aucun pilote ni exemple public pour piloter ce robot par Ethernet. Les premières « sources » trouvées (réponses d'IA généralistes) étaient fausses ou invérifiables.
+**Problème.** Aucun pilote ni exemple public pour piloter ce robot par Ethernet : la référence est le manuel constructeur. Les premières réponses d'IA généralistes étaient fausses ou invérifiables.
 
 **Méthode.** (1) Considérer toute réponse d'IA comme une **hypothèse**, jamais une preuve. (2) Utiliser un outil qui interroge le **vrai manuel** (NotebookLM), mais **recalculer**
 chaque longueur et chaque somme de contrôle de ses exemples. (3) Tester d'abord en **lecture seule**, puis par une action minimale (`R0`), puis par un petit mouvement, **avec
@@ -150,10 +150,10 @@ Reste à décider : **licence**, suppression des **branches fusionnées** sur Gi
 
 ## Limites et dette connue (à dire franchement)
 
-- Le **nouveau front n'a jamais tourné sur le robot réel** en dehors de quelques essais (liste dans `BANC-A-TESTER.md`).
+- Le **nouveau front** a été essayé sur le robot en décembre 2026 pour ses fonctions principales, à 30 mm/s ; dessin sur pièce STL, défaut réel du doseur et volumes restent à essayer (`BANC-A-TESTER.md`).
 - **M7** : comportement aux virages et à haute vitesse non caractérisé ; vitesse maximale sûre à établir.
 - **Détection de défaut** : écrite pour l'ancien contrôleur (signal qui clignote) ; à vérifier pour l'EC200 2.0.
-- **Suivi du stylet** par à-coups ; pas d'essai réel.
+- **Suivi du stylet** par à-coups ; essayé sur le robot (décembre 2026).
 - ~~Anciennes pages (`webapp/static/`)~~ : retirées le 2026-12-02.
 - **Licence** provisoire (voir `LICENSE`) ; pas de capture sur le banc réel dans le dépôt (captures faites en simulation).
 
@@ -161,7 +161,7 @@ Reste à décider : **licence**, suppression des **branches fusionnées** sur Gi
 
 | Domaine | Où le voir |
 |---|---|
-| Rétro-ingénierie et validation expérimentale d'un protocole | `docs/02`, `docs/03`, `docs/08` ; cas d'étude 1 |
+| Implémentation d'un protocole d'après un manuel, validation expérimentale | `docs/02`, `docs/03`, `docs/08` ; cas d'étude 1 |
 | Systèmes embarqués / temps réel léger (chiens de garde, verrous, threads) | `webapp/services/manuel.py`, `robot.py`, `doseur.py` ; cas d'étude 4 et 5 |
 | Conception orientée sécurité | cas d'étude 4 ; règles dans `CLAUDE.md` |
 | Backend Python (FastAPI, SSE, WebSocket) et architecture en couches | `webapp/api`, `webapp/services`, `docs/01` |
@@ -175,7 +175,7 @@ Reste à décider : **licence**, suppression des **branches fusionnées** sur Gi
 1. **Contexte** (30 s) : démos ViscoTec France, robot + doseur, besoin de dessiner et de déposer.
 2. **Démo** (2 min) : Workshop → dessiner un cordon et trois points, montrer le débit en couleur, faire un **essai à blanc**, puis le **mode démo** (plateau seul). Montrer **STOP** et
    « Area clear ».
-3. **Sous le capot** (1 min 30) : schéma d'architecture du README ; le protocole reconstitué ; le simulateur qui décode les vraies trames.
+3. **Sous le capot** (1 min 30) : schéma d'architecture du README ; le protocole implémenté d'après le manuel ; le simulateur qui décode les vraies trames.
 4. **Un cas d'étude** (1 min) : le refus `FFFF` (cas d'étude 2) — de l'idée trompeuse au fichier rejouable.
 5. **Limites et suite** (30 s) : ce qui est validé sur le robot, ce qui reste à essayer.
 
@@ -184,4 +184,4 @@ Reste à décider : **licence**, suppression des **branches fusionnées** sur Gi
 - *Comment testez-vous du code qui pilote un robot ?* Simulateurs au niveau du socket / port série qui décodent les vraies trames, plus une liste d'essais réels déroulés avec l'opérateur.
 - *Que se passe-t-il si le PC plante en plein dosage ?* Le dosage est toujours en flash court géré par le module de relais : il s'arrête seul ; l'arrêt d'urgence matériel reste indépendant.
 - *Quelle part a été faite avec l'IA ?* Voir « Méthode » : l'IA code et teste, l'humain décide, fait tous les essais matériels et valide la sécurité.
-- *Qu'est-ce qui n'est pas fini ?* Voir « Limites » : essais réels du nouveau front, M7 à haute vitesse, défaut EC200 2.0.
+- *Qu'est-ce qui n'est pas fini ?* Voir « Limites » : pièce STL en réel, détection du défaut EC200 2.0, volumes, vitesses élevées.
