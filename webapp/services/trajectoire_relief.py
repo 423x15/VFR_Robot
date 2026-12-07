@@ -32,9 +32,13 @@ def densifier(points: list[tuple[float, float]], pas: float = PAS_MM) -> list[tu
     return sortie
 
 
-def profil(points: list[tuple[float, float]], relief: Relief,
-           aiguille: Aiguille) -> tuple[list[float], list[dict], list[str | None]]:
-    """Hauteur vue par la pointe en chaque point, refus (le premier de chaque raison) et raison en chaque point."""
+def profil(points: list[tuple[float, float]], relief: Relief, aiguille: Aiguille,
+           ecarts: list[float] | None = None) -> tuple[list[float], list[dict], list[str | None]]:
+    """Hauteur vue par la pointe en chaque point, refus (le premier de chaque raison) et raison en chaque point.
+    `ecarts` = hauteur de la pointe au-dessus de la surface en chaque point (0 par défaut) : les collisions de l'aiguille se
+    contrôlent à la VRAIE hauteur de la pointe. Une pente raide n'est plus un refus (2026-12-07, Alexis : « seulement des
+    vrais problèmes ») : la pointe passe au-dessus du maximum de la surface sous elle, la seule vraie limite est la collision."""
+    ecarts = ecarts or [0.0] * len(points)
     rayon_controle = aiguille.rayon_pointe + PAS_MM / 8           # couvre aussi l'entre-deux des contrôles
     vus = [relief.hauteur(u, v, rayon_controle) for u, v in points]
     h = list(vus)
@@ -46,7 +50,6 @@ def profil(points: list[tuple[float, float]], relief: Relief,
             h[i - 1], h[i] = max(h[i - 1], haut), max(h[i], haut)
     refus: dict[str, dict] = {}
     raisons: list[str | None] = [None] * len(points)
-    pente = math.tan(math.radians(PENTE_MAX_DEG)) + 1e-9
     paliers = aiguille.paliers()
 
     def refuser(i: int, raison: str) -> None:
@@ -54,12 +57,11 @@ def profil(points: list[tuple[float, float]], relief: Relief,
         refus.setdefault(raison, {"u": points[i][0], "v": points[i][1], "h": h[i], "raison": raison})
 
     for i, (u, v) in enumerate(points):
-        if i and abs(vus[i] - vus[i - 1]) > pente * max(math.dist(points[i - 1], (u, v)), 1e-3):
-            refuser(i, RAIDE)
+        pointe = h[i] + ecarts[i]
         for depart, rayon, raison in paliers:                    # de bas en haut
-            if relief.hauteur_max - h[i] <= depart:              # la pièce n'atteint pas cette hauteur
+            if relief.hauteur_max - pointe <= depart:            # la pièce n'atteint pas cette hauteur
                 break
-            if relief.depasse(u, v, rayon, h[i] + depart + 1e-6):
+            if relief.depasse(u, v, rayon, pointe + depart + 1e-6):
                 refuser(i, raison)
                 break
     return h, list(refus.values()), raisons
@@ -72,7 +74,14 @@ def geometrie(element: dict, relief: Relief,
         points = [(element["x"], element["y"])]
     else:
         points = densifier([tuple(p) for p in element["points"]])
-    return (points, *profil(points, relief, aiguille))
+    return (points, *profil(points, relief, aiguille, ecarts_de(element, points)))
+
+
+def ecarts_de(element: dict, points: list) -> list[float]:
+    """Hauteur voulue de la pointe au-dessus de la surface en chaque point (0 si l'élément n'en porte pas)."""
+    if element.get("hauteurs_mm") and element["type"] == "cordon":
+        return interpoler_tensions(element["hauteurs_mm"], [tuple(p) for p in element["points"]], points)
+    return [float(element.get("hauteur_mm") or 0.0)] * len(points)
 
 
 def preparer_hauteurs(elements: list[dict], relief: Relief, cfg: dict,

@@ -121,3 +121,36 @@ def orienter(triangles: list[Triangle], n: tuple[float, float, float]) -> list[T
     sortie = [tuple(tourner(p) for p in t) for t in triangles]
     bas = min(p[2] for t in sortie for p in t)
     return [tuple((p[0], p[1], p[2] - bas) for p in t) for t in sortie]
+
+
+def face_plane(triangles: list[Triangle], k: int, tolerance_deg: float = 3.0) -> tuple[tuple[float, float, float], list[int]]:
+    """Face plane contenant le triangle `k` : triangles voisins (arête commune) de même normale à `tolerance_deg` près.
+    Renvoie (normale moyenne pondérée par l'aire, indices des triangles). Évite qu'un clic sur un petit triangle d'un grand
+    méplat, ou un maillage irrégulier, donne une orientation de travers."""
+    cle = lambda p: tuple(round(c, 3) for c in p)
+    par_arete: dict[frozenset, list[int]] = {}
+    for i, t in enumerate(triangles):
+        for j in range(3):
+            par_arete.setdefault(frozenset((cle(t[j]), cle(t[(j + 1) % 3]))), []).append(i)
+    n0 = normale(triangles[k])
+    seuil = math.cos(math.radians(tolerance_deg))
+    vus, pile, somme = {k}, [k], [0.0, 0.0, 0.0]
+    while pile:
+        i = pile.pop()
+        a, b, c = triangles[i]
+        u = [b[m] - a[m] for m in range(3)]
+        v = [c[m] - a[m] for m in range(3)]
+        n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+        somme = [somme[m] + n[m] for m in range(3)]                    # |n| = 2 × aire : pondération par l'aire
+        for j in range(3):
+            for voisin in par_arete[frozenset((cle(triangles[i][j]), cle(triangles[i][(j + 1) % 3])))]:
+                if voisin in vus:
+                    continue
+                try:
+                    nv = normale(triangles[voisin])
+                except ErreurPiece:
+                    continue
+                if sum(nv[m] * n0[m] for m in range(3)) >= seuil:
+                    vus.add(voisin); pile.append(voisin)
+    lg = math.sqrt(sum(x * x for x in somme)) or 1.0
+    return (somme[0] / lg, somme[1] / lg, somme[2] / lg), sorted(vus)

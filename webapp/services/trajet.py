@@ -20,10 +20,8 @@ def _troncon(genre: str, element: int, points: list, raisons: list, vitesse: flo
 
 
 def _ecarts(e: dict, points: list) -> list[float]:
-    from services.trajectoire import interpoler_tensions
-    if e.get("hauteurs_mm") and e["type"] == "cordon":
-        return interpoler_tensions(e["hauteurs_mm"], [tuple(p) for p in e["points"]], points)
-    return [float(e.get("hauteur_mm") or 0.0)] * len(points)
+    from services.trajectoire_relief import ecarts_de
+    return ecarts_de(e, points)
 
 
 def construire(elements: list[dict], relief: Relief, marge: float, aiguille: Aiguille, v_approche: float,

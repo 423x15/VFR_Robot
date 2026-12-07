@@ -29,7 +29,7 @@ export function elementsApercu(etatProjet) {
     : { type: "cordon", points: e.points, vitesse_mm_s: e.vitesse_mm_s, hauteur_mm: e.hauteur_mm, ...(e.hauteurs_mm ? { hauteurs_mm: e.hauteurs_mm } : {}) }));
 }
 export function corpsApercu(etatProjet, chemins) {
-  return { pose: etatProjet.piece.pose, chemins,
+  return { pose: etatProjet.piece.pose, chemins, hauteur_mm: etatProjet.recette.hauteur_mm,
     trajet: { marge: etatProjet.recette.hauteur_deplacement_mm, elements: elementsApercu(etatProjet) } };
 }
 export const cleApercu = (etatProjet, chemins, empreinte) => JSON.stringify([etatProjet.piece.id, empreinte, corpsApercu(etatProjet, chemins)]);

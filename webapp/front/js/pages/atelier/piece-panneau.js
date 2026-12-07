@@ -42,6 +42,7 @@ export function monterPiecePanneau(racine, { appeler, fichier, plateau, conteneu
       if (!original) original = piece;
       await afficher(r);
       bOrigine.hidden = false;
+      if (r.face_au_contact === false) montrer("This face does not touch the table: the part rests on other points. Check it is stable, or pick a large flat face.");
     } catch (e) { if (!demonte) { montrer(e.message || String(e), "err"); bPoser.disabled = !relief; } }
   }
   bFace.addEventListener("click", () => {

@@ -215,7 +215,7 @@ test("corps de l'aperçu : mêmes éléments que l'exécution, et la clé suit l
   const chemins = [[[140, 150], [180, 150]], [[150, 140]]];
   const c = corpsApercu(p.etat(), chemins);
   const [cordon, point] = construireRequete(p.etat(), { sansDosage: true }).elements;
-  assert.deepEqual(c.pose, piece(p).pose); assert.deepEqual(c.chemins, chemins);
+  assert.deepEqual(c.pose, piece(p).pose); assert.deepEqual(c.chemins, chemins); assert.equal(c.hauteur_mm, 5);
   assert.deepEqual(c.trajet, { marge: 20, elements: [{ type: "cordon", points: cordon.points, vitesse_mm_s: cordon.vitesse_mm_s, hauteur_mm: 5 },
     { type: "point", x: 150, y: 140, duree_s: point.duree_s, hauteur_mm: 5 }] });
   assert.notEqual(cleApercu(p.etat(), chemins, "abc"), cleApercu(p.etat(), chemins, "def"));

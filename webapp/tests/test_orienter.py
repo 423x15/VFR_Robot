@@ -43,7 +43,7 @@ def test_route_orienter(tmp_path, monkeypatch):
     assert c.post(f"/api/piece/{i['id']}/orienter", json={"triangle": 99999}).status_code == 422
 
 
-def test_face_creuse_refusee(tmp_path, monkeypatch):
+def test_face_creuse_acceptee_mais_signalee(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
     from api import auth, piece as api_piece
     from main import app
@@ -54,4 +54,11 @@ def test_face_creuse_refusee(tmp_path, monkeypatch):
     triangles = stl.lire_stl(plaque_l())
     creuse = next(k for k in range(len(triangles)) if max(p[2] for p in stl.orienter(triangles, stl.normale(triangles[k]))[k]) > 0.5)
     r = c.post(f"/api/piece/{i}/orienter", json={"triangle": creuse})
-    assert r.status_code == 422 and "cannot rest" in r.text
+    assert r.status_code == 200 and r.json()["face_au_contact"] is False
+    assert c.post(f"/api/piece/{i}/orienter", json={"triangle": 0}).json()["face_au_contact"] is True
+
+
+def test_face_plane_regroupe_un_meplat():
+    triangles = stl.lire_stl(plaque_l())
+    n, face = stl.face_plane(triangles, 0)
+    assert len(face) >= 2 and all(stl.normale(triangles[k]) == pytest.approx(n, abs=1e-6) for k in face)

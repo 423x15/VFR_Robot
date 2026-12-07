@@ -95,16 +95,17 @@ async def orienter(identifiant: str, body: OrienterBody):
         triangles = stl.lire_stl(_lire(identifiant))
         if body.triangle >= len(triangles):
             raise HTTPException(422, "unknown face: pick a face of the part")
-        tournes = stl.orienter(triangles, stl.normale(triangles[body.triangle]))
-        if max(p[2] for p in tournes[body.triangle]) > 0.5:          # face creuse (intérieur d'un L) : elle ne touche pas le plateau
-            raise HTTPException(422, "This face cannot rest on the table (the part would stand on other faces): pick an outer flat face.")
+        n, face = stl.face_plane(triangles, body.triangle)            # toute la face plane cliquée, pas un seul triangle
+        tournes = stl.orienter(triangles, n)
+        # face qui ne touche pas le plateau (creux, intérieur d'un L) : la pièce repose alors sur d'autres points ; on le signale
+        touche = max(p[2] for k in face for p in tournes[k]) <= 0.5
         donnees = stl.ecrire_stl(tournes)
         resultat = await run_in_threadpool(_analyser, donnees)
     except stl.ErreurPiece as e:
         raise HTTPException(422, str(e))
     nouveau = secrets.token_hex(8)
     (DOSSIER / f"{nouveau}.stl").write_bytes(donnees)
-    return {"id": nouveau, "nom": Path(body.nom).name[:100], **resultat}
+    return {"id": nouveau, "nom": Path(body.nom).name[:100], "face_au_contact": touche, **resultat}
 
 
 class TrajectoirePieceBody(BaseModel):
@@ -165,6 +166,7 @@ class TrajetBody(BaseModel):
 class ApercuBody(BaseModel):
     pose: trajectoire.PoseBody
     chemins: list[list[tuple[float, float]]] = Field(max_length=500)
+    hauteur_mm: float = Field(0.0, ge=0, le=100)      # hauteur de dépôt : les collisions se contrôlent à cette hauteur
     trajet: TrajetBody | None = None              # demande le trajet complet (animation)
 
 
@@ -185,8 +187,8 @@ def apercu(identifiant: str, body: ApercuBody):
     deja: dict = {}                              # un même tracé n'est calculé qu'une fois (aperçu et trajet)
 
     def calculer(element: dict, *_):
-        cle = ((element["x"], element["y"]),) if element["type"] == "point" \
-            else tuple(map(tuple, element["points"]))
+        cle = (((element["x"], element["y"]),) if element["type"] == "point"
+               else tuple(map(tuple, element["points"]))) + (element.get("hauteur_mm"), tuple(element.get("hauteurs_mm") or ()))
         if cle not in deja:
             deja[cle] = geometrie(element, r, forme)
         return deja[cle]
@@ -196,8 +198,8 @@ def apercu(identifiant: str, body: ApercuBody):
         if not chemin:
             sortie.append({"points": [], "refus": []})
             continue
-        points, h, refus, _ = calculer({"type": "cordon", "points": chemin} if len(chemin) > 1
-                                       else {"type": "point", "x": chemin[0][0], "y": chemin[0][1]})
+        points, h, refus, _ = calculer({"type": "cordon", "points": chemin, "hauteur_mm": body.hauteur_mm} if len(chemin) > 1
+                                       else {"type": "point", "x": chemin[0][0], "y": chemin[0][1], "hauteur_mm": body.hauteur_mm})
         sortie.append({"points": [[u, v, z] for (u, v), z in zip(points, h)], "refus": refus})
     complet = construire(elements, r, body.trajet.marge, forme, float(cfg.get("vitesse_approche_mm_s", 30.0)), calculer) \
         if body.trajet else []
