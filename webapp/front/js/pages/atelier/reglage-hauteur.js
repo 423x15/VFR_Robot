@@ -38,7 +38,7 @@ export function monterReglageHauteur(conteneur, { store, appeler, projet, getCal
     const [u, v] = pointHautPiece(p), pose = cle();
     enCours = true; montrer("The robot is moving…", "warn"); rendre();
     try {
-      await appeler("/api/aller-a", { methode: "POST", corps: { u, v, z_deplacement_mm: z } });
+      await appeler("/api/aller-a", { methode: "POST", corps: { u, v, hauteur_deplacement_mm: z } });
       const fin = await attendreFinMouvement(() => appeler("/robot/etat"));
       if (demonte) return;
       if (!fin.ok) throw new Error(fin.erreur);

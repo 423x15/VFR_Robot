@@ -26,17 +26,17 @@ const fractionsDe = (element) => {
 export function arretsAssistant(element) {
   if (!element) return [];
   if (element.type === "point") {
-    return [{ u: element.x, v: element.y, f: 0, ref: { point: true }, z: Number.isFinite(element.z_depot_mm) ? element.z_depot_mm : null }];
+    return [{ u: element.x, v: element.y, f: 0, ref: { point: true }, z: Number.isFinite(element.hauteur_mm) ? element.hauteur_mm : null }];
   }
   if (element.type !== "cordon" || !Array.isArray(element.chemin) || element.chemin.length < 2) return [];
   if (element.forme === "courbe") {
     const { points_cles: k, ferme } = element.params;
     return k.map((p, i) => {
       const [u, v] = pointSurChemin(k, ferme, i);
-      return { u, v, f: projeterSurChemin(element.chemin, u, v).f, ref: { index: i }, z: Number.isFinite(p.z_mm) ? p.z_mm : null };
+      return { u, v, f: projeterSurChemin(element.chemin, u, v).f, ref: { index: i }, z: Number.isFinite(p.h_mm) ? p.h_mm : null };
     });
   }
-  const total = longueurChemin(element.chemin), reperes = (element.profil_z && element.profil_z.reperes) || [];
+  const total = longueurChemin(element.chemin), reperes = (element.profil_h && element.profil_h.reperes) || [];
   return fractionsDe(element).map((f) => {
     const [u, v] = pointAFraction(element.chemin, f, total);
     const r = reperes.find(([g]) => Math.abs(g - f) <= TOLERANCE_F);
@@ -45,9 +45,9 @@ export function arretsAssistant(element) {
 }
 
 // Enregistre le Z lu sur le robot pour un arrêt (une étape d'annulation).
-export function enregistrerZ(projet, element, arret, z_mm) {
-  if (arret.ref.point) projet.modifierElement(element.id, { z_depot_mm: z_mm });
-  else projet.marquerZ(element.id, arret.ref, z_mm);
+export function enregistrerZ(projet, element, arret, h_mm) {
+  if (arret.ref.point) projet.modifierElement(element.id, { hauteur_mm: h_mm });
+  else projet.marquerZ(element.id, arret.ref, h_mm);
 }
 
 // Raison pour laquelle le robot ne peut pas venir (null = il peut). `etat` = état du store ; `calibre` = plateau calibré ;
@@ -120,7 +120,7 @@ export function monterAssistant(conteneur, { store, appeler, projet, id, getCali
     const cible = arrets[i];
     enCours = true; montrer("The robot is moving above the point…", "warn"); rendre();
     try {
-      await appeler("/api/aller-a", { methode: "POST", corps: { u: cible.u, v: cible.v, z_deplacement_mm: projet.etat().recette.z_deplacement_mm } });
+      await appeler("/api/aller-a", { methode: "POST", corps: { u: cible.u, v: cible.v, hauteur_deplacement_mm: projet.etat().recette.hauteur_deplacement_mm } });
       const fin = await attendreFinMouvement(() => appeler("/robot/etat"));
       if (demonte) return;
       if (!fin.ok) throw new Error(fin.erreur);

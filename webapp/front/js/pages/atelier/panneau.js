@@ -134,7 +134,7 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
       const maj = (patch) => projet.modifierRecette(patch);
       const ajouter = (c) => { corps.append(c.noeud); actualisationsRecette.push(c.actualiser); };
       ajouter(champ("Material", { texte: true, lire: () => r().materiau, ecrire: (v) => maj({ materiau: v }) }));
-      for (const [nom, k] of [["Travel Z", "z_deplacement_mm"], ["Dispense Z", "z_depot_mm"]]) {       // sans objet sur une pièce
+      for (const [nom, k] of [["Travel Z", "hauteur_deplacement_mm"], ["Dispense Z", "hauteur_mm"]]) {       // sans objet sur une pièce
         const c = champ(nom, { unite: "mm", lire: () => r()[k], ecrire: (v) => maj({ [k]: v }), robotZ: true });
         ajouter(c); actualisationsRecette.push(() => { c.noeud.hidden = !!projet.etat().piece; });
       }
@@ -151,10 +151,10 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     }
     const [entete, corps] = blocRecette.children;
     entete.setAttribute("aria-expanded", String(recetteOuverte));
-    entete.querySelector(".repli-resume").textContent = `${decimale(r().vitesse_mm_s, 0)} mm/s · Z ${decimale(r().z_depot_mm, 1)} · ${decimale(r().debit_v, 1)} V ${recetteOuverte ? "▾" : "▸"}`;
+    entete.querySelector(".repli-resume").textContent = `${decimale(r().vitesse_mm_s, 0)} mm/s · Z ${decimale(r().hauteur_mm, 1)} · ${decimale(r().debit_v, 1)} V ${recetteOuverte ? "▾" : "▸"}`;
     corps.hidden = !recetteOuverte;
     actualisationsRecette.forEach((f) => f());
-    const { z_depot_mm: zd, z_deplacement_mm: zp } = r();
+    const { hauteur_mm: zd, hauteur_deplacement_mm: zp } = r();
     const alerte = corps.querySelector("[data-role=alerte-z]");
     alerte.hidden = !!projet.etat().piece || zp < zd;
     alerte.textContent = "Z+ lowers the tip: the travel Z must be smaller than the dispense Z.";
@@ -206,7 +206,7 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     const resumeDefauts = () => {
       const r = eff();
       const surPiece = !!projet.etat().piece;      // le Z vient alors de la pièce
-      const t = e.type === "point" ? (surPiece ? "dot" : `Z ${decimale(r.z_depot_mm, 1)}`) : `${decimale(r.vitesse_mm_s, 0)} mm/s${surPiece ? "" : ` · Z ${decimale(r.z_depot_mm, 1)}`}`;
+      const t = e.type === "point" ? (surPiece ? "dot" : `Z ${decimale(r.hauteur_mm, 1)}`) : `${decimale(r.vitesse_mm_s, 0)} mm/s${surPiece ? "" : ` · Z ${decimale(r.hauteur_mm, 1)}`}`;
       defauts.textContent = `Settings: ${t} ${defautsOuverts ? "▾" : "▸ Edit"}`;
     };
     resumeDefauts(); actualisations.push(resumeDefauts);
@@ -216,7 +216,7 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     if (defautsOuverts) {
       const corps = el("div", "repli-corps");
       if (e.type !== "point") dans(corps)(champ("Speed", { unite: "mm/s", pas: "1", lire: () => eff().vitesse_mm_s, ecrire: (v) => maj({ vitesse_mm_s: v }), heritage: heritable("vitesse_mm_s") }));
-      if (!projet.etat().piece) dans(corps)(champ("Dispense Z", { unite: "mm", lire: () => eff().z_depot_mm, ecrire: (v) => maj({ z_depot_mm: v }), heritage: heritable("z_depot_mm") }));
+      if (!projet.etat().piece) dans(corps)(champ("Dispense Z", { unite: "mm", lire: () => eff().hauteur_mm, ecrire: (v) => maj({ hauteur_mm: v }), heritage: heritable("hauteur_mm") }));
       blocElement.append(corps);
     }
     blocElement.append(rangee(bouton("Move up", () => projet.monter(e.id)), bouton("Move down", () => projet.descendre(e.id)),
@@ -296,14 +296,14 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     s.append(resume, svg, alerte, rangee(bCheck, bClear));
     const actualiser = () => {
       const el_ = courant(), arrets = arretsAssistant(el_), faits = arrets.filter((a) => a.z !== null);
-      const zDefaut = reglagesEffectifs(el_, projet.etat().recette).z_depot_mm;
+      const zDefaut = reglagesEffectifs(el_, projet.etat().recette).hauteur_mm;
       if (!faits.length) resume.textContent = `Z ${decimale(zDefaut, 1)} mm everywhere`;
       else {
         const zs = faits.map((a) => a.z), mini = Math.min(...zs), maxi = Math.max(...zs);
         resume.textContent = `Z ${decimale(mini, 1)}${maxi > mini ? `–${decimale(maxi, 1)}` : ""} mm · ${faits.length} / ${arrets.length} points set`;
       }
       bClear.hidden = !faits.length;
-      const texteAlerte = alerteHauteur(faits.map((a) => [a.f, a.z]), projet.etat().recette.z_deplacement_mm);
+      const texteAlerte = alerteHauteur(faits.map((a) => [a.f, a.z]), projet.etat().recette.hauteur_deplacement_mm);
       alerte.hidden = !texteAlerte; alerte.textContent = texteAlerte || "";
       const montrer = el_.type === "cordon" && faits.length > 0;
       svg.toggleAttribute("hidden", !montrer);                     // un SVG n'a pas de propriété `hidden` : l'attribut seulement

@@ -5,7 +5,7 @@ import {
   resumeElement, dureeElement, dureeTotale, recetteInitiale,
 } from "../js/pages/atelier/modele.js";
 
-const recette = { debit_v: 3, vitesse_mm_s: 50, z_depot_mm: 56.56, z_deplacement_mm: 46.56, duree_point_s: 0.3 };
+const recette = { debit_v: 3, vitesse_mm_s: 50, hauteur_mm: 56.56, hauteur_deplacement_mm: 46.56, duree_point_s: 0.3 };
 const ligne = (extra = {}) => creerElementCordon({ id: "e1", forme: "ligne", chemin: [[0, 0], [100, 0]], params: { longueur: 100 }, ...extra });
 
 test("longueurChemin : segment horizontal et 3-4-5", () => {
@@ -20,7 +20,7 @@ test("créer un point et un cordon : réglages hérités à null", () => {
   assert.equal(c.type, "cordon");
   assert.equal(c.profil, null);
   assert.equal(c.vitesse_mm_s, null);
-  assert.equal(c.z_depot_mm, null);
+  assert.equal(c.hauteur_mm, null);
 });
 
 test("résumé d'une ligne, d'un point, d'un cercle", () => {
@@ -46,11 +46,11 @@ test("durées : cordon = longueur / vitesse, point = durée, total = somme", () 
 
 test("reglagesEffectifs : la valeur propre l'emporte, sinon la recette", () => {
   assert.equal(reglagesEffectifs(ligne(), recette).vitesse_mm_s, 50);
-  assert.equal(reglagesEffectifs(ligne({}), recette).z_depot_mm, 56.56);
-  const c = ligne(); c.vitesse_mm_s = 30; c.z_depot_mm = 10;
+  assert.equal(reglagesEffectifs(ligne({}), recette).hauteur_mm, 56.56);
+  const c = ligne(); c.vitesse_mm_s = 30; c.hauteur_mm = 10;
   const r = reglagesEffectifs(c, recette);
   assert.equal(r.vitesse_mm_s, 30);
-  assert.equal(r.z_depot_mm, 10);
+  assert.equal(r.hauteur_mm, 10);
   const p = creerElementPoint({ id: "e5", x: 0, y: 0 });
   assert.equal(reglagesEffectifs(p, recette).duree_s, 0.3);
 });
@@ -59,12 +59,13 @@ test("recetteInitiale : valeurs par défaut et reprise de la config", () => {
   const d = recetteInitiale(null);
   assert.equal(d.vitesse_mm_s, 50);
   assert.equal(d.debit_v, 3);
-  assert.equal(d.z_depot_mm, 5);
-  assert.equal(d.z_deplacement_mm, 0);
-  const r = recetteInitiale({ vitesse_avance_mm_s: 30, z_depot_mm: 56.56, z_deplacement_mm: 46.56 });
+  assert.equal(d.hauteur_mm, 5);
+  assert.equal(d.hauteur_deplacement_mm, 20);
+  assert.equal(d.epaisseur_mm, 0);
+  const r = recetteInitiale({ vitesse_avance_mm_s: 30, hauteur_depot_mm: 3.5, hauteur_deplacement_mm: 15 });
   assert.equal(r.vitesse_mm_s, 30);
-  assert.equal(r.z_depot_mm, 56.56);
-  assert.equal(r.z_deplacement_mm, 46.56);
+  assert.equal(r.hauteur_mm, 3.5);
+  assert.equal(r.hauteur_deplacement_mm, 15);
 });
 
 import { indexDepuisY } from "../js/pages/atelier/modele.js";
@@ -87,18 +88,18 @@ test("rayonPoint : plus la dépose est longue, plus le point est gros (9 px à 0
 
 import { zCalibresChanges } from "../js/pages/atelier/modele.js";
 
-test("Z calibrés : une nouvelle calibration est reprise, sans changement on n'écrase rien", () => {
-  const cfg = { z_depot_mm: 56.56, z_deplacement_mm: 10 };
+test("hauteurs par défaut : un nouveau réglage du Banc est repris, sans changement on n'écrase rien", () => {
+  const cfg = { hauteur_depot_mm: 4, hauteur_deplacement_mm: 10 };
   const premier = zCalibresChanges(cfg, null);
-  assert.deepEqual(premier.appliquer, { z_depot_mm: 56.56, z_deplacement_mm: 10 });
+  assert.deepEqual(premier.appliquer, { hauteur_mm: 4, hauteur_deplacement_mm: 10 });
   assert.deepEqual(zCalibresChanges(cfg, premier.reference).appliquer, null);
-  const apres = zCalibresChanges({ ...cfg, z_depot_mm: 60 }, premier.reference);
-  assert.deepEqual(apres.appliquer, { z_depot_mm: 60, z_deplacement_mm: 10 });
+  const apres = zCalibresChanges({ ...cfg, hauteur_depot_mm: 6 }, premier.reference);
+  assert.deepEqual(apres.appliquer, { hauteur_mm: 6, hauteur_deplacement_mm: 10 });
 });
 test("Z calibrés : config illisible ou incomplète -> rien à appliquer, référence conservée", () => {
-  const ref = { z_depot_mm: 5, z_deplacement_mm: 0 };
+  const ref = { hauteur_mm: 5, hauteur_deplacement_mm: 0 };
   assert.deepEqual(zCalibresChanges(null, ref), { reference: ref, appliquer: null });
-  assert.equal(zCalibresChanges({ z_depot_mm: "x" }, null).appliquer, null);
+  assert.equal(zCalibresChanges({ hauteur_mm: "x" }, null).appliquer, null);
 });
 
 import { creerElementCourbe, recalculerChemin } from "../js/pages/atelier/modele.js";

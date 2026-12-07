@@ -95,3 +95,23 @@ def test_apercu_sans_piece(banc):
     assert t[1]["points"][0][2] == pytest.approx(9.0)                   # pointe à 4 + 5 mm au-dessus du plateau
     assert t[0]["points"][0][2] == pytest.approx(24.0)                  # déplacement à 4 + 20 mm
     assert t[5]["points"][0][2] == pytest.approx(6.0)
+
+
+def test_aller_a_au_dessus_de_la_piece(banc):
+    c, robot, _ = banc
+    i = importer(c)
+    vus = []
+    robot.aller_au_dessus = lambda x, y, z, v: vus.append(z)
+    piece = {"id": i, "nom": "coin.stl", "pose": {"u": 150, "v": 150, "angle_deg": 0}}
+    assert c.post("/api/aller-a", json={"u": 100, "v": 150, "hauteur_mm": 5, "piece": piece}).status_code == 200
+    assert c.post("/api/aller-a", json={"u": 170, "v": 150, "hauteur_mm": 5, "piece": piece}).status_code == 200
+    assert vus[0] == pytest.approx(55.0, abs=0.01) and vus[1] < 55.0 - 20            # la pointe monte avec la pente
+
+
+def test_hauteur_de_la_pointe(banc):
+    c, robot, _ = banc
+    robot.position = lambda: {"x_mm": 50.0, "y_mm": 40.0, "z_mm": 52.0}
+    r = c.post("/api/hauteur-pointe", json={"epaisseur_mm": 3}).json()
+    assert r == {"u": pytest.approx(50.0), "v": pytest.approx(40.0), "hauteur_mm": 5.0}
+    robot.position = lambda: {"x_mm": 50.0, "y_mm": 40.0, "z_mm": 52.0, "perime": True}
+    assert c.post("/api/hauteur-pointe", json={}).status_code == 409

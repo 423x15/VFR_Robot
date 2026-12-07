@@ -13,7 +13,7 @@ const plateau = { largeur: 320, profondeur: 300, calibre: true };
 const proche = (a, b) => a.forEach((p, i) => p.forEach((x, k) => assert.ok(Math.abs(x - b[i][k]) < 1e-6, `${JSON.stringify(a)} ≠ ${JSON.stringify(b)}`)));
 export const IMPORT = { id: "0123456789abcdef", nom: "coin.stl" };
 export const RELIEF = { hauteur_max: 20, empreinte_locale: [[-30, -20], [30, -20], [30, 20], [-30, 20]], point_haut_local: [30, 0] };
-const nouveau = () => { const p = creerProjet(recetteInitiale({ z_depot_mm: 56, z_deplacement_mm: 40 })); p.poserPiece(creerPieceProjet(IMPORT, RELIEF, plateau)); p.ajouter([{ type: "cordon", forme: "ligne", chemin: [[140, 150], [180, 150]], params: {} }]); return p; };
+const nouveau = () => { const p = creerProjet(recetteInitiale({ hauteur_depot_mm: 5, hauteur_deplacement_mm: 20 })); p.poserPiece(creerPieceProjet(IMPORT, RELIEF, plateau)); p.ajouter([{ type: "cordon", forme: "ligne", chemin: [[140, 150], [180, 150]], params: {} }]); return p; };
 const piece = (p) => p.etat().piece;
 
 test("pose : 90° envoie +u vers l'avant (sens horaire à l'écran)", () => {
@@ -46,27 +46,31 @@ test("marge réglable et bornée, sans perdre la hauteur ; retirer la pièce", (
   assert.equal(p.etat().elements.length, 1);
 });
 
-test("la requête porte la pièce (sans les données d'affichage)", () => {
-  const p = nouveau(); p.confirmerHauteur(30);
-  assert.deepEqual(construireRequete(p.etat(), { sansDosage: true }).piece, { id: IMPORT.id, nom: "coin.stl", pose: { u: 160, v: 150, angle_deg: 0 }, z0: 30, marge: 5, aiguille: null });
+test("la requête porte la pièce (sans les données d'affichage ni réglage enseigné) ; l'épaisseur est ignorée", () => {
+  const p = nouveau(); p.confirmerHauteur(30); p.modifierRecette({ epaisseur_mm: 12 });
+  const r = construireRequete(p.etat(), { sansDosage: true });
+  assert.deepEqual(r.piece, { id: IMPORT.id, nom: "coin.stl", pose: { u: 160, v: 150, angle_deg: 0 } });
+  assert.equal(r.epaisseur_mm, 0); assert.equal(r.hauteur_deplacement_mm, 20);
   p.retirerPiece(); assert.ok(!("piece" in construireRequete(p.etat(), { sansDosage: true })));
 });
 
-test("boutons : hauteur manquante bloque tout ; essai requis bloque Run seulement", () => {
+test("boutons : zéro du plateau manquant bloque tout ; essai requis bloque Run seulement", () => {
   const OK = { robot: { connecte: true, arme: true }, doseur: { connecte: true, defaut: false } };
   const base = { etatServeur: OK, nbElements: 1, zoneDegagee: true, enCours: false, calibre: true };
-  const a = etatBoutons({ ...base, hauteurManquante: true });
-  assert.equal(a.essai.actif, false); assert.equal(a.lancer.raison, "Set the part height first");
+  const a = etatBoutons({ ...base, zeroManquant: true });
+  assert.equal(a.essai.actif, false); assert.equal(a.lancer.raison, "Measure the table zero first (Bench › Calibration)");
   const b = etatBoutons({ ...base, essaiRequis: true });
   assert.equal(b.essai.actif, true); assert.equal(b.lancer.actif, false); assert.equal(b.lancer.raison, "Run a successful dry run first");
 });
 
-test("la signature change avec le dessin, la pose et la hauteur, pas avec la sélection", () => {
-  const p = nouveau(); p.confirmerHauteur(30);
+test("la signature change avec le dessin, la pose et les hauteurs, pas avec la sélection", () => {
+  const p = nouveau();
   const s = signatureProjet(p.etat());
   p.selectionner(null); assert.equal(signatureProjet(p.etat()), s);
-  p.confirmerHauteur(31); assert.notEqual(signatureProjet(p.etat()), s);
-  p.confirmerHauteur(30); assert.equal(signatureProjet(p.etat()), s);
+  p.modifierRecette({ hauteur_mm: 6 }); assert.notEqual(signatureProjet(p.etat()), s);
+  p.modifierRecette({ hauteur_mm: 5 }); assert.equal(signatureProjet(p.etat()), s);
+  p.modifierRecette({ hauteur_deplacement_mm: 30 }); assert.notEqual(signatureProjet(p.etat()), s);
+  p.modifierRecette({ hauteur_deplacement_mm: 20 }); assert.equal(signatureProjet(p.etat()), s);
   p.deplacer("e1", 1, 0, plateau); assert.notEqual(signatureProjet(p.etat()), s);
 });
 
@@ -187,10 +191,10 @@ test("dernier réglage d'aiguille : le robot s'arrête au-dessus, jamais à la h
 
 // ---------------------------------------------------------------- aiguille
 
-test("la hauteur confirmée porte l'aiguille, envoyée à l'exécution", () => {
+test("la hauteur confirmée porte l'aiguille (contrôle au point haut) ; elle n'est plus envoyée", () => {
   const p = nouveau(); p.confirmerHauteur(30, "abc");
   assert.equal(piece(p).aiguille, "abc");
-  assert.equal(construireRequete(p.etat(), { sansDosage: true }).piece.aiguille, "abc");
+  assert.ok(!("aiguille" in construireRequete(p.etat(), { sansDosage: true }).piece));
 });
 
 test("une autre aiguille annule la hauteur, hors historique ; la même la garde", () => {

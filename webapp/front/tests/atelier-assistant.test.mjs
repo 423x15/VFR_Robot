@@ -51,7 +51,7 @@ test("Dot : 1 arrêt", () => {
   const p = projetAvec({ type: "point", x: 30, y: 40 });
   assert.deepEqual(arretsAssistant(el1(p)), [{ u: 30, v: 40, f: 0, ref: { point: true }, z: null }]);
 });
-test("z repris d'un Z déjà enregistré (courbe : z_mm du point ; cordon : repère à cette fraction ; Dot : z_depot_mm)", () => {
+test("z repris d'un Z déjà enregistré (courbe : h_mm du point ; cordon : repère à cette fraction ; Dot : hauteur_mm)", () => {
   const r = projetAvec(forme("rectangle", [10, 10], [50, 30]));
   r.marquerZ("e1", { index: 2 }, 47.2);
   assert.deepEqual(arretsAssistant(el1(r)).map((x) => x.z), [null, null, 47.2, null]);
@@ -59,19 +59,19 @@ test("z repris d'un Z déjà enregistré (courbe : z_mm du point ; cordon : rep�
   l.marquerZ("e1", { f: 1 }, 40);
   assert.deepEqual(arretsAssistant(el1(l)).map((x) => x.z), [null, 40]);
   const d = projetAvec({ type: "point", x: 1, y: 1 });
-  d.modifierElement("e1", { z_depot_mm: 33 });
+  d.modifierElement("e1", { hauteur_mm: 33 });
   assert.equal(arretsAssistant(el1(d))[0].z, 33);
 });
-test("enregistrerZ : courbe → point clé, cordon → repère profil_z, Dot → z_depot_mm", () => {
+test("enregistrerZ : courbe → point clé, cordon → repère profil_h, Dot → hauteur_mm", () => {
   const r = projetAvec(forme("rectangle", [10, 10], [50, 30]));
   enregistrerZ(r, el1(r), arretsAssistant(el1(r))[1], 46.8);
-  assert.equal(el1(r).params.points_cles[1].z_mm, 46.8);
+  assert.equal(el1(r).params.points_cles[1].h_mm, 46.8);
   const l = projetAvec(forme("ligne", [0, 0], [100, 0]));
   enregistrerZ(l, el1(l), arretsAssistant(el1(l))[1], 41);
-  assert.deepEqual(el1(l).profil_z.reperes, [[1, 41]]);
+  assert.deepEqual(el1(l).profil_h.reperes, [[1, 41]]);
   const d = projetAvec({ type: "point", x: 1, y: 1 });
   enregistrerZ(d, el1(d), arretsAssistant(el1(d))[0], 30);
-  assert.equal(el1(d).z_depot_mm, 30);
+  assert.equal(el1(d).hauteur_mm, 30);
 });
 test("pavé Z seul : deux vitesses Slow / Fast", () => {
   assert.deepEqual(niveauxPave("z"), [["Slow", 5, 0], ["Fast", 47, 2]]);

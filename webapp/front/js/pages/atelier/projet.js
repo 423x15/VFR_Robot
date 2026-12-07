@@ -1,5 +1,6 @@
 // Magasin du projet de dessin de l'Atelier : éléments, sélection, recette. Singleton de module (survit au changement
 // de page, perdu au rechargement : l'enregistrement durable est le plan Recettes).
+import { aDesZAbsolus, convertirHauteurs } from "./migration-hauteurs.js";
 import { amplitudeDepuisPosition, periodesDepuisPosition } from "./formes.js";
 import { creerPeinture, creerTrait, projeterSurChemin, borneesPinceau } from "./peinture.js";
 import { reglagesEffectifs, creerElementPoint, dureeDepuisPosition, creerElementCordon, recalculerChemin, resumeElement, dureeElement, dureeTotale, longueurChemin } from "./modele.js";
@@ -7,7 +8,7 @@ import { borner } from "../manuel/debit.js";
 import { RAYON_MAX_MM, rayonDepuisPosition, normaliserPointsCles, rayonMaxPoint } from "./courbe.js";
 import { restaurer } from "./memoire.js";
 import { pieceValide } from "./piece.js";
-import { normaliserProfil, borneVitesse, borneDuree, borneZ, borneLatence } from "./profils.js";
+import { normaliserProfil, borneVitesse, borneDuree, borneLatence, borneHauteur, borneHauteurDeplacement, borneEpaisseur } from "./profils.js";
 
 const pointsDe = (e) => (e.type === "point" ? [[e.x, e.y]] : e.chemin);
 const borne = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -32,11 +33,11 @@ const migrerElement = (el) => (estCourbe(el) && el.params && Array.isArray(el.pa
 
 // Valeur d'un champ d'élément : null = hérité de la recette, sinon passée par la borne du champ.
 const BORNES_ELEMENT = {
-  debit_v: (v) => borner(v), vitesse_mm_s: borneVitesse, z_depot_mm: borneZ, duree_s: borneDuree,
+  debit_v: (v) => borner(v), vitesse_mm_s: borneVitesse, hauteur_mm: borneHauteur, duree_s: borneDuree,
   profil: (v) => normaliserProfil(v),
 };
 const BORNES_RECETTE = {
-  debit_v: (v) => borner(v), vitesse_mm_s: borneVitesse, z_depot_mm: borneZ, z_deplacement_mm: borneZ,
+  debit_v: (v) => borner(v), vitesse_mm_s: borneVitesse, hauteur_mm: borneHauteur, hauteur_deplacement_mm: borneHauteurDeplacement, epaisseur_mm: borneEpaisseur,
   duree_point_s: borneDuree, pre_dosage_s: borneLatence, materiau: String, nom: String,
 };
 
@@ -137,6 +138,14 @@ export function creerProjet(recette) {
       changer({ recette: copie.recette, elements: copie.elements.map(migrerElement), piece: copie.piece, selection: null }, { historique: false });
       viderHistorique();
     },
+    // Anciens Z absolus (projets et recettes d'avant le 2026-12-07) convertis en hauteurs dès que le zéro du plateau est connu.
+    // Hors historique ; renvoie le résultat (converti, ajustes) pour le signaler à l'opérateur.
+    convertirAnciensZ(calib) {
+      const r = convertirHauteurs({ recette: etat.recette, elements: etat.elements, piece: etat.piece }, calib);
+      if (r.converti) changer({ recette: r.recette, elements: r.elements }, { historique: false });
+      return r;
+    },
+    aDesZAbsolus: () => aDesZAbsolus(etat),
     // `annulable` : « Clear » de l'Atelier (Ctrl+Z ramène le dessin) ; sinon un nouveau projet repart d'un historique vide.
     nouveau(recette, { annulable = false } = {}) {
       if (!annulable) compteur = 0;
@@ -210,21 +219,21 @@ export function creerProjet(recette) {
       remplacer(id, (el) => (!estCourbe(el) || !el.params.points_cles[index] || !Number.isFinite(rayon_mm) ? el
         : appliquerRayon(el, index, rayon_mm)));
     },
-    // ---- Z variable : repères de hauteur (courbe : sur les points clés ; autres cordons : profil_z).
-    marquerZ(id, ref, z_mm) {
-      if (!Number.isFinite(z_mm) || z_mm < 0) return;
-      const z = Math.round(z_mm * 100) / 100;
+    // ---- Z variable : repères de hauteur (courbe : sur les points clés ; autres cordons : profil_h).
+    marquerZ(id, ref, h_mm) {
+      if (!Number.isFinite(h_mm)) return;
+      const z = Math.round(borneHauteur(h_mm) * 100) / 100;
       remplacer(id, (el) => {
         if (el.type !== "cordon") return el;
         if (el.forme === "courbe") {
           if (!ref || !el.params.points_cles[ref.index]) return el;
-          return { ...el, params: { ...el.params, points_cles: el.params.points_cles.map((k, i) => (i === ref.index ? { ...k, z_mm: z } : k)) } };
+          return { ...el, params: { ...el.params, points_cles: el.params.points_cles.map((k, i) => (i === ref.index ? { ...k, h_mm: z } : k)) } };
         }
         if (!ref || !Number.isFinite(ref.f)) return el;
-        const f = borne(ref.f, 0, 1), reperes = (el.profil_z && el.profil_z.reperes) || [];
+        const f = borne(ref.f, 0, 1), reperes = (el.profil_h && el.profil_h.reperes) || [];
         const proche = reperes.findIndex(([g]) => Math.abs(g - f) <= 0.005);         // déjà un repère ici : on met à jour son Z
         const nouveaux = proche >= 0 ? reperes.map((r, i) => (i === proche ? [r[0], z] : r)) : [...reperes, [f, z]];
-        return { ...el, profil_z: { reperes: nouveaux.sort((a, b) => a[0] - b[0]) } };
+        return { ...el, profil_h: { reperes: nouveaux.sort((a, b) => a[0] - b[0]) } };
       });
     },
     effacerZ(id, ref) {
@@ -232,21 +241,21 @@ export function creerProjet(recette) {
         if (el.type !== "cordon") return el;
         if (el.forme === "courbe") {
           if (!ref || !el.params.points_cles[ref.index]) return el;
-          return { ...el, params: { ...el.params, points_cles: el.params.points_cles.map((k, i) => { if (i !== ref.index) return k; const { z_mm, ...reste } = k; return reste; }) } };
+          return { ...el, params: { ...el.params, points_cles: el.params.points_cles.map((k, i) => { if (i !== ref.index) return k; const { h_mm, ...reste } = k; return reste; }) } };
         }
-        const reperes = ((el.profil_z && el.profil_z.reperes) || []).filter((_, i) => i !== (ref && ref.i));
-        return { ...el, profil_z: reperes.length ? { reperes } : null };
+        const reperes = ((el.profil_h && el.profil_h.reperes) || []).filter((_, i) => i !== (ref && ref.i));
+        return { ...el, profil_h: reperes.length ? { reperes } : null };
       });
     },
     // « Clear heights » : tous les Z propres de l'élément retirés d'un coup (une étape d'annulation).
     effacerHauteurs(id) {
       remplacer(id, (el) => {
-        if (el.type === "point") return el.z_depot_mm === null ? el : { ...el, z_depot_mm: null };
+        if (el.type === "point") return el.hauteur_mm === null ? el : { ...el, hauteur_mm: null };
         if (estCourbe(el)) {
-          if (!el.params.points_cles.some((k) => "z_mm" in k)) return el;
-          return { ...el, params: { ...el.params, points_cles: el.params.points_cles.map(({ z_mm, ...k }) => k) } };
+          if (!el.params.points_cles.some((k) => "h_mm" in k)) return el;
+          return { ...el, params: { ...el.params, points_cles: el.params.points_cles.map(({ h_mm, ...k }) => k) } };
         }
-        return el.profil_z ? { ...el, profil_z: null } : el;
+        return el.profil_h ? { ...el, profil_h: null } : el;
       });
     },
 

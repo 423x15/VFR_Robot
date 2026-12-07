@@ -5,15 +5,15 @@ import { creerProjet } from "../js/pages/atelier/projet.js";
 import { recetteInitiale } from "../js/pages/atelier/modele.js";
 
 const proche = (a, b, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol, `${a} ≠ ${b}`);
-const nouveau = () => creerProjet({ ...recetteInitiale({ vitesse_avance_mm_s: 40, z_depot_mm: 56.56, z_deplacement_mm: 46.56 }), debit_v: 3 });
+const nouveau = () => creerProjet({ ...recetteInitiale({ vitesse_avance_mm_s: 40, hauteur_depot_mm: 5.5, hauteur_deplacement_mm: 25 }), debit_v: 3 });
 const cordon = (chemin, forme = "libre") => ({ type: "cordon", forme, chemin, params: {} });
 
 test("cordon constant : une tension par point, réglages hérités de la recette", () => {
   const p = nouveau(); p.ajouter([cordon([[0, 0], [100, 0]])]);
   const r = construireRequete(p.etat(), { sansDosage: false });
-  assert.equal(r.z_deplacement_mm, 46.56);
+  assert.equal(r.hauteur_deplacement_mm, 25); assert.equal(r.epaisseur_mm, 0);
   assert.equal(r.sans_dosage, false);
-  assert.deepEqual(r.elements[0], { type: "cordon", points: [[0, 0], [100, 0]], tensions: [3, 3], vitesse_mm_s: 40, z_depot_mm: 56.56 });
+  assert.deepEqual(r.elements[0], { type: "cordon", points: [[0, 0], [100, 0]], tensions: [3, 3], vitesse_mm_s: 40, hauteur_mm: 5.5 });
 });
 
 test("rampe 2→6 V sur trois points alignés (0, 50, 100 mm) : 2, 4, 6", () => {
@@ -37,11 +37,11 @@ test("toutes les tensions envoyées sont entre 0 et 10 V (sinus, valeurs propres
 
 test("point : durée et débit hérités ou propres ; réglages de l'élément prioritaires", () => {
   const p = nouveau(); p.ajouter([{ type: "point", x: 10, y: 20 }, { type: "point", x: 30, y: 40 }]);
-  p.modifierElement("e2", { duree_s: 0.8, debit_v: 5, z_depot_mm: 50 });
+  p.modifierElement("e2", { duree_s: 0.8, debit_v: 5, hauteur_mm: 50 });
   const r = construireRequete(p.etat(), { sansDosage: true });
   assert.equal(r.sans_dosage, true);
-  assert.deepEqual(r.elements[0], { type: "point", x: 10, y: 20, duree_s: 0.3, debit_v: 3, z_depot_mm: 56.56 });
-  assert.deepEqual(r.elements[1], { type: "point", x: 30, y: 40, duree_s: 0.8, debit_v: 5, z_depot_mm: 50 });
+  assert.deepEqual(r.elements[0], { type: "point", x: 10, y: 20, duree_s: 0.3, debit_v: 3, hauteur_mm: 5.5 });
+  assert.deepEqual(r.elements[1], { type: "point", x: 30, y: 40, duree_s: 0.8, debit_v: 5, hauteur_mm: 50 });
 });
 
 const OK = { robot: { connecte: true, arme: true }, doseur: { connecte: true, defaut: false }, cordon_en_cours: false };
@@ -116,12 +116,12 @@ test("cordon peint : les tensions envoyées au serveur sont celles du profil pei
   proche(r.elements[0].tensions[0], 3, 1e-6);
 });
 
-test("cordon à Z variable : z_mm de même longueur que points ; sans repère : aucune clé z_mm", () => {
+test("cordon à hauteur variable : hauteurs_mm de même longueur que points ; sans repère : aucune clé hauteurs_mm", () => {
   const p = nouveau();
   p.ajouter([{ type: "cordon", forme: "ligne", chemin: [[0, 0], [50, 0], [100, 0]], params: { longueur: 100 } }]);
-  assert.equal("z_mm" in construireRequete(p.etat(), { sansDosage: false }).elements[0], false);
+  assert.equal("hauteurs_mm" in construireRequete(p.etat(), { sansDosage: false }).elements[0], false);
   p.marquerZ("e1", { f: 0 }, 50); p.marquerZ("e1", { f: 1 }, 60);
   const r = construireRequete(p.etat(), { sansDosage: false }).elements[0];
-  assert.equal(r.z_mm.length, r.points.length);
-  proche(r.z_mm[0], 50, 1e-6); proche(r.z_mm[1], 55, 1e-6); proche(r.z_mm[2], 60, 1e-6);
+  assert.equal(r.hauteurs_mm.length, r.points.length);
+  proche(r.hauteurs_mm[0], 50, 1e-6); proche(r.hauteurs_mm[1], 55, 1e-6); proche(r.hauteurs_mm[2], 60, 1e-6);
 });

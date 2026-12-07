@@ -8,7 +8,7 @@ import { construireRequete, etatBoutons, libelleProgression, suiteAppuiLancer, s
 const DELAI_CONFIRMATION_MS = 4000;
 let essaiReussi = null;              // signature du dernier essai à blanc réussi (survit au changement de page)
 
-export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerrou = () => {}, onPosition = () => {} }) {
+export function monterBarre(racine, { projet, store, appeler, getCalibre, getZero = () => true, onVerrou = () => {}, onPosition = () => {} }) {
   const kv = (valeur, libelle, titre) => { const d = el("div", "kv"); const b = el("b", "", valeur); const s = el("span", "", libelle); if (titre) d.title = titre; d.append(b, s); return { d, b }; };
   const nb = kv("0", "elements"), duree = kv("≈ 0 s", "estimated time", "Estimate, travel moves excluded");
 
@@ -103,9 +103,9 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
   // ---- Enregistrer dans Recettes
   const corpsRecette = () => {
     const { recette, elements, piece } = projet.etat();
-    const { vitesse_mm_s, z_depot_mm, z_deplacement_mm, debit_v, duree_point_s, pre_dosage_s } = recette;
+    const { vitesse_mm_s, hauteur_mm, hauteur_deplacement_mm, debit_v, duree_point_s, pre_dosage_s } = recette;
     return { nom: champNom.value.trim(), materiau: recette.materiau || "",
-      reglages: { vitesse_mm_s, z_depot_mm, z_deplacement_mm, debit_v, duree_point_s, pre_dosage_s }, elements, piece };
+      reglages: { vitesse_mm_s, hauteur_mm, hauteur_deplacement_mm, debit_v, duree_point_s, pre_dosage_s }, elements, piece };
   };
   function ouvrirEnreg() {
     champNom.value = projet.etat().recette.nom || "";
@@ -164,7 +164,7 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, onVerr
   }
   const surPiece = () => {
     const e = projet.etat();
-    return e.piece ? { hauteurManquante: e.piece.z0 === null, essaiRequis: signatureProjet(e) !== essaiReussi } : {};
+    return { zeroManquant: !getZero(), ancienZ: projet.aDesZAbsolus(), ...(e.piece ? { essaiRequis: signatureProjet(e) !== essaiReussi } : {}) };
   };
   const etatLancer = () => etatBoutons({ etatServeur: store.courant(), nbElements: projet.totaux().nb, zoneDegagee: zone.checked,
     enCours: enCours() || envoi, calibre: getCalibre(), ...surPiece() }).lancer;

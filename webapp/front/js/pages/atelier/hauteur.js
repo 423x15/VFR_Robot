@@ -1,8 +1,9 @@
-// Z variable d'un cordon : logique pure. Un cordon a des REPÈRES [fraction de la longueur, Z mm] :
-//  - courbe : les points clés qui portent un `z_mm` (le Z suit donc le point quand on le déplace) ;
-//  - autres cordons : `profil_z.reperes`.
-// Entre deux repères le Z est interpolé linéairement ; avant le premier et après le dernier il reste constant ; sans repère
-// le cordon garde le Z de dépôt de la recette (comportement d'avant).
+// Hauteur variable d'un cordon : logique pure. Hauteur = écart pointe-surface en mm (le serveur en déduit le Z du robot à partir
+// du zéro du plateau). Un cordon a des REPÈRES [fraction de la longueur, hauteur mm] :
+//  - courbe : les points clés qui portent un `h_mm` (la hauteur suit donc le point quand on le déplace) ;
+//  - autres cordons : `profil_h.reperes`.
+// Entre deux repères la hauteur est interpolée linéairement ; avant le premier et après le dernier elle reste constante ; sans
+// repère le cordon garde la hauteur de dépôt de la recette.
 import { longueurChemin, reglagesEffectifs } from "./modele.js";
 import { projeterSurChemin } from "./peinture.js";
 
@@ -22,9 +23,9 @@ export function reperesZ(element) {
   if (element.type !== "cordon") return [];
   let reperes;
   if (element.forme === "courbe") {
-    const marques = element.params.points_cles.filter((k) => Number.isFinite(k.z_mm));
-    reperes = trierFusionner(marques.map((k) => [projeterSurChemin(element.chemin, k.u, k.v).f, k.z_mm]));
-  } else reperes = element.profil_z && Array.isArray(element.profil_z.reperes) ? trierFusionner(element.profil_z.reperes) : [];
+    const marques = element.params.points_cles.filter((k) => Number.isFinite(k.h_mm));
+    reperes = trierFusionner(marques.map((k) => [projeterSurChemin(element.chemin, k.u, k.v).f, k.h_mm]));
+  } else reperes = element.profil_h && Array.isArray(element.profil_h.reperes) ? trierFusionner(element.profil_h.reperes) : [];
   return estFerme(element) ? boucler(reperes) : reperes;
 }
 
@@ -59,10 +60,10 @@ export function zA(reperes, f, defaut) {
 }
 
 // Un Z par point du chemin (fraction = distance cumulée / longueur, comme les tensions) ; null sans repère.
-export function zParPoint(element, recette) {
+export function hauteursParPoint(element, recette) {
   const reperes = reperesZ(element);
   if (!reperes.length) return null;
-  const defaut = reglagesEffectifs(element, recette).z_depot_mm, total = longueurChemin(element.chemin);
+  const defaut = reglagesEffectifs(element, recette).hauteur_mm, total = longueurChemin(element.chemin);
   let cumul = 0;
   return element.chemin.map(([u, v], i) => {
     if (i > 0) cumul += Math.hypot(u - element.chemin[i - 1][0], v - element.chemin[i - 1][1]);
@@ -70,9 +71,9 @@ export function zParPoint(element, recette) {
   });
 }
 
-export function alerteHauteur(reperes, zDeplacement) {
-  const trop_haut = reperes.find(([, z]) => z <= zDeplacement);
-  return trop_haut ? `Height ${Math.round(trop_haut[1] * 100) / 100} mm is not below the travel Z (${zDeplacement} mm): Z+ lowers the tip.` : null;
+export function alerteHauteur(reperes, hauteurDeplacement) {
+  const trop_haut = reperes.find(([, h]) => h >= hauteurDeplacement);
+  return trop_haut ? `Height ${Math.round(trop_haut[1] * 100) / 100} mm is not below the travel height (${hauteurDeplacement} mm).` : null;
 }
 
 export function pointAFraction(chemin, f, total = longueurChemin(chemin)) {
@@ -90,6 +91,6 @@ export function pointAFraction(chemin, f, total = longueurChemin(chemin)) {
 
 // Courbe [fraction, Z] pour le petit graphe de hauteur.
 export function courbeZ(element, recette, n = 60) {
-  const reperes = reperesZ(element), defaut = reglagesEffectifs(element, recette).z_depot_mm;
+  const reperes = reperesZ(element), defaut = reglagesEffectifs(element, recette).hauteur_mm;
   return Array.from({ length: n + 1 }, (_, i) => [i / n, zA(reperes, i / n, defaut)]);
 }

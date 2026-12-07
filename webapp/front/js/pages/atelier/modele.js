@@ -15,7 +15,7 @@ export function creerElementPoint({ id, x, y }) {
 }
 
 export function creerElementCordon({ id, forme, chemin, params = {} }) {
-  return { id, type: "cordon", forme, params, chemin, profil: null, vitesse_mm_s: null, z_depot_mm: null };
+  return { id, type: "cordon", forme, params, chemin, profil: null, vitesse_mm_s: null, hauteur_mm: null };
 }
 
 // Courbe par points : le chemin est DÉRIVÉ de params.points_cles / params.ferme (voir courbe.js).
@@ -97,7 +97,7 @@ export function reglagesEffectifs(element, recette) {
   const propre = (v, defaut) => (v === null || v === undefined ? defaut : v);
   return {
     vitesse_mm_s: propre(element.vitesse_mm_s, recette.vitesse_mm_s),
-    z_depot_mm: propre(element.z_depot_mm, recette.z_depot_mm),
+    hauteur_mm: propre(element.hauteur_mm, recette.hauteur_mm),
     debit_v: propre(element.debit_v, recette.debit_v),
     duree_s: propre(element.duree_s, recette.duree_point_s),
   };
@@ -142,8 +142,10 @@ export function recetteInitiale(config) {
   return {
     nom: "", materiau: "",
     vitesse_mm_s: nb(c.vitesse_avance_mm_s, 50),
-    z_depot_mm: nb(c.z_depot_mm, 5),
-    z_deplacement_mm: nb(c.z_deplacement_mm, 0),
+    // hauteurs en mm au-dessus de la surface (plateau + épaisseur, ou pièce) ; le serveur en déduit les Z du robot
+    hauteur_mm: nb(c.hauteur_depot_mm, 5),
+    hauteur_deplacement_mm: nb(c.hauteur_deplacement_mm, 20),
+    epaisseur_mm: 0,
     debit_v: 3,
     duree_point_s: 0.3,
     // latence du dosage : celle réglée dans le Banc pour le matériau, sinon 0,2 s
@@ -151,16 +153,16 @@ export function recetteInitiale(config) {
   };
 }
 
-// Hauteurs calibrées (Banc › Hauteurs) = valeurs par défaut de l'Atelier. La recette de l'Atelier survit aux rechargements
-// (mémoire locale), donc une nouvelle calibration doit être REPRISE : on compare la config à celle vue la dernière fois
-// (`reference`, mémorisée) et, si elle a changé, on renvoie les Z à appliquer à la recette. Sans changement : rien (un Z
-// ajusté à la main dans l'Atelier n'est pas écrasé à chaque ouverture de la page).
+// Hauteurs par défaut (Banc › Hauteurs) = valeurs par défaut de l'Atelier. La recette de l'Atelier survit aux rechargements
+// (mémoire locale), donc un nouveau réglage doit être REPRIS : on compare la config à celle vue la dernière fois
+// (`reference`, mémorisée) et, si elle a changé, on renvoie les hauteurs à appliquer à la recette. Sans changement : rien (une
+// hauteur ajustée à la main dans l'Atelier n'est pas écrasée à chaque ouverture de la page).
 export function zCalibresChanges(config, reference) {
   const c = config || {};
   const fini = (v) => typeof v === "number" && Number.isFinite(v);
-  if (!fini(c.z_depot_mm) || !fini(c.z_deplacement_mm)) return { reference: reference || null, appliquer: null };
-  const z = { z_depot_mm: c.z_depot_mm, z_deplacement_mm: c.z_deplacement_mm };
-  const change = !reference || reference.z_depot_mm !== z.z_depot_mm || reference.z_deplacement_mm !== z.z_deplacement_mm;
+  if (!fini(c.hauteur_depot_mm) || !fini(c.hauteur_deplacement_mm)) return { reference: reference || null, appliquer: null };
+  const z = { hauteur_mm: c.hauteur_depot_mm, hauteur_deplacement_mm: c.hauteur_deplacement_mm };
+  const change = !reference || reference.hauteur_mm !== z.hauteur_mm || reference.hauteur_deplacement_mm !== z.hauteur_deplacement_mm;
   return { reference: z, appliquer: change ? z : null };
 }
 

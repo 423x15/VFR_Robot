@@ -202,6 +202,7 @@ export function monter(conteneur, { store, appeler }) {
     onNoeud: (i) => { noeudProfil = i; canvas.rendre(); },
   }), barreVue = monterBarre(barre, {
     projet, store, appeler, getCalibre: () => plateau.calibre,
+    getZero: () => !!(config && config.calibration && config.calibration.plan_z),
     onVerrou: (v) => { racine.classList.toggle("verrou", v); if (v) { saisie.annulerBrouillon(); finAppui(); } majUI(); },
     onPosition: (p) => { positionDirecte = p; canvas.rendre(); },
   });
@@ -456,6 +457,15 @@ export function monter(conteneur, { store, appeler }) {
   }
   majUI();
 
+  // Anciennes hauteurs en Z absolus : converties dès que le zéro du plateau est mesuré, et l'opérateur le voit.
+  function convertirAnciensZ(cfg) {
+    const r = projet.convertirAnciensZ(cfg && cfg.calibration);
+    if (!r.converti) return false;
+    saisie.message = "Heights converted from the old absolute Z: check them before running." +
+      (r.ajustes ? ` ${r.ajustes} value(s) were below the table and were set to the minimum.` : "");
+    return true;
+  }
+
   // Nouveau Z calibré dans le Banc : il est repris par la recette de l'Atelier (même si elle vient d'une recette enregistrée : le
   // projet devient alors « non enregistré »). Les éléments qui ont leur propre Z de dépôt le gardent.
   function reprendreZCalibres(cfg) {
@@ -465,10 +475,10 @@ export function monter(conteneur, { store, appeler }) {
     const r = zCalibresChanges(cfg, ref);
     try { if (r.reference) localStorage.setItem(CLE_Z, JSON.stringify(r.reference)); } catch (_) { /* tant pis */ }
     if (!r.appliquer) return false;
-    const { z_depot_mm: zd, z_deplacement_mm: zp } = projet.etat().recette;
-    if (zd === r.appliquer.z_depot_mm && zp === r.appliquer.z_deplacement_mm) return false;
+    const { hauteur_mm: zd, hauteur_deplacement_mm: zp } = projet.etat().recette;
+    if (zd === r.appliquer.hauteur_mm && zp === r.appliquer.hauteur_deplacement_mm) return false;
     projet.modifierRecette(r.appliquer, { historique: false });
-    saisie.message = `Heights updated from the Bench: dispense Z ${decimale(r.appliquer.z_depot_mm)} mm, travel Z ${decimale(r.appliquer.z_deplacement_mm)} mm.`;
+    saisie.message = `Heights updated from the Bench: dispense ${decimale(r.appliquer.hauteur_mm)} mm, travel ${decimale(r.appliquer.hauteur_deplacement_mm)} mm above the surface.`;
     return true;
   }
 
@@ -483,7 +493,12 @@ export function monter(conteneur, { store, appeler }) {
   // Page déjà ouverte (iPad pendant que la calibration se fait ailleurs) : la config est relue régulièrement.
   const minuteurZ = setInterval(() => {
     if (demonte || document.hidden) return;
-    appeler("/api/config").then((cfg) => { if (!demonte && reprendreZCalibres(cfg)) majUI(); }).catch(() => { /* on réessaie au prochain tour */ });
+    appeler("/api/config").then((cfg) => {
+      if (demonte) return;
+      config = cfg;
+      const a = convertirAnciensZ(cfg), b = reprendreZCalibres(cfg);
+      if (a || b) majUI();
+    }).catch(() => { /* on réessaie au prochain tour */ });
     lireAiguille();
   }, 4000);
   nettoyages.push(() => clearInterval(minuteurZ));
@@ -492,6 +507,7 @@ export function monter(conteneur, { store, appeler }) {
     if (demonte) return;
     config = cfg; plateau = plateauDepuisConfig(cfg); saisie.plateau = plateau;
     if (nouveau && !projet.restaure) projet.modifierRecette(recetteInitiale(cfg), { historique: false });
+    convertirAnciensZ(cfg);
     reprendreZCalibres(cfg);
     majUI();
   }).catch(() => { /* configuration illisible : course par défaut, puce « non calibré » */ });

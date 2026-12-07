@@ -147,11 +147,11 @@ test("pointSurChemin : coin arrondi = milieu de l'arc, sur le chemin ; coin vif 
   assert.ok(distChemin(m, echantillonnerCourbe(pts, false, 0.25)) < 0.05);
   assert.deepEqual(pointSurChemin([P(0, 0), P(10, 0), P(10, 10)], false, 1), [10, 0]);
 });
-test("normaliserPointsCles : retire le type, borne le rayon au plafond, garde z_mm", () => {
-  const n = normaliserPointsCles([{ u: 0, v: 0, type: "lisse", rayon_mm: 113.6, z_mm: 40 }, P(10, 0), P(10, 10), P(0, 10)], true);
+test("normaliserPointsCles : retire le type, borne le rayon au plafond, garde h_mm", () => {
+  const n = normaliserPointsCles([{ u: 0, v: 0, type: "lisse", rayon_mm: 113.6, h_mm: 40 }, P(10, 0), P(10, 10), P(0, 10)], true);
   assert.equal("type" in n[0], false);
   proche(n[0].rayon_mm, 5);
-  assert.equal(n[0].z_mm, 40);
+  assert.equal(n[0].h_mm, 40);
 });
 test("normaliserPointsCles : un rayon ramené au plafond est arrondi au dixième, sans le dépasser", () => {
   const n = normaliserPointsCles([P(40, 200), P(100, 250, 113.6), P(160, 200)], false);

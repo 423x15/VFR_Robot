@@ -146,6 +146,7 @@ class AllerABody(BaseModel):
     z_deplacement_mm: float | None = None           # hauteur de déplacement (celle de la recette) ; sinon celle de la config
     hauteur_mm: float | None = Field(None, ge=0.2, le=100)   # au-dessus de la surface (plateau + épaisseur) : prime sur Z
     epaisseur_mm: float = Field(0.0, ge=0.0, le=100)
+    piece: PieceProjet | None = None                        # surface = la pièce STL au point (l'épaisseur est ignorée)
 
 
 @router.post("/aller-a")
@@ -174,7 +175,7 @@ def aller_a(body: AllerABody):
         sol = z_plateau(cfg["calibration"], body.u, body.v)
         if sol is None:
             raise HTTPException(422, "Measure the table zero first (Bench › Calibration).")
-        z = sol - (body.epaisseur_mm + body.hauteur_mm)
+        z = sol - (_surface(body.u, body.v, body.epaisseur_mm, body.piece, cfg) + body.hauteur_mm)
     if not (isinstance(z, (int, float)) and zmin <= z <= zmax):
         raise HTTPException(422, f"invalid travel Z ({z!r}): must be between {zmin} and {zmax} mm")
     points, _, erreur = _repere(cfg, [(body.u, body.v)])
@@ -191,6 +192,42 @@ def aller_a(body: AllerABody):
     except RuntimeError as e:
         raise HTTPException(409, str(e))
     return {"ok": True}
+
+
+def _surface(u: float, v: float, epaisseur_mm: float, piece, cfg: dict) -> float:
+    """Hauteur de la surface au point (u, v) au-dessus du plateau : la pièce STL vue par la pointe, sinon l'épaisseur."""
+    if piece is None:
+        return epaisseur_mm
+    from api.piece import charger_relief
+    from services.aiguille import depuis_config
+    relief = charger_relief(piece.id, piece.pose.model_dump())
+    return relief.hauteur(u, v, depuis_config(cfg)[0].rayon_pointe)
+
+
+class HauteurPointeBody(BaseModel):
+    epaisseur_mm: float = Field(0.0, ge=0.0, le=100)
+    piece: PieceProjet | None = None
+
+
+@router.post("/hauteur-pointe")
+def hauteur_pointe(body: HauteurPointeBody) -> dict:
+    """Écart actuel de la pointe au-dessus de la surface (plateau + épaisseur, ou pièce) au point où se trouve le robot."""
+    from services.config import read_config
+    from services.calibration import robot_vers_canvas
+    from services.plateau import z_plateau
+
+    if _robot is None:
+        raise HTTPException(503, "Robot must be connected (Bench screen, Start-up).")
+    cfg = read_config()
+    calib = cfg.get("calibration")
+    if not calib or not calib.get("plan_z"):
+        raise HTTPException(422, "Measure the table zero first (Bench › Calibration).")
+    pos = _robot.position()
+    if pos.get("perime") or not all(isinstance(pos.get(k), (int, float)) for k in ("x_mm", "y_mm", "z_mm")):
+        raise HTTPException(409, "Robot position unreadable: wait for the robot to stop, then try again.")
+    u, v = robot_vers_canvas(calib, pos["x_mm"], pos["y_mm"])
+    h = z_plateau(calib, u, v) - pos["z_mm"] - _surface(u, v, body.epaisseur_mm, body.piece, cfg)
+    return {"u": u, "v": v, "hauteur_mm": round(h, 2)}
 
 
 @router.post("/execution")

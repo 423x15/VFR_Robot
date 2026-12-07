@@ -74,9 +74,9 @@ test("modifierElement : bornes, null = retour à la recette", () => {
 
 test("modifierRecette : bornes et texte", () => {
   const p = trois();
-  p.modifierRecette({ vitesse_mm_s: 5000, materiau: "Silicone A", z_deplacement_mm: -2 });
+  p.modifierRecette({ vitesse_mm_s: 5000, materiau: "Silicone A", hauteur_deplacement_mm: -2 });
   const r = p.etat().recette;
-  assert.equal(r.vitesse_mm_s, 100); assert.equal(r.materiau, "Silicone A"); assert.equal(r.z_deplacement_mm, 0);
+  assert.equal(r.vitesse_mm_s, 100); assert.equal(r.materiau, "Silicone A"); assert.equal(r.hauteur_deplacement_mm, 0.5);
 });
 
 test("abonner : notifié à chaque changement, plus après désabonnement", () => {
@@ -123,7 +123,7 @@ test("charger : copie profonde, source, compteur d'identifiants au-delà des ids
 
 test("modifie : faux après charger, vrai après déplacement, faux après marquerEnregistre", () => {
   const p = creerProjet(recetteInitiale(null));
-  p.charger({ id: "a", recette: recetteInitiale(null), elements: [{ id: "e1", type: "point", x: 5, y: 5, debit_v: null, duree_s: null, z_depot_mm: null }] });
+  p.charger({ id: "a", recette: recetteInitiale(null), elements: [{ id: "e1", type: "point", x: 5, y: 5, debit_v: null, duree_s: null, hauteur_mm: null }] });
   assert.equal(p.modifie(), false);
   p.deplacer("e1", 10, 0, plateau);
   assert.equal(p.modifie(), true);
@@ -353,42 +353,42 @@ test("pinceau : sur un élément qui n'est pas un cordon, rien ne se passe", () 
 
 const ligne100 = () => { const p = creerProjet(recetteInitiale(null)); p.ajouter([{ type: "cordon", forme: "ligne", chemin: [[0, 0], [100, 0]], params: { longueur: 100 } }]); return p; };
 
-test("Z : marquer sur une ligne crée profil_z, remarquer au même endroit remplace, effacer le dernier le supprime", () => {
+test("Z : marquer sur une ligne crée profil_h, remarquer au même endroit remplace, effacer le dernier le supprime", () => {
   const p = ligne100();
   p.marquerZ("e1", { f: 0.5 }, 30);
-  assert.deepEqual(el1(p).profil_z, { reperes: [[0.5, 30]] });
+  assert.deepEqual(el1(p).profil_h, { reperes: [[0.5, 30]] });
   p.marquerZ("e1", { f: 0.501 }, 32);
-  assert.deepEqual(el1(p).profil_z, { reperes: [[0.5, 32]] });
+  assert.deepEqual(el1(p).profil_h, { reperes: [[0.5, 32]] });
   p.marquerZ("e1", { f: 0.1 }, 20);
-  assert.deepEqual(el1(p).profil_z.reperes.map((r) => r[0]), [0.1, 0.5]);
+  assert.deepEqual(el1(p).profil_h.reperes.map((r) => r[0]), [0.1, 0.5]);
   p.effacerZ("e1", { i: 0 }); p.effacerZ("e1", { i: 0 });
-  assert.equal(el1(p).profil_z, null);
+  assert.equal(el1(p).profil_h, null);
 });
 test("Z : sur une courbe le Z est sur le point clé et le suit quand on le déplace ; supprimer un autre point ne le décale pas", () => {
   const p = courbe([cle(10, 10), cle(50, 50), cle(90, 10)]);
   p.marquerZ("e1", { index: 1 }, 33);
-  assert.equal(el1(p).params.points_cles[1].z_mm, 33);
+  assert.equal(el1(p).params.points_cles[1].h_mm, 33);
   p.deplacerPoignee("e1", 1, 60, 70, plateau);
-  assert.equal(el1(p).params.points_cles[1].z_mm, 33);
+  assert.equal(el1(p).params.points_cles[1].h_mm, 33);
   p.supprimerPointCle("e1", 0);
-  assert.equal(el1(p).params.points_cles[0].z_mm, 33);
+  assert.equal(el1(p).params.points_cles[0].h_mm, 33);
   p.effacerZ("e1", { index: 0 });
-  assert.equal(el1(p).params.points_cles[0].z_mm, undefined);
+  assert.equal(el1(p).params.points_cles[0].h_mm, undefined);
 });
 test("Z : marquerZ sur un point, un Z ≤ 0 ou illisible est refusé (élément inchangé)", () => {
   const p = ligne100();
   p.marquerZ("e1", { f: 0.5 }, NaN);
-  assert.equal(el1(p).profil_z, undefined);
+  assert.equal(el1(p).profil_h, undefined);
 });
 
 test("charger migre les courbes : plus de type, rayons ramenés au plafond, chemin régénéré", () => {
   const p = creerProjet(recetteInitiale(null));
-  const k = [{ u: 0, v: 0, type: "lisse", rayon_mm: 0 }, { u: 10, v: 0, type: "coin", rayon_mm: 113.6 }, { u: 10, v: 10, type: "lisse", rayon_mm: 0, z_mm: 30 }, { u: 0, v: 10, type: "coin", rayon_mm: 0 }];
+  const k = [{ u: 0, v: 0, type: "lisse", rayon_mm: 0 }, { u: 10, v: 0, type: "coin", rayon_mm: 113.6 }, { u: 10, v: 10, type: "lisse", rayon_mm: 0, h_mm: 30 }, { u: 0, v: 10, type: "coin", rayon_mm: 0 }];
   p.charger({ recette: recetteInitiale(null), elements: [{ id: "e1", type: "cordon", forme: "courbe", chemin: [[0, 0], [1, 1]], params: { points_cles: k, ferme: true } }] });
   const pts = el1(p).params.points_cles;
   assert.ok(pts.every((q) => !("type" in q)));
   assert.ok(Math.abs(pts[1].rayon_mm - 5) < 1e-6);
-  assert.equal(pts[2].z_mm, 30);
+  assert.equal(pts[2].h_mm, 30);
   assert.ok(el1(p).chemin.length > 10);
 });
 
@@ -517,35 +517,35 @@ test("effacerHauteurs : courbe, cordon et point reviennent au Z de la recette, e
   const r = rectangle();
   r.marquerZ("e1", { index: 0 }, 40); r.marquerZ("e1", { index: 2 }, 41);
   r.effacerHauteurs("e1");
-  assert.ok(el1(r).params.points_cles.every((k) => !("z_mm" in k)));
+  assert.ok(el1(r).params.points_cles.every((k) => !("h_mm" in k)));
   r.annuler();
-  assert.equal(el1(r).params.points_cles[2].z_mm, 41);
+  assert.equal(el1(r).params.points_cles[2].h_mm, 41);
   const l = ligne100(); l.marquerZ("e1", { f: 0 }, 40); l.marquerZ("e1", { f: 1 }, 42);
   l.effacerHauteurs("e1");
-  assert.equal(el1(l).profil_z, null);
-  const d = trois(); d.modifierElement("e1", { z_depot_mm: 30 });
+  assert.equal(el1(l).profil_h, null);
+  const d = trois(); d.modifierElement("e1", { hauteur_mm: 30 });
   d.effacerHauteurs("e1");
-  assert.equal(el1(d).z_depot_mm, null);
+  assert.equal(el1(d).hauteur_mm, null);
 });
 test("modifierRecette automatique (Z repris du Bench) : pas d'étape d'annulation", () => {
   const p = creerProjet(recetteInitiale(null));
-  p.modifierRecette({ z_depot_mm: 44 }, { historique: false });
-  assert.equal(p.etat().recette.z_depot_mm, 44);
+  p.modifierRecette({ hauteur_mm: 44 }, { historique: false });
+  assert.equal(p.etat().recette.hauteur_mm, 44);
   assert.equal(p.peutAnnuler(), false);
 });
 test("Ctrl+Z ne défait pas un Z repris automatiquement du Bench", () => {
   const p = creerProjet(recetteInitiale(null));
-  p.modifierRecette({ z_depot_mm: 10 }, { historique: false });
+  p.modifierRecette({ hauteur_mm: 10 }, { historique: false });
   p.ajouter([pt(1, 1)]);
-  p.modifierRecette({ z_depot_mm: 12 }, { historique: false });     // recalibration dans le Bench
+  p.modifierRecette({ hauteur_mm: 12 }, { historique: false });     // recalibration dans le Bench
   p.annuler();                                                      // annule le point
   assert.equal(p.etat().elements.length, 0);
-  assert.equal(p.etat().recette.z_depot_mm, 12);
+  assert.equal(p.etat().recette.hauteur_mm, 12);
   p.retablir();
-  assert.equal(p.etat().recette.z_depot_mm, 12);
-  p.modifierRecette({ z_depot_mm: 15 });                            // l'opérateur change lui-même : annulable
+  assert.equal(p.etat().recette.hauteur_mm, 12);
+  p.modifierRecette({ hauteur_mm: 15 });                            // l'opérateur change lui-même : annulable
   p.annuler();
-  assert.equal(p.etat().recette.z_depot_mm, 12);
+  assert.equal(p.etat().recette.hauteur_mm, 12);
 });
 
 // ---- Cercle et spirale réglables après coup (2026-12-01).

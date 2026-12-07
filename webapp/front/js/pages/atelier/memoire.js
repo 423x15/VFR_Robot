@@ -26,6 +26,7 @@ function recetteSure(brute) {
     if (typeof v === "number" && fini(brute[k])) sortie[k] = brute[k];
     else if (typeof v === "string" && typeof brute[k] === "string") sortie[k] = brute[k];
   }
+  for (const k of ["z_depot_mm", "z_deplacement_mm"]) if (fini(brute[k]) && !fini(brute.hauteur_mm)) sortie[k] = brute[k];   // à convertir
   return sortie;
 }
 
