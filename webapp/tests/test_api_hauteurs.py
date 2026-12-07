@@ -115,3 +115,11 @@ def test_hauteur_de_la_pointe(banc):
     assert r == {"u": pytest.approx(50.0), "v": pytest.approx(40.0), "hauteur_mm": 5.0}
     robot.position = lambda: {"x_mm": 50.0, "y_mm": 40.0, "z_mm": 52.0, "perime": True}
     assert c.post("/api/hauteur-pointe", json={}).status_code == 409
+
+
+def test_aller_a_a_la_hauteur_de_deplacement(banc):
+    c, robot, _ = banc
+    vus = []
+    robot.aller_au_dessus = lambda x, y, z, v: vus.append(z)
+    assert c.post("/api/aller-a", json={"u": 50, "v": 50, "hauteur_deplacement_mm": 20, "epaisseur_mm": 5}).status_code == 200
+    assert vus == [pytest.approx(35.0)]

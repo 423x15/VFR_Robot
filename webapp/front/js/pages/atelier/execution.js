@@ -17,6 +17,9 @@ function tensionsDuCordon(e, recette) {
 
 const pieceEnvoyee = ({ id, nom, pose }) => ({ id, nom, pose: { ...pose } });
 
+// Surface sous la pointe pour les routes « aller-à » et « hauteur de la pointe » : la pièce STL, sinon l'épaisseur.
+export const surfaceEnvoyee = ({ recette, piece }) => (piece ? { piece: pieceEnvoyee(piece) } : { epaisseur_mm: recette.epaisseur_mm || 0 });
+
 // Ce qui fait bouger et doser : un essai à blanc ne vaut que pour la même signature (le serveur le vérifie aussi). Les hauteurs
 // en font partie : le serveur calcule les Z à partir d'elles.
 export function signatureProjet(etatProjet) {

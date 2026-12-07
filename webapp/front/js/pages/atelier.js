@@ -5,6 +5,7 @@ import { decimale } from "../format.js";
 import { monterCanvas } from "./atelier/canvas.js";
 import { projetCourant, projetExiste } from "./atelier/projet.js";
 import { recetteInitiale, zCalibresChanges, reglagesEffectifs } from "./atelier/modele.js";
+import { surfaceEnvoyee } from "./atelier/execution.js";
 import { sauvegarder } from "./atelier/memoire.js";
 import { prendre } from "./recettes/intention.js";
 import { plateauDepuisConfig, positionVersPlateau, vueInitiale, boiteVue, zoomerAutour, deplacerVue } from "./atelier/plateau.js";
@@ -189,12 +190,16 @@ export function monter(conteneur, { store, appeler }) {
     if (z.erreur) throw new Error(z.erreur);
     return { z: z.z, pos };
   };
+  // Écart actuel de la pointe au-dessus de la surface (plateau + épaisseur, ou pièce), calculé par le serveur.
+  const lireHauteurRobot = () => {
+    return appeler("/api/hauteur-pointe", { methode: "POST", corps: surfaceEnvoyee(projet.etat()) });
+  };
   let misEnAvant = null;                               // élément qu'on vient de dessiner : « Check with robot » mis en avant
   let voir3d = false, vueTraces = null;
   const suiviPiece = creerSuiviPiece({ appeler, projet, getBrouillon: () => saisie.brouillon, onChange: () => majUI() });
   nettoyages.push(() => suiviPiece.demonter());
   const panneauVue = monterPanneau(panneauContenu, {
-    projet, pinceau, getPlateau: () => plateau, lireZRobot: async () => (await lirePositionRobot()).z,
+    projet, pinceau, getPlateau: () => plateau, lireZRobot: async () => (await lireHauteurRobot()).hauteur_mm,
     getPeinture: () => saisie.peinture, onPeinture: (actif) => basculerPeinture(actif),
     getPointChoisi: () => pointChoisi, onPointChoisi: (index) => { const e = elementChoisi(); pointChoisi = e && index !== null ? { id: e.id, index } : null; majUI(); },
     getMisEnAvant: () => misEnAvant, onAssistant: (id) => ouvrirAssistant(id),
@@ -369,7 +374,7 @@ export function monter(conteneur, { store, appeler }) {
   function ouvrirHauteur() {
     fermerAssistant(); fermerPiece(); fermerHauteur(); projet.selectionner(null);
     hauteur = monterReglageHauteur(zoneAssistant, { store, appeler, projet, getCalibre: () => plateau.calibre,
-      getDefaut: () => config && config.z_plateau_aiguille, onFermer: () => { fermerHauteur(); majUI(); } });
+      onFermer: () => { fermerHauteur(); majUI(); } });
     panneauContenu.hidden = true;
     majUI();
   }

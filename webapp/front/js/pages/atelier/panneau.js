@@ -42,8 +42,8 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     const droite = el("div"); droite.style.cssText = "display:flex;align-items:center";
     droite.append(saisie); if (unite) droite.append(el("span", "unite", unite));
     let erreurZ = null;
-    if (robotZ && lireZRobot) {                                          // « Robot Z » : reprend le Z de la pointe du robot
-      const b = el("button", "btn sm robot-z", "Robot Z"); b.type = "button"; b.title = "Read the height of the robot's tip";
+    if (robotZ && lireZRobot) {                                          // « Robot height » : écart actuel de la pointe à la surface
+      const b = el("button", "btn sm robot-z", "Robot height"); b.type = "button"; b.title = "Read how high the robot's tip is above the surface";
       erreurZ = el("div", "hint err"); erreurZ.hidden = true;
       b.addEventListener("click", async () => {
         try { erreurZ.hidden = true; saisie.value = await lireZRobot(); saisie.dispatchEvent(new Event("change")); }
@@ -134,10 +134,16 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
       const maj = (patch) => projet.modifierRecette(patch);
       const ajouter = (c) => { corps.append(c.noeud); actualisationsRecette.push(c.actualiser); };
       ajouter(champ("Material", { texte: true, lire: () => r().materiau, ecrire: (v) => maj({ materiau: v }) }));
-      for (const [nom, k] of [["Travel Z", "hauteur_deplacement_mm"], ["Dispense Z", "hauteur_mm"]]) {       // sans objet sur une pièce
-        const c = champ(nom, { unite: "mm", lire: () => r()[k], ecrire: (v) => maj({ [k]: v }), robotZ: true });
-        ajouter(c); actualisationsRecette.push(() => { c.noeud.hidden = !!projet.etat().piece; });
-      }
+      // Hauteurs en mm au-dessus de la surface : plateau + épaisseur, ou pièce STL (l'épaisseur est alors sans objet).
+      const epaisseur = champ("Part thickness", { unite: "mm", lire: () => r().epaisseur_mm || 0, ecrire: (v) => maj({ epaisseur_mm: v }) });
+      epaisseur.noeud.title = "Flat part on the table without a 3D file (box, shim, sheets of paper): its height above the table.";
+      ajouter(epaisseur); actualisationsRecette.push(() => { epaisseur.noeud.hidden = !!projet.etat().piece; });
+      const depot = champ("Dispense height", { unite: "mm", lire: () => r().hauteur_mm, ecrire: (v) => maj({ hauteur_mm: v }), robotZ: true });
+      depot.noeud.title = "Gap between the tip and the surface while dispensing.";
+      ajouter(depot);
+      const deplacement = champ("Travel height", { unite: "mm", lire: () => r().hauteur_deplacement_mm, ecrire: (v) => maj({ hauteur_deplacement_mm: v }) });
+      deplacement.noeud.title = "Height of the tip between elements, above the highest point (table, thickness or part).";
+      ajouter(deplacement);
       ajouter(champ("Speed", { unite: "mm/s", pas: "1", lire: () => r().vitesse_mm_s, ecrire: (v) => maj({ vitesse_mm_s: v }) }));
       ajouter(champ("Flow", { unite: "V", lire: () => r().debit_v, ecrire: (v) => maj({ debit_v: v }) }));
       ajouter(champ("Dot duration", { unite: "s", pas: "0.1", lire: () => r().duree_point_s, ecrire: (v) => maj({ duree_point_s: v }) }));
@@ -151,13 +157,13 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     }
     const [entete, corps] = blocRecette.children;
     entete.setAttribute("aria-expanded", String(recetteOuverte));
-    entete.querySelector(".repli-resume").textContent = `${decimale(r().vitesse_mm_s, 0)} mm/s · Z ${decimale(r().hauteur_mm, 1)} · ${decimale(r().debit_v, 1)} V ${recetteOuverte ? "▾" : "▸"}`;
+    entete.querySelector(".repli-resume").textContent = `${decimale(r().vitesse_mm_s, 0)} mm/s · ${decimale(r().hauteur_mm, 1)} mm · ${decimale(r().debit_v, 1)} V ${recetteOuverte ? "▾" : "▸"}`;
     corps.hidden = !recetteOuverte;
     actualisationsRecette.forEach((f) => f());
     const { hauteur_mm: zd, hauteur_deplacement_mm: zp } = r();
     const alerte = corps.querySelector("[data-role=alerte-z]");
-    alerte.hidden = !!projet.etat().piece || zp < zd;
-    alerte.textContent = "Z+ lowers the tip: the travel Z must be smaller than the dispense Z.";
+    alerte.hidden = zp > zd;
+    alerte.textContent = "The travel height must be above the dispense height.";
   }
 
   // ---------------------------------------------------------------- vue élément
@@ -205,8 +211,7 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     defauts.setAttribute("aria-expanded", String(defautsOuverts));
     const resumeDefauts = () => {
       const r = eff();
-      const surPiece = !!projet.etat().piece;      // le Z vient alors de la pièce
-      const t = e.type === "point" ? (surPiece ? "dot" : `Z ${decimale(r.hauteur_mm, 1)}`) : `${decimale(r.vitesse_mm_s, 0)} mm/s${surPiece ? "" : ` · Z ${decimale(r.hauteur_mm, 1)}`}`;
+      const t = e.type === "point" ? `${decimale(r.hauteur_mm, 1)} mm` : `${decimale(r.vitesse_mm_s, 0)} mm/s · ${decimale(r.hauteur_mm, 1)} mm`;
       defauts.textContent = `Settings: ${t} ${defautsOuverts ? "▾" : "▸ Edit"}`;
     };
     resumeDefauts(); actualisations.push(resumeDefauts);
@@ -216,7 +221,7 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     if (defautsOuverts) {
       const corps = el("div", "repli-corps");
       if (e.type !== "point") dans(corps)(champ("Speed", { unite: "mm/s", pas: "1", lire: () => eff().vitesse_mm_s, ecrire: (v) => maj({ vitesse_mm_s: v }), heritage: heritable("vitesse_mm_s") }));
-      if (!projet.etat().piece) dans(corps)(champ("Dispense Z", { unite: "mm", lire: () => eff().hauteur_mm, ecrire: (v) => maj({ hauteur_mm: v }), heritage: heritable("hauteur_mm") }));
+      dans(corps)(champ("Dispense height", { unite: "mm", lire: () => eff().hauteur_mm, ecrire: (v) => maj({ hauteur_mm: v }), heritage: heritable("hauteur_mm"), robotZ: true }));
       blocElement.append(corps);
     }
     blocElement.append(rangee(bouton("Move up", () => projet.monter(e.id)), bouton("Move down", () => projet.descendre(e.id)),
@@ -290,17 +295,17 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     const enAvant = getMisEnAvant() === e.id;
     const bCheck = bouton("Check with robot", () => onAssistant(e.id), enAvant ? "btn pri" : "btn sm",
       "The robot comes above each point: adjust the object, lower the tip, save the height.");
-    const bClear = bouton("Clear heights", () => projet.effacerHauteurs(e.id), "btn sm", "Back to the dispense Z of the settings");
+    const bClear = bouton("Clear heights", () => projet.effacerHauteurs(e.id), "btn sm", "Back to the dispense height of the settings");
     const alerte = el("div", "alerte warn"); alerte.hidden = true;
     if (enAvant) s.append(el("p", "hint en-avant", "Check placement and height with the robot."));
     s.append(resume, svg, alerte, rangee(bCheck, bClear));
     const actualiser = () => {
       const el_ = courant(), arrets = arretsAssistant(el_), faits = arrets.filter((a) => a.z !== null);
       const zDefaut = reglagesEffectifs(el_, projet.etat().recette).hauteur_mm;
-      if (!faits.length) resume.textContent = `Z ${decimale(zDefaut, 1)} mm everywhere`;
+      if (!faits.length) resume.textContent = `${decimale(zDefaut, 1)} mm above the surface everywhere`;
       else {
         const zs = faits.map((a) => a.z), mini = Math.min(...zs), maxi = Math.max(...zs);
-        resume.textContent = `Z ${decimale(mini, 1)}${maxi > mini ? `–${decimale(maxi, 1)}` : ""} mm · ${faits.length} / ${arrets.length} points set`;
+        resume.textContent = `${decimale(mini, 1)}${maxi > mini ? `–${decimale(maxi, 1)}` : ""} mm above the surface · ${faits.length} / ${arrets.length} points set`;
       }
       bClear.hidden = !faits.length;
       const texteAlerte = alerteHauteur(faits.map((a) => [a.f, a.z]), projet.etat().recette.hauteur_deplacement_mm);
@@ -373,12 +378,11 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     ["U", "mm", "0.5", (p) => p.pose.u, (v) => projet.reglerPose({ u: v }, getPlateau())],
     ["V", "mm", "0.5", (p) => p.pose.v, (v) => projet.reglerPose({ v }, getPlateau())],
     ["Angle", "°", "1", (p) => p.pose.angle_deg, (v) => projet.reglerPose({ angle_deg: v }, getPlateau())],
-    ["Safety margin", "mm", "1", (p) => p.marge, (v) => projet.reglerMarge(v)],
   ]) champsPiece.push(champ(nom, { unite, pas, ecrire, lire: () => { const p = projet.etat().piece; return p ? Math.round(lire(p) * 10) / 10 : ""; } }));
-  const bHauteur = bouton("Set height", () => onHauteur(), "btn pri", "The robot comes above the highest point; you lower the tip and save.");
+  const bHauteur = bouton("Check at the highest point", () => onHauteur(), "btn sm", "The robot comes to the dispense height above the highest point: check by eye that the part is where the drawing says.");
   blocPiece.append(el("h4", "", "Part"), nomPiece, ...champsPiece.map((c) => c.noeud), etatHauteur, refusPiece,
     rangee(bHauteur, bouton("Remove part", () => projet.retirerPiece(), "btn sm danger", "Take the part off the drawing (Ctrl+Z to undo)")));
-  blocPiece.title = "Position of the part centre on the table. Moving the part cancels the saved height.";
+  blocPiece.title = "Position of the part centre on the table. Heights follow the part surface.";
   blocListe.before(blocPiece);
 
   function rendrePiece(visible) {
@@ -387,9 +391,9 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     if (blocPiece.hidden) return;
     nomPiece.textContent = `${p.nom} · ${decimale(p.hauteur_max, 1)} mm high`;
     champsPiece.forEach((c) => c.actualiser());
-    etatHauteur.className = "alerte " + (p.z0 === null ? "warn" : "ok");
-    etatHauteur.textContent = p.z0 === null ? "Height not set: set it before running." : `Height set: Z ${decimale(p.z0, 2)} mm above the highest point.`;
-    bHauteur.className = p.z0 === null ? "btn pri" : "btn sm";
+    const r = projet.etat().recette;
+    etatHauteur.className = "alerte ok";
+    etatHauteur.textContent = `The tip follows the part: ${decimale(r.hauteur_mm, 1)} mm above its surface, travel ${decimale(r.hauteur_deplacement_mm, 1)} mm above its highest point.`;
     const refus = getRefus(), texte = getErreurPiece() || refus.slice(0, 4).map((r) => `Element ${r.element}: ${r.raison}`).join(" · ");
     refusPiece.hidden = !texte; refusPiece.textContent = texte;
   }

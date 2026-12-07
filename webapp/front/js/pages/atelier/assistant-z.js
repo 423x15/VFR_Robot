@@ -8,8 +8,8 @@ import { pointAFraction, courbeZ } from "./hauteur.js";
 import { el } from "../../dom.js";
 import { decimale } from "../../format.js";
 import { monterPave } from "../manuel/pave.js";
-import { zDepuisPosition } from "../banc/hauteurs.js";
-import { nomElement } from "./modele.js";
+import { nomElement, reglagesEffectifs } from "./modele.js";
+import { surfaceEnvoyee } from "./execution.js";
 
 export const PAS_ARRET_MM = 50;          // cordons longs (spirale, cordon libre, sinusoïde) : un arrêt tous les ~50 mm
 const TOLERANCE_F = 0.005;               // même tolérance que projet.marquerZ pour reconnaître un repère existant
@@ -93,12 +93,12 @@ export function monterAssistant(conteneur, { store, appeler, projet, id, getCali
   const bPrec = el("button", "btn sm", "‹ Previous"), bSuiv = el("button", "btn sm", "Next ›"), bAller = el("button", "btn", "Go to point");
   for (const b of [bPrec, bSuiv, bAller]) b.type = "button";
   bPrec.title = "The robot moves to the previous point"; bSuiv.title = "The robot moves to the next point";
-  bAller.title = "The robot comes above this point, at travel height (it does not go down)";
+  bAller.title = "The robot comes above this point at travel height, then goes down to the dispense height";
   const nav = el("div", "rangee nav-assistant"); nav.append(bPrec, bSuiv);
   const msg = el("div", "alerte"); msg.hidden = true; msg.setAttribute("role", "status");
   const zonePave = el("div", "zone-pave");
-  const bEnregistrer = el("button", "btn", "Save Z here"); bEnregistrer.type = "button";
-  bEnregistrer.title = "Store the robot's current height for this point";
+  const bEnregistrer = el("button", "btn", "Save height here"); bEnregistrer.type = "button";
+  bEnregistrer.title = "Store how high the tip is above the surface at this point";
   const etatZ = el("div", "resume-z");
   const NS = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(NS, "svg");
@@ -120,12 +120,17 @@ export function monterAssistant(conteneur, { store, appeler, projet, id, getCali
     const cible = arrets[i];
     enCours = true; montrer("The robot is moving above the point…", "warn"); rendre();
     try {
-      await appeler("/api/aller-a", { methode: "POST", corps: { u: cible.u, v: cible.v, hauteur_deplacement_mm: projet.etat().recette.hauteur_deplacement_mm } });
-      const fin = await attendreFinMouvement(() => appeler("/robot/etat"));
-      if (demonte) return;
-      if (!fin.ok) throw new Error(fin.erreur);
+      const etat = projet.etat(), surface = surfaceEnvoyee(etat);
+      // au-dessus du point à la hauteur de déplacement (XY à l'abri), puis descente verticale à la hauteur de dépôt calculée
+      const h = cible.z !== null ? cible.z : reglagesEffectifs(e, etat.recette).hauteur_mm;
+      for (const corps of [{ hauteur_deplacement_mm: etat.recette.hauteur_deplacement_mm }, { hauteur_mm: h }]) {
+        await appeler("/api/aller-a", { methode: "POST", corps: { u: cible.u, v: cible.v, ...surface, ...corps } });
+        const fin = await attendreFinMouvement(() => appeler("/robot/etat"));
+        if (demonte) return;
+        if (!fin.ok) throw new Error(fin.erreur);
+      }
       arrive = { index: i, u: cible.u, v: cible.v };
-      montrer("Above the point. Adjust the object if needed, then lower the tip with ▼ Down.");
+      montrer(`At ${decimale(h, 1)} mm above the surface. Check the tip; adjust with the pad if needed, then save.`);
     } catch (err) { if (!demonte) montrer(err.message || String(err), "err"); }
     finally { enCours = false; if (!demonte) rendre(); }
   }
@@ -135,13 +140,12 @@ export function monterAssistant(conteneur, { store, appeler, projet, id, getCali
     if (!a || enCours) return;
     if (!peutEnregistrer(arrive, index, a)) { montrer("Bring the robot to this point first (Go to point).", "warn"); rendre(); return; }
     try {
-      const pos = pave.position() || await appeler("/api/robot/position");
+      const lu = await appeler("/api/hauteur-pointe", { methode: "POST", corps: surfaceEnvoyee(projet.etat()) });
       if (demonte) return;
-      const z = zDepuisPosition(pos);
-      if (z.erreur) throw new Error(z.erreur);
-      enregistrerZ(projet, e, a, z.z);
+      if (!(lu.hauteur_mm >= 0.2)) throw new Error(`The tip is ${decimale(lu.hauteur_mm, 2)} mm above the surface: raise it a little before saving.`);
+      enregistrerZ(projet, e, a, lu.hauteur_mm);
       const n = arretsAssistant(element()).length;
-      montrer(index < n - 1 ? `Z ${decimale(z.z, 2)} mm saved. Next point when ready.` : `Z ${decimale(z.z, 2)} mm saved. All points done: close to finish.`);
+      montrer(index < n - 1 ? `${decimale(lu.hauteur_mm, 2)} mm saved. Next point when ready.` : `${decimale(lu.hauteur_mm, 2)} mm saved. All points done: close to finish.`);
     } catch (err) { if (!demonte) montrer(err.message || String(err), "err"); }
     if (!demonte) rendre();
   }
@@ -164,7 +168,7 @@ export function monterAssistant(conteneur, { store, appeler, projet, id, getCali
     nav.hidden = n <= 1;
     if (!enCours && (msg.hidden || msg.classList.contains("warn"))) montrer(raison || "", "warn");
     const enregistre = a && a.z !== null;
-    etatZ.textContent = enregistre ? `Saved: ${decimale(a.z, 2)} mm` : "Not saved yet (uses the dispense Z).";
+    etatZ.textContent = enregistre ? `Saved: ${decimale(a.z, 2)} mm above the surface` : "Not saved yet (uses the dispense height).";
     bEnregistrer.className = enregistre || !ici ? "btn" : "btn pri";
     bSuiv.className = enregistre && index < n - 1 ? "btn pri" : "btn sm";
     bAller.className = ici ? "btn" : "btn pri";

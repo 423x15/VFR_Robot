@@ -145,6 +145,7 @@ class AllerABody(BaseModel):
     v: float
     z_deplacement_mm: float | None = None           # hauteur de déplacement (celle de la recette) ; sinon celle de la config
     hauteur_mm: float | None = Field(None, ge=0.2, le=100)   # au-dessus de la surface (plateau + épaisseur) : prime sur Z
+    hauteur_deplacement_mm: float | None = Field(None, ge=0.5, le=100)   # hauteur de déplacement du projet (comme au Lancer)
     epaisseur_mm: float = Field(0.0, ge=0.0, le=100)
     piece: PieceProjet | None = None                        # surface = la pièce STL au point (l'épaisseur est ignorée)
 
@@ -176,6 +177,19 @@ def aller_a(body: AllerABody):
         if sol is None:
             raise HTTPException(422, "Measure the table zero first (Bench › Calibration).")
         z = sol - (_surface(body.u, body.v, body.epaisseur_mm, body.piece, cfg) + body.hauteur_mm)
+    elif body.hauteur_deplacement_mm is not None:            # même Z de déplacement qu'au Lancer : au-dessus du point le plus haut
+        from services.hauteurs import z_deplacement
+        if not cfg["calibration"].get("plan_z"):
+            raise HTTPException(422, "Measure the table zero first (Bench › Calibration).")
+        if body.piece is not None:
+            from api.piece import charger_relief
+            base = charger_relief(body.piece.id, body.piece.pose.model_dump()).hauteur_max
+        else:
+            base = body.epaisseur_mm
+        try:
+            z = z_deplacement(cfg["calibration"], base, body.hauteur_deplacement_mm, cfg)
+        except ValueError as e:
+            raise HTTPException(422, str(e))
     if not (isinstance(z, (int, float)) and zmin <= z <= zmax):
         raise HTTPException(422, f"invalid travel Z ({z!r}): must be between {zmin} and {zmax} mm")
     points, _, erreur = _repere(cfg, [(body.u, body.v)])

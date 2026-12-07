@@ -22,11 +22,15 @@ export const approcheDefaut = (z, marge) => (Number.isFinite(z) ? Math.max(0, Ma
 export const cheminsDuProjet = (elements) => elements.map((e) => (e.type === "point" ? [[e.x, e.y]] : e.chemin));
 
 // Corps envoyé à `apercu` : les chemins affichés, et les éléments tels qu'ils seront exécutés (trajet à animer).
+// La pointe y est placée à la hauteur de dépôt au-dessus de la surface, les déplacements à la hauteur de déplacement.
+export function elementsApercu(etatProjet) {
+  return construireRequete(etatProjet, { sansDosage: true }).elements.map((e) => (e.type === "point"
+    ? { type: "point", x: e.x, y: e.y, duree_s: e.duree_s, hauteur_mm: e.hauteur_mm }
+    : { type: "cordon", points: e.points, vitesse_mm_s: e.vitesse_mm_s, hauteur_mm: e.hauteur_mm, ...(e.hauteurs_mm ? { hauteurs_mm: e.hauteurs_mm } : {}) }));
+}
 export function corpsApercu(etatProjet, chemins) {
-  const elements = construireRequete(etatProjet, { sansDosage: true }).elements.map((e) => (e.type === "point"
-    ? { type: "point", x: e.x, y: e.y, duree_s: e.duree_s }
-    : { type: "cordon", points: e.points, vitesse_mm_s: e.vitesse_mm_s }));
-  return { pose: etatProjet.piece.pose, chemins, trajet: { marge: etatProjet.piece.marge, elements } };
+  return { pose: etatProjet.piece.pose, chemins,
+    trajet: { marge: etatProjet.recette.hauteur_deplacement_mm, elements: elementsApercu(etatProjet) } };
 }
 export const cleApercu = (etatProjet, chemins, empreinte) => JSON.stringify([etatProjet.piece.id, empreinte, corpsApercu(etatProjet, chemins)]);
 // Bouton « save height » : inactif tant que l'enregistrement serait refusé, avec la marche à suivre.
