@@ -33,7 +33,8 @@ export function monterCanvas(plateauEl, { getPause = () => false, getManip = () 
   }
 
   function rendre() {
-    const plateau = getPlateau(), vue = getVue(), { elements, selection, recette } = getProjet().etat();
+    const plateau = getPlateau(), vue = getVue(), { elements, selection, recette, groupe = [] } = getProjet().etat();
+    const dansGroupe = new Set(groupe);
     const b = boiteVue(plateau, vue), px = aPixelMm();
     plateauEl.style.aspectRatio = `${plateau.largeur} / ${plateau.profondeur}`;
     plateauEl.style.setProperty("--ratio", String(plateau.largeur / plateau.profondeur));
@@ -87,7 +88,7 @@ export function monterCanvas(plateauEl, { getPause = () => false, getManip = () 
     }
 
     for (const e of elements) {
-      const choisi = e.id === selection;
+      const choisi = e.id === selection || dansGroupe.has(e.id);
       if (e.type === "point") {
         const r = rayonPoint(reglagesEffectifs(e, recette).duree_s) * px;
         svg.append(noeud("circle", { cx: e.x, cy: e.y, r, class: "pt", "data-id": e.id, style: `fill:${couleurTension(reglagesEffectifs(e, recette).debit_v)}` }));
@@ -164,7 +165,7 @@ export function monterCanvas(plateauEl, { getPause = () => false, getManip = () 
     // numéros d'ordre au-dessus du début de chaque élément
     elements.forEach((e, i) => {
       const [u, v] = debutDe(e), y = v - 20 * px;
-      svg.append(noeud("circle", { cx: u, cy: y, r: 11 * px, class: e.id === selection ? "nb sel" : "nb" }));
+      svg.append(noeud("circle", { cx: u, cy: y, r: 11 * px, class: e.id === selection || dansGroupe.has(e.id) ? "nb sel" : "nb" }));
       svg.append(noeud("text", { x: u, y: y + 4 * px, class: "nbt", "font-size": 11 * px }, String(i + 1)));
     });
 
@@ -176,6 +177,9 @@ export function monterCanvas(plateauEl, { getPause = () => false, getManip = () 
       else if (br.points.length > 1) svg.append(noeud("path", { d: dChemin(br.points), class: "brouillon" }));
       else svg.append(noeud("circle", { cx: br.points[0][0], cy: br.points[0][1], r: 4 * px, class: "brouillon-pt" }));
     }
+    // cadre de sélection en cours (Select : glisser sur le vide)
+    const c = saisie.cadre;
+    if (c) svg.append(noeud("rect", { x: c.u0, y: c.v0, width: c.u1 - c.u0, height: c.v1 - c.v0, class: "cadre-sel" }));
 
     // position du robot
     const pos = getPosition();
@@ -205,15 +209,17 @@ export function monterCanvas(plateauEl, { getPause = () => false, getManip = () 
       phase, id: e.pointerId, type: e.pointerType === "pen" ? "pen" : e.pointerType === "touch" ? "touch" : "mouse",
       u, v, du: (coalesce.clientX - avant.x) * mm, dv: (coalesce.clientY - avant.y) * mm,
       px: coalesce.clientX, py: coalesce.clientY, mm, cible: cible ? cible.getAttribute("data-id") : null,
+      shift: !!e.shiftKey, bouton: phase === "down" && e.pointerType === "mouse" ? e.button : 0,
     });
     dernier.set(e.pointerId, { x: coalesce.clientX, y: coalesce.clientY });
   }
 
   svg.addEventListener("pointerdown", (e) => {
     if (plateauEl.closest(".verrou")) return;                   // exécution en cours : le plateau est verrouillé
-    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (e.pointerType === "mouse" && e.button !== 0 && e.button !== 1) return;   // bouton du milieu : déplace la vue
     e.preventDefault();
-    const manip = getManip();
+    const milieu = e.pointerType === "mouse" && e.button === 1;      // déplace la vue : ne saisit ni objet ni contour d'image
+    const manip = milieu ? null : getManip();
     if (manip) {                                   // objet saisissable : un élément dessiné dessus garde la priorité
       const cible = e.target && e.target.closest ? e.target.closest("[data-id]") : null;
       const [u, v] = versPlateau(e), prise = cible ? null : poigneeSous(manip, u, v, aPixelMm());
@@ -225,7 +231,7 @@ export function monterCanvas(plateauEl, { getPause = () => false, getManip = () 
       }
     }
     if (getPause()) return;                         // pièce ou image en cours de placement : pas de dessin
-    if (getImage()) {                              // image en cours d'import : un appui choisit / écarte une forme, ne dessine pas
+    if (getImage() && !milieu) {                              // image en cours d'import : un appui choisit / écarte une forme, ne dessine pas
       const [u, v] = versPlateau(e);
       if (onImage(u, v)) { onChange(); return; }
     }

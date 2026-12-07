@@ -109,17 +109,80 @@ test("cancel en plein geste : le brouillon d'avant le geste est conservé", () =
   assert.equal(s.brouillon.nb, 1);
 });
 
-test("Naviguer + stylet sur un élément : sélection puis translation ; sur le vide : déplace la vue", () => {
+test("Naviguer + stylet sur un élément : sélection puis translation ; doigt sur le vide : déplace la vue", () => {
   const { s, j } = creer();
   s.pointeur(ev("down", 1, "pen", 10, 10, { cible: "e2" }));
   s.pointeur(ev("move", 1, "pen", 15, 10, { cible: "e2", du: 5, dv: 0 }));
   s.pointeur(ev("up", 1, "pen", 15, 10, { cible: "e2" }));
   assert.deepEqual(j.selections, ["e2"]);
   assert.deepEqual(j.deplacements, [["e2", 5, 0]]);
-  s.pointeur(ev("down", 1, "pen", 100, 100));
-  s.pointeur(ev("move", 1, "pen", 108, 100, { du: 8, dv: 0 }));
-  s.pointeur(ev("up", 1, "pen", 108, 100));
+  s.pointeur(ev("down", 1, "touch", 100, 100));
+  s.pointeur(ev("move", 1, "touch", 108, 100, { du: 8, dv: 0 }));
+  s.pointeur(ev("up", 1, "touch", 108, 100));
   assert.deepEqual(j.vues.at(-1), { deplacement: [8, 0] });
+});
+
+// ---- Sélection multiple (2026-12-08) : cadre à la souris / au stylet, Maj + clic, la vue reste au doigt
+function creerMulti() {
+  const j = { vues: [], selections: [], cadres: [], bascules: [] };
+  const s = creerSaisie({ plateau, onVue: (v) => j.vues.push(v), onSelection: (id) => j.selections.push(id),
+    onCadre: (c) => j.cadres.push(c), onBasculer: (id) => j.bascules.push(id) });
+  return { s, j };
+}
+
+test("souris ou stylet glissé sur le vide : un cadre de sélection (rectangle normalisé), pas de déplacement de vue", () => {
+  for (const type of ["mouse", "pen"]) {
+    const { s, j } = creerMulti();
+    s.pointeur(ev("down", 1, type, 100, 80, { px: 100, py: 80 }));
+    s.pointeur(ev("move", 1, type, 40, 120, { du: -60, dv: 40, px: 40, py: 120 }));
+    assert.deepEqual(s.cadre, { u0: 40, v0: 80, u1: 100, v1: 120 });
+    s.pointeur(ev("up", 1, type, 40, 120, { px: 40, py: 120 }));
+    assert.deepEqual(j.cadres, [{ u0: 40, v0: 80, u1: 100, v1: 120 }]);
+    assert.equal(s.cadre, null);
+    assert.deepEqual(j.vues, []);
+    assert.deepEqual(j.selections, []);
+  }
+});
+
+test("cadre annulé (cancel) : rien n'est sélectionné", () => {
+  const { s, j } = creerMulti();
+  s.pointeur(ev("down", 1, "mouse", 100, 80, { px: 100, py: 80 }));
+  s.pointeur(ev("move", 1, "mouse", 40, 120, { px: 40, py: 120 }));
+  s.pointeur(ev("cancel", 1, "mouse", 40, 120, { px: 40, py: 120 }));
+  assert.deepEqual(j.cadres, []);
+  assert.equal(s.cadre, null);
+});
+
+test("barre d'espace ou bouton du milieu : la souris déplace la vue au lieu de tracer un cadre", () => {
+  const a = creerMulti();
+  a.s.espace = true;
+  a.s.pointeur(ev("down", 1, "mouse", 100, 100, { px: 100, py: 100 }));
+  a.s.pointeur(ev("move", 1, "mouse", 108, 100, { du: 8, dv: 0, px: 108, py: 100 }));
+  a.s.pointeur(ev("up", 1, "mouse", 108, 100, { px: 108, py: 100 }));
+  assert.deepEqual(a.j.vues, [{ deplacement: [8, 0] }]);
+  assert.deepEqual(a.j.cadres, []);
+  const b = creerMulti();
+  b.s.pointeur(ev("down", 1, "mouse", 100, 100, { px: 100, py: 100, bouton: 1 }));
+  b.s.pointeur(ev("move", 1, "mouse", 108, 100, { du: 8, dv: 0, px: 108, py: 100 }));
+  b.s.pointeur(ev("up", 1, "mouse", 108, 100, { px: 108, py: 100 }));
+  assert.deepEqual(b.j.vues, [{ deplacement: [8, 0] }]);
+});
+
+test("Maj + clic sur un élément : bascule dans la sélection, sans sélection simple ni déplacement", () => {
+  const { s, j } = creerMulti();
+  s.pointeur(ev("down", 1, "mouse", 10, 10, { cible: "e2", shift: true }));
+  s.pointeur(ev("move", 1, "mouse", 20, 10, { cible: "e2", shift: true, du: 10, px: 20 }));
+  s.pointeur(ev("up", 1, "mouse", 20, 10, { cible: "e2", shift: true }));
+  assert.deepEqual(j.bascules, ["e2"]);
+  assert.deepEqual(j.selections, []);
+});
+
+test("un clic bref sur le vide (souris) désélectionne toujours", () => {
+  const { s, j } = creerMulti();
+  s.pointeur(ev("down", 1, "mouse", 100, 100, { px: 100, py: 100 }));
+  s.pointeur(ev("up", 1, "mouse", 100, 100, { px: 100, py: 100 }));
+  assert.deepEqual(j.selections, [null]);
+  assert.deepEqual(j.cadres, []);
 });
 
 test("Naviguer : un appui bref sur le vide désélectionne", () => {
@@ -430,4 +493,20 @@ test("un pincement qui commence sur un élément termine le geste (pas d'étape 
   s.pointeur(ev("down", 2, "touch", 50, 50));
   s.pointeur(ev("up", 1, "touch", 10, 10)); s.pointeur(ev("up", 2, "touch", 50, 50));
   assert.deepEqual(gestes, ["debut", "fin"]);
+});
+
+test("bouton du milieu : déplace toujours la vue, ne dessine pas, ne peint pas, ne déplace aucun élément", () => {
+  const j = { vues: [], selections: [], deplacements: [], poignees: [], peintures: [] };
+  const s = creerSaisie({ plateau, onVue: (v) => j.vues.push(v), onSelection: (id) => j.selections.push(id),
+    onDeplacer: (...a) => j.deplacements.push(a), onPoignee: (...a) => j.poignees.push(a), onPeindre: (m) => j.peintures.push(m) });
+  const glisser = (cible) => {
+    s.pointeur(ev("down", 1, "mouse", 100, 100, { px: 100, py: 100, bouton: 1, cible }));
+    s.pointeur(ev("move", 1, "mouse", 108, 100, { du: 8, dv: 0, px: 108, py: 100, cible }));
+    s.pointeur(ev("up", 1, "mouse", 108, 100, { px: 108, py: 100, cible }));
+  };
+  glisser("e2"); glisser("e2#0");
+  s.choisirOutil("libre"); glisser(null);
+  assert.equal(s.brouillon, null);
+  assert.deepEqual([j.selections, j.deplacements, j.poignees, j.peintures], [[], [], [], []]);
+  assert.equal(j.vues.length, 3);
 });

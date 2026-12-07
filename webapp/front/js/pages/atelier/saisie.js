@@ -3,7 +3,9 @@
 // Événement pointeur : {phase: "down"|"move"|"up"|"cancel", id, type: "pen"|"touch"|"mouse",
 //   u, v (position sur le plateau, mm), du, dv (déplacement du pointeur depuis le dernier événement, converti en mm
 //   à partir des pixels : indépendant de la vue), px, py (pixels écran, pour le pincement),
-//   cible (identifiant d'élément touché, "id#i" pour la poignée i, ou null)}.
+//   cible (identifiant d'élément touché, "id#i" pour la poignée i, ou null), shift (touche Maj), bouton (bouton de souris)}.
+// Sélection multiple : en Naviguer, la souris ou le stylet glissé sur le vide trace un cadre (`s.cadre`, rendu par le canvas)
+// et `onCadre` reçoit le rectangle ; le doigt, la barre d'espace (`s.espace`) ou le bouton du milieu déplacent la vue.
 import { formeDepuisGeste, echantillonner, pointsHorsPlateau } from "./formes.js";
 import { longueurChemin } from "./modele.js";
 import { echantillonnerCourbe } from "./courbe.js";
@@ -22,10 +24,10 @@ const SEUIL_PX = 5;      // en dessous, un appui qui tremble reste un appui (pas
 const NOMS = { libre: "Freehand bead", courbe: "Curve", ligne: "Line", rectangle: "Rectangle", cercle: "Circle", spirale: "Spiral", sinusoide: "Sine wave" };
 const FORMES = ["ligne", "rectangle", "cercle", "spirale", "sinusoide"];
 
-export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {}, onDeplacer = () => {}, onPoignee = () => {}, onPointCle = () => {}, onPeindre = () => {}, onAjouter = () => {}, onGeste = () => {} }) {
+export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {}, onDeplacer = () => {}, onPoignee = () => {}, onPointCle = () => {}, onPeindre = () => {}, onAjouter = () => {}, onGeste = () => {}, onCadre = () => {}, onBasculer = () => {} }) {
   // peinture : bouton « Paint » de l'élément sélectionné (le pinceau de débit n'est plus un outil) ; toute souris / stylet
   // posé sur le plateau peint alors CET élément, sans sélectionner ni déplacer.
-  const s = { plateau, demo: false, outil: "selection", mode: "naviguer", brouillon: null, message: "", selection: null, peinture: false };
+  const s = { plateau, demo: false, outil: "selection", mode: "naviguer", brouillon: null, message: "", selection: null, peinture: false, cadre: null, espace: false };
   const actifs = new Map();
   let distancePincement = null;
 
@@ -82,6 +84,7 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
       distancePincement = distanceDoigts();
       return;
     }
+    if (e.bouton === 1) return;                // bouton du milieu : déplace la vue, quel que soit l'outil (rôle « nav »)
     const cible = e.cible || null;
     if (s.peinture && !s.demo && e.type !== "touch") {                                 // peinture : prime sur les poignées (peindre près d'un point ne le déplace pas)
       if (!s.selection) return;
@@ -94,14 +97,18 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
     if ((e.type !== "touch" || s.demo) && s.mode === "dessiner") { p.role = "dessin"; debutDessin(p, e); return; }
     if (e.type === "touch" && s.mode === "dessiner") return;          // le doigt ne dessine jamais : il navigue
     if (cible && cible.includes("#")) { p.role = "poignee"; p.cible = cible; p.mm = e.mm; onGeste("debut"); return; }
-    if (cible) { p.role = "elem"; p.cible = cible; s.selection = cible; onSelection(cible); onGeste("debut"); }
+    if (cible && e.shift) { p.role = "fini"; onBasculer(cible); return; }                 // Maj + clic : ajoute / retire
+    if (cible) { p.role = "elem"; p.cible = cible; s.selection = cible; onSelection(cible); onGeste("debut"); return; }
+    if (e.type !== "touch" && !s.espace && s.mode === "naviguer") { p.role = "cadre"; p.u0 = e.u; p.v0 = e.v; }
   }
+
+  const rectangle = (p) => ({ u0: Math.min(p.u0, p.u), v0: Math.min(p.v0, p.v), u1: Math.max(p.u0, p.u), v1: Math.max(p.v0, p.v) });
 
   function move(e) {
     const p = actifs.get(e.id);
     if (!p) return;
     p.px = e.px; p.py = e.py; p.u = e.u; p.v = e.v;
-    if (!p.depasse && ["elem", "poignee", "nav"].includes(p.role)) {
+    if (!p.depasse && ["elem", "poignee", "nav", "cadre"].includes(p.role)) {
       if (Math.hypot(e.px - p.x0, e.py - p.y0) < SEUIL_PX) return;
       p.depasse = true;
     }
@@ -126,6 +133,8 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
       onPoignee(id, /^\d+$/.test(cle) ? Number(cle) : cle, e.u, e.v, e.mm || p.mm);
     } else if (p.role === "nav") {
       if (!dessinEnCours()) onVue({ deplacement: [e.du, e.dv] });
+    } else if (p.role === "cadre") {
+      s.cadre = rectangle(p);
     }
   }
 
@@ -147,8 +156,13 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
     } else if (p.role === "poignee" && !annule && !p.depasse) {
       const [id, cle] = p.cible.split("#");
       if (/^\d+$/.test(cle)) onPointCle(id, Number(cle));         // appui bref sur un point clé : il est choisi (réglages à droite)
-    } else if (p.role === "nav" && !annule && !p.depasse && s.mode === "naviguer") {
-      s.selection = null; onSelection(null);
+    } else if ((p.role === "nav" || p.role === "cadre") && !annule && !p.depasse && s.mode === "naviguer") {
+      s.selection = null; s.cadre = null; onSelection(null);
+    } else if (p.role === "cadre") {
+      p.u = e.u; p.v = e.v;
+      const c = rectangle(p);
+      s.cadre = null;
+      if (!annule) onCadre(c);
     }
   }
 
