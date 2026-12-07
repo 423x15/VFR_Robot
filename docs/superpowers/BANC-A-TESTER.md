@@ -163,3 +163,4 @@ Conception : [`specs/2026-12-07-zero-plateau-vue-3d-design.md`](specs/2026-12-07
 - [ ] « Check position with robot » (pièce, puis image sur une feuille) : coin A (glisser la pièce sous la pointe), coin B (la tourner) ; écart réel au coin B après coup.
 - [ ] Pièce dans un creux, hauteur de dépôt 10 mm : plus aucun refus injustifié ; le corps de l'aiguille passe-t-il vraiment ?
 - [ ] Face d'appui sur une vraie pièce (grande face plane) : la pièce posée ainsi correspond-elle à la vue ?
+- [ ] **Pente raide sans refus** (depuis le 2026-12-07) : un cordon qui franchit une marche de 10 à 20 mm pendant le dosage — paquet de matière ? refus `FFFF` / erreur 22 « CP Speed Over » en M7 ? Si oui : avertissement ou dosage coupé sur les grands sauts de Z (à décider).

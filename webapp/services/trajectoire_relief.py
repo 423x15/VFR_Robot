@@ -11,12 +11,10 @@ from services.aiguille import Aiguille, depuis_config
 from services.relief import Relief
 from services.trajectoire import interpoler_tensions
 
-PENTE_MAX_DEG = 60.0
 PAS_MM = 0.5
 _SOUS_PAS = (0.25, 0.5, 0.75)   # contrôles entre deux points : le BORD de la pointe peut toucher une petite marche
 _ECART_ADMIS_MM = 0.05
 
-RAIDE = "too steep here"
 TROP_HAUT = "the part is too tall for this height setting"
 COURSE = "height out of robot travel"
 
@@ -127,7 +125,8 @@ def preparer(elements: list[dict], relief: Relief, z0: float, marge: float, cfg:
         u, v = relief.point_haut
         refus.append({"element": 1, "u": u, "v": v, "raison": TROP_HAUT})
     for k, e in enumerate(elements, start=1):
-        points, h, r, _ = geometrie(e, relief, aiguille)
+        # ancien mode : l'écart réel est celui enseigné avec z0, pas un `hauteur_mm` éventuel du client
+        points, h, r, _ = geometrie({c: v for c, v in e.items() if c not in ("hauteur_mm", "hauteurs_mm")}, relief, aiguille)
         z = [z0 + relief.hauteur_max - x for x in h]
         hors = next((i for i, x in enumerate(z) if x > zmax + 1e-9), None)
         if hors is not None:

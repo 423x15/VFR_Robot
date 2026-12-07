@@ -131,7 +131,7 @@ export function creerProjet(recette) {
     marquerEnregistre(id, version = null, instantane = null) { source = { id, version, instantane: instantane ?? projet.instantane() }; for (const fn of abonnes) fn(etat); },
     charger({ id = null, version = null, recette, elements, piece = null, instantane = null }) {
       // une pièce rechargée garde sa pose, jamais sa hauteur : aiguille ou pièce ont pu changer, on revérifie à l'œil
-      const copie = structuredClone({ recette, elements, piece: pieceValide(piece) ? { ...piece, z0: null } : null });
+      const copie = structuredClone({ recette, elements, piece: pieceValide(piece) ? { ...piece, z0: null, verifiee: false } : null });
       const num = copie.elements.map((e) => Number(/^e(\d+)$/.exec(e.id || "")?.[1] || 0));
       compteur = Math.max(0, ...num);
       source = id ? { id, version, instantane: instantane ?? texte(copie) } : null;

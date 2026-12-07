@@ -47,6 +47,8 @@ export function monterVerifPosition(conteneur, { store, appeler, getCalibre, tit
     try {
       await bouger({ u, v, hauteur_deplacement_mm: getHauteurDeplacement() });
       if (demonte) return;
+      const encore = raisonBloquee(store.courant(), getCalibre(), pave.zoneLibre());   // case décochée pendant le trajet : on ne descend pas
+      if (encore) throw new Error(`Stopped above the point at travel height: ${encore}`);
       await bouger({ u, v, hauteur_mm: HAUTEUR_VERIF_MM });
       if (demonte) return;
       faites.add(i);
@@ -56,9 +58,10 @@ export function monterVerifPosition(conteneur, { store, appeler, getCalibre, tit
   }
   async function terminer() {
     if (enCours) return;
+    if (faites.size && !pave.zoneLibre()) { montrer("Tick “Area clear” so the robot can go back up first.", "warn"); return; }
     enCours = true; rendre();
     try {                                                        // on remonte à la hauteur de déplacement avant de fermer
-      if (faites.size && pave.zoneLibre()) {
+      if (faites.size) {
         const [u, v] = etapes[index].point;
         await bouger({ u, v, hauteur_deplacement_mm: getHauteurDeplacement() });
       }

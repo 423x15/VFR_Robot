@@ -211,7 +211,7 @@ export function monter(conteneur, { store, appeler }) {
     getPeinture: () => saisie.peinture, onPeinture: (actif) => basculerPeinture(actif),
     getPointChoisi: () => pointChoisi, onPointChoisi: (index) => { const e = elementChoisi(); pointChoisi = e && index !== null ? { id: e.id, index } : null; majUI(); },
     getMisEnAvant: () => misEnAvant, onAssistant: (id) => ouvrirAssistant(id),
-    getRefus: () => suiviPiece.refus(), getErreurPiece: () => suiviPiece.erreur(), onHauteur: () => ouvrirHauteur(),
+    getRefus: () => suiviPiece.refus(), getErreurPiece: () => suiviPiece.erreur(), 
     onNoeud: (i) => { noeudProfil = i; canvas.rendre(); },
   }), barreVue = monterBarre(barre, {
     projet, store, appeler, getCalibre: () => plateau.calibre,
@@ -273,7 +273,7 @@ export function monter(conteneur, { store, appeler }) {
       hauteur_mm: hauteurImage(imageFond), contours: contours ? contours.contours() : [] } : null),
     onImage: (u, v) => !!contours && contours.basculer(u, v),
     getManip: () => (placement === "image" ? manipImage() : placement === "piece" ? manipPiece() : null),
-    getPause: () => !!placement,
+    getPause: () => !!placement || !!contours,
     getPlateau: () => plateau, getProjet: () => projet, getVue: () => vue,
     getRelief: () => suiviPiece.relief(), getRefus: () => suiviPiece.refus(),
     getBrouillon: () => saisie.brouillon, getArrets: () => {
@@ -323,6 +323,7 @@ export function monter(conteneur, { store, appeler }) {
     if (piece && (demo.actif() || barreVue.enCours())) fermerPiece();
     if (contours && (demo.actif() || barreVue.enCours())) fermerContours();
     if (placement && (demo.actif() || barreVue.enCours() || (placement === "piece" && !projet.etat().piece))) placement = null;
+    if (hauteur && verifCle !== null && verifCle !== cleVerif()) { fermerHauteur(); saisie.message = "The part or image changed: check its position again."; }
     if (assistant && (demo.actif() || projet.etat().piece || projet.etat().selection !== assistantId)) fermerAssistant();   // démo, autre sélection, élément supprimé
     suiviPiece.suivre();
     majVue3d();
@@ -385,21 +386,29 @@ export function monter(conteneur, { store, appeler }) {
   }
   nettoyages.push(fermerAssistant);
   // « Check position with robot » (atelier/verif-position.js) : la pièce ou l'image, coins A puis B ; remplace le panneau.
-  let hauteur = null;
+  let hauteur = null, verifCle = null;
+  // ce qui fixe les coins visés : si la pièce ou l'image bouge (Ctrl+Z compris), la vérification en cours ne vaut plus
+  const cleVerif = () => { const p = projet.etat().piece; return JSON.stringify([p && p.id, p && p.pose, imageFond && imageFond.pose]); };
   function ouvrirVerif(type) {
     fermerAssistant(); fermerPiece(); fermerHauteur(); fermerContours(); placement = null; projet.selectionner(null);
     const p = projet.etat().piece;
-    const coins = type === "piece" && p ? empreintePiece(p) : imageFond ? coinsImage(imageFond) : null;
+    if (type === "piece" && !p) return;
+    const coins = type === "piece" ? empreintePiece(p) : imageFond ? coinsImage(imageFond) : null;
     if (!coins) return;
+    // Tant que la pièce réelle n'est pas à sa place, on ne se fie pas au relief local : la pointe reste 3 mm au-dessus du
+    // SOMMET de la pièce (comme une épaisseur égale à sa hauteur), même là où le dessin ne montre pas de matière.
+    const surface = type === "piece" ? () => ({ epaisseur_mm: Math.min(100, p.hauteur_max) }) : () => surfaceEnvoyee(projet.etat());
+    verifCle = cleVerif();
     hauteur = monterVerifPosition(zoneAssistant, { store, appeler, getCalibre: () => plateau.calibre,
       titre: type === "piece" ? "Check the part position" : "Check the image position", coins: [coins[0], coins[2]],
-      surface: () => surfaceEnvoyee(projet.etat()), getHauteurDeplacement: () => projet.etat().recette.hauteur_deplacement_mm,
+      surface, getHauteurDeplacement: () => projet.etat().recette.hauteur_deplacement_mm,
       onFini: () => { if (type === "piece") projet.marquerPieceVerifiee(); else if (imageFond) imageFond.verifiee = true; fermerHauteur(); majUI(); },
       onFermer: () => { fermerHauteur(); majUI(); } });
     panneauContenu.hidden = true;
     majUI();
   }
   function fermerHauteur() {
+    verifCle = null;
     if (!hauteur) return;
     const h = hauteur; hauteur = null;
     h.demonter(); panneauContenu.hidden = false;

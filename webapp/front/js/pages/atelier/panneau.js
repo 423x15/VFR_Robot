@@ -24,7 +24,7 @@ const REGLAGES_PINCEAU = [
 
 // Options : pinceau (objet modifié en place), getPeinture/onPeinture (bouton Paint), getPointChoisi/onPointChoisi (point clé
 // touché d'une courbe), getMisEnAvant (id de l'élément qu'on vient de dessiner), onAssistant(id), onNoeud, lireZRobot.
-export function monterPanneau(racine, { projet, pinceau, getPeinture = () => false, onPeinture = () => {}, getPointChoisi = () => null, getRefus = () => [], getErreurPiece = () => "", onHauteur = () => {},
+export function monterPanneau(racine, { projet, pinceau, getPeinture = () => false, onPeinture = () => {}, getPointChoisi = () => null, getRefus = () => [], getErreurPiece = () => "",
   onPointChoisi = () => {}, getMisEnAvant = () => null, getPlateau = () => null, onAssistant = () => {}, onNoeud = () => {}, lireZRobot = null, onEditionPiece = () => {},
   getImageFond = () => null, onImage = () => {}, onVerifierPosition = () => {}, getPlacement = () => null }) {
   // Fil d'Ariane en tête : on sait toujours où l'on est (Project, un élément, le placement d'une pièce ou d'une image).
@@ -392,7 +392,6 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     ["V", "mm", "0.5", (p) => p.pose.v, (v) => projet.reglerPose({ v }, getPlateau())],
     ["Angle", "°", "1", (p) => p.pose.angle_deg, (v) => projet.reglerPose({ angle_deg: v }, getPlateau())],
   ]) champsPiece.push(champ(nom, { unite, pas, ecrire, lire: () => { const p = projet.etat().piece; return p ? Math.round(lire(p) * 10) / 10 : ""; } }));
-  const bHauteur = bouton("Check at the highest point", () => onHauteur(), "btn sm", "The robot comes to the dispense height above the highest point: check by eye that the part is where the drawing says.");
   // Carte de la pièce : verrouillée une fois posée (on dessine dessus sans l'attraper) ; « Move / rotate » la déverrouille.
   const etatPiece = el("p", "etat-objet"), bPlacer = bouton("Move / rotate", () => onEditionPiece(true), "btn sm", "Unlock the part: drag it, turn it with the round handle");
   const bVerifPiece = bouton("Check position with robot", () => onVerifierPosition("piece"), "btn sm",
