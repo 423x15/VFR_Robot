@@ -34,6 +34,12 @@ puis écran **Banc → Mise en route** jusqu'au bout (connexion, armement, R0, d
 - ❌ **JOG de l'assistant « Check with robot » (Z) : le robot a cogné le plateau** (il ne s'arrête que 260-360 ms après le relâchement). Corrigé le 2026-12-06 : le pavé « Z seul » (assistant + réglage de hauteur) est maintenant en **pas à pas** (0,1 / 0,5 / 1 / 5 mm par clic). À réessayer au robot.
 - ❌ **Doseur : `element 1: WriteFile failed (PermissionError(13, 'Accès refusé.'))`** au lancement d'un dosage. Ce message sur un port série Windows = la liaison USB-série (CH343 sur COM5) s'est coupée ou ré-énumérée alors que le logiciel gardait l'ancien handle ; l'état « connecté » affiché était périmé. Corrigé le 2026-12-06 : le service détecte la perte (aussi au repos, via la lecture de DI2), affiche « Dispenser link lost… Reconnect » et passe le doseur en « disconnected ». À refaire au banc : Bench › Start-up › Dispenser › Reconnect, puis débrancher/rebrancher l'USB pour vérifier le message.
 
+**Essais complémentaires (déclarés par Alexis le 2026-12-07, sans mesures)**
+- ✅ **Profils de débit**, **débit peint**, **suivi du stylet** : « ça marche ».
+- ✅ **Z variable** : la hauteur modifiée est bien suivie par le robot.
+- ℹ️ **Vitesse** : 100 mm/s trop rapide (blocage), 30 mm/s fonctionne très bien. **Courbes à coins vifs à grande vitesse** : non essayées, jugées hors usage prévu.
+- ⏳ **Pas essayés** : import d'une pièce STL et dessin dessus, défaut réel du doseur (DI2), volumes (idée : reprendre dans la webapp la quantité affichée par le contrôleur).
+
 ## 1. Le nouveau front sur le vrai robot (plans 1 à 3)
 - [ ] **Banc** : Mise en route, calibration des 3 coins, zone de travail, hauteurs Z (dont Z de déplacement), réseau, accès (PIN).
 - [ ] **Manuel** : JOG continu et pas à pas, vitesses, doseur (Start/Stop/Maintenir/Retrait, débit ± ), Échap = ARRÊT, défaut doseur + Acquitter.

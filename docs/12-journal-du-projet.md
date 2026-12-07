@@ -150,10 +150,10 @@ Reste à décider : **licence**, suppression des **branches fusionnées** sur Gi
 
 ## Limites et dette connue (à dire franchement)
 
-- Le **nouveau front** a été essayé sur le robot le 2026-12-06 pour ses fonctions principales ; plusieurs fonctions avancées restent à essayer (liste dans `BANC-A-TESTER.md`).
+- Le **nouveau front** a été essayé sur le robot en décembre 2026 pour ses fonctions principales, à 30 mm/s ; dessin sur pièce STL, défaut réel du doseur et volumes restent à essayer (`BANC-A-TESTER.md`).
 - **M7** : comportement aux virages et à haute vitesse non caractérisé ; vitesse maximale sûre à établir.
 - **Détection de défaut** : écrite pour l'ancien contrôleur (signal qui clignote) ; à vérifier pour l'EC200 2.0.
-- **Suivi du stylet** par à-coups ; pas d'essai réel.
+- **Suivi du stylet** par à-coups ; essayé sur le robot (décembre 2026).
 - ~~Anciennes pages (`webapp/static/`)~~ : retirées le 2026-12-02.
 - **Licence** provisoire (voir `LICENSE`) ; pas de capture sur le banc réel dans le dépôt (captures faites en simulation).
 
@@ -184,4 +184,4 @@ Reste à décider : **licence**, suppression des **branches fusionnées** sur Gi
 - *Comment testez-vous du code qui pilote un robot ?* Simulateurs au niveau du socket / port série qui décodent les vraies trames, plus une liste d'essais réels déroulés avec l'opérateur.
 - *Que se passe-t-il si le PC plante en plein dosage ?* Le dosage est toujours en flash court géré par le module de relais : il s'arrête seul ; l'arrêt d'urgence matériel reste indépendant.
 - *Quelle part a été faite avec l'IA ?* Voir « Méthode » : l'IA code et teste, l'humain décide, fait tous les essais matériels et valide la sécurité.
-- *Qu'est-ce qui n'est pas fini ?* Voir « Limites » : fonctions avancées du nouveau front à essayer, M7 à haute vitesse, défaut EC200 2.0.
+- *Qu'est-ce qui n'est pas fini ?* Voir « Limites » : pièce STL en réel, détection du défaut EC200 2.0, volumes, vitesses élevées.

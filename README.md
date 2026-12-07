@@ -93,8 +93,8 @@ cd webapp      && node --test "front/tests/*.test.mjs"   # 430 tests : logique d
 
 - ✅ **Validé sur le matériel réel** : relais, module analogique, doseur et modulation du débit, robot par Ethernet (lecture, R0/R1/R3/R4, M1/M2/M3, **M7**, JOG),
   calibration du plateau, webapp historique de bout en bout (tracé continu, arrêt d'urgence, dosage synchronisé).
-- ✅ **Nouveau front essayé sur le robot réel (2026-12-06)**, validation qualitative : mise en route, calibration, JOG, essai à blanc multi-éléments, dosages (points, lignes, carré, spirale), arrêt en plein dosage, Z variable, retour au départ, recettes, mode démo, accès iPad.
-- 🔶 **Pas encore essayé sur le robot** : profils de débit, débit peint, M7 à vitesses croissantes et courbes à coins vifs, suivi du stylet, animation de l'aiguille, détection d'un défaut réel du doseur, volumes à la balance.
+- ✅ **Nouveau front essayé sur le robot réel (décembre 2026)**, validation qualitative à 30 mm/s : mise en route, calibration, JOG, suivi du stylet, essai à blanc multi-éléments, dosages (points, lignes, carré, spirale), profils de débit et débit peint, arrêt en plein dosage, Z variable, retour au départ, recettes, mode démo, accès iPad.
+- 🔶 **Pas encore essayé sur le robot** : dessin sur pièce STL importée, animation de l'aiguille, détection d'un défaut réel du doseur, volumes à la balance, vitesses élevées (100 mm/s a bloqué le robot).
   La liste des essais à dérouler avec le robot réel est dans [`docs/superpowers/BANC-A-TESTER.md`](docs/superpowers/BANC-A-TESTER.md).
 - 🔶 **Dessin sur pièce STL (simulation seulement)** : pièce en relief sur le plateau et en 3D, hauteur de la pointe calculée en tout point, refus des pentes et collisions, essai à blanc obligatoire avant de doser.
 - ❓ **Points ouverts** : comportement du M7 aux virages serrés et à haute vitesse, détection de défaut propre à l'EC200 2.0 (niveau fixe ou clignotement ?),
