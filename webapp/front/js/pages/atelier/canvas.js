@@ -20,7 +20,7 @@ const debutDe = (e) => (e.type === "point" ? [e.x, e.y] : e.chemin[0]);
 const finDe = (e) => (e.type === "point" ? [e.x, e.y] : e.chemin[e.chemin.length - 1]);
 
 // getManip() : objet à saisir à la souris (image importée, pièce posée) ou null ; voir atelier/manip.js.
-export function monterCanvas(plateauEl, { getManip = () => null, getImage = () => null, onImage = () => false, getRelief = () => null, getRefus = () => [], getPinceau = () => null, getArrets = () => null, getPlateau, getProjet, getVue, getBrouillon, getPosition, getNoeud = () => -1, saisie, onChange = () => {}, onCurseur = () => {}, onMolette = () => {} }) {
+export function monterCanvas(plateauEl, { getPause = () => false, getManip = () => null, getImage = () => null, onImage = () => false, getRelief = () => null, getRefus = () => [], getPinceau = () => null, getArrets = () => null, getPlateau, getProjet, getVue, getBrouillon, getPosition, getNoeud = () => -1, saisie, onChange = () => {}, onCurseur = () => {}, onMolette = () => {} }) {
   let curseurPlateau = null, anneau = null;      // anneau du pinceau de débit au curseur
   const svg = noeud("svg", { preserveAspectRatio: "xMidYMid meet", role: "img", "aria-label": "Drawing table" });
   plateauEl.append(svg);
@@ -224,6 +224,7 @@ export function monterCanvas(plateauEl, { getManip = () => null, getImage = () =
         return;
       }
     }
+    if (getPause()) return;                         // pièce ou image en cours de placement : pas de dessin
     if (getImage()) {                              // image en cours d'import : un appui choisit / écarte une forme, ne dessine pas
       const [u, v] = versPlateau(e);
       if (onImage(u, v)) { onChange(); return; }

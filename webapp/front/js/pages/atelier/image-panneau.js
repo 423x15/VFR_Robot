@@ -1,9 +1,8 @@
-// Panneau « Import image » : l'image posée en transparence sur le plateau, ses contours détectés (atelier/image-contours.js),
-// le choix des formes (un appui sur une forme du plateau la retire / la remet) et la création d'un cordon fermé par forme.
-// Tout se passe dans le navigateur ; l'image n'est pas enregistrée (seuls les cordons créés restent dans le projet).
+// Image de fond de l'Atelier : posée sur le plateau pour dessiner par-dessus (verrouillée), et, SEULEMENT à la demande, contours
+// détectés (atelier/image-contours.js) -> un cordon fermé par forme choisie. Tout se passe dans le navigateur ; l'image n'est pas
+// enregistrée dans la recette (seuls les cordons créés restent dans le projet).
 import { el } from "../../dom.js";
 import { COTE_MAX_PX, contoursDeLImage, seuilOtsu, niveauxDeGris } from "./image-contours.js";
-
 const LARGEUR_DEFAUT_MM = 100;
 
 // Point dans un polygone (règle pair-impair).
@@ -37,7 +36,7 @@ export function cordonsDesFormes(contours, exclus, plateau) {
   return { erreur: null, cordons: choisis.map((c) => ({ type: "cordon", forme: "libre", chemin: [...c.map((p) => [...p]), [...c[0]]], params: {} })) };
 }
 
-async function lireImage(fichier) {
+export async function lireImage(fichier) {
   const url = URL.createObjectURL(fichier);
   const img = new Image();
   img.src = url;
@@ -50,100 +49,73 @@ async function lireImage(fichier) {
   return { url, l, h, rgba: ctx.getImageData(0, 0, l, h).data };
 }
 
-export function monterImagePanneau(racine, { fichier, getPlateau, onChange, onCreer, onFermer }) {
-  let demonte = false, image = null, resultat = { contours: [], seuil: 127, trop: false }, minuteur = null;
-  const plateau = getPlateau();
-  const pose = { u: plateau.largeur / 2, v: plateau.profondeur / 2, largeur_mm: Math.min(LARGEUR_DEFAUT_MM, plateau.largeur) };
-  const reglages = { seuil: null, inverser: false, tailleMinMm: 2 };
-  const exclus = new Set();
+// Image de fond : centrée, 100 mm de large (bornée au plateau), à vérifier avec le robot.
+export async function creerImageFond(fichier, plateau) {
+  const image = await lireImage(fichier);
+  return { ...image, nom: fichier.name, verifiee: false,
+    pose: { u: plateau.largeur / 2, v: plateau.profondeur / 2, largeur_mm: Math.min(LARGEUR_DEFAUT_MM, plateau.largeur) } };
+}
+export const hauteurImage = (img) => (img.pose.largeur_mm * img.h) / img.l;
+export const coinsImage = (img) => {
+  const { u, v, largeur_mm: l } = img.pose, h = hauteurImage(img);
+  return [[u - l / 2, v - h / 2], [u + l / 2, v - h / 2], [u + l / 2, v + h / 2], [u - l / 2, v + h / 2]];
+};
 
+// Curseur « moins de formes ← → plus de formes » : taille minimale des formes gardées, de 20 mm (0) à 0,5 mm (100).
+export const tailleMinDepuisCurseur = (c) => Math.round(20 * Math.pow(0.5 / 20, Math.min(100, Math.max(0, c)) / 100) * 10) / 10;
+
+// Panneau « Outlines from the image » : à la demande seulement. Un appui sur une forme du plateau la retire / la remet.
+export function monterContoursPanneau(racine, { image, getPlateau, onChange, onCreer, onFermer }) {
+  let demonte = false, resultat = { contours: [], seuil: 127, trop: false }, minuteur = null, curseur = 60;
+  const reglages = { seuil: null, inverser: false, tailleMinMm: tailleMinDepuisCurseur(60) };
+  const exclus = new Set();
   const bloc = el("div", "bloc");
-  const bFermer = el("button", "btn sm", "✕ Close"); bFermer.type = "button"; bFermer.setAttribute("aria-label", "Close the image import");
-  const entete = el("div", "entete-el"); entete.append(el("h4", "", "Image"), bFermer);
-  const titre = el("p", "point-titre", fichier.name);
-  const msg = el("div", "alerte warn"); msg.setAttribute("role", "status");
-  const champ = (libelle, unite, attrs, lire, ecrire) => {
-    const ligne = el("div", "champ"), saisie = el("input", "val");
-    Object.assign(saisie, attrs); saisie.setAttribute("aria-label", libelle);
-    const droite = el("div"); droite.style.cssText = "display:flex;align-items:center"; droite.append(saisie);
-    if (unite) droite.append(el("span", "unite", unite));
-    ligne.append(el("label", "", libelle), droite);
-    saisie.addEventListener(attrs.type === "range" ? "input" : "change", () => ecrire(Number(saisie.value)));
-    return { ligne, actualiser: () => { if (document.activeElement !== saisie) saisie.value = String(lire()); } };
-  };
-  // Position et taille : à la souris sur le plateau (glisser l'image, tirer un coin). Ici seulement les réglages fins, repliés.
-  const champs = [
-    champ("Light / dark threshold", "", { type: "range", min: "1", max: "254", step: "1" }, () => resultat.seuil, (v) => { reglages.seuil = v; recalculer(true); }),
-    champ("Remove specks under", "mm", { type: "number", step: "0.5", min: "0" }, () => reglages.tailleMinMm,
-      (v) => { if (Number.isFinite(v) && v >= 0) { reglages.tailleMinMm = v; recalculer(true); } }),
-  ];
-  champs[0].ligne.title = "Which grey counts as part of the drawing. Set automatically; move it until the outlines look right.";
-  champs[1].ligne.title = "Shapes smaller than this (dust, tiny text) are not kept.";
-  const inverser = el("label", "securite"), caseInv = el("input"); caseInv.type = "checkbox";
-  inverser.append(caseInv, el("span", "", "Invert (light drawing on a dark background)"));
-  const fin = el("details", "reglages-fins"), resumeFin = el("summary", "", "Fine-tune");
-  fin.append(resumeFin, ...champs.map((c) => c.ligne), inverser);
-  caseInv.addEventListener("change", () => { reglages.inverser = caseInv.checked; reglages.seuil = null; recalculer(true); });
-  const compte = el("p", "hint");
-  const bCreer = el("button", "btn pri", "Create beads"); bCreer.type = "button"; bCreer.disabled = true;
-  const bTous = el("button", "btn sm", "Select all"); bTous.type = "button";
-  bTous.addEventListener("click", () => { exclus.clear(); rendre(); });
-  const aide = el("p", "hint", "Drag the image to move it, pull a corner to resize it, tap a shape to leave it out.");
-  bloc.append(entete, titre, msg, aide, compte, bTous, bCreer, fin);
-  bCreer.title = "Each selected shape becomes a closed bead you can edit like any other.";
+  const compte = el("p", "grand"), msg = el("div", "alerte warn"); msg.hidden = true;
+  const ligneCurseur = el("div", "champ"), saisieCurseur = el("input");
+  saisieCurseur.type = "range"; saisieCurseur.min = "0"; saisieCurseur.max = "100"; saisieCurseur.value = String(curseur);
+  saisieCurseur.setAttribute("aria-label", "Fewer or more shapes");
+  ligneCurseur.append(el("label", "", "Fewer ← shapes → more"), saisieCurseur);
+  saisieCurseur.addEventListener("input", () => { curseur = Number(saisieCurseur.value); reglages.tailleMinMm = tailleMinDepuisCurseur(curseur); recalculer(); });
+  const plus = el("details", "reglages-fins"), seuil = el("input"), caseInv = el("input");
+  seuil.type = "range"; seuil.min = "1"; seuil.max = "254"; seuil.setAttribute("aria-label", "Light / dark threshold");
+  seuil.title = "Which grey counts as part of the drawing (set automatically)";
+  seuil.addEventListener("input", () => { reglages.seuil = Number(seuil.value); recalculer(); });
+  caseInv.type = "checkbox";
+  caseInv.addEventListener("change", () => { reglages.inverser = caseInv.checked; reglages.seuil = null; recalculer(); });
+  const ligneSeuil = el("div", "champ"); ligneSeuil.append(el("label", "", "Light / dark threshold"), seuil);
+  const inv = el("label", "securite"); inv.append(caseInv, el("span", "", "Invert (light drawing on a dark background)"));
+  plus.append(el("summary", "", "More settings"), ligneSeuil, inv);
+  const bAnnuler = el("button", "btn sm", "Cancel"), bCreer = el("button", "btn pri", "Create beads");
+  bAnnuler.type = bCreer.type = "button";
+  const actions = el("div", "rangee"); actions.append(bAnnuler, bCreer);
+  bloc.append(compte, el("p", "hint", "Tap a shape on the table to leave it out."), msg, ligneCurseur, plus, actions);
   racine.replaceChildren(bloc);
 
-  const montrer = (texte, genre = "warn") => { msg.hidden = !texte; msg.textContent = texte || ""; msg.className = "alerte " + genre; };
-
-  function calculer(nouveauxContours) {
-    if (!image) return;
-    resultat = contoursDeLImage(image, pose, reglages);
-    if (nouveauxContours) exclus.clear();
+  function calculer() {
+    resultat = contoursDeLImage(image, image.pose, reglages);
+    exclus.clear();
     rendre();
   }
-  // les contours suivent la pose tout de suite ; un réglage de détection (curseur) est regroupé
-  function recalculer(nouveauxContours = false) {
-    clearTimeout(minuteur);
-    minuteur = setTimeout(() => { if (!demonte) calculer(nouveauxContours); }, 80);
-  }
-
+  function recalculer() { clearTimeout(minuteur); minuteur = setTimeout(() => { if (!demonte) calculer(); }, 80); }
   function rendre() {
     if (demonte) return;
-    champs.forEach((c) => c.actualiser());
     const n = resultat.contours.length - [...exclus].filter((i) => i < resultat.contours.length).length;
-    compte.textContent = image ? `${n} / ${resultat.contours.length} shapes selected${resultat.trop ? " (only the 60 largest are kept)" : ""}` : "";
+    compte.textContent = `${n} shape${n === 1 ? "" : "s"} selected` + (resultat.trop ? " (only the 60 largest)" : "");
     bCreer.textContent = n > 1 ? `Create ${n} beads` : "Create bead";
-    bCreer.disabled = !image || n === 0;
-    if (image && !resultat.contours.length) montrer("No shape found: move Detail, or try Invert.");
-    else if (image) montrer("");
+    bCreer.disabled = n === 0;
+    if (document.activeElement !== seuil) seuil.value = String(resultat.seuil);
+    msg.hidden = !!resultat.contours.length; msg.textContent = "No shape found: move the slider, or try More settings › Invert.";
     onChange();
   }
-
   bCreer.addEventListener("click", () => {
     const r = cordonsDesFormes(resultat.contours, exclus, getPlateau());
-    if (r.erreur) { montrer(r.erreur, "err"); return; }
+    if (r.erreur) { msg.hidden = false; msg.className = "alerte err"; msg.textContent = r.erreur; return; }
     onCreer(r.cordons);
   });
-  bFermer.addEventListener("click", () => onFermer());
-
-  (async () => {
-    montrer("Reading the image…");
-    try {
-      image = await lireImage(fichier);
-      if (demonte) { URL.revokeObjectURL(image.url); return; }
-      titre.textContent = `${fichier.name} · ${image.l} × ${image.h} px`;
-      resultat.seuil = seuilOtsu(niveauxDeGris(image.rgba));
-      calculer(true);
-    } catch (_) {
-      if (!demonte) montrer("This image cannot be read: use a PNG, JPEG, WebP or SVG file.", "err");
-    }
-  })();
-
+  bAnnuler.addEventListener("click", () => onFermer());
+  calculer();
   return {
-    // pour le plateau : image en transparence et formes (choisies ou non)
-    etat: () => (image ? { url: image.url, u: pose.u, v: pose.v, largeur_mm: pose.largeur_mm, hauteur_mm: (pose.largeur_mm * image.h) / image.l,
-      contours: resultat.contours.map((points, i) => ({ points, choisi: !exclus.has(i) })) } : null),
-    // appui sur le plateau : la plus petite forme qui contient le point change d'état ; vrai si une forme a été touchée
+    contours: () => resultat.contours.map((points, i) => ({ points, choisi: !exclus.has(i) })),
     basculer(u, v) {
       const i = formeTouchee(resultat.contours, u, v);
       if (i === null) return false;
@@ -151,17 +123,6 @@ export function monterImagePanneau(racine, { fichier, getPlateau, onChange, onCr
       rendre();
       return true;
     },
-    // objet saisissable sur le plateau (atelier/manip.js) : glisser = déplacer, coin = taille (proportions gardées)
-    manip() {
-      if (!image) return null;
-      return {
-        echelle: true, rotation: false,
-        etat: () => ({ u: pose.u, v: pose.v, demiL: pose.largeur_mm / 2, demiP: (pose.largeur_mm * image.h) / image.l / 2, angle: 0 }),
-        appliquer: (e) => { pose.u = e.u; pose.v = e.v; pose.largeur_mm = Math.max(5, e.demiL * 2); calculer(false); },
-        toucher: (u, v) => this.basculer(u, v),
-      };
-    },
-    demonter() { demonte = true; clearTimeout(minuteur); if (image) URL.revokeObjectURL(image.url); racine.replaceChildren(); },
+    demonter() { demonte = true; clearTimeout(minuteur); racine.replaceChildren(); },
   };
 }
-

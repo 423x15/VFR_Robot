@@ -320,8 +320,10 @@ export function creerProjet(recette) {
       if (Number.isFinite(u)) pose.u = plateau ? borne(u, 0, plateau.largeur) : u;
       if (Number.isFinite(v)) pose.v = plateau ? borne(v, 0, plateau.profondeur) : v;
       if (Number.isFinite(angle_deg)) pose.angle_deg = angle_deg % 360;
-      if (["u", "v", "angle_deg"].some((k) => pose[k] !== etat.piece.pose[k])) changer({ piece: { ...etat.piece, pose, z0: null } });
+      if (["u", "v", "angle_deg"].some((k) => pose[k] !== etat.piece.pose[k])) changer({ piece: { ...etat.piece, pose, z0: null, verifiee: false } });
     },
+    // « Check position with robot » mené au bout : la pièce réelle est à la position du dessin (hors historique).
+    marquerPieceVerifiee() { if (etat.piece) changer({ piece: { ...etat.piece, verifiee: true } }, { historique: false }); },
     reglerMarge(marge) { if (etat.piece && Number.isFinite(marge)) changer({ piece: { ...etat.piece, marge: borne(marge, 1, 50) } }); },
     confirmerHauteur(z0, aiguille = null) { if (etat.piece && Number.isFinite(z0) && z0 >= 0) changer({ piece: { ...etat.piece, z0: Math.round(z0 * 100) / 100, aiguille } }); },
     // Une hauteur ne vaut que pour l'aiguille (empreinte) avec laquelle elle a été enregistrée.

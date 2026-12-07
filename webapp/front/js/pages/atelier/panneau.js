@@ -25,13 +25,19 @@ const REGLAGES_PINCEAU = [
 // Options : pinceau (objet modifié en place), getPeinture/onPeinture (bouton Paint), getPointChoisi/onPointChoisi (point clé
 // touché d'une courbe), getMisEnAvant (id de l'élément qu'on vient de dessiner), onAssistant(id), onNoeud, lireZRobot.
 export function monterPanneau(racine, { projet, pinceau, getPeinture = () => false, onPeinture = () => {}, getPointChoisi = () => null, getRefus = () => [], getErreurPiece = () => "", onHauteur = () => {},
-  onPointChoisi = () => {}, getMisEnAvant = () => null, getPlateau = () => null, onAssistant = () => {}, onNoeud = () => {}, lireZRobot = null, onEditionPiece = () => {} }) {
+  onPointChoisi = () => {}, getMisEnAvant = () => null, getPlateau = () => null, onAssistant = () => {}, onNoeud = () => {}, lireZRobot = null, onEditionPiece = () => {},
+  getImageFond = () => null, onImage = () => {}, onVerifierPosition = () => {}, getPlacement = () => null }) {
+  // Fil d'Ariane en tête : on sait toujours où l'on est (Project, un élément, le placement d'une pièce ou d'une image).
+  const blocAriane = el("div", "ariane"), cheminAriane = el("div", "chemin"), titreAriane = el("h3", "");
+  blocAriane.append(cheminAriane, titreAriane);
   const blocListe = el("div", "bloc"), blocElement = el("div", "bloc vue-element"), blocRecette = el("div", "bloc bloc-recette");
+  const blocHauteurs = el("div", "bloc bloc-hauteurs"), blocImage = el("div", "bloc"), blocPlacement = el("div", "bloc");
   blocRecette.style.borderBottom = "0";
-  racine.replaceChildren(blocListe, blocRecette, blocElement);
+  racine.replaceChildren(blocAriane, blocImage, blocHauteurs, blocListe, blocRecette, blocElement, blocPlacement);
+  let ongletEl = "reglages";                         // onglet de la vue élément : reglages | debit | hauteur
 
   let signatureListe = null, cleElement = null, actualisations = [], actualisationsRecette = [];
-  let recetteOuverte = false, defautsOuverts = false, recetteConstruite = false;
+  let recetteOuverte = false, recetteConstruite = false;
 
   // Ligne « libellé + champ + unité » ; `lire()` donne la valeur affichée, `ecrire(v)` la commet (change = Entrée ou sortie du champ).
   function champ(libelle, { lire, ecrire, unite, pas = "0.1", texte = false, heritage = null, robotZ = false }) {
@@ -134,36 +140,46 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
       const maj = (patch) => projet.modifierRecette(patch);
       const ajouter = (c) => { corps.append(c.noeud); actualisationsRecette.push(c.actualiser); };
       ajouter(champ("Material", { texte: true, lire: () => r().materiau, ecrire: (v) => maj({ materiau: v }) }));
-      // Hauteurs en mm au-dessus de la surface : plateau + épaisseur, ou pièce STL (l'épaisseur est alors sans objet).
-      const epaisseur = champ("Part thickness", { unite: "mm", lire: () => r().epaisseur_mm || 0, ecrire: (v) => maj({ epaisseur_mm: v }) });
-      epaisseur.noeud.title = "Flat part on the table without a 3D file (box, shim, sheets of paper): its height above the table.";
-      ajouter(epaisseur); actualisationsRecette.push(() => { epaisseur.noeud.hidden = !!projet.etat().piece; });
-      const depot = champ("Dispense height", { unite: "mm", lire: () => r().hauteur_mm, ecrire: (v) => maj({ hauteur_mm: v }), robotZ: true });
-      depot.noeud.title = "Gap between the tip and the surface while dispensing.";
-      ajouter(depot);
-      const deplacement = champ("Travel height", { unite: "mm", lire: () => r().hauteur_deplacement_mm, ecrire: (v) => maj({ hauteur_deplacement_mm: v }) });
-      deplacement.noeud.title = "Height of the tip between elements, above the highest point (table, thickness or part).";
-      ajouter(deplacement);
       ajouter(champ("Speed", { unite: "mm/s", pas: "1", lire: () => r().vitesse_mm_s, ecrire: (v) => maj({ vitesse_mm_s: v }) }));
       ajouter(champ("Flow", { unite: "V", lire: () => r().debit_v, ecrire: (v) => maj({ debit_v: v }) }));
       ajouter(champ("Dot duration", { unite: "s", pas: "0.1", lire: () => r().duree_point_s, ecrire: (v) => maj({ duree_point_s: v }) }));
       const latence = champ("Dispense lead time", { unite: "s", pas: "0.05", lire: () => r().pre_dosage_s, ecrire: (v) => maj({ pre_dosage_s: v }) });
       latence.noeud.title = "How long the dispenser runs before the robot starts a bead (0 = together). Lower it if the product comes out too early.";
       ajouter(latence);
-      const alerte = el("div", "alerte warn"); alerte.hidden = true; alerte.dataset.role = "alerte-z";
-      corps.append(alerte);
       blocRecette.replaceChildren(entete, corps);
       blocRecette.title = "Recipe values apply to every element without its own setting.";
     }
     const [entete, corps] = blocRecette.children;
     entete.setAttribute("aria-expanded", String(recetteOuverte));
-    entete.querySelector(".repli-resume").textContent = `${decimale(r().vitesse_mm_s, 0)} mm/s · ${decimale(r().hauteur_mm, 1)} mm · ${decimale(r().debit_v, 1)} V ${recetteOuverte ? "▾" : "▸"}`;
+    entete.querySelector(".repli-titre").textContent = "Recipe settings";
+    entete.querySelector(".repli-resume").textContent = `${decimale(r().vitesse_mm_s, 0)} mm/s · ${decimale(r().debit_v, 1)} V ${recetteOuverte ? "▾" : "▸"}`;
     corps.hidden = !recetteOuverte;
     actualisationsRecette.forEach((f) => f());
-    const { hauteur_mm: zd, hauteur_deplacement_mm: zp } = r();
-    const alerte = corps.querySelector("[data-role=alerte-z]");
-    alerte.hidden = zp > zd;
-    alerte.textContent = "The travel height must be above the dispense height.";
+  }
+
+  // ---------------------------------------------------------------- hauteurs (vue liste, toujours visibles)
+  let hauteursConstruites = false, actualisationsHauteurs = [];
+  function rendreHauteurs() {
+    const r = () => projet.etat().recette, maj = (patch) => projet.modifierRecette(patch);
+    if (!hauteursConstruites) {
+      hauteursConstruites = true;
+      const ajouter = (c, sous) => {
+        if (sous) { const s = el("small", "sous-libelle"); c.noeud.querySelector("label").append(s); actualisationsHauteurs.push(() => { s.textContent = sous(); }); }
+        blocHauteurs.append(c.noeud); actualisationsHauteurs.push(c.actualiser); return c;
+      };
+      blocHauteurs.append(el("h4", "", "Heights"));
+      const epaisseur = ajouter(champ("Part thickness", { unite: "mm", lire: () => r().epaisseur_mm || 0, ecrire: (v) => maj({ epaisseur_mm: v }) }),
+        () => "sheet, box or shim under the drawing");
+      epaisseur.noeud.title = "Flat part on the table without a 3D file: its height above the table.";
+      actualisationsHauteurs.push(() => { epaisseur.noeud.hidden = !!projet.etat().piece; });
+      ajouter(champ("Dispense height", { unite: "mm", lire: () => r().hauteur_mm, ecrire: (v) => maj({ hauteur_mm: v }), robotZ: true }),
+        () => (projet.etat().piece ? "tip above the part" : "tip above the surface"));
+      ajouter(champ("Travel height", { unite: "mm", lire: () => r().hauteur_deplacement_mm, ecrire: (v) => maj({ hauteur_deplacement_mm: v }) }),
+        () => "above the highest point");
+      const alerte = el("div", "alerte warn"); alerte.hidden = true; blocHauteurs.append(alerte);
+      actualisationsHauteurs.push(() => { alerte.hidden = r().hauteur_deplacement_mm > r().hauteur_mm; alerte.textContent = "The travel height must be above the dispense height."; });
+    }
+    actualisationsHauteurs.forEach((f) => f());
   }
 
   // ---------------------------------------------------------------- vue élément
@@ -174,7 +190,7 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     const pointIndex = e && pc && pc.id === e.id ? pc.index : -1;
     const formeCourbe = e && e.forme === "courbe" ? `${e.params.ferme}:${e.params.points_cles.length}:${estRectangle(e)}` : "";
     const cle = e ? [e.id, e.type, e.profil ? e.profil.type : "-", elements.indexOf(e), elements.length, formeCourbe,
-      getPeinture(), pointIndex, getMisEnAvant() === e.id, defautsOuverts, !!projet.etat().piece].join("|") : "";
+      getPeinture(), pointIndex, getMisEnAvant() === e.id, ongletEl, !!projet.etat().piece].join("|") : "";
     if (!force && cle === cleElement) { actualisations.forEach((f) => f()); return; }
     cleElement = cle; actualisations = [];
     if (!e) { blocElement.replaceChildren(); return; }
@@ -185,44 +201,41 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     const heritable = (k) => ({ herite: () => courant()[k] === null, revenir: () => maj({ [k]: null }) });
     const dans = (conteneur) => (c) => { conteneur.append(c.noeud); actualisations.push(c.actualiser); };
 
-    const entete = el("div", "entete-el");
-    entete.append(bouton("‹ Back", () => projet.selectionner(null), "btn sm retour", "Back to the list of elements"),
-      el("h4", "", `${elements.indexOf(e) + 1} · ${nomElement(e)}`));
-    blocElement.replaceChildren(entete);
+    // Onglets : Settings (hauteur, vitesse, débit, forme) par défaut ; Flow profile et Height along path à part.
+    const onglets = e.type === "point" ? [["reglages", "Settings"]] : [["reglages", "Settings"], ["debit", "Flow profile"], ["hauteur", "Height along path"]];
+    const onglet = getPeinture() ? "debit" : (onglets.some(([k]) => k === ongletEl) ? ongletEl : "reglages");
+    const barre = el("div", "onglets-el"); barre.setAttribute("role", "tablist");
+    for (const [k, nom] of onglets) {
+      const b = bouton(nom, () => { ongletEl = k; if (k !== "debit" && getPeinture()) onPeinture(false); rendreElement(true); }, k === onglet ? "onglet on" : "onglet");
+      b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(k === onglet));
+      barre.append(b);
+    }
+    blocElement.replaceChildren(...(onglets.length > 1 ? [barre] : []));
 
-    // ---- FLOW
-    const sFlow = section("Flow");
-    if (e.type === "point") {
-      dans(sFlow)(champ("Duration", { unite: "s", pas: "0.1", lire: () => eff().duree_s, ecrire: (v) => maj({ duree_s: v }), heritage: heritable("duree_s") }));
-      dans(sFlow)(champ("Flow", { unite: "V", lire: () => eff().debit_v, ecrire: (v) => maj({ debit_v: v }), heritage: heritable("debit_v") }));
-    } else rendreFlow(e, sFlow, courant, eff, maj, dans(sFlow));
-    blocElement.append(sFlow);
-
-    // ---- HEIGHT
-    if (projet.etat().piece) blocElement.append(el("p", "hint", "Height follows the part (see Part, in the list)."));
-    else blocElement.append(rendreHauteur(e, courant));
-
-    // ---- SHAPE
-    const sForme = rendreForme(e, courant, pointIndex, dans);
-    if (sForme) blocElement.append(sForme);
-
-    // ---- réglages par défaut, repliés en une ligne grise
-    const defauts = el("button", "repli repli-defauts"); defauts.type = "button";
-    defauts.setAttribute("aria-expanded", String(defautsOuverts));
-    const resumeDefauts = () => {
-      const r = eff();
-      const t = e.type === "point" ? `${decimale(r.hauteur_mm, 1)} mm` : `${decimale(r.vitesse_mm_s, 0)} mm/s · ${decimale(r.hauteur_mm, 1)} mm`;
-      defauts.textContent = `Settings: ${t} ${defautsOuverts ? "▾" : "▸ Edit"}`;
-    };
-    resumeDefauts(); actualisations.push(resumeDefauts);
-    defauts.title = "Speed and dispense height of this element (inherited from the recipe unless changed)";
-    defauts.addEventListener("click", () => { defautsOuverts = !defautsOuverts; rendreElement(true); });
-    blocElement.append(defauts);
-    if (defautsOuverts) {
-      const corps = el("div", "repli-corps");
-      if (e.type !== "point") dans(corps)(champ("Speed", { unite: "mm/s", pas: "1", lire: () => eff().vitesse_mm_s, ecrire: (v) => maj({ vitesse_mm_s: v }), heritage: heritable("vitesse_mm_s") }));
-      dans(corps)(champ("Dispense height", { unite: "mm", lire: () => eff().hauteur_mm, ecrire: (v) => maj({ hauteur_mm: v }), heritage: heritable("hauteur_mm"), robotZ: true }));
-      blocElement.append(corps);
+    if (onglet === "reglages") {
+      const sReg = section("Settings");
+      dans(sReg)(champ("Dispense height", { unite: "mm", lire: () => eff().hauteur_mm, ecrire: (v) => maj({ hauteur_mm: v }), heritage: heritable("hauteur_mm"), robotZ: true }));
+      if (e.type === "point") {
+        dans(sReg)(champ("Duration", { unite: "s", pas: "0.1", lire: () => eff().duree_s, ecrire: (v) => maj({ duree_s: v }), heritage: heritable("duree_s") }));
+        dans(sReg)(champ("Flow", { unite: "V", lire: () => eff().debit_v, ecrire: (v) => maj({ debit_v: v }), heritage: heritable("debit_v") }));
+      } else {
+        dans(sReg)(champ("Speed", { unite: "mm/s", pas: "1", lire: () => eff().vitesse_mm_s, ecrire: (v) => maj({ vitesse_mm_s: v }), heritage: heritable("vitesse_mm_s") }));
+        if (!e.profil || e.profil.type === "constant") dans(sReg)(champ("Flow", { unite: "V", lire: () => eff().debit_v, ecrire: (v) => maj({ debit_v: v }), heritage: heritable("debit_v") }));
+        else sReg.append(el("p", "hint", `Flow: ${NOMS_PROFILS[e.profil.type] || "profile"} (see Flow profile).`));
+      }
+      sReg.append(el("p", "hint", "Same as the project unless you change it here."));
+      blocElement.append(sReg);
+      const sForme = rendreForme(e, courant, pointIndex, dans);
+      if (sForme) blocElement.append(sForme);
+      const enAvant = getMisEnAvant() === e.id;
+      blocElement.append(rangee(bouton("Check with robot", () => onAssistant(e.id), enAvant ? "btn pri" : "btn sm",
+        "The robot comes above each point: adjust the object, lower the tip, save the height.")));
+    } else if (onglet === "debit") {
+      const sFlow = section("Flow profile");
+      rendreFlow(e, sFlow, courant, eff, maj, dans(sFlow));
+      blocElement.append(sFlow);
+    } else {
+      blocElement.append(rendreHauteur(e, courant));
     }
     blocElement.append(rangee(bouton("Move up", () => projet.monter(e.id)), bouton("Move down", () => projet.descendre(e.id)),
       bouton("Delete", () => projet.supprimer(e.id), "btn sm danger", "Delete this element (Ctrl+Z to undo)")));
@@ -380,44 +393,75 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     ["Angle", "°", "1", (p) => p.pose.angle_deg, (v) => projet.reglerPose({ angle_deg: v }, getPlateau())],
   ]) champsPiece.push(champ(nom, { unite, pas, ecrire, lire: () => { const p = projet.etat().piece; return p ? Math.round(lire(p) * 10) / 10 : ""; } }));
   const bHauteur = bouton("Check at the highest point", () => onHauteur(), "btn sm", "The robot comes to the dispense height above the highest point: check by eye that the part is where the drawing says.");
-  // Repliée sur une ligne une fois posée ; « Edit » la déplie et fait apparaître les poignées sur le plateau (glisser, tourner).
-  let editionPiece = false;
-  const entetePiece = el("button", "repli"); entetePiece.type = "button";
-  const resumePiece = el("span", "repli-resume");
-  entetePiece.append(el("span", "repli-titre", "Part"), resumePiece);
-  entetePiece.addEventListener("click", () => { editionPiece = !editionPiece; rendre(); onEditionPiece(editionPiece); });
-  const exact = el("details", "reglages-fins"); exact.append(el("summary", "", "Exact position"), ...champsPiece.map((c) => c.noeud));
-  const corpsPiece = el("div", "repli-corps");
-  corpsPiece.append(nomPiece, el("p", "hint", "Drag the part on the table to move it; turn the round handle to rotate it."), exact, etatHauteur,
-    rangee(bHauteur, bouton("Remove part", () => projet.retirerPiece(), "btn sm danger", "Take the part off the drawing (Ctrl+Z to undo)")));
-  blocPiece.append(entetePiece, corpsPiece, refusPiece);
-  blocPiece.title = "Position of the part centre on the table. Heights follow the part surface.";
-  blocListe.before(blocPiece);
+  // Carte de la pièce : verrouillée une fois posée (on dessine dessus sans l'attraper) ; « Move / rotate » la déverrouille.
+  const etatPiece = el("p", "etat-objet"), bPlacer = bouton("Move / rotate", () => onEditionPiece(true), "btn sm", "Unlock the part: drag it, turn it with the round handle");
+  const bVerifPiece = bouton("Check position with robot", () => onVerifierPosition("piece"), "btn sm",
+    "The robot goes to two corners of the part, tip just above it: slide then turn the real part to match");
+  blocPiece.append(el("h4", "", "Part on the table"), nomPiece, etatPiece, rangee(bPlacer, bVerifPiece),
+    rangee(bouton("Remove part", () => projet.retirerPiece(), "btn sm danger", "Take the part off the drawing (Ctrl+Z to undo)")), refusPiece);
+  blocPiece.title = "Heights follow the part surface.";
+  blocHauteurs.before(blocPiece);
 
   function rendrePiece(visible) {
     const p = projet.etat().piece;
     blocPiece.hidden = !visible || !p;
     if (blocPiece.hidden) return;
     nomPiece.textContent = `${p.nom} · ${decimale(p.hauteur_max, 1)} mm high`;
-    resumePiece.textContent = `${p.nom} · ${decimale(p.hauteur_max, 1)} mm ${editionPiece ? "· Done ▾" : "· Edit ▸"}`;
-    entetePiece.setAttribute("aria-expanded", String(editionPiece));
-    corpsPiece.hidden = !editionPiece;
-    champsPiece.forEach((c) => c.actualiser());
-    const r = projet.etat().recette;
-    etatHauteur.className = "alerte ok";
-    etatHauteur.textContent = `The tip follows the part: ${decimale(r.hauteur_mm, 1)} mm above its surface, travel ${decimale(r.hauteur_deplacement_mm, 1)} mm above its highest point.`;
+    etatPiece.textContent = p.verifiee ? "Position checked with the robot" : "Position not checked yet";
+    etatPiece.className = "etat-objet " + (p.verifiee ? "ok" : "warn");
+    bVerifPiece.className = p.verifiee ? "btn sm" : "btn sm pri";
     const refus = getRefus(), texte = getErreurPiece() || refus.slice(0, 4).map((r) => `Element ${r.element}: ${r.raison}`).join(" · ");
     refusPiece.hidden = !texte; refusPiece.textContent = texte;
   }
 
+  // Carte de l'image de fond : posée pour dessiner par-dessus, verrouillée ; les contours ne se font qu'à la demande.
+  const nomImage = el("p", "point-titre"), etatImage = el("p", "etat-objet");
+  const bVerifImage = bouton("Check position with robot", () => onVerifierPosition("image"), "btn sm",
+    "The robot goes to two corners of the image, tip just above the surface: slide then turn the real sheet to match");
+  blocImage.append(el("h4", "", "Image on the table"), nomImage, etatImage,
+    rangee(bouton("Move / resize", () => onImage("placer"), "btn sm", "Unlock the image: drag it, pull a corner"), bVerifImage),
+    rangee(bouton("Outlines from the image…", () => onImage("contours"), "btn sm", "Make beads from the shapes of the image (optional)"),
+      bouton("Remove image", () => onImage("retirer"), "btn sm danger")));
+  function rendreImage(visible) {
+    const i = getImageFond();
+    blocImage.hidden = !visible || !i;
+    if (blocImage.hidden) return;
+    nomImage.textContent = `${i.nom} · ${decimale(i.largeur_mm, 0)} × ${decimale(i.hauteur_mm, 0)} mm`;
+    etatImage.textContent = i.verifiee ? "Position checked with the robot" : "Position not checked yet";
+    etatImage.className = "etat-objet " + (i.verifiee ? "ok" : "warn");
+    bVerifImage.className = i.verifiee ? "btn sm" : "btn sm pri";
+  }
+
+  // Vue « placement » (pièce ou image déverrouillée) : rien d'autre à l'écran, le dessin est en pause.
+  function rendrePlacement(pl) {
+    blocPlacement.hidden = !pl;
+    if (!pl) return;
+    const exact = pl.exact ? (() => { const d = el("details", "reglages-fins"); d.append(el("summary", "", "Exact position"), ...champsPiece.map((c) => c.noeud)); champsPiece.forEach((c) => c.actualiser()); return d; })() : null;
+    blocPlacement.replaceChildren(el("p", "grand", pl.aide), el("p", "hint", "Drawing is paused while you place it."),
+      ...(exact ? [exact] : []), bouton("Done: lock it", () => pl.fini(), "btn pri plein"));
+  }
+
+  function majAriane(chemin, titre, retour = null) {
+    cheminAriane.replaceChildren();
+    if (retour) { const a = bouton(chemin, retour, "lien"); cheminAriane.append(a); } else cheminAriane.textContent = chemin;
+    titreAriane.textContent = titre;
+  }
+
   function rendre() {
-    const vueElement = !!projet.etat().selection && projet.etat().elements.some((x) => x.id === projet.etat().selection);
-    blocListe.hidden = blocRecette.hidden = vueElement;
+    const pl = getPlacement();
+    const { selection, elements } = projet.etat();
+    const vueElement = !pl && !!selection && elements.some((x) => x.id === selection);
+    const vueListe = !pl && !vueElement;
+    blocListe.hidden = blocRecette.hidden = blocHauteurs.hidden = !vueListe;
     blocElement.hidden = !vueElement;
-    rendrePiece(!vueElement);
-    if (vueElement) rendreElement(false);
-    else { cleElement = null; blocElement.replaceChildren(); rendreListe(); rendreRecette(); }
+    rendrePiece(vueListe); rendreImage(vueListe); rendrePlacement(pl);
+    if (pl) majAriane("Workshop › Project", pl.titre);
+    else if (vueElement) {
+      const e = elements.find((x) => x.id === selection);
+      majAriane("‹ Workshop › Project", `${elements.indexOf(e) + 1} · ${nomElement(e)}`, () => projet.selectionner(null));
+      rendreElement(false);
+    } else { majAriane("Workshop", "Project"); cleElement = null; blocElement.replaceChildren(); rendreListe(); rendreHauteurs(); rendreRecette(); }
   }
   rendre();
-  return { rendre, editionPiece: () => editionPiece && !!projet.etat().piece, ouvrirPiece(v) { editionPiece = !!v; rendre(); } };
+  return { rendre };
 }

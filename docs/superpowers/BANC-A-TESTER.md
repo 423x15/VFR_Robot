@@ -158,3 +158,8 @@ Conception : [`specs/2026-12-07-zero-plateau-vue-3d-design.md`](specs/2026-12-07
 - [ ] iPad : glisser l'image et la pièce au doigt, tirer un coin de l'image, tourner la pièce par la poignée ronde (le doigt ne doit pas dessiner en même temps).
 - [ ] Pièce posée sur une autre face (« Choose the face that rests on the table ») : la pièce réelle posée de la même façon, « Check at the highest point » tombe au bon endroit ?
 - [ ] Calibration : l'animation des trois coins est-elle claire pour un nouvel opérateur ?
+
+## Panneau de droite revu (2026-12-07, maquette `docs/maquette/panneau-droit-2026-12-07.html`) — simulation seulement
+- [ ] « Check position with robot » (pièce, puis image sur une feuille) : coin A (glisser la pièce sous la pointe), coin B (la tourner) ; écart réel au coin B après coup.
+- [ ] Pièce dans un creux, hauteur de dépôt 10 mm : plus aucun refus injustifié ; le corps de l'aiguille passe-t-il vraiment ?
+- [ ] Face d'appui sur une vraie pièce (grande face plane) : la pièce posée ainsi correspond-elle à la vue ?

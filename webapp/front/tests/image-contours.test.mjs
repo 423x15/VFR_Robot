@@ -67,7 +67,7 @@ test("contoursDeLImage : chaîne complète, contours fermés en mm sur le platea
   assert.ok(c.every(([u, v]) => u > 10 && u < 70 && v > 20 && v < 80));
 });
 
-import { dedans, cordonsDesFormes, formeTouchee } from "../js/pages/atelier/image-panneau.js";
+import { dedans, cordonsDesFormes, formeTouchee, tailleMinDepuisCurseur, coinsImage } from "../js/pages/atelier/image-panneau.js";
 
 test("dedans : point dans un polygone", () => {
   const carre = [[0, 0], [10, 0], [10, 10], [0, 10]];
@@ -89,4 +89,12 @@ test("formeTouchee : la plus petite forme sous le doigt, avec une marge pour les
   assert.equal(formeTouchee([grand, trou, fin], 5, 5), 0);
   assert.equal(formeTouchee([grand, trou, fin], 62, 15), 2);
   assert.equal(formeTouchee([grand, trou, fin], 90, 90), null);
+});
+
+test("curseur moins / plus de formes : 20 mm à gauche, 0,5 mm à droite", () => {
+  assert.equal(tailleMinDepuisCurseur(0), 20); assert.equal(tailleMinDepuisCurseur(100), 0.5);
+  assert.ok(tailleMinDepuisCurseur(50) < 20 && tailleMinDepuisCurseur(50) > 0.5);
+});
+test("coinsImage : rectangle centré, proportions de l'image", () => {
+  assert.deepEqual(coinsImage({ l: 200, h: 100, pose: { u: 50, v: 50, largeur_mm: 40 } }), [[30, 40], [70, 40], [70, 60], [30, 60]]);
 });

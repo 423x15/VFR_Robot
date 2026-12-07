@@ -3,7 +3,9 @@
 import { el, saisieTexte, champNombre } from "../dom.js";
 import { decimale } from "../format.js";
 import { monterCanvas } from "./atelier/canvas.js";
-import { monterImagePanneau } from "./atelier/image-panneau.js";
+import { creerImageFond, monterContoursPanneau, hauteurImage, coinsImage } from "./atelier/image-panneau.js";
+import { monterVerifPosition } from "./atelier/verif-position.js";
+import { empreintePiece } from "./atelier/piece.js";
 import { projetCourant, projetExiste } from "./atelier/projet.js";
 import { recetteInitiale, zCalibresChanges, reglagesEffectifs } from "./atelier/modele.js";
 import { surfaceEnvoyee } from "./atelier/execution.js";
@@ -17,7 +19,6 @@ import { monterAssistant, arretsAssistant } from "./atelier/assistant-z.js";
 import { monterBarre } from "./atelier/barre.js";
 import { monterPiecePanneau } from "./atelier/piece-panneau.js";
 import { creerSuiviPiece } from "./atelier/relief-plateau.js";
-import { monterReglageHauteur } from "./atelier/reglage-hauteur.js";
 import { monterVueTraces, cleVue3d } from "./atelier/vue-traces.js";
 import { couleurTension } from "./atelier/debit-trace.js";
 import { definirGarde } from "../garde.js";
@@ -196,10 +197,16 @@ export function monter(conteneur, { store, appeler }) {
   };
   let misEnAvant = null;                               // élément qu'on vient de dessiner : « Check with robot » mis en avant
   let voir3d = false, vueTraces = null;
+  let imageFond = null, contours = null, placement = null;       // image de fond ; placement : "piece" | "image" | null (dessin en pause)
   const suiviPiece = creerSuiviPiece({ appeler, projet, getBrouillon: () => saisie.brouillon, onChange: () => majUI(), vue3dOuverte: () => voir3d });
   nettoyages.push(() => suiviPiece.demonter());
   const panneauVue = monterPanneau(panneauContenu, {
-    onEditionPiece: () => majUI(),
+    onEditionPiece: (v) => { placement = v ? "piece" : null; projet.selectionner(null); majUI(); },
+    getImageFond: () => (imageFond ? { nom: imageFond.nom, largeur_mm: imageFond.pose.largeur_mm, hauteur_mm: hauteurImage(imageFond), verifiee: imageFond.verifiee } : null),
+    onImage: (action) => actionImage(action),
+    onVerifierPosition: (type) => ouvrirVerif(type),
+    getPlacement: () => (placement === "piece" ? { titre: "Place the part", aide: "Drag it, turn it with the round handle.", exact: true, fini: () => { placement = null; majUI(); } }
+      : placement === "image" ? { titre: "Place the image", aide: "Drag it, pull a corner to resize it.", exact: false, fini: () => { placement = null; majUI(); } } : null),
     projet, pinceau, getPlateau: () => plateau, lireZRobot: async () => (await lireHauteurRobot()).hauteur_mm,
     getPeinture: () => saisie.peinture, onPeinture: (actif) => basculerPeinture(actif),
     getPointChoisi: () => pointChoisi, onPointChoisi: (index) => { const e = elementChoisi(); pointChoisi = e && index !== null ? { id: e.id, index } : null; majUI(); },
@@ -262,8 +269,11 @@ export function monter(conteneur, { store, appeler }) {
     return positionVersPlateau(config && config.calibration, e && e.robot && e.robot.position);
   };
   const canvas = monterCanvas(plateauEl, {
-    getImage: () => (imageImport ? imageImport.etat() : null), onImage: (u, v) => !!imageImport && imageImport.basculer(u, v),
-    getManip: () => (imageImport ? imageImport.manip() : manipPiece()),
+    getImage: () => (imageFond ? { url: imageFond.url, u: imageFond.pose.u, v: imageFond.pose.v, largeur_mm: imageFond.pose.largeur_mm,
+      hauteur_mm: hauteurImage(imageFond), contours: contours ? contours.contours() : [] } : null),
+    onImage: (u, v) => !!contours && contours.basculer(u, v),
+    getManip: () => (placement === "image" ? manipImage() : placement === "piece" ? manipPiece() : null),
+    getPause: () => !!placement,
     getPlateau: () => plateau, getProjet: () => projet, getVue: () => vue,
     getRelief: () => suiviPiece.relief(), getRefus: () => suiviPiece.refus(),
     getBrouillon: () => saisie.brouillon, getArrets: () => {
@@ -311,7 +321,8 @@ export function monter(conteneur, { store, appeler }) {
     }
     bPiece.disabled = demo.actif() || barreVue.enCours();
     if (piece && (demo.actif() || barreVue.enCours())) fermerPiece();
-    if (imageImport && (demo.actif() || barreVue.enCours())) fermerImage();
+    if (contours && (demo.actif() || barreVue.enCours())) fermerContours();
+    if (placement && (demo.actif() || barreVue.enCours() || (placement === "piece" && !projet.etat().piece))) placement = null;
     if (assistant && (demo.actif() || projet.etat().piece || projet.etat().selection !== assistantId)) fermerAssistant();   // démo, autre sélection, élément supprimé
     suiviPiece.suivre();
     majVue3d();
@@ -359,7 +370,7 @@ export function monter(conteneur, { store, appeler }) {
   // Assistant de hauteur « Check with robot » : remplace le panneau tant qu'il est ouvert (voir atelier/assistant-z.js).
   let assistant = null, assistantId = null;
   function ouvrirAssistant(id) {
-    fermerAssistant(); fermerPiece(); fermerHauteur(); fermerImage();
+    fermerAssistant(); fermerPiece(); fermerHauteur(); fermerContours(); placement = null;
     misEnAvant = null; saisie.peinture = false;
     projet.selectionner(id); assistantId = id;
     assistant = monterAssistant(zoneAssistant, { store, appeler, projet, id, getCalibre: () => plateau.calibre,
@@ -373,11 +384,17 @@ export function monter(conteneur, { store, appeler }) {
     a.demonter(); panneauContenu.hidden = false;
   }
   nettoyages.push(fermerAssistant);
-  // Réglage de la hauteur sur la pièce (atelier/reglage-hauteur.js) : remplace le panneau tant qu'il est ouvert.
+  // « Check position with robot » (atelier/verif-position.js) : la pièce ou l'image, coins A puis B ; remplace le panneau.
   let hauteur = null;
-  function ouvrirHauteur() {
-    fermerAssistant(); fermerPiece(); fermerHauteur(); fermerImage(); projet.selectionner(null);
-    hauteur = monterReglageHauteur(zoneAssistant, { store, appeler, projet, getCalibre: () => plateau.calibre,
+  function ouvrirVerif(type) {
+    fermerAssistant(); fermerPiece(); fermerHauteur(); fermerContours(); placement = null; projet.selectionner(null);
+    const p = projet.etat().piece;
+    const coins = type === "piece" && p ? empreintePiece(p) : imageFond ? coinsImage(imageFond) : null;
+    if (!coins) return;
+    hauteur = monterVerifPosition(zoneAssistant, { store, appeler, getCalibre: () => plateau.calibre,
+      titre: type === "piece" ? "Check the part position" : "Check the image position", coins: [coins[0], coins[2]],
+      surface: () => surfaceEnvoyee(projet.etat()), getHauteurDeplacement: () => projet.etat().recette.hauteur_deplacement_mm,
+      onFini: () => { if (type === "piece") projet.marquerPieceVerifiee(); else if (imageFond) imageFond.verifiee = true; fermerHauteur(); majUI(); },
       onFermer: () => { fermerHauteur(); majUI(); } });
     panneauContenu.hidden = true;
     majUI();
@@ -393,7 +410,7 @@ export function monter(conteneur, { store, appeler }) {
   // Pièce posée, panneau « Part » déplié : glisser = déplacer, poignée ronde = tourner (une étape d'annulation par geste).
   function manipPiece() {
     const p = projet.etat().piece;
-    if (!p || !panneauVue.editionPiece() || demo.actif()) return null;
+    if (!p || demo.actif()) return null;
     const xs = p.empreinte.map((q) => q[0]), ys = p.empreinte.map((q) => q[1]);
     return {
       echelle: false, rotation: true,
@@ -404,25 +421,48 @@ export function monter(conteneur, { store, appeler }) {
     };
   }
 
-  // Import d'image (atelier/image-panneau.js) : remplace le panneau tant qu'il est ouvert ; crée des cordons fermés.
-  let imageImport = null;
-  function ouvrirImage(fichier) {
-    fermerImage(); fermerPiece(); fermerAssistant(); fermerHauteur(); saisie.annulerBrouillon(); saisie.peinture = false;
-    projet.selectionner(null); saisie.choisirOutil("selection");
-    imageImport = monterImagePanneau(zonePiece, { fichier, getPlateau: () => plateau, onChange: () => majUI(),
-      onCreer: (cordons) => { const ids = projet.ajouter(cordons); fermerImage(); saisie.message = `${ids.length} bead(s) created from the image.`; majUI(); },
-      onFermer: () => { fermerImage(); majUI(); } });
-    panneauContenu.hidden = true;
+  // Image de fond (atelier/image-panneau.js) : posée pour dessiner par-dessus, verrouillée ; « Move / resize » la déverrouille ;
+  // les contours ne se font qu'à la demande (« Outlines from the image… »). Non enregistrée dans la recette.
+  async function ouvrirImage(fichier) {
+    fermerContours(); fermerAssistant(); fermerHauteur(); saisie.annulerBrouillon(); saisie.peinture = false;
+    try {
+      const img = await creerImageFond(fichier, plateau);
+      if (demonte) return;
+      if (imageFond) URL.revokeObjectURL(imageFond.url);
+      imageFond = img; placement = "image"; projet.selectionner(null);
+    } catch (_) { saisie.message = "This image cannot be read: use a PNG, JPEG, WebP or SVG file."; }
     majUI();
   }
-  function fermerImage() {
-    if (!imageImport) return;
-    const i = imageImport; imageImport = null;
-    i.demonter(); panneauContenu.hidden = false;
+  function manipImage() {
+    if (!imageFond || demo.actif()) return null;
+    return {
+      echelle: true, rotation: false,
+      etat: () => ({ u: imageFond.pose.u, v: imageFond.pose.v, demiL: imageFond.pose.largeur_mm / 2, demiP: hauteurImage(imageFond) / 2, angle: 0 }),
+      appliquer: (e) => { imageFond.pose = { u: e.u, v: e.v, largeur_mm: Math.max(5, e.demiL * 2) }; imageFond.verifiee = false; majUI(); },
+    };
   }
+  function actionImage(action) {
+    if (!imageFond) return;
+    if (action === "placer") { placement = "image"; projet.selectionner(null); }
+    else if (action === "retirer") { fermerContours(); URL.revokeObjectURL(imageFond.url); imageFond = null; placement = null; }
+    else if (action === "contours") {
+      fermerContours(); fermerAssistant(); fermerHauteur(); placement = null; projet.selectionner(null);
+      contours = monterContoursPanneau(zonePiece, { image: imageFond, getPlateau: () => plateau, onChange: () => canvas.rendre(),
+        onCreer: (cordons) => { const ids = projet.ajouter(cordons); fermerContours(); saisie.message = `${ids.length} bead(s) created from the image.`; majUI(); },
+        onFermer: () => { fermerContours(); majUI(); } });
+      panneauContenu.hidden = true;
+    }
+    majUI();
+  }
+  function fermerContours() {
+    if (!contours) return;
+    const c = contours; contours = null;
+    c.demonter(); panneauContenu.hidden = false;
+  }
+  const fermerImage = fermerContours;
   bImage.addEventListener("click", () => fichierImage.click());
   fichierImage.addEventListener("change", () => { const f = fichierImage.files[0]; fichierImage.value = ""; if (f) ouvrirImage(f); });
-  nettoyages.push(fermerImage);
+  nettoyages.push(fermerContours, () => { if (imageFond) URL.revokeObjectURL(imageFond.url); });
 
   let piece = null;
   function ouvrirPiece(fichier) {
@@ -430,7 +470,7 @@ export function monter(conteneur, { store, appeler }) {
     voir3d = false; fermerVue3d();
     panneauContenu.hidden = true; vuePiece.hidden = false;
     piece = monterPiecePanneau(zonePiece, { appeler, fichier, plateau, conteneurVue: vuePiece,
-      onPoser: (p) => { fermerPiece(); saisie.choisirOutil("selection"); projet.selectionner(null); projet.poserPiece(p); panneauVue.ouvrirPiece(true); majUI(); },
+      onPoser: (p) => { fermerPiece(); saisie.choisirOutil("selection"); projet.selectionner(null); projet.poserPiece(p); placement = "piece"; majUI(); },
       onFermer: () => { fermerPiece(); majUI(); } });
     majUI();
   }

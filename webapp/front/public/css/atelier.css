@@ -319,3 +319,25 @@
 .consigne-zero { font-weight: 600; margin: 8px 0; }
 .animation-zero { height: 200px; border-radius: 8px; overflow: hidden; margin: 8px 0 12px; position: relative; }
 .animation-zero canvas { display: block; width: 100%; height: 100%; }
+
+/* Panneau de droite (2026-12-07) : fil d'Ariane, hauteurs, onglets de l'élément, cartes pièce / image, vérification */
+.atelier .ariane { padding: 12px 16px 10px; border-bottom: 1px solid var(--border); }
+.atelier .ariane .chemin { font-size: 12px; color: var(--text-2); }
+.atelier .ariane .chemin .lien { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font-size: 12px; }
+.atelier .ariane h3 { font-size: 18px; margin: 2px 0 0; }
+.atelier .bloc-hauteurs .champ label { font-size: 14px; color: var(--text); }
+.atelier .bloc-hauteurs .champ input { font-size: 15px; }
+.atelier .sous-libelle { display: block; font-size: 11px; color: var(--text-2); font-weight: 400; }
+.atelier .onglets-el { display: flex; border-bottom: 1px solid var(--border); margin: -4px -16px 10px; }
+.atelier .onglets-el .onglet { flex: 1; border: 0; background: none; padding: 10px 4px; font-size: 13px; color: var(--text-2); border-bottom: 2px solid transparent; cursor: pointer; }
+.atelier .onglets-el .onglet.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+.atelier .etat-objet { font-size: 13px; margin: 2px 0 8px; }
+.atelier .etat-objet.ok { color: var(--ok-tx); }
+.atelier .etat-objet.warn { color: var(--warn-tx); }
+.atelier .grand { font-size: 15px; font-weight: 600; margin: 4px 0; }
+.atelier .btn.plein { width: 100%; margin-top: 10px; }
+.atelier .etapes-verif .etape { display: flex; gap: 10px; padding: 8px 0; font-size: 14px; border-bottom: 1px solid var(--border); }
+.atelier .etapes-verif .etape b { width: 22px; height: 22px; border-radius: 11px; background: var(--border); display: grid; place-items: center; font-size: 12px; flex: none; }
+.atelier .etapes-verif .etape.on b { background: var(--accent); color: #fff; }
+.atelier .etapes-verif .etape.fait b { background: var(--ok-tx); color: #fff; }
+.atelier .etapes-verif .etape small { display: block; color: var(--text-2); font-size: 12px; }
