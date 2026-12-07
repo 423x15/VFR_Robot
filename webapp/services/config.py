@@ -10,6 +10,9 @@ _DEFAUTS: dict = {
     # Hauteur de déplacement entre deux éléments (mm). Sur ce robot Z+ fait DESCENDRE la pointe : elle doit être
     # strictement plus petite que z_depot_mm (vérifié à chaque PUT /api/config).
     "z_deplacement_mm": 0.0,
+    # Hauteurs par défaut de l'Atelier (mm), au-dessus de la surface : plateau (zéro mesuré), épaisseur ou pièce STL.
+    "hauteur_depot_mm": 5.0,
+    "hauteur_deplacement_mm": 20.0,
     "vitesse_avance_mm_s": 50.0,
     "vitesse_approche_mm_s": 30.0,
     "pre_dosage_s": 0.2,

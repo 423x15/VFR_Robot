@@ -89,6 +89,8 @@ class ConfigParams(BaseModel):
     robot_ip: str | None = None
     z_depot_mm: float | None = None
     z_deplacement_mm: float | None = None
+    hauteur_depot_mm: float | None = Field(None, ge=0.2, le=100)
+    hauteur_deplacement_mm: float | None = Field(None, ge=0.5, le=100)
     vitesse_avance_mm_s: float | None = None
     vitesse_approche_mm_s: float | None = None
     pre_dosage_s: float | None = None
@@ -122,6 +124,9 @@ def _valider_coherence(cfg: dict, update: dict) -> None:
     if "z_deplacement_mm" not in update and "z_depot_mm" in update and _nombre(zd) and _nombre(zp) and zp > zd:
         raise HTTPException(422, "The dispense Z cannot go below the travel Z: the travel Z must be "
                                  "smaller than the dispense Z (Z+ lowers the tip). Set the travel Z first.")
+    hd, hp = cfg.get("hauteur_depot_mm"), cfg.get("hauteur_deplacement_mm")
+    if ("hauteur_depot_mm" in update or "hauteur_deplacement_mm" in update) and _nombre(hd) and _nombre(hp) and hp <= hd:
+        raise HTTPException(422, "The travel height must be above the dispense height.")
     if "limites" in update:
         lim = cfg.get("limites", {})
         for axe in ("x", "y"):

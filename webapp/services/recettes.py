@@ -23,8 +23,11 @@ NOM_MAX = 80
 COORD_MAX = 5000.0                      # mm : bien au-delà de toute course de robot, filtre seulement les valeurs absurdes
 _VERROU = threading.RLock()             # lecture → comparaison → écriture d'une recette : un seul fil à la fois
 _ID = re.compile(r"[a-z0-9-]{1,60}")
-_REGLAGES = ("vitesse_mm_s", "z_depot_mm", "z_deplacement_mm", "debit_v", "duree_point_s")
-_REGLAGES_FACULTATIFS = ("pre_dosage_s",)   # absents des recettes anciennes ; bornés 0 à 2 s
+_REGLAGES = ("vitesse_mm_s", "debit_v", "duree_point_s")
+# hauteurs : en mm au-dessus de la surface (depuis le 2026-12-07), ou Z absolus des recettes anciennes (converties à l'ouverture)
+_HAUTEURS = (("hauteur_mm", "hauteur_deplacement_mm"), ("z_depot_mm", "z_deplacement_mm"))
+_REGLAGES_FACULTATIFS = ("pre_dosage_s", "epaisseur_mm")   # absents des recettes anciennes
+_BORNES_FACULTATIFS = {"pre_dosage_s": (0, 2), "epaisseur_mm": (0, 100)}
 
 
 class ErreurRecette(Exception):
@@ -115,9 +118,13 @@ def _valider(corps) -> dict:
     for cle in _REGLAGES:
         if not _fini(reglages.get(cle)):
             raise ErreurRecette(f"Setting “{cle}” missing or not numeric.")
+    hauteurs = next((h for h in _HAUTEURS if all(_fini(reglages.get(c)) for c in h)), None)
+    if hauteurs is None:
+        raise ErreurRecette("Settings “hauteur_mm” and “hauteur_deplacement_mm” missing or not numeric.")
     for cle in _REGLAGES_FACULTATIFS:
-        if cle in reglages and not (_fini(reglages[cle]) and 0 <= reglages[cle] <= 2):
-            raise ErreurRecette(f"Setting “{cle}” must be a number between 0 and 2.")
+        bas, haut = _BORNES_FACULTATIFS[cle]
+        if cle in reglages and not (_fini(reglages[cle]) and bas <= reglages[cle] <= haut):
+            raise ErreurRecette(f"Setting “{cle}” must be a number between {bas} and {haut}.")
     elements = corps.get("elements")
     if not isinstance(elements, list):
         raise ErreurRecette("The element list is missing.")
@@ -131,7 +138,7 @@ def _valider(corps) -> dict:
     if piece is not None:
         _valider_piece(piece)
     return {"nom": nom.strip(), "materiau": materiau.strip(), "piece": piece,
-            "reglages": {k: reglages[k] for k in _REGLAGES + tuple(c for c in _REGLAGES_FACULTATIFS if c in reglages)},
+            "reglages": {k: reglages[k] for k in _REGLAGES + hauteurs + tuple(c for c in _REGLAGES_FACULTATIFS if c in reglages)},
             "elements": elements}
 
 

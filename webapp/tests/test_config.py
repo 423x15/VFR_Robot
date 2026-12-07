@@ -172,3 +172,18 @@ def test_put_vitesse_de_deplacement_valide_et_bornee(client_config):
         r = client_config.put("/api/config", json={"vitesse_approche_mm_s": mauvaise})
         assert r.status_code == 422, mauvaise
     assert client_config.get("/api/config").json()["vitesse_approche_mm_s"] == 40.0      # rien d'écrit en cas de refus
+
+
+def test_hauteurs_par_defaut_et_coherence(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from api import auth
+    from main import app
+    from services import config
+    monkeypatch.setattr(auth, "PIN", None)
+    monkeypatch.setattr(config, "_CHEMIN_DEFAUT", tmp_path / "config.json")
+    c = TestClient(app)
+    lu = c.get("/api/config").json()
+    assert (lu["hauteur_depot_mm"], lu["hauteur_deplacement_mm"]) == (5.0, 20.0)
+    assert c.put("/api/config", json={"hauteur_depot_mm": 3}).status_code == 200
+    assert c.put("/api/config", json={"hauteur_deplacement_mm": 2}).status_code == 422
+    assert c.put("/api/config", json={"hauteur_depot_mm": 0}).status_code == 422
