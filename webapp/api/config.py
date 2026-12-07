@@ -150,6 +150,9 @@ def put_config(params: ConfigParams) -> dict[str, Any]:
     changee = "aiguille" in update and _aiguille_enregistree(cfg) != ancienne
     if changee:                                  # la pointe n'est plus au même endroit : hauteur et essai à refaire
         cfg["z_plateau_aiguille"] = None
+        if cfg.get("calibration"):               # le zéro du plateau dépend de la longueur de l'aiguille ; le XY reste
+            from services.plateau import oublier_zero
+            cfg["calibration"] = oublier_zero(cfg["calibration"])
     write_config(cfg)
     if changee:
         from api.trajectoire import oublier_essai

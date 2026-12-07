@@ -1,0 +1,79 @@
+"""Zéro du plateau : plan Z mesuré aux trois coins de la calibration (pointe au contact du plateau).
+
+Z+ fait descendre : Z0(u, v) est le Z où la pointe touche le plateau, donc la PLUS GRANDE valeur de Z permise (le plancher).
+Repère du plateau : u vers la droite, v vers l'avant, origine = coin arrière-gauche (services/calibration.py).
+"""
+from __future__ import annotations
+
+from services.calibration import COINS, canvas_vers_robot, robot_vers_canvas
+
+COURSE_Z_DEFAUT = (0.0, 100.0)
+
+
+def avec_zero(calib: dict, z: dict[str, float], limites_robot: dict | None = None) -> dict:
+    """Copie de `calib` avec les Z des trois coins et le plan `plan_z`. ValueError si un Z sort de la course."""
+    zmin, zmax = (limites_robot or {}).get("z", COURSE_Z_DEFAUT)
+    for c in COINS:
+        if c not in z:
+            raise ValueError(f"missing Z for corner {c}")
+        if not zmin - 1e-6 <= float(z[c]) <= zmax + 1e-6:
+            raise ValueError(f"the Z of corner {c} ({z[c]} mm) is outside the robot travel ({zmin}-{zmax} mm)")
+    xy = _coins_xy(calib)
+    coins = {c: [*xy[c], float(z[c])] for c in COINS}
+    z_ag, z_ad, z_avg = (float(z[c]) for c in COINS)
+    plan = {"z0": z_ag, "gu": (z_ad - z_ag) / calib["largeur_mm"], "gv": (z_avg - z_ag) / calib["profondeur_mm"]}
+    return {**calib, "coins_robot": coins, "plan_z": plan}
+
+
+def _coins_xy(calib: dict) -> dict[str, list[float]]:
+    """XY robot des trois coins : ceux relevés, ou recalculés depuis la transformation (anciennes calibrations)."""
+    releves = calib.get("coins_robot") or {}
+    uv = {"arriere_gauche": (0.0, 0.0), "arriere_droit": (calib["largeur_mm"], 0.0), "avant_gauche": (0.0, calib["profondeur_mm"])}
+    return {c: list(map(float, releves[c][:2])) if c in releves else list(canvas_vers_robot(calib, *uv[c])) for c in COINS}
+
+
+def oublier_zero(calib: dict) -> dict:
+    """Copie de `calib` sans zéro (nouvelle aiguille) : le XY reste valable."""
+    sans = {k: v for k, v in calib.items() if k != "plan_z"}
+    sans["coins_robot"] = {c: list(p[:2]) for c, p in calib.get("coins_robot", {}).items()}
+    return sans
+
+
+def z_plateau(calib: dict | None, u: float, v: float) -> float | None:
+    """Z du plateau sous le point (u, v) du plateau (plan prolongé au-delà des coins) ; None sans zéro mesuré."""
+    plan = (calib or {}).get("plan_z")
+    if not plan:
+        return None
+    return plan["z0"] + plan["gu"] * u + plan["gv"] * v
+
+
+def _coins_plateau(calib: dict) -> list[tuple[float, float]]:
+    l, p = calib["largeur_mm"], calib["profondeur_mm"]
+    return [(0.0, 0.0), (l, 0.0), (0.0, p), (l, p)]
+
+
+def inclinaison_mm(calib: dict | None) -> float | None:
+    """Écart de hauteur entre le coin le plus haut et le plus bas du plateau ; None sans zéro."""
+    if not (calib or {}).get("plan_z"):
+        return None
+    zs = [z_plateau(calib, u, v) for u, v in _coins_plateau(calib)]
+    return max(zs) - min(zs)
+
+
+def z_haut_du_plateau(calib: dict) -> float:
+    """Z du point le plus HAUT du plateau (le plus petit Z0 des quatre coins) : référence des déplacements."""
+    return min(z_plateau(calib, u, v) for u, v in _coins_plateau(calib))
+
+
+def zero_mesure(cfg: dict) -> bool:
+    return bool((cfg.get("calibration") or {}).get("plan_z"))
+
+
+def plancher(cfg: dict, x: float, y: float) -> float:
+    """Z maximum permis au point robot (x, y) : le plateau s'il est mesuré, jamais au-delà de la course."""
+    zmax = float((cfg.get("limites_robot") or {}).get("z", COURSE_Z_DEFAUT)[1])
+    calib = cfg.get("calibration")
+    if not zero_mesure(cfg):
+        return zmax
+    u, v = robot_vers_canvas(calib, x, y)
+    return min(zmax, z_plateau(calib, u, v))
