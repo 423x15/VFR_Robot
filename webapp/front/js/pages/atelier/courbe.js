@@ -1,6 +1,6 @@
 // Courbe par points de l'Atelier : logique pure. Repère du plateau (u, v) en mm.
 //
-// Un point clé est {u, v, rayon_mm} (+ z_mm éventuel). Tout point est un COIN : rayon 0 = coin vif, sinon il est arrondi
+// Un point clé est {u, v, rayon_mm} (+ h_mm éventuel). Tout point est un COIN : rayon 0 = coin vif, sinon il est arrondi
 // par un arc de cercle tangent de ce rayon (le chemin ne passe alors plus par le sommet). Depuis le 2026-12-01 il n'y a plus
 // de point « lisse » (Bézier à tension fixe, jugée imprévisible) : un ancien `type: "lisse"` est ignoré (= coin de rayon 0).
 // Construction : un segment droit par paire de points clés (raccourci par les arcs voisins), plus un arc par coin arrondi.

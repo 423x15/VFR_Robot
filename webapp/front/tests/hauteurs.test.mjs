@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import { validerHauteurs } from "../js/pages/banc/hauteurs.js";
 import { decimale } from "../js/format.js";
 
-const MSG = "The travel Z must be smaller than the dispense Z (Z+ lowers the tip).";
+const MSG = "The travel height must be above the dispense height (at most 100 mm).";
 
-test("déplacement plus petit que le dépôt : valide", () => assert.equal(validerHauteurs(56.6, 46.6), null));
-test("déplacement plus grand : refusé avec le message du spec", () => assert.equal(validerHauteurs(56.6, 66.6), MSG));
-test("déplacement égal : refusé", () => assert.equal(validerHauteurs(56.6, 56.6), MSG));
+test("déplacement au-dessus du dépôt : valide", () => assert.equal(validerHauteurs(5, 20), null));
+test("déplacement sous le dépôt : refusé", () => assert.equal(validerHauteurs(5, 3), MSG));
+test("déplacement égal : refusé", () => assert.equal(validerHauteurs(5, 5), MSG));
+test("dépôt hors bornes : refusé", () => assert.match(validerHauteurs(0, 20), /between 0.2 and 100/));
 test("valeurs non numériques : refusé", () => assert.match(validerHauteurs(NaN, 1), /numbers/));
 
 test("decimale : virgule et une décimale par défaut", () => {

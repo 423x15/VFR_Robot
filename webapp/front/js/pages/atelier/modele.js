@@ -1,7 +1,7 @@
 // Modèle d'éléments de l'Atelier : logique pure. Repère du plateau : u vers la droite, v vers l'avant, en mm.
 // Un réglage à null sur un élément est hérité de la recette.
 import { decimale } from "../../format.js";
-import { libelleProfil, borneDuree } from "./profils.js";
+import { libelleProfil, borneDuree, borneVitesse, borneHauteur, borneHauteurDeplacement, borneLatence } from "./profils.js";
 import { echantillonnerCourbe, positionPoigneeRayon } from "./courbe.js";
 import { cheminSinusoide, poigneesSinusoide, cheminCercle, cheminSpirale } from "./formes.js";
 
@@ -15,7 +15,7 @@ export function creerElementPoint({ id, x, y }) {
 }
 
 export function creerElementCordon({ id, forme, chemin, params = {} }) {
-  return { id, type: "cordon", forme, params, chemin, profil: null, vitesse_mm_s: null, z_depot_mm: null };
+  return { id, type: "cordon", forme, params, chemin, profil: null, vitesse_mm_s: null, hauteur_mm: null };
 }
 
 // Courbe par points : le chemin est DÉRIVÉ de params.points_cles / params.ferme (voir courbe.js).
@@ -96,8 +96,8 @@ export function longueurChemin(chemin) {
 export function reglagesEffectifs(element, recette) {
   const propre = (v, defaut) => (v === null || v === undefined ? defaut : v);
   return {
-    vitesse_mm_s: propre(element.vitesse_mm_s, recette.vitesse_mm_s),
-    z_depot_mm: propre(element.z_depot_mm, recette.z_depot_mm),
+    vitesse_mm_s: recette.vitesse_mm_s,           // une seule vitesse de dosage, celle du Banc (accélérations du robot)
+    hauteur_mm: propre(element.hauteur_mm, recette.hauteur_mm),
     debit_v: propre(element.debit_v, recette.debit_v),
     duree_s: propre(element.duree_s, recette.duree_point_s),
   };
@@ -138,22 +138,33 @@ export function dureeTotale(elements, recette) {
 
 // Durée estimée de l'exécution complète : dosage + déplacements à vide (montées/descentes à la vitesse d'approche, trajets XY
 // entre éléments) + retrait des points. Le premier trajet XY depuis 0/0/0 et le retour final en XY ne sont pas comptés
-// (position de départ inconnue ici) : seule leur partie verticale l'est. `vApproche` = vitesse_approche_mm_s du Banc.
+// (position de départ inconnue ici) : seule leur partie verticale l'est. `vApproche` = vitesse_approche_mm_s du Banc ;
+// `zDeplacement` = Z absolu de déplacement (distance depuis 0/0/0), 0 s'il est inconnu (zéro du plateau non mesuré).
+// Montée / descente d'un élément = hauteur de déplacement - hauteur de dépose (au-dessus de la surface).
 export const SUPPLEMENT_POINT_S = 0.2;        // pause avant retrait + retrait d'un point
-export function dureeEstimee(elements, recette, vApproche) {
+export function dureeEstimee(elements, recette, vApproche, zDeplacement = 0) {
   const v = vApproche > 0 ? vApproche : 30;
-  const zDep = recette.z_deplacement_mm || 0;
+  const zDep = zDeplacement > 0 ? zDeplacement : 0;
   let total = elements.length ? zDep / v : 0;              // 0/0/0 -> Z de déplacement
   let fin = null;
   for (const e of elements) {
     const r = reglagesEffectifs(e, recette);
     const debut = e.type === "point" ? [e.x, e.y] : e.chemin[0];
     if (fin) total += Math.hypot(debut[0] - fin[0], debut[1] - fin[1]) / v;
-    total += 2 * Math.abs(r.z_depot_mm - zDep) / v;        // descente puis remontée
+    total += 2 * Math.max(0, (recette.hauteur_deplacement_mm || 0) - r.hauteur_mm) / v;   // descente puis remontée
     total += e.type === "point" ? Math.max(1, Math.round(r.duree_s * 10)) / 10 + SUPPLEMENT_POINT_S : dureeElement(e, recette);
     fin = e.type === "point" ? [e.x, e.y] : e.chemin[e.chemin.length - 1];
   }
   return total + (elements.length ? zDep / v : 0);         // retour : Z de déplacement -> 0
+}
+
+// Z absolu de déplacement approché pour la durée estimée : zéro du plateau (plan_z.z0) moins la hauteur de déplacement
+// au-dessus de la surface la plus haute (épaisseur, ou hauteur max de la pièce). 0 si le zéro n'est pas mesuré.
+export function zDeplacementApproche(config, etat) {
+  const z0 = config && config.calibration && config.calibration.plan_z && config.calibration.plan_z.z0;
+  if (!(typeof z0 === "number" && Number.isFinite(z0))) return 0;
+  const surface = etat.piece ? etat.piece.hauteur_max || 0 : etat.recette.epaisseur_mm || 0;
+  return Math.max(0, z0 - surface - (etat.recette.hauteur_deplacement_mm || 0));
 }
 
 export function recetteInitiale(config) {
@@ -162,8 +173,10 @@ export function recetteInitiale(config) {
   return {
     nom: "", materiau: "",
     vitesse_mm_s: nb(c.vitesse_avance_mm_s, 50),
-    z_depot_mm: nb(c.z_depot_mm, 5),
-    z_deplacement_mm: nb(c.z_deplacement_mm, 0),
+    // hauteurs en mm au-dessus de la surface (plateau + épaisseur, ou pièce) ; le serveur en déduit les Z du robot
+    hauteur_mm: nb(c.hauteur_depot_mm, 5),
+    hauteur_deplacement_mm: nb(c.hauteur_deplacement_mm, 20),
+    epaisseur_mm: 0,
     debit_v: 3,
     duree_point_s: 0.3,
     // latence du dosage : celle réglée dans le Banc pour le matériau, sinon 0,2 s
@@ -171,17 +184,17 @@ export function recetteInitiale(config) {
   };
 }
 
-// Hauteurs calibrées (Banc › Hauteurs) = valeurs par défaut de l'Atelier. La recette de l'Atelier survit aux rechargements
-// (mémoire locale), donc une nouvelle calibration doit être REPRISE : on compare la config à celle vue la dernière fois
-// (`reference`, mémorisée) et, si elle a changé, on renvoie les Z à appliquer à la recette. Sans changement : rien (un Z
-// ajusté à la main dans l'Atelier n'est pas écrasé à chaque ouverture de la page).
-export function zCalibresChanges(config, reference) {
-  const c = config || {};
-  const fini = (v) => typeof v === "number" && Number.isFinite(v);
-  if (!fini(c.z_depot_mm) || !fini(c.z_deplacement_mm)) return { reference: reference || null, appliquer: null };
-  const z = { z_depot_mm: c.z_depot_mm, z_deplacement_mm: c.z_deplacement_mm };
-  const change = !reference || reference.z_depot_mm !== z.z_depot_mm || reference.z_deplacement_mm !== z.z_deplacement_mm;
-  return { reference: z, appliquer: change ? z : null };
+// Vitesse de dosage, hauteurs par défaut et latence se règlent UNIQUEMENT dans le Banc (Heights and speeds) : l'Atelier
+// n'a pas de champ pour elles. La recette ouverte (y compris une recette enregistrée avec d'autres valeurs) est donc
+// réalignée sur la config à chaque lecture. Renvoie les valeurs à changer, ou null. Une valeur illisible n'est pas reprise.
+export function ecartsAuBanc(recette, config) {
+  const c = config || {}, fini = (v) => typeof v === "number" && Number.isFinite(v);
+  const latence = c.materiau && fini(c.materiau.pre_dosage_s) ? c.materiau.pre_dosage_s : c.pre_dosage_s;
+  const banc = { vitesse_mm_s: c.vitesse_avance_mm_s, hauteur_mm: c.hauteur_depot_mm, hauteur_deplacement_mm: c.hauteur_deplacement_mm, pre_dosage_s: latence };
+  // comparées BORNÉES comme la recette les garde : une valeur du Banc hors bornes ne serait sinon jamais « égale »
+  const bornes = { vitesse_mm_s: borneVitesse, hauteur_mm: borneHauteur, hauteur_deplacement_mm: borneHauteurDeplacement, pre_dosage_s: borneLatence };
+  const ecarts = Object.fromEntries(Object.entries(banc).filter(([, v]) => fini(v)).map(([k, v]) => [k, bornes[k](v)]).filter(([k, v]) => recette[k] !== v));
+  return Object.keys(ecarts).length ? ecarts : null;
 }
 
 // Réordonnancement par glisser dans la liste : position d'insertion = nombre de lignes (hors celle qu'on déplace)
@@ -194,3 +207,10 @@ export function indexDepuisY(y, milieux) {
 export function rayonPoint(duree_s) {
   return Math.min(20, Math.max(6, 9 + (duree_s - 0.3) * 10));
 }
+
+// Ce au-dessus de quoi se mesurent les hauteurs, pour les libellés : la pièce 3D posée, la surface (feuille, boîte) s'il y a
+// une épaisseur, sinon la table.
+export const surfaceNommee = (etat) => {
+  if (etat && etat.piece) return "the part";
+  return etat && etat.recette && etat.recette.epaisseur_mm > 0 ? "the surface" : "the table";
+};

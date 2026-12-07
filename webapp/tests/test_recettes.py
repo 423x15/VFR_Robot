@@ -315,3 +315,14 @@ def test_cordon_peint_roundtrip_avec_profil_peinture(dossier):
               "profil": {"type": "peinture", "base_v": 5, "echantillons": [5.0] * 50 + [2.5] * 51}}
     r = R.creer(corps(elements=[cordon]), dossier)
     assert R.lire(r["id"], dossier)["elements"][0]["profil"] == cordon["profil"]
+
+
+def test_reglages_en_hauteurs_et_epaisseur(dossier):
+    reglages = {"vitesse_mm_s": 50, "hauteur_mm": 5, "hauteur_deplacement_mm": 20, "epaisseur_mm": 12,
+                "debit_v": 3, "duree_point_s": 0.3}
+    r = R.creer({**corps(), "reglages": reglages}, dossier)
+    assert R.lire(r["id"], dossier)["reglages"] == reglages
+    with pytest.raises(R.ErreurRecette, match="hauteur_mm"):
+        R.creer({**corps(), "reglages": {k: v for k, v in reglages.items() if k != "hauteur_deplacement_mm"}}, dossier)
+    with pytest.raises(R.ErreurRecette, match="epaisseur_mm"):
+        R.creer({**corps(), "reglages": {**reglages, "epaisseur_mm": 500}}, dossier)

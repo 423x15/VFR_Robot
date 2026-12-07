@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workshop right panel — mockup 2026-12-07</title>
+<style>
+  :root { --accent: #1f6feb; --text: #1b2330; --text-2: #5b6678; --line: #dde2ea; --bg: #f3f5f8; --surface: #fff; --ok: #1a7f4b; --warn: #a15c00; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "IBM Plex Sans", system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { padding: 20px 28px 4px; }
+  header h1 { font-size: 20px; margin: 0 0 4px; }
+  header p { margin: 0; color: var(--text-2); font-size: 14px; max-width: 980px; }
+  .onglets { display: flex; gap: 8px; padding: 14px 28px; flex-wrap: wrap; }
+  .onglets button { border: 1px solid var(--line); background: var(--surface); border-radius: 18px; padding: 7px 14px; font-size: 13px; cursor: pointer; }
+  .onglets button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .scene { display: grid; grid-template-columns: 1fr 340px; gap: 0; margin: 0 28px 28px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; min-height: 600px; background: var(--surface); }
+  .plateau { background: repeating-linear-gradient(0deg, #eef1f5 0 1px, transparent 1px 20px), repeating-linear-gradient(90deg, #eef1f5 0 1px, transparent 1px 20px); position: relative; }
+  .note { position: absolute; left: 16px; bottom: 16px; right: 16px; background: #fffbea; border: 1px solid #f0d98a; border-radius: 8px; padding: 10px 12px; font-size: 13px; color: #6b5200; }
+  .panneau { border-left: 1px solid var(--line); display: flex; flex-direction: column; }
+  /* fil d'Ariane : on sait toujours où on est */
+  .ariane { padding: 14px 16px 12px; border-bottom: 1px solid var(--line); }
+  .ariane .chemin { font-size: 12px; color: var(--text-2); }
+  .ariane .chemin a { color: var(--accent); text-decoration: none; }
+  .ariane h2 { font-size: 18px; margin: 4px 0 0; }
+  .bloc { padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  .titre { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+  .grand { font-size: 15px; font-weight: 600; }
+  .ligne { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; font-size: 14px; }
+  .ligne input { width: 72px; height: 34px; border: 1px solid var(--line); border-radius: 6px; padding: 0 8px; font-size: 15px; text-align: right; }
+  .ligne .u { color: var(--text-2); font-size: 13px; width: 26px; }
+  .val { display: flex; align-items: center; gap: 6px; }
+  .btn { height: 34px; border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 0 12px; font-size: 13px; cursor: pointer; }
+  .btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.plein { width: 100%; margin-top: 6px; }
+  .rang { display: flex; gap: 8px; flex-wrap: wrap; }
+  .carte-objet { display: flex; gap: 10px; align-items: center; }
+  .vignette { width: 46px; height: 46px; border-radius: 6px; background: #e2e7ee; display: grid; place-items: center; font-size: 11px; color: var(--text-2); }
+  .etat { font-size: 13px; margin-top: 2px; }
+  .etat.ok { color: var(--ok); } .etat.warn { color: var(--warn); }
+  .liste div { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f0f2f5; font-size: 14px; }
+  .liste span { color: var(--text-2); font-size: 13px; }
+  .repli { color: var(--text-2); font-size: 13px; cursor: default; }
+  .tabs { display: flex; border-bottom: 1px solid var(--line); }
+  .tabs div { flex: 1; text-align: center; padding: 10px 0; font-size: 14px; color: var(--text-2); border-bottom: 2px solid transparent; }
+  .tabs div.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  .etapes { counter-reset: e; }
+  .etape { display: flex; gap: 10px; padding: 10px 0; font-size: 14px; border-bottom: 1px solid #f0f2f5; }
+  .etape b { width: 22px; height: 22px; border-radius: 11px; background: #e2e7ee; display: grid; place-items: center; font-size: 12px; flex: none; }
+  .etape.on b { background: var(--accent); color: #fff; }
+  .etape.fait b { background: var(--ok); color: #fff; }
+  .etape small { display: block; color: var(--text-2); font-size: 12px; margin-top: 2px; }
+  .case { display: flex; gap: 8px; align-items: center; font-size: 14px; margin: 10px 0; }
+  .dessin { position: absolute; }
+  .muet { color: var(--text-2); font-size: 12px; }
+  .cache { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Workshop: right panel and placement (mockup)</h1>
+  <p>The right panel always says <b>where you are</b> (top line) and shows the <b>heights</b> in big. A part or an image is placed once, checked with the robot, then <b>locked</b>: you can draw over it without grabbing it by mistake. The click-through screens are below.</p>
+</header>
+<div class="onglets">
+  <button class="on" data-v="projet">1 · Project (nothing selected)</button>
+  <button data-v="image">2 · Image placed as background</button>
+  <button data-v="placer">3 · Placing (part or image unlocked)</button>
+  <button data-v="check">4 · Check position with robot</button>
+  <button data-v="element">5 · A bead selected</button>
+  <button data-v="detect">6 · Optional: outlines from the image</button>
+</div>
+
+<div class="scene">
+  <div class="plateau" id="plateau"><div class="note" id="note"></div></div>
+  <div class="panneau" id="panneau"></div>
+</div>
+
+<template id="t-projet">
+  <div class="ariane"><div class="chemin">Workshop</div><h2>Project</h2></div>
+  <div class="bloc">
+    <div class="titre">Part on the table <span class="repli">locked</span></div>
+    <div class="carte-objet"><div class="vignette">STL</div>
+      <div><div class="grand">coin.stl · 42 mm high</div><div class="etat ok">Position checked with the robot</div></div></div>
+    <div class="rang" style="margin-top:10px"><button class="btn">Move / rotate</button><button class="btn">Check position with robot</button></div>
+  </div>
+  <div class="bloc">
+    <div class="titre">Heights</div>
+    <div class="ligne"><span>Dispense height<br><span class="muet">tip above the part</span></span><span class="val"><input value="5"><span class="u">mm</span></span></div>
+    <div class="ligne"><span>Travel height<br><span class="muet">above the highest point</span></span><span class="val"><input value="20"><span class="u">mm</span></span></div>
+  </div>
+  <div class="bloc">
+    <div class="titre">Elements · 3</div>
+    <div class="liste"><div>1 · Bead <span>86 mm · 3.0 V</span></div><div>2 · Circle <span>Ø 30 mm · 3.0 V</span></div><div>3 · Dot <span>0.3 s</span></div></div>
+  </div>
+  <div class="bloc"><div class="titre">Recipe settings <span class="repli">50 mm/s · 3.0 V ▸</span></div></div>
+</template>
+
+<template id="t-image">
+  <div class="ariane"><div class="chemin">Workshop</div><h2>Project</h2></div>
+  <div class="bloc">
+    <div class="titre">Image on the table <span class="repli">locked · drawing goes on top</span></div>
+    <div class="carte-objet"><div class="vignette">PNG</div>
+      <div><div class="grand">logo-client.png · 100 × 62 mm</div><div class="etat warn">Position not checked yet</div></div></div>
+    <div class="rang" style="margin-top:10px"><button class="btn">Move / resize</button><button class="btn pri">Check position with robot</button></div>
+    <div class="rang" style="margin-top:8px"><button class="btn">Outlines from the image…</button><button class="btn">Remove image</button></div>
+  </div>
+  <div class="bloc">
+    <div class="titre">Heights</div>
+    <div class="ligne"><span>Part thickness<br><span class="muet">sheet, box or shim under the drawing</span></span><span class="val"><input value="0"><span class="u">mm</span></span></div>
+    <div class="ligne"><span>Dispense height<br><span class="muet">tip above the surface</span></span><span class="val"><input value="2"><span class="u">mm</span></span></div>
+    <div class="ligne"><span>Travel height</span><span class="val"><input value="20"><span class="u">mm</span></span></div>
+  </div>
+  <div class="bloc"><div class="titre">Elements · 0</div><div class="muet">Pick a tool on the left and draw over the image.</div></div>
+  <div class="bloc"><div class="titre">Recipe settings <span class="repli">50 mm/s · 3.0 V ▸</span></div></div>
+</template>
+
+<template id="t-placer">
+  <div class="ariane"><div class="chemin"><a href="#">Workshop › Project</a></div><h2>Place the part</h2></div>
+  <div class="bloc">
+    <div class="grand" style="margin-bottom:6px">Drag it, turn it with the round handle.</div>
+    <div class="muet">Drawing is paused while you place it.</div>
+    <div class="rang" style="margin-top:12px"><button class="btn">Rest on another face…</button></div>
+    <div class="repli" style="margin-top:12px">Exact position ▸</div>
+  </div>
+  <div class="bloc"><button class="btn pri plein">Done: lock it</button></div>
+</template>
+
+<template id="t-check">
+  <div class="ariane"><div class="chemin"><a href="#">Workshop › Project</a></div><h2>Check position with robot</h2></div>
+  <div class="bloc">
+    <label class="case"><input type="checkbox"> Area clear, hand on the emergency stop</label>
+    <div class="etapes">
+      <div class="etape fait"><b>1</b><div>Point A, rear-left corner<small>Robot above it, tip 3 mm above the surface. Slide the real part under the tip.</small></div></div>
+      <div class="etape on"><b>2</b><div>Point B, front-right corner<small>Turn the real part until B is under the tip.</small></div></div>
+      <div class="etape"><b>3</b><div>Done<small>Robot goes back up to travel height.</small></div></div>
+    </div>
+    <div class="rang" style="margin-top:12px"><button class="btn">‹ Point A</button><button class="btn pri">Go to point B</button></div>
+    <div class="muet" style="margin-top:10px">Z pad (steps) if you need to come closer.</div>
+  </div>
+  <div class="bloc"><button class="btn plein">The part is in place</button></div>
+</template>
+
+<template id="t-element">
+  <div class="ariane"><div class="chemin"><a href="#">Workshop › Project</a></div><h2>1 · Bead</h2></div>
+  <div class="tabs"><div class="on">Settings</div><div>Flow profile</div><div>Height along path</div></div>
+  <div class="bloc">
+    <div class="ligne"><span>Dispense height</span><span class="val"><input value="5"><span class="u">mm</span></span></div>
+    <div class="ligne"><span>Speed</span><span class="val"><input value="50"><span class="u">mm/s</span></span></div>
+    <div class="ligne"><span>Flow</span><span class="val"><input value="3.0"><span class="u">V</span></span></div>
+    <div class="muet">Same as the project unless you change it here.</div>
+  </div>
+  <div class="bloc"><div class="rang"><button class="btn">Check with robot</button><button class="btn">Move up</button><button class="btn">Delete</button></div></div>
+</template>
+
+<template id="t-detect">
+  <div class="ariane"><div class="chemin"><a href="#">Workshop › Project › Image</a></div><h2>Outlines from the image</h2></div>
+  <div class="bloc">
+    <div class="grand">4 shapes found</div>
+    <div class="muet" style="margin:6px 0 10px">Tap a shape on the table to leave it out.</div>
+    <div class="ligne"><span>Fewer ← shapes → more</span><input type="range" style="width:140px"></div>
+    <div class="repli">More settings ▸</div>
+  </div>
+  <div class="bloc"><div class="rang"><button class="btn">Cancel</button><button class="btn pri">Create 4 beads</button></div></div>
+</template>
+
+<script>
+  const notes = {
+    projet: "Nothing selected: the panel shows the project. Heights in big, always here. The part is locked: drawing on it never grabs it.",
+    image: "Import image = a background to draw over. Nothing is detected automatically. Locked by default.",
+    placer: "Move / rotate (or Move / resize for an image) unlocks the object: handles appear, drawing is paused. Done locks it again.",
+    check: "The robot goes to two corners of the part (or image), tip just above the surface: you slide then turn the real part to match. Then it goes back up.",
+    element: "Selecting an element opens on Settings (height, speed, flow), not on the flow graph. Flow profile and heights along the path are their own tabs.",
+    detect: "Outlines are only made on request, with one simple slider (fewer / more shapes). The 60-shape mess cannot happen by accident.",
+  };
+  const montrer = (v) => {
+    document.getElementById("panneau").replaceChildren(document.getElementById("t-" + v).content.cloneNode(true));
+    document.getElementById("note").textContent = notes[v];
+    document.querySelectorAll(".onglets button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
+  };
+  document.querySelectorAll(".onglets button").forEach((b) => b.addEventListener("click", () => montrer(b.dataset.v)));
+  montrer("projet");
+</script>
+</body>
+</html>

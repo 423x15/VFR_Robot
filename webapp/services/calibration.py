@@ -24,7 +24,10 @@ def calculer_calibration(coins: dict[str, tuple[float, float]], limites_robot: d
     manquants = [c for c in COINS if c not in coins]
     if manquants:
         raise ValueError(f"missing corners: {', '.join(manquants)}")
-    ag, ad, avg = (tuple(map(float, coins[c])) for c in COINS)
+    for c in COINS:
+        if len(coins[c]) not in (2, 3):
+            raise ValueError(f"corner {c}: expected X, Y and optionally Z")
+    ag, ad, avg = (tuple(map(float, coins[c][:2])) for c in COINS)
     largeur = math.dist(ag, ad)
     profondeur = math.dist(ag, avg)
     if largeur < LARGEUR_MIN_MM or profondeur < LARGEUR_MIN_MM:
@@ -43,10 +46,14 @@ def calculer_calibration(coins: dict[str, tuple[float, float]], limites_robot: d
             if not (_dans(x, limites_robot["x"]) and _dans(y, limites_robot["y"])):
                 raise ValueError(f"the {nom} corner ({x:.1f}; {y:.1f}) is outside the robot travel "
                                  f"(X {limites_robot['x']}, Y {limites_robot['y']})")
-    return {"origine": [ag[0], ag[1]], "eu": [eu[0], eu[1]], "ev": [ev[0], ev[1]],
-            "largeur_mm": largeur, "profondeur_mm": profondeur,
-            "coins_robot": {c: list(map(float, coins[c])) for c in COINS},
-            "date": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    calib = {"origine": [ag[0], ag[1]], "eu": [eu[0], eu[1]], "ev": [ev[0], ev[1]],
+             "largeur_mm": largeur, "profondeur_mm": profondeur,
+             "coins_robot": {c: list(map(float, coins[c])) for c in COINS},
+             "date": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    if all(len(coins[c]) == 3 for c in COINS):        # pointe au contact du plateau aux trois coins : zéro du plateau
+        from services.plateau import avec_zero
+        calib = avec_zero(calib, {c: float(coins[c][2]) for c in COINS}, limites_robot)
+    return calib
 
 
 def canvas_vers_robot(calib: dict, u: float, v: float) -> tuple[float, float]:

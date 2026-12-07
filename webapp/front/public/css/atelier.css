@@ -95,6 +95,8 @@
 .atelier .num { width: 22px; height: 22px; border-radius: 50%; background: var(--blue-800); color: #fff;
   font: 500 11px/22px var(--mono); text-align: center; touch-action: none; cursor: grab; }
 [data-theme=dark] .atelier .num { background: var(--n600); }
+/* pièce 3D et image : même ligne qu'un élément, pastille carrée (ce n'est pas un numéro d'ordre) */
+.atelier .el-piece .num, .atelier .el-image .num { border-radius: 6px; width: auto; min-width: 22px; padding: 0 4px; font-size: 10px; }
 .atelier .el.on .num { background: var(--accent); }
 .atelier .el small { display: block; color: var(--text-2); font-size: 12px; }
 .atelier .heritage { display: inline-block; font-size: 11px; color: var(--text-2); background: var(--surface-alt);
@@ -302,3 +304,50 @@
 .atelier .vue-piece .lecteur .liste-refus:empty, .atelier .vue-piece .lecteur [hidden] { display: none; }
 .atelier .vue-piece .lecteur .liste-refus .btn { width: auto; min-height: 44px; color: #c4341b; }
 .atelier .vue-piece .lecteur p { margin: 0; padding: 0; text-align: left; font-size: 12px; }
+
+/* Import d'image : l'image en transparence, ses formes (choisies en couleur d'accent) */
+.atelier svg .image-importee { opacity: .35; pointer-events: none; }
+.atelier svg .forme-image { fill: none; stroke: var(--text-2); stroke-width: 1px; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
+.atelier svg .forme-image.choisie { stroke: var(--accent); stroke-width: 2px; stroke-dasharray: none; }
+
+/* Objet saisissable (image importée, pièce en édition) : cadre, poignées d'angle, poignée ronde de rotation */
+.atelier svg .cadre-manip { fill: none; stroke: var(--accent); stroke-width: 1px; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; pointer-events: none; }
+.atelier svg .poignee-manip { fill: var(--surface); stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.atelier svg .poignee-manip.rotation { fill: var(--accent); }
+.reglages-fins { margin-top: 10px; }
+.reglages-fins > summary { cursor: pointer; color: var(--text-2); font-size: 13px; margin-bottom: 6px; }
+
+/* Banc › Calibration : consigne du zéro et animation de l'aiguille aux trois coins */
+.consigne-zero { font-weight: 600; margin: 8px 0; }
+.animation-zero { height: 200px; border-radius: 8px; overflow: hidden; margin: 8px 0 12px; position: relative; }
+.animation-zero canvas { display: block; width: 100%; height: 100%; }
+
+/* Panneau de droite (2026-12-07) : fil d'Ariane, hauteurs, onglets de l'élément, cartes pièce / image, vérification */
+.atelier .ariane { padding: 12px 16px 10px; border-bottom: 1px solid var(--border); }
+.atelier .ariane .chemin { font-size: 12px; color: var(--text-2); }
+.atelier .ariane .chemin .lien { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font-size: 12px; }
+.atelier .ariane h3 { font-size: 18px; margin: 2px 0 0; }
+.atelier .bloc-hauteurs .champ label { font-size: 14px; color: var(--text); }
+.atelier .bloc-hauteurs .champ input { font-size: 15px; }
+.atelier .sous-libelle { display: block; font-size: 11px; color: var(--text-2); font-weight: 400; }
+.atelier .onglets-el { display: flex; border-bottom: 1px solid var(--border); margin: -4px -16px 10px; }
+.atelier .onglets-el .onglet { flex: 1; border: 0; background: none; padding: 10px 4px; font-size: 13px; color: var(--text-2); border-bottom: 2px solid transparent; cursor: pointer; }
+.atelier .onglets-el .onglet.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+.atelier .etat-objet { font-size: 13px; margin: 2px 0 8px; }
+.atelier .etat-objet.ok { color: var(--ok-tx); }
+.atelier .etat-objet.warn { color: var(--warn-tx); }
+.atelier .grand { font-size: 15px; font-weight: 600; margin: 4px 0; }
+.atelier .btn.plein { width: 100%; margin-top: 10px; }
+.atelier .etapes-verif .etape { display: flex; gap: 10px; padding: 8px 0; font-size: 14px; border-bottom: 1px solid var(--border); }
+.atelier .etapes-verif .etape b { width: 22px; height: 22px; border-radius: 11px; background: var(--border); display: grid; place-items: center; font-size: 12px; flex: none; }
+.atelier .etapes-verif .etape.on b { background: var(--accent); color: #fff; }
+.atelier .etapes-verif .etape.fait b { background: var(--ok-tx); color: #fff; }
+.atelier .etapes-verif .etape small { display: block; color: var(--text-2); font-size: 12px; }
+
+/* En-tête du panneau : « ‹ Back » et titre sur une ligne ; bouton « Robot height » sous son champ, aligné à droite */
+.atelier .ariane { display: flex; align-items: center; gap: 10px; }
+.atelier .ariane .chemin { flex: none; }
+.atelier .ariane h3 { margin: 0; }
+.atelier .lire-z { display: flex; justify-content: flex-end; margin: -4px 0 8px; }
+.atelier .section-el { margin-bottom: 8px; }
+.atelier .rangee { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }

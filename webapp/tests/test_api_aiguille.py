@@ -106,3 +106,18 @@ def test_lancement_sans_piece_inchange(banc):
     p.update(z_deplacement_mm=10)
     p["elements"][0]["z_depot_mm"] = 40
     assert lancer(c, p, True).status_code == 200
+
+
+def test_une_autre_aiguille_efface_le_zero_du_plateau_mais_garde_le_xy(banc):
+    from services import plateau
+    c, _ = banc
+    assert enregistrer(c).status_code == 200
+    calib = config.read_config()["calibration"]
+    z = {k: 50.0 for k in ("arriere_gauche", "arriere_droit", "avant_gauche")}
+    assert c.post("/api/calibration/zero", json={"z": z}).status_code == 200
+    assert plateau.zero_mesure(config.read_config())
+    assert enregistrer(c, diametre_mm=1.0).status_code == 200               # même aiguille : le zéro reste
+    assert plateau.zero_mesure(config.read_config())
+    assert enregistrer(c, longueur_mm=12).status_code == 200
+    apres = config.read_config()["calibration"]
+    assert not plateau.zero_mesure(config.read_config()) and apres["largeur_mm"] == calib["largeur_mm"]

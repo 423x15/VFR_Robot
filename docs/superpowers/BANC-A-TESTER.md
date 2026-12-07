@@ -163,3 +163,37 @@ Opérateur présent, vitesse basse (≤ 10 mm/s au début), pièce posée à pla
 - [ ] **Animation contre essai à blanc** : même ordre, mêmes passages ; aucun frottement là où l'app accepte, noter les refus injustifiés.
 - [ ] **À vide, sans pièce : après STOP, le robot en pause accepte-t-il une montée en Z (M2) avant R3 ?** Observer la réponse (`FFFF` ?) et le mouvement. Décide du futur « Go home » après STOP.
 - [ ] iPad : lecture, curseur et boutons du lecteur au doigt et au stylet.
+
+## Zéro du plateau, hauteurs en mm, vue 3D (2026-12-07) — simulation seulement, À FAIRE EN PREMIER
+Conception : [`specs/2026-12-07-zero-plateau-vue-3d-design.md`](specs/2026-12-07-zero-plateau-vue-3d-design.md). Robot dégagé, main sur l'arrêt d'urgence, aiguille montée.
+- [ ] **Mesure du zéro** (Bench › Calibration) : à chaque coin, pavé en **pas** (1 mm puis 0,1 mm), pointe au contact (feuille de papier qui accroche à peine), Record corner ; Apply. L'inclinaison affichée est-elle plausible (< 1 mm) ?
+- [ ] **Plancher** : après la mesure, pas de 10 mm vers le bas près du plateau → s'arrête **au** plateau (« Stopped at the table ») ; un pas de plus est refusé.
+- [ ] **JOG continu refusé** à moins de 20 mm du plateau (« Near the table: use steps ») ; JOG vers le bas lancé de plus haut : **coupé** en entrant dans la bande. Mesurer où il s'arrête réellement (dépassement après coupure, en lent et en rapide).
+- [ ] **Sans zéro** (aiguille changée dans Bench › Needle) : JOG rapide vers le bas refusé, lent permis ; Lancer refusé « Measure the table zero first ».
+- [ ] **Dosage à plat à 2 / 5 / 20 mm** (Recipe › Dispense height) : mesurer l'écart réel aux quatre coins du dessin.
+- [ ] **Épaisseur** : boîte ou cale d'épaisseur connue, « Part thickness », dosage dessus à 3 mm : écart réel ?
+- [ ] **Pièce STL** sans réglage enseigné : « Check at the highest point » descend à la hauteur de dépôt au sommet (vérifier à l'œil), essai à blanc puis dosage.
+- [ ] **Check with robot** : « Go to point » monte d'abord à la hauteur de déplacement, se place, puis descend à la hauteur calculée ; « Save height here » enregistre l'écart (contrôler la valeur affichée).
+- [ ] **Recette ancienne** (Z absolus) ouverte après la mesure : bandeau « Heights converted… », valeurs plausibles (≈ ancien écart).
+- [ ] **Vue 3D** sans pièce et avec pièce : le cordon apparaît pendant la lecture, couleurs du débit, pointe au-dessus du cordon ; fluidité sur le PC du banc et l'iPad.
+
+## Import d'image (2026-12-07) — simulation seulement
+- [ ] Logo réel du client (PNG ou SVG) : formes détectées correctes ? « Detail » et « Invert » suffisent-ils ? Une photo donne-t-elle une silhouette exploitable ?
+- [ ] iPad : choisir un fichier depuis Photos / Fichiers, appui sur une forme pour l'écarter (au doigt et au stylet).
+- [ ] Dosage à plat d'un logo de 60 à 100 mm : fluidité du tracé (M7) sur les formes courbes, coins du texte.
+
+## Retours du 2026-12-07 (manipulation à la souris) — simulation seulement
+- [ ] iPad : glisser l'image et la pièce au doigt, tirer un coin de l'image, tourner la pièce par la poignée ronde (le doigt ne doit pas dessiner en même temps).
+- [ ] Pièce posée sur une autre face (« Choose the face that rests on the table ») : la pièce réelle posée de la même façon, « Check at the highest point » tombe au bon endroit ?
+- [ ] Calibration : l'animation des trois coins est-elle claire pour un nouvel opérateur ?
+
+## Panneau de droite revu (2026-12-07, maquette `docs/maquette/panneau-droit-2026-12-07.html`) — simulation seulement
+- [ ] « Check position with robot » (pièce, puis image sur une feuille) : coin A (glisser la pièce sous la pointe), coin B (la tourner) ; écart réel au coin B après coup.
+- [ ] Pièce dans un creux, hauteur de dépôt 10 mm : plus aucun refus injustifié ; le corps de l'aiguille passe-t-il vraiment ?
+- [ ] Face d'appui sur une vraie pièce (grande face plane) : la pièce posée ainsi correspond-elle à la vue ?
+- [ ] **Pente raide sans refus** (depuis le 2026-12-07) : un cordon qui franchit une marche de 10 à 20 mm pendant le dosage — paquet de matière ? refus `FFFF` / erreur 22 « CP Speed Over » en M7 ? Si oui : avertissement ou dosage coupé sur les grands sauts de Z (à décider).
+
+## Panneau épuré (2026-12-07) — simulation seulement
+- [ ] Pièce 3D posée, cercle dessus, onglet Height › « Check with robot » : Go to point, la pointe arrive à la hauteur « above the part » réglée ; Save height here ; essai à blanc : la pointe suit ces hauteurs au-dessus de la pièce.
+- [ ] Recette enregistrée avec une autre vitesse que le Banc : à l'ouverture, la durée estimée et le tracé utilisent la vitesse du Banc.
+- [ ] « Check with robot » sur une pièce dont la position n'est pas vérifiée : Go to point grisé (« Check the part position with the robot first »). Hauteur trop basse près d'une paroi : refus « … would hit the part », le robot ne descend pas.

@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { reperesZ, zA, zParPoint } from "../js/pages/atelier/hauteur.js";
+import { reperesZ, zA, hauteursParPoint } from "../js/pages/atelier/hauteur.js";
 import { creerElementCourbe, creerElementCordon, recetteInitiale } from "../js/pages/atelier/modele.js";
 
 const proche = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol, `${a} ≈ ${b}`);
-const recette = { ...recetteInitiale(null), z_depot_mm: 50, z_deplacement_mm: 10 };
-const cle = (u, v, z = undefined) => ({ u, v, type: "lisse", rayon_mm: 0, ...(z === undefined ? {} : { z_mm: z }) });
+const recette = { ...recetteInitiale(null), hauteur_mm: 50, hauteur_deplacement_mm: 10 };
+const cle = (u, v, z = undefined) => ({ u, v, type: "lisse", rayon_mm: 0, ...(z === undefined ? {} : { h_mm: z }) });
 
 test("zA : aucun repère → défaut ; un seul → constant", () => {
   assert.equal(zA([], 0.4, 50), 50);
@@ -19,7 +19,7 @@ test("zA : interpolation linéaire, constant avant et après", () => {
 });
 test("reperesZ : repères hors ordre triés, doublons fusionnés, pas de NaN", () => {
   const e = creerElementCordon({ id: "e1", forme: "ligne", chemin: [[0, 0], [100, 0]], params: {} });
-  e.profil_z = { reperes: [[0.8, 20], [0.2, 10], [0.2, 12], [0.5, 15]] };
+  e.profil_h = { reperes: [[0.8, 20], [0.2, 10], [0.2, 12], [0.5, 15]] };
   const r = reperesZ(e);
   assert.deepEqual(r.map((x) => x[0]), [0.2, 0.5, 0.8]);
   assert.equal(r[0][1], 12);
@@ -33,30 +33,30 @@ test("reperesZ d'une courbe : les points clés qui ont un Z, à leur fraction du
   proche(r[0][0], 0, 1e-3); proche(r[1][0], 1, 1e-3);
   assert.deepEqual(r.map((x) => x[1]), [10, 30]);
 });
-test("zParPoint : null sans repère, un Z par point avec", () => {
+test("hauteursParPoint : null sans repère, un Z par point avec", () => {
   const sans = creerElementCordon({ id: "e1", forme: "ligne", chemin: [[0, 0], [100, 0]], params: {} });
-  assert.equal(zParPoint(sans, recette), null);
+  assert.equal(hauteursParPoint(sans, recette), null);
   const e = creerElementCourbe({ id: "e2", pointsCles: [cle(0, 0, 10), cle(50, 0), cle(100, 0, 30)], ferme: false });
-  const z = zParPoint(e, recette);
+  const z = hauteursParPoint(e, recette);
   assert.equal(z.length, e.chemin.length);
   proche(z[0], 10, 1e-6); proche(z[z.length - 1], 30, 1e-6);
   proche(z[Math.floor(z.length / 2)], 20, 0.5);
   assert.deepEqual([...z], [...z].sort((a, b) => a - b));
 });
-test("zParPoint : un seul repère = Z constant sur tout le cordon", () => {
+test("hauteursParPoint : un seul repère = Z constant sur tout le cordon", () => {
   const e = creerElementCourbe({ id: "e1", pointsCles: [cle(0, 0), cle(50, 0, 22), cle(100, 0)], ferme: false });
-  assert.ok(zParPoint(e, recette).every((z) => z === 22));
+  assert.ok(hauteursParPoint(e, recette).every((z) => z === 22));
 });
-test("zParPoint : un point n'a pas de Z variable", () => {
-  assert.equal(zParPoint({ type: "point", x: 1, y: 1 }, recette), null);
+test("hauteursParPoint : un point n'a pas de Z variable", () => {
+  assert.equal(hauteursParPoint({ type: "point", x: 1, y: 1 }, recette), null);
 });
 
 import { alerteHauteur, courbeZ } from "../js/pages/atelier/hauteur.js";
 
-test("alerteHauteur : message anglais si un repère n'est pas sous le Z de déplacement", () => {
-  assert.equal(alerteHauteur([[0, 20], [1, 30]], 10), null);
+test("alerteHauteur : message anglais si un repère n'est pas sous la hauteur de déplacement", () => {
+  assert.equal(alerteHauteur([[0, 2], [1, 8]], 10), null);
   assert.equal(alerteHauteur([], 10), null);
-  assert.match(alerteHauteur([[0, 20], [1, 8]], 10), /^Height 8 mm is not below the travel Z \(10 mm\)/);
+  assert.match(alerteHauteur([[0, 2], [1, 12]], 10), /^Height 12 mm is not below the travel height \(10 mm\)/);
   assert.match(alerteHauteur([[0.5, 10]], 10), /not below/);
 });
 test("courbeZ : n+1 échantillons [fraction, Z], Z de la recette sans repère", () => {
@@ -64,7 +64,7 @@ test("courbeZ : n+1 échantillons [fraction, Z], Z de la recette sans repère", 
   const c = courbeZ(e, recette, 10);
   assert.equal(c.length, 11);
   assert.ok(c.every(([, z]) => z === 50));
-  e.profil_z = { reperes: [[0, 10], [1, 30]] };
+  e.profil_h = { reperes: [[0, 10], [1, 30]] };
   const d = courbeZ(e, recette, 10);
   proche(d[5][1], 20); proche(d[0][1], 10); proche(d[10][1], 30);
 });

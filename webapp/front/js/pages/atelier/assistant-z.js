@@ -8,8 +8,8 @@ import { pointAFraction, courbeZ } from "./hauteur.js";
 import { el } from "../../dom.js";
 import { decimale } from "../../format.js";
 import { monterPave } from "../manuel/pave.js";
-import { zDepuisPosition } from "../banc/hauteurs.js";
-import { nomElement } from "./modele.js";
+import { nomElement, reglagesEffectifs, surfaceNommee } from "./modele.js";
+import { surfaceEnvoyee } from "./execution.js";
 
 export const PAS_ARRET_MM = 50;          // cordons longs (spirale, cordon libre, sinusoïde) : un arrêt tous les ~50 mm
 const TOLERANCE_F = 0.005;               // même tolérance que projet.marquerZ pour reconnaître un repère existant
@@ -26,17 +26,17 @@ const fractionsDe = (element) => {
 export function arretsAssistant(element) {
   if (!element) return [];
   if (element.type === "point") {
-    return [{ u: element.x, v: element.y, f: 0, ref: { point: true }, z: Number.isFinite(element.z_depot_mm) ? element.z_depot_mm : null }];
+    return [{ u: element.x, v: element.y, f: 0, ref: { point: true }, z: Number.isFinite(element.hauteur_mm) ? element.hauteur_mm : null }];
   }
   if (element.type !== "cordon" || !Array.isArray(element.chemin) || element.chemin.length < 2) return [];
   if (element.forme === "courbe") {
     const { points_cles: k, ferme } = element.params;
     return k.map((p, i) => {
       const [u, v] = pointSurChemin(k, ferme, i);
-      return { u, v, f: projeterSurChemin(element.chemin, u, v).f, ref: { index: i }, z: Number.isFinite(p.z_mm) ? p.z_mm : null };
+      return { u, v, f: projeterSurChemin(element.chemin, u, v).f, ref: { index: i }, z: Number.isFinite(p.h_mm) ? p.h_mm : null };
     });
   }
-  const total = longueurChemin(element.chemin), reperes = (element.profil_z && element.profil_z.reperes) || [];
+  const total = longueurChemin(element.chemin), reperes = (element.profil_h && element.profil_h.reperes) || [];
   return fractionsDe(element).map((f) => {
     const [u, v] = pointAFraction(element.chemin, f, total);
     const r = reperes.find(([g]) => Math.abs(g - f) <= TOLERANCE_F);
@@ -45,9 +45,9 @@ export function arretsAssistant(element) {
 }
 
 // Enregistre le Z lu sur le robot pour un arrêt (une étape d'annulation).
-export function enregistrerZ(projet, element, arret, z_mm) {
-  if (arret.ref.point) projet.modifierElement(element.id, { z_depot_mm: z_mm });
-  else projet.marquerZ(element.id, arret.ref, z_mm);
+export function enregistrerZ(projet, element, arret, h_mm) {
+  if (arret.ref.point) projet.modifierElement(element.id, { hauteur_mm: h_mm });
+  else projet.marquerZ(element.id, arret.ref, h_mm);
 }
 
 // Raison pour laquelle le robot ne peut pas venir (null = il peut). `etat` = état du store ; `calibre` = plateau calibré ;
@@ -59,6 +59,23 @@ export function raisonBloquee(etat, calibre, zoneLibre) {
   if (r.execution) return "Robot busy: wait for the current move to finish.";
   if (!calibre) return "Table not calibrated (Bench › Calibration).";
   if (!zoneLibre) return "Tick “Area clear” to let the robot move.";
+  return null;
+}
+
+// L'assistant se ferme en mode démo ou quand l'élément n'est plus sélectionné (autre sélection, élément supprimé).
+// Une pièce posée ne le ferme PAS : les hauteurs enregistrées sont mesurées au-dessus de la pièce et le serveur les
+// applique point par point (`preparer_hauteurs`). L'ancienne règle (fermer dès qu'une pièce est posée) datait du modèle à
+// Z0 du 2026-12-03 et rendait « Check with robot » inopérant sur une pièce.
+export function assistantAFermer({ demo, selection, assistantId }) {
+  return !!demo || selection !== assistantId;
+}
+
+// Raison propre à l'assistant : en plus des conditions du robot, une pièce 3D doit avoir sa position vérifiée au robot
+// (Part › Check position with robot) — sinon la surface virtuelle peut ne pas être sous la pointe et la descente la heurter.
+export function raisonAssistant(etat, calibre, zoneLibre, piece) {
+  const r = raisonBloquee(etat, calibre, zoneLibre);
+  if (r) return r;
+  if (piece && !piece.verifiee) return "Check the part position with the robot first (Part › Check position with robot).";
   return null;
 }
 
@@ -93,12 +110,12 @@ export function monterAssistant(conteneur, { store, appeler, projet, id, getCali
   const bPrec = el("button", "btn sm", "‹ Previous"), bSuiv = el("button", "btn sm", "Next ›"), bAller = el("button", "btn", "Go to point");
   for (const b of [bPrec, bSuiv, bAller]) b.type = "button";
   bPrec.title = "The robot moves to the previous point"; bSuiv.title = "The robot moves to the next point";
-  bAller.title = "The robot comes above this point, at travel height (it does not go down)";
+  bAller.title = "The robot comes above this point at travel height, then goes down to the dispense height";
   const nav = el("div", "rangee nav-assistant"); nav.append(bPrec, bSuiv);
   const msg = el("div", "alerte"); msg.hidden = true; msg.setAttribute("role", "status");
   const zonePave = el("div", "zone-pave");
-  const bEnregistrer = el("button", "btn", "Save Z here"); bEnregistrer.type = "button";
-  bEnregistrer.title = "Store the robot's current height for this point";
+  const bEnregistrer = el("button", "btn", "Save height here"); bEnregistrer.type = "button";
+  bEnregistrer.title = "Store how high the tip is at this point";
   const etatZ = el("div", "resume-z");
   const NS = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(NS, "svg");
@@ -115,17 +132,22 @@ export function monterAssistant(conteneur, { store, appeler, projet, id, getCali
     const e = element(), arrets = arretsAssistant(e);
     if (!arrets[i] || enCours) return;
     index = i; arrive = null; onArret(index);
-    const raison = raisonBloquee(store.courant(), getCalibre(), pave.zoneLibre());
+    const raison = raisonAssistant(store.courant(), getCalibre(), pave.zoneLibre(), projet.etat().piece);
     if (raison) { montrer(raison, "warn"); rendre(); return; }
     const cible = arrets[i];
     enCours = true; montrer("The robot is moving above the point…", "warn"); rendre();
     try {
-      await appeler("/api/aller-a", { methode: "POST", corps: { u: cible.u, v: cible.v, z_deplacement_mm: projet.etat().recette.z_deplacement_mm } });
-      const fin = await attendreFinMouvement(() => appeler("/robot/etat"));
-      if (demonte) return;
-      if (!fin.ok) throw new Error(fin.erreur);
+      const etat = projet.etat(), surface = surfaceEnvoyee(etat);
+      // au-dessus du point à la hauteur de déplacement (XY à l'abri), puis descente verticale à la hauteur de dépôt calculée
+      const h = cible.z !== null ? cible.z : reglagesEffectifs(e, etat.recette).hauteur_mm;
+      for (const corps of [{ hauteur_deplacement_mm: etat.recette.hauteur_deplacement_mm }, { hauteur_mm: h }]) {
+        await appeler("/api/aller-a", { methode: "POST", corps: { u: cible.u, v: cible.v, ...surface, ...corps } });
+        const fin = await attendreFinMouvement(() => appeler("/robot/etat"));
+        if (demonte) return;
+        if (!fin.ok) throw new Error(fin.erreur);
+      }
       arrive = { index: i, u: cible.u, v: cible.v };
-      montrer("Above the point. Adjust the object if needed, then lower the tip with ▼ Down.");
+      montrer(`At ${decimale(h, 1)} mm above ${surfaceNommee(etat)}. Check the tip; adjust with the pad if needed, then save.`);
     } catch (err) { if (!demonte) montrer(err.message || String(err), "err"); }
     finally { enCours = false; if (!demonte) rendre(); }
   }
@@ -135,13 +157,13 @@ export function monterAssistant(conteneur, { store, appeler, projet, id, getCali
     if (!a || enCours) return;
     if (!peutEnregistrer(arrive, index, a)) { montrer("Bring the robot to this point first (Go to point).", "warn"); rendre(); return; }
     try {
-      const pos = pave.position() || await appeler("/api/robot/position");
+      const lu = await appeler("/api/hauteur-pointe", { methode: "POST", corps: surfaceEnvoyee(projet.etat()) });
       if (demonte) return;
-      const z = zDepuisPosition(pos);
-      if (z.erreur) throw new Error(z.erreur);
-      enregistrerZ(projet, e, a, z.z);
+      if (!(lu.hauteur_mm >= 0.2)) throw new Error(`The tip is ${decimale(lu.hauteur_mm, 2)} mm above ${surfaceNommee(projet.etat())}: raise it a little before saving.`);
+      if (lu.hauteur_mm > 100) throw new Error(`The tip is ${decimale(lu.hauteur_mm, 1)} mm above ${surfaceNommee(projet.etat())}: lower it (100 mm at most).`);
+      enregistrerZ(projet, e, a, lu.hauteur_mm);
       const n = arretsAssistant(element()).length;
-      montrer(index < n - 1 ? `Z ${decimale(z.z, 2)} mm saved. Next point when ready.` : `Z ${decimale(z.z, 2)} mm saved. All points done: close to finish.`);
+      montrer(index < n - 1 ? `${decimale(lu.hauteur_mm, 2)} mm saved. Next point when ready.` : `${decimale(lu.hauteur_mm, 2)} mm saved. All points done: close to finish.`);
     } catch (err) { if (!demonte) montrer(err.message || String(err), "err"); }
     if (!demonte) rendre();
   }
@@ -155,7 +177,7 @@ export function monterAssistant(conteneur, { store, appeler, projet, id, getCali
     const a = arrets[index];
     titre.textContent = `Check with robot · ${nomElement(e)}`;
     numero.textContent = n > 1 ? `Point ${index + 1} / ${n}` : "Point";
-    const raison = raisonBloquee(store.courant(), getCalibre(), pave.zoneLibre());
+    const raison = raisonAssistant(store.courant(), getCalibre(), pave.zoneLibre(), projet.etat().piece);
     const ici = peutEnregistrer(arrive, index, a);
     bEnregistrer.disabled = enCours || !ici;
     bPrec.disabled = enCours || index <= 0 || !!raison;
@@ -164,7 +186,7 @@ export function monterAssistant(conteneur, { store, appeler, projet, id, getCali
     nav.hidden = n <= 1;
     if (!enCours && (msg.hidden || msg.classList.contains("warn"))) montrer(raison || "", "warn");
     const enregistre = a && a.z !== null;
-    etatZ.textContent = enregistre ? `Saved: ${decimale(a.z, 2)} mm` : "Not saved yet (uses the dispense Z).";
+    etatZ.textContent = enregistre ? `Saved: ${decimale(a.z, 2)} mm above ${surfaceNommee(projet.etat())}` : "Not saved yet (uses the dispense height).";
     bEnregistrer.className = enregistre || !ici ? "btn" : "btn pri";
     bSuiv.className = enregistre && index < n - 1 ? "btn pri" : "btn sm";
     bAller.className = ici ? "btn" : "btn pri";

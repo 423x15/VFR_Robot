@@ -3,20 +3,23 @@
 import { el, saisieTexte, champNombre } from "../dom.js";
 import { decimale } from "../format.js";
 import { monterCanvas } from "./atelier/canvas.js";
+import { creerImageFond, monterContoursPanneau, hauteurImage, coinsImage } from "./atelier/image-panneau.js";
+import { monterVerifPosition } from "./atelier/verif-position.js";
+import { empreintePiece } from "./atelier/piece.js";
 import { projetCourant, projetExiste } from "./atelier/projet.js";
-import { recetteInitiale, zCalibresChanges, reglagesEffectifs } from "./atelier/modele.js";
+import { recetteInitiale, ecartsAuBanc, reglagesEffectifs, zDeplacementApproche } from "./atelier/modele.js";
+import { surfaceEnvoyee } from "./atelier/execution.js";
 import { sauvegarder } from "./atelier/memoire.js";
 import { prendre } from "./recettes/intention.js";
 import { plateauDepuisConfig, positionVersPlateau, vueInitiale, boiteVue, zoomerAutour, deplacerVue } from "./atelier/plateau.js";
 import { creerSaisie, outilDepuisTouche } from "./atelier/saisie.js";
 import { zDepuisPosition } from "./banc/hauteurs.js";
 import { monterPanneau } from "./atelier/panneau.js";
-import { monterAssistant, arretsAssistant } from "./atelier/assistant-z.js";
+import { monterAssistant, arretsAssistant, assistantAFermer } from "./atelier/assistant-z.js";
 import { monterBarre } from "./atelier/barre.js";
 import { monterPiecePanneau } from "./atelier/piece-panneau.js";
 import { creerSuiviPiece } from "./atelier/relief-plateau.js";
-import { monterReglageHauteur } from "./atelier/reglage-hauteur.js";
-import { monterVueTraces } from "./atelier/vue-traces.js";
+import { monterVueTraces, cleVue3d } from "./atelier/vue-traces.js";
 import { couleurTension } from "./atelier/debit-trace.js";
 import { definirGarde } from "../garde.js";
 import { creerDemo, peutEntrer, peutQuitter, creerAppuiLong } from "./atelier/demo.js";
@@ -74,25 +77,24 @@ export function monter(conteneur, { store, appeler }) {
   };
   outils.append(el("h4", "", "Create"));
   for (const [id, nom, touche, info] of OUTILS_PRINCIPAUX) outils.append(boutonOutil(id, nom, touche, info));
-  // « Shape ▸ » : choisit la dernière forme utilisée et déplie / replie la liste des formes.
-  let derniereForme = "rectangle";
+  // « Shapes ▸ » : un menu de formes géométriques. Le bouton garde toujours ce nom ; la forme active est surlignée DANS le menu.
   const bForme = el("button", "outil outil-forme"); bForme.type = "button";
   bForme.setAttribute("aria-haspopup", "true");
   const sousFormes = el("div", "sous-formes"); sousFormes.hidden = true;
   for (const [id, nom, touche] of FORMES) {
     const b = boutonOutil(id, nom, touche);
-    b.addEventListener("click", () => { derniereForme = id; sousFormes.hidden = true; });
+    b.addEventListener("click", () => { sousFormes.hidden = true; });
     sousFormes.append(b);
   }
-  bForme.addEventListener("click", () => {
-    if (!FORMES.some(([id]) => id === saisie.outil)) saisie.choisirOutil(derniereForme);
-    sousFormes.hidden = !sousFormes.hidden; majUI();
-  });
+  bForme.addEventListener("click", () => { sousFormes.hidden = !sousFormes.hidden; majUI(); });
   outils.append(bForme, sousFormes);
   const bPiece = el("button", "outil outil-demo", "Import part"); bPiece.type = "button";
   bPiece.title = "Open an STL file and create a bead on one of its faces"; bPiece.setAttribute("aria-label", "Import part");
   const fichierPiece = el("input"); fichierPiece.type = "file"; fichierPiece.accept = ".stl"; fichierPiece.hidden = true;
-  outils.append(el("h4", "", "3D part"), bPiece, fichierPiece);
+  const bImage = el("button", "outil outil-demo", "Import image"); bImage.type = "button";
+  bImage.title = "Open a logo or a picture: its outlines become beads"; bImage.setAttribute("aria-label", "Import image");
+  const fichierImage = el("input"); fichierImage.type = "file"; fichierImage.accept = "image/png,image/jpeg,image/webp,image/svg+xml,.png,.jpg,.jpeg,.webp,.svg"; fichierImage.hidden = true;
+  outils.append(el("h4", "", "3D part"), bPiece, fichierPiece, el("h4", "", "Image"), bImage, fichierImage);
   const bDemo = el("button", "outil outil-demo", "Demo mode"); bDemo.type = "button";
   bDemo.title = "Table only, to hand the iPad to a prospect"; bDemo.setAttribute("aria-label", "Demo mode"); outils.append(el("h4", "", "Presentation"), bDemo);
 
@@ -189,19 +191,32 @@ export function monter(conteneur, { store, appeler }) {
     if (z.erreur) throw new Error(z.erreur);
     return { z: z.z, pos };
   };
+  // Écart actuel de la pointe au-dessus de la surface (plateau + épaisseur, ou pièce), calculé par le serveur.
+  const lireHauteurRobot = () => {
+    return appeler("/api/hauteur-pointe", { methode: "POST", corps: surfaceEnvoyee(projet.etat()) });
+  };
   let misEnAvant = null;                               // élément qu'on vient de dessiner : « Check with robot » mis en avant
   let voir3d = false, vueTraces = null;
-  const suiviPiece = creerSuiviPiece({ appeler, projet, getBrouillon: () => saisie.brouillon, onChange: () => majUI() });
+  let imageFond = null, contours = null, placement = null;       // image de fond ; placement : "piece" | "image" | null (dessin en pause)
+  const suiviPiece = creerSuiviPiece({ appeler, projet, getBrouillon: () => saisie.brouillon, onChange: () => majUI(), vue3dOuverte: () => voir3d });
   nettoyages.push(() => suiviPiece.demonter());
   const panneauVue = monterPanneau(panneauContenu, {
-    projet, pinceau, getPlateau: () => plateau, lireZRobot: async () => (await lirePositionRobot()).z,
+    onEditionPiece: (v) => { placement = v ? "piece" : null; projet.selectionner(null); majUI(); },
+    getImageFond: () => (imageFond ? { nom: imageFond.nom, largeur_mm: imageFond.pose.largeur_mm, hauteur_mm: hauteurImage(imageFond), verifiee: imageFond.verifiee } : null),
+    onImage: (action) => actionImage(action),
+    onVerifierPosition: (type) => ouvrirVerif(type),
+    getPlacement: () => (placement === "piece" ? { titre: "Place the part", aide: "Drag it, turn it with the round handle.", exact: true, fini: () => { placement = null; majUI(); } }
+      : placement === "image" ? { titre: "Place the image", aide: "Drag it, pull a corner to resize it.", exact: false, fini: () => { placement = null; majUI(); } } : null),
+    projet, pinceau, getPlateau: () => plateau, lireZRobot: async () => (await lireHauteurRobot()).hauteur_mm,
     getPeinture: () => saisie.peinture, onPeinture: (actif) => basculerPeinture(actif),
     getPointChoisi: () => pointChoisi, onPointChoisi: (index) => { const e = elementChoisi(); pointChoisi = e && index !== null ? { id: e.id, index } : null; majUI(); },
     getMisEnAvant: () => misEnAvant, onAssistant: (id) => ouvrirAssistant(id),
-    getRefus: () => suiviPiece.refus(), getErreurPiece: () => suiviPiece.erreur(), onHauteur: () => ouvrirHauteur(),
+    getRefus: () => suiviPiece.refus(), getErreurPiece: () => suiviPiece.erreur(), 
     onNoeud: (i) => { noeudProfil = i; canvas.rendre(); },
   }), barreVue = monterBarre(barre, {
     projet, store, appeler, getCalibre: () => plateau.calibre, getVitesseApproche: () => (config && config.vitesse_approche_mm_s) || 30,
+    getZDeplacement: () => zDeplacementApproche(config, projet.etat()),
+    getZero: () => !!(config && config.calibration && config.calibration.plan_z),
     onVerrou: (v) => { racine.classList.toggle("verrou", v); if (v) { saisie.annulerBrouillon(); finAppui(); } majUI(); },
     onPosition: (p) => { positionDirecte = p; canvas.rendre(); },
   });
@@ -255,6 +270,11 @@ export function monter(conteneur, { store, appeler }) {
     return positionVersPlateau(config && config.calibration, e && e.robot && e.robot.position);
   };
   const canvas = monterCanvas(plateauEl, {
+    getImage: () => (imageFond ? { url: imageFond.url, u: imageFond.pose.u, v: imageFond.pose.v, largeur_mm: imageFond.pose.largeur_mm,
+      hauteur_mm: hauteurImage(imageFond), contours: contours ? contours.contours() : [] } : null),
+    onImage: (u, v) => !!contours && contours.basculer(u, v),
+    getManip: () => (placement === "image" ? manipImage() : placement === "piece" ? manipPiece() : null),
+    getPause: () => !!placement || !!contours,
     getPlateau: () => plateau, getProjet: () => projet, getVue: () => vue,
     getRelief: () => suiviPiece.relief(), getRefus: () => suiviPiece.refus(),
     getBrouillon: () => saisie.brouillon, getArrets: () => {
@@ -272,10 +292,8 @@ export function monter(conteneur, { store, appeler }) {
     for (const [id, b] of boutonsOutils) { b.classList.toggle("on", saisie.outil === id); b.setAttribute("aria-pressed", String(saisie.outil === id)); }
     {
       const forme = FORMES.find(([id]) => id === saisie.outil);
-      if (forme) derniereForme = forme[0];
-      const [, nomForme, toucheForme] = FORMES.find(([id]) => id === derniereForme);
-      bForme.replaceChildren(document.createTextNode(`${nomForme} ▸`), el("kbd", "", toucheForme));
-      bForme.title = "Shapes: Rectangle, Circle, Spiral, Sine wave"; bForme.setAttribute("aria-label", `Shape: ${nomForme}`);
+      bForme.replaceChildren(document.createTextNode(`Shapes ${sousFormes.hidden ? "▸" : "▾"}`));
+      bForme.title = "Geometric shapes: Rectangle, Circle, Spiral, Sine wave"; bForme.setAttribute("aria-label", "Shapes");
       bForme.classList.toggle("on", !!forme); bForme.setAttribute("aria-expanded", String(!sousFormes.hidden));
       if (pointChoisi && pointChoisi.id !== projet.etat().selection) pointChoisi = null;
       const sel = elementChoisi();
@@ -304,7 +322,10 @@ export function monter(conteneur, { store, appeler }) {
     }
     bPiece.disabled = demo.actif() || barreVue.enCours();
     if (piece && (demo.actif() || barreVue.enCours())) fermerPiece();
-    if (assistant && (demo.actif() || projet.etat().piece || projet.etat().selection !== assistantId)) fermerAssistant();   // démo, autre sélection, élément supprimé
+    if (contours && (demo.actif() || barreVue.enCours())) fermerContours();
+    if (placement && (demo.actif() || barreVue.enCours() || (placement === "piece" && !projet.etat().piece))) placement = null;
+    if (hauteur && verifCle !== null && verifCle !== cleVerif()) { fermerHauteur(); saisie.message = "The part or image changed: check its position again."; }
+    if (assistant && assistantAFermer({ demo: demo.actif(), selection: projet.etat().selection, assistantId })) fermerAssistant();
     suiviPiece.suivre();
     majVue3d();
     if (hauteur && (demo.actif() || barreVue.enCours())) fermerHauteur();
@@ -315,14 +336,16 @@ export function monter(conteneur, { store, appeler }) {
   }
 
   function majVue3d() {
-    const p = projet.etat().piece, possible = !!p && !demo.actif() && !piece;
+    // la vue 3D est toujours proposée (plateau seul, épaisseur ou pièce STL), sauf en démo et pendant l'import d'une pièce
+    const p = projet.etat().piece, possible = !demo.actif() && !piece, cle = cleVue3d(p);
     segVue.hidden = !possible; if (!possible) voir3d = false;
     bTable.classList.toggle("on", !voir3d); b3d.classList.toggle("on", voir3d);
     bTable.setAttribute("aria-pressed", String(!voir3d)); b3d.setAttribute("aria-pressed", String(voir3d));
-    if (vueTraces && (!voir3d || vueTraces.id !== p.id)) fermerVue3d();
+    if (vueTraces && (!voir3d || vueTraces.id !== cle)) fermerVue3d();
     if (voir3d && !vueTraces) {
       vuePiece.hidden = false;
-      vueTraces = { id: p.id, ...monterVueTraces(vuePiece, { appeler, projet, suivi: suiviPiece, onPoint: (u, v) => { saisie.ajouterPointCourbe(u, v); majUI(); },
+      vueTraces = { id: cle, ...monterVueTraces(vuePiece, { appeler, projet, suivi: suiviPiece, getPlateau: () => plateau,
+        onPoint: (u, v) => { saisie.ajouterPointCourbe(u, v); majUI(); },
         ajouteDesPoints: () => saisie.outil === "courbe",
         onCordon: (b) => {
           if (b.chemin.some(([u, v]) => u < 0 || v < 0 || u > plateau.largeur || v > plateau.profondeur)) { saisie.message = "This border goes outside the table: move the part."; majUI(); return; }
@@ -349,7 +372,7 @@ export function monter(conteneur, { store, appeler }) {
   // Assistant de hauteur « Check with robot » : remplace le panneau tant qu'il est ouvert (voir atelier/assistant-z.js).
   let assistant = null, assistantId = null;
   function ouvrirAssistant(id) {
-    fermerAssistant(); fermerPiece(); fermerHauteur();
+    fermerAssistant(); fermerPiece(); fermerHauteur(); fermerContours(); placement = null;
     misEnAvant = null; saisie.peinture = false;
     projet.selectionner(id); assistantId = id;
     assistant = monterAssistant(zoneAssistant, { store, appeler, projet, id, getCalibre: () => plateau.calibre,
@@ -363,16 +386,30 @@ export function monter(conteneur, { store, appeler }) {
     a.demonter(); panneauContenu.hidden = false;
   }
   nettoyages.push(fermerAssistant);
-  // Réglage de la hauteur sur la pièce (atelier/reglage-hauteur.js) : remplace le panneau tant qu'il est ouvert.
-  let hauteur = null;
-  function ouvrirHauteur() {
-    fermerAssistant(); fermerPiece(); fermerHauteur(); projet.selectionner(null);
-    hauteur = monterReglageHauteur(zoneAssistant, { store, appeler, projet, getCalibre: () => plateau.calibre,
-      getDefaut: () => config && config.z_plateau_aiguille, onFermer: () => { fermerHauteur(); majUI(); } });
+  // « Check position with robot » (atelier/verif-position.js) : la pièce ou l'image, coins A puis B ; remplace le panneau.
+  let hauteur = null, verifCle = null;
+  // ce qui fixe les coins visés : si la pièce ou l'image bouge (Ctrl+Z compris), la vérification en cours ne vaut plus
+  const cleVerif = () => { const p = projet.etat().piece; return JSON.stringify([p && p.id, p && p.pose, imageFond && imageFond.pose]); };
+  function ouvrirVerif(type) {
+    fermerAssistant(); fermerPiece(); fermerHauteur(); fermerContours(); placement = null; projet.selectionner(null);
+    const p = projet.etat().piece;
+    if (type === "piece" && !p) return;
+    const coins = type === "piece" ? empreintePiece(p) : imageFond ? coinsImage(imageFond) : null;
+    if (!coins) return;
+    // Tant que la pièce réelle n'est pas à sa place, on ne se fie pas au relief local : la pointe reste 3 mm au-dessus du
+    // SOMMET de la pièce (comme une épaisseur égale à sa hauteur), même là où le dessin ne montre pas de matière.
+    const surface = type === "piece" ? () => ({ epaisseur_mm: Math.min(100, p.hauteur_max) }) : () => surfaceEnvoyee(projet.etat());
+    verifCle = cleVerif();
+    hauteur = monterVerifPosition(zoneAssistant, { store, appeler, getCalibre: () => plateau.calibre,
+      titre: type === "piece" ? "Check the part position" : "Check the image position", coins: [coins[0], coins[2]],
+      surface, getHauteurDeplacement: () => projet.etat().recette.hauteur_deplacement_mm,
+      onFini: () => { if (type === "piece") projet.marquerPieceVerifiee(); else if (imageFond) imageFond.verifiee = true; fermerHauteur(); majUI(); },
+      onFermer: () => { fermerHauteur(); majUI(); } });
     panneauContenu.hidden = true;
     majUI();
   }
   function fermerHauteur() {
+    verifCle = null;
     if (!hauteur) return;
     const h = hauteur; hauteur = null;
     h.demonter(); panneauContenu.hidden = false;
@@ -380,13 +417,70 @@ export function monter(conteneur, { store, appeler }) {
   }
   nettoyages.push(fermerHauteur);
   // Import d'une pièce STL : la vue 3D recouvre le plateau et son panneau remplace celui de droite (atelier/piece-panneau.js).
+  // Pièce posée, panneau « Part » déplié : glisser = déplacer, poignée ronde = tourner (une étape d'annulation par geste).
+  function manipPiece() {
+    const p = projet.etat().piece;
+    if (!p || demo.actif()) return null;
+    const xs = p.empreinte.map((q) => q[0]), ys = p.empreinte.map((q) => q[1]);
+    return {
+      echelle: false, rotation: true,
+      etat: () => { const q = projet.etat().piece; return { u: q.pose.u, v: q.pose.v, angle: q.pose.angle_deg,
+        demiL: (Math.max(...xs) - Math.min(...xs)) / 2, demiP: (Math.max(...ys) - Math.min(...ys)) / 2 }; },
+      appliquer: (e) => projet.reglerPose({ u: e.u, v: e.v, angle_deg: e.angle }, plateau),
+      debut: () => projet.debutGeste(), fin: () => projet.finGeste(),
+    };
+  }
+
+  // Image de fond (atelier/image-panneau.js) : posée pour dessiner par-dessus, verrouillée ; « Move / resize » la déverrouille ;
+  // les contours ne se font qu'à la demande (« Outlines from the image… »). Non enregistrée dans la recette.
+  async function ouvrirImage(fichier) {
+    fermerContours(); fermerAssistant(); fermerHauteur(); saisie.annulerBrouillon(); saisie.peinture = false;
+    try {
+      const img = await creerImageFond(fichier, plateau);
+      if (demonte) return;
+      if (imageFond) URL.revokeObjectURL(imageFond.url);
+      imageFond = img; placement = "image"; projet.selectionner(null);
+    } catch (_) { saisie.message = "This image cannot be read: use a PNG, JPEG, WebP or SVG file."; }
+    majUI();
+  }
+  function manipImage() {
+    if (!imageFond || demo.actif()) return null;
+    return {
+      echelle: true, rotation: false,
+      etat: () => ({ u: imageFond.pose.u, v: imageFond.pose.v, demiL: imageFond.pose.largeur_mm / 2, demiP: hauteurImage(imageFond) / 2, angle: 0 }),
+      appliquer: (e) => { imageFond.pose = { u: e.u, v: e.v, largeur_mm: Math.max(5, e.demiL * 2) }; imageFond.verifiee = false; majUI(); },
+    };
+  }
+  function actionImage(action) {
+    if (!imageFond) return;
+    if (action === "placer") { placement = "image"; projet.selectionner(null); }
+    else if (action === "retirer") { fermerContours(); URL.revokeObjectURL(imageFond.url); imageFond = null; placement = null; }
+    else if (action === "contours") {
+      fermerContours(); fermerAssistant(); fermerHauteur(); placement = null; projet.selectionner(null);
+      contours = monterContoursPanneau(zonePiece, { image: imageFond, getPlateau: () => plateau, onChange: () => canvas.rendre(),
+        onCreer: (cordons) => { const ids = projet.ajouter(cordons); fermerContours(); saisie.message = `${ids.length} bead(s) created from the image.`; majUI(); },
+        onFermer: () => { fermerContours(); majUI(); } });
+      panneauContenu.hidden = true;
+    }
+    majUI();
+  }
+  function fermerContours() {
+    if (!contours) return;
+    const c = contours; contours = null;
+    c.demonter(); panneauContenu.hidden = false;
+  }
+  const fermerImage = fermerContours;
+  bImage.addEventListener("click", () => fichierImage.click());
+  fichierImage.addEventListener("change", () => { const f = fichierImage.files[0]; fichierImage.value = ""; if (f) ouvrirImage(f); });
+  nettoyages.push(fermerContours, () => { if (imageFond) URL.revokeObjectURL(imageFond.url); });
+
   let piece = null;
   function ouvrirPiece(fichier) {
-    fermerPiece(); fermerAssistant(); fermerHauteur(); saisie.annulerBrouillon(); saisie.peinture = false;
+    fermerImage(); fermerPiece(); fermerAssistant(); fermerHauteur(); saisie.annulerBrouillon(); saisie.peinture = false;
     voir3d = false; fermerVue3d();
     panneauContenu.hidden = true; vuePiece.hidden = false;
     piece = monterPiecePanneau(zonePiece, { appeler, fichier, plateau, conteneurVue: vuePiece,
-      onPoser: (p) => { fermerPiece(); saisie.choisirOutil("selection"); projet.selectionner(null); projet.poserPiece(p); majUI(); },
+      onPoser: (p) => { fermerPiece(); saisie.choisirOutil("selection"); projet.selectionner(null); projet.poserPiece(p); placement = "piece"; majUI(); },
       onFermer: () => { fermerPiece(); majUI(); } });
     majUI();
   }
@@ -456,20 +550,23 @@ export function monter(conteneur, { store, appeler }) {
   }
   majUI();
 
-  // Nouveau Z calibré dans le Banc : il est repris par la recette de l'Atelier (même si elle vient d'une recette enregistrée : le
-  // projet devient alors « non enregistré »). Les éléments qui ont leur propre Z de dépôt le gardent.
-  function reprendreZCalibres(cfg) {
-    const CLE_Z = "vfr.atelier.zcalibres";
-    let ref = null;
-    try { ref = JSON.parse(localStorage.getItem(CLE_Z)); } catch (_) { /* mémoire illisible : traité comme jamais vu */ }
-    const r = zCalibresChanges(cfg, ref);
-    try { if (r.reference) localStorage.setItem(CLE_Z, JSON.stringify(r.reference)); } catch (_) { /* tant pis */ }
-    if (!r.appliquer) return false;
-    const { z_depot_mm: zd, z_deplacement_mm: zp } = projet.etat().recette;
-    if (zd === r.appliquer.z_depot_mm && zp === r.appliquer.z_deplacement_mm) return false;
-    projet.modifierRecette(r.appliquer, { historique: false });
-    saisie.message = `Heights updated from the Bench: dispense Z ${decimale(r.appliquer.z_depot_mm)} mm, travel Z ${decimale(r.appliquer.z_deplacement_mm)} mm.`;
+  // Anciennes hauteurs en Z absolus : converties dès que le zéro du plateau est mesuré, et l'opérateur le voit.
+  function convertirAnciensZ(cfg) {
+    const r = projet.convertirAnciensZ(cfg && cfg.calibration);
+    if (!r.converti) return false;
+    saisie.message = "Heights converted from the old absolute Z (assuming the same needle): check them before running." +
+      (r.ajustes ? ` ${r.ajustes} value(s) were below the table and were set to the minimum.` : "");
     return true;
+  }
+
+  // Vitesse, hauteurs par défaut et latence : celles du Banc, toujours (même une recette enregistrée avec d'autres valeurs ;
+  // le projet devient alors « non enregistré »). Les éléments qui ont leur propre hauteur de dépose la gardent.
+  function alignerSurBanc(cfg) {
+    const ecarts = ecartsAuBanc(projet.etat().recette, cfg);
+    if (!ecarts) return false;
+    const avant = JSON.stringify(projet.etat().recette);
+    projet.modifierRecette(ecarts, { historique: false });
+    return JSON.stringify(projet.etat().recette) !== avant;
   }
 
   // Aiguille du Banc : l'aperçu la suit, et une hauteur enregistrée avec une autre aiguille est à refaire.
@@ -483,7 +580,12 @@ export function monter(conteneur, { store, appeler }) {
   // Page déjà ouverte (iPad pendant que la calibration se fait ailleurs) : la config est relue régulièrement.
   const minuteurZ = setInterval(() => {
     if (demonte || document.hidden) return;
-    appeler("/api/config").then((cfg) => { if (!demonte && reprendreZCalibres(cfg)) majUI(); }).catch(() => { /* on réessaie au prochain tour */ });
+    appeler("/api/config").then((cfg) => {
+      if (demonte) return;
+      config = cfg;
+      const a = convertirAnciensZ(cfg), b = alignerSurBanc(cfg);
+      if (a || b) majUI();
+    }).catch(() => { /* on réessaie au prochain tour */ });
     lireAiguille();
   }, 4000);
   nettoyages.push(() => clearInterval(minuteurZ));
@@ -492,7 +594,8 @@ export function monter(conteneur, { store, appeler }) {
     if (demonte) return;
     config = cfg; plateau = plateauDepuisConfig(cfg); saisie.plateau = plateau;
     if (nouveau && !projet.restaure) projet.modifierRecette(recetteInitiale(cfg), { historique: false });
-    reprendreZCalibres(cfg);
+    convertirAnciensZ(cfg);
+    alignerSurBanc(cfg);
     majUI();
   }).catch(() => { /* configuration illisible : course par défaut, puce « non calibré » */ });
 

@@ -752,6 +752,22 @@ def valider_projet(elements: list[dict], z_deplacement_mm, cfg: dict) -> str | N
         _, _, erreur = _repere(cfg, pts)
         if erreur:
             return pre + erreur
+        erreur = _sous_le_plateau(calib, pts, e)
+        if erreur:
+            return pre + erreur
+    return None
+
+
+def _sous_le_plateau(calib: dict, pts: list[tuple[float, float]], e: dict) -> str | None:
+    """Zéro du plateau mesuré : un Z demandé plus grand que le plateau au même point (Z+ descend) = dans le plateau."""
+    from services.plateau import z_plateau
+    if not calib.get("plan_z"):
+        return None
+    zs = e.get("z_mm") or [e["z_depot_mm"]] * len(pts)
+    for (u, v), z in zip(pts, zs):
+        sol = z_plateau(calib, u, v)
+        if z > sol + 1e-6:
+            return f"below the table at ({u:.0f}, {v:.0f}) mm: Z {z:.2f} mm, table at Z {sol:.2f} mm"
     return None
 
 

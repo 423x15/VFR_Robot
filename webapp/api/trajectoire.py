@@ -95,8 +95,10 @@ class ElementCordon(BaseModel):
     points: list[tuple[float, float]]            # repère du plateau (mm)
     tensions: list[float]                        # une tension (V) par point, calculée par l'interface
     vitesse_mm_s: float
-    z_depot_mm: float
+    z_depot_mm: float | None = None              # ancien mode à Z absolus (tests, outils) ; sinon `hauteur_mm`
     z_mm: list[float] | None = None              # Z variable : un Z (mm) par point ; absent = Z constant `z_depot_mm`
+    hauteur_mm: float | None = Field(None, ge=0.2, le=100)          # écart pointe-surface (mode hauteurs)
+    hauteurs_mm: list[Annotated[float, Field(ge=0.2, le=100)]] | None = None   # un écart par point
 
 
 class ElementPoint(BaseModel):
@@ -105,7 +107,8 @@ class ElementPoint(BaseModel):
     y: float
     duree_s: float
     debit_v: float
-    z_depot_mm: float
+    z_depot_mm: float | None = None
+    hauteur_mm: float | None = Field(None, ge=0.2, le=100)
 
 
 class PoseBody(BaseModel):
@@ -125,7 +128,9 @@ class PieceProjet(BaseModel):
 
 class ExecutionBody(BaseModel):
     elements: list[Annotated[Union[ElementCordon, ElementPoint], Field(discriminator="type")]] = Field(min_length=1)
-    z_deplacement_mm: float
+    z_deplacement_mm: float | None = None        # ancien mode à Z absolus
+    hauteur_deplacement_mm: float | None = Field(None, ge=0.5, le=100)   # mode hauteurs : au-dessus du point le plus haut
+    epaisseur_mm: float = Field(0.0, ge=0.0, le=100)                     # pièce plate sans STL (boîte, cale, papier)
     piece: PieceProjet | None = None             # pièce posée : les Z du client sont ignorés, le serveur les calcule
     pre_dosage_s: float | None = Field(None, ge=0.0, le=2.0)   # latence du dosage de la recette (sinon celle du matériau / de la config)
     sans_dosage: bool = False                    # essai à blanc : mêmes mouvements, aucun dosage
@@ -139,6 +144,10 @@ class AllerABody(BaseModel):
     u: float                                        # point du plateau (mm), même repère que le dessin
     v: float
     z_deplacement_mm: float | None = None           # hauteur de déplacement (celle de la recette) ; sinon celle de la config
+    hauteur_mm: float | None = Field(None, ge=0.2, le=100)   # au-dessus de la surface (plateau + épaisseur) : prime sur Z
+    hauteur_deplacement_mm: float | None = Field(None, ge=0.5, le=100)   # hauteur de déplacement du projet (comme au Lancer)
+    epaisseur_mm: float = Field(0.0, ge=0.0, le=100)
+    piece: PieceProjet | None = None                        # surface = la pièce STL au point (l'épaisseur est ignorée)
 
 
 @router.post("/aller-a")
@@ -162,12 +171,37 @@ def aller_a(body: AllerABody):
     course = cfg.get("limites_robot") or {"x": [0, 300], "y": [0, 320], "z": [0, 100]}
     zmin, zmax = course.get("z", [0, 100])
     z = body.z_deplacement_mm if body.z_deplacement_mm is not None else cfg.get("z_deplacement_mm", 0.0)
+    if body.hauteur_mm is not None:
+        from services.plateau import z_plateau
+        sol = z_plateau(cfg["calibration"], body.u, body.v)
+        if sol is None:
+            raise HTTPException(422, "Measure the table zero first (Bench › Calibration).")
+        z = sol - (_surface(body.u, body.v, body.epaisseur_mm, body.piece, cfg) + body.hauteur_mm)
+        if body.piece is not None:                   # même contrôle de collision (aiguille, cône, corps) qu'au Lancer
+            _refuser_collision(body.u, body.v, body.hauteur_mm, body.piece, cfg)
+        _exiger_au_dessus(cfg, body.u, body.v)       # descente verticale seulement : jamais de trajet latéral à la hauteur de dépôt
+    elif body.hauteur_deplacement_mm is not None:            # même Z de déplacement qu'au Lancer : au-dessus du point le plus haut
+        from services.hauteurs import z_deplacement
+        if not cfg["calibration"].get("plan_z"):
+            raise HTTPException(422, "Measure the table zero first (Bench › Calibration).")
+        if body.piece is not None:
+            from api.piece import charger_relief
+            base = charger_relief(body.piece.id, body.piece.pose.model_dump()).hauteur_max
+        else:
+            base = body.epaisseur_mm
+        try:
+            z = z_deplacement(cfg["calibration"], base, body.hauteur_deplacement_mm, cfg)
+        except ValueError as e:
+            raise HTTPException(422, str(e))
     if not (isinstance(z, (int, float)) and zmin <= z <= zmax):
         raise HTTPException(422, f"invalid travel Z ({z!r}): must be between {zmin} and {zmax} mm")
     points, _, erreur = _repere(cfg, [(body.u, body.v)])
     if erreur:
         raise HTTPException(422, erreur)
     x, y = points[0]
+    from services.plateau import plancher
+    if float(z) > plancher(cfg, x, y) + 1e-6:
+        raise HTTPException(422, f"Z {float(z):.2f} mm is below the table here (table zero at Z {plancher(cfg, x, y):.2f} mm)")
     try:
         _robot.aller_au_dessus(x, y, float(z), float(cfg.get("vitesse_approche_mm_s", 30.0)))
     except PermissionError as e:
@@ -175,6 +209,65 @@ def aller_a(body: AllerABody):
     except RuntimeError as e:
         raise HTTPException(409, str(e))
     return {"ok": True}
+
+
+def _exiger_au_dessus(cfg: dict, u: float, v: float) -> None:
+    """Le robot doit déjà être au-dessus du point (à 1 mm près) : on descend à la verticale, jamais en biais près de la surface."""
+    from services.calibration import robot_vers_canvas
+    pos = _robot.position()
+    if pos.get("perime") or not all(isinstance(pos.get(k), (int, float)) for k in ("x_mm", "y_mm")):
+        raise HTTPException(409, "Robot position unreadable: wait for the robot to stop, then try again.")
+    pu, pv = robot_vers_canvas(cfg["calibration"], pos["x_mm"], pos["y_mm"])
+    if abs(pu - u) > 1.0 or abs(pv - v) > 1.0:
+        raise HTTPException(409, "Go above the point at travel height first: the tip only goes down vertically.")
+
+
+def _refuser_collision(u: float, v: float, hauteur_mm: float, piece, cfg: dict) -> None:
+    """Descente sur une pièce (« Check with robot ») : HTTPException 422 si l'aiguille, le cône ou le corps du doseur toucherait
+    la pièce à cette hauteur — le contrôle `profil` du Lancer, appliqué au seul point visé."""
+    from api.piece import charger_relief
+    from services.aiguille import depuis_config
+    from services.trajectoire_relief import profil
+    relief = charger_relief(piece.id, piece.pose.model_dump())
+    _, refus, _ = profil([(u, v)], relief, depuis_config(cfg)[0], [hauteur_mm])
+    if refus:
+        raise HTTPException(422, f"Not going down: {refus[0]['raison']} at {hauteur_mm:.1f} mm. Raise the dispense height.")
+
+
+def _surface(u: float, v: float, epaisseur_mm: float, piece, cfg: dict) -> float:
+    """Hauteur de la surface au point (u, v) au-dessus du plateau : la pièce STL vue par la pointe, sinon l'épaisseur."""
+    if piece is None:
+        return epaisseur_mm
+    from api.piece import charger_relief
+    from services.aiguille import depuis_config
+    relief = charger_relief(piece.id, piece.pose.model_dump())
+    return relief.hauteur(u, v, depuis_config(cfg)[0].rayon_pointe)
+
+
+class HauteurPointeBody(BaseModel):
+    epaisseur_mm: float = Field(0.0, ge=0.0, le=100)
+    piece: PieceProjet | None = None
+
+
+@router.post("/hauteur-pointe")
+def hauteur_pointe(body: HauteurPointeBody) -> dict:
+    """Écart actuel de la pointe au-dessus de la surface (plateau + épaisseur, ou pièce) au point où se trouve le robot."""
+    from services.config import read_config
+    from services.calibration import robot_vers_canvas
+    from services.plateau import z_plateau
+
+    if _robot is None:
+        raise HTTPException(503, "Robot must be connected (Bench screen, Start-up).")
+    cfg = read_config()
+    calib = cfg.get("calibration")
+    if not calib or not calib.get("plan_z"):
+        raise HTTPException(422, "Measure the table zero first (Bench › Calibration).")
+    pos = _robot.position()
+    if pos.get("perime") or not all(isinstance(pos.get(k), (int, float)) for k in ("x_mm", "y_mm", "z_mm")):
+        raise HTTPException(409, "Robot position unreadable: wait for the robot to stop, then try again.")
+    u, v = robot_vers_canvas(calib, pos["x_mm"], pos["y_mm"])
+    h = z_plateau(calib, u, v) - pos["z_mm"] - _surface(u, v, body.epaisseur_mm, body.piece, cfg)
+    return {"u": u, "v": v, "hauteur_mm": round(h, 2)}
 
 
 @router.post("/execution")
@@ -205,11 +298,17 @@ def _verifier_et_lancer(body: ExecutionBody, background_tasks: BackgroundTasks, 
     if body.pre_dosage_s is not None:                   # la recette ouverte prime sur le réglage du Banc
         cfg = {**cfg, "pre_dosage_s": body.pre_dosage_s,
                "materiau": {**cfg.get("materiau", {}), "pre_dosage_s": body.pre_dosage_s}}
-    elements = [e.model_dump() for e in body.elements]
+    elements = [e.model_dump(exclude_none=True) for e in body.elements]
     z_deplacement, essai = body.z_deplacement_mm, None
-    if body.piece is not None:
+    if body.hauteur_deplacement_mm is not None:         # mode hauteurs : le serveur calcule tous les Z
+        elements, z_deplacement = _convertir_hauteurs(body, elements, cfg)
+        if body.piece is not None:
+            essai = _signature(body, cfg)
+    elif body.piece is not None:
         elements, z_deplacement = _preparer_sur_piece(body, elements, cfg)
         essai = _signature(body, cfg)
+    elif z_deplacement is None or any("z_depot_mm" not in e for e in elements):
+        raise HTTPException(422, "give the heights (hauteur_deplacement_mm, hauteur_mm) or the absolute Z of every element")
     erreur = valider_projet(elements, z_deplacement, cfg)
     if erreur:
         raise HTTPException(422, erreur)
@@ -232,6 +331,32 @@ def _verifier_et_lancer(body: ExecutionBody, background_tasks: BackgroundTasks, 
     background_tasks.add_task(_executer_projet_en_fond, elements, z_deplacement, body.sans_dosage, cfg, jeton, arret, recette,
                               essai if body.sans_dosage else None)
     return {"ok": True}
+
+
+def _convertir_hauteurs(body: ExecutionBody, elements: list[dict], cfg: dict) -> tuple[list[dict], float]:
+    """Mode hauteurs : Z de chaque point = zéro du plateau - (surface + hauteur). HTTPException (rien ne bouge) sinon."""
+    from services.hauteurs import vers_absolu
+
+    if any("hauteur_mm" not in e for e in elements):
+        raise HTTPException(422, "every element needs a dispense height (hauteur_mm)")
+    try:
+        if body.piece is None:
+            return vers_absolu(elements, body.hauteur_deplacement_mm, body.epaisseur_mm, cfg)
+        from api.piece import charger_relief
+        from services.aiguille import depuis_config
+        from services.trajectoire_relief import preparer_hauteurs
+        if _en_cours or _fil_actif.is_set():
+            raise HTTPException(409, "A run is already in progress (or the robot is still stopping).")
+        if not depuis_config(cfg)[1]:
+            raise HTTPException(422, "Set your needle first (Bench › Needle).")
+        relief = charger_relief(body.piece.id, body.piece.pose.model_dump())
+        prets, z_deplacement, refus = preparer_hauteurs(elements, relief, cfg, body.hauteur_deplacement_mm)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    if refus:
+        r = refus[0]
+        raise HTTPException(422, f"element {r['element']}: {r['raison']} (at {r['u']:.0f}, {r['v']:.0f} mm on the table)")
+    return prets, z_deplacement
 
 
 def _preparer_sur_piece(body: ExecutionBody, elements: list[dict], cfg: dict) -> tuple[list[dict], float]:
@@ -261,6 +386,7 @@ def _signature(body: ExecutionBody, cfg: dict) -> str:
     """Empreinte de ce qui fait bouger et doser (hors Z du client, ignorés) : un essai à blanc ne vaut que pour elle."""
     contenu = {"elements": [e.model_dump(exclude={"z_depot_mm", "z_mm"}) for e in body.elements],
                "piece": body.piece.model_dump(), "connexion": _connexion,
+               "hauteurs": [body.hauteur_deplacement_mm, body.epaisseur_mm],
                # ce qui change la position réelle du robot pour un même dessin
                "banc": {k: cfg.get(k) for k in ("calibration", "limites_robot", "inverser_x", "inverser_y", "trace_continu_m7",
                                                 "simplification_tolerance_mm", "aiguille")}}

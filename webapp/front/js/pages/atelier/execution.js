@@ -2,7 +2,7 @@
 import { longueurChemin, reglagesEffectifs } from "./modele.js";
 import { tensionA } from "./profils.js";
 import { borner } from "../manuel/debit.js";
-import { zParPoint } from "./hauteur.js";
+import { hauteursParPoint } from "./hauteur.js";
 
 // Tension (V) à chaque point d'un cordon : profil de débit évalué à la fraction de la distance parcourue.
 function tensionsDuCordon(e, recette) {
@@ -15,12 +15,16 @@ function tensionsDuCordon(e, recette) {
   });
 }
 
-const pieceEnvoyee = ({ id, nom, pose, z0, marge, aiguille = null }) => ({ id, nom, pose: { ...pose }, z0, marge, aiguille });
+const pieceEnvoyee = ({ id, nom, pose }) => ({ id, nom, pose: { ...pose } });
 
-// Ce qui fait bouger et doser : un essai à blanc ne vaut que pour la même signature (le serveur le vérifie aussi).
+// Surface sous la pointe pour les routes « aller-à » et « hauteur de la pointe » : la pièce STL, sinon l'épaisseur.
+export const surfaceEnvoyee = ({ recette, piece }) => (piece ? { piece: pieceEnvoyee(piece) } : { epaisseur_mm: recette.epaisseur_mm || 0 });
+
+// Ce qui fait bouger et doser : un essai à blanc ne vaut que pour la même signature (le serveur le vérifie aussi). Les hauteurs
+// en font partie : le serveur calcule les Z à partir d'elles.
 export function signatureProjet(etatProjet) {
-  const { elements, piece } = construireRequete(etatProjet, { sansDosage: false });
-  return JSON.stringify({ elements: elements.map(({ z_depot_mm, z_mm, ...e }) => e), piece });
+  const { elements, piece, hauteur_deplacement_mm, epaisseur_mm } = construireRequete(etatProjet, { sansDosage: false });
+  return JSON.stringify({ elements, piece, hauteur_deplacement_mm, epaisseur_mm });
 }
 
 export function construireRequete(etatProjet, { sansDosage, recetteId = null, recetteVersion = null }) {
@@ -28,12 +32,13 @@ export function construireRequete(etatProjet, { sansDosage, recetteId = null, re
   return {
     elements: elements.map((e) => {
       const r = reglagesEffectifs(e, recette);
-      if (e.type === "point") return { type: "point", x: e.x, y: e.y, duree_s: r.duree_s, debit_v: r.debit_v, z_depot_mm: r.z_depot_mm };
-      const z = zParPoint(e, recette);                  // Z variable : une clé z_mm seulement s'il y a des repères
-      return { type: "cordon", points: e.chemin.map((p) => [...p]), tensions: tensionsDuCordon(e, recette), vitesse_mm_s: r.vitesse_mm_s, z_depot_mm: r.z_depot_mm,
-        ...(z ? { z_mm: z } : {}) };
+      if (e.type === "point") return { type: "point", x: e.x, y: e.y, duree_s: r.duree_s, debit_v: r.debit_v, hauteur_mm: r.hauteur_mm };
+      const h = hauteursParPoint(e, recette);           // hauteur variable : une clé hauteurs_mm seulement s'il y a des repères
+      return { type: "cordon", points: e.chemin.map((p) => [...p]), tensions: tensionsDuCordon(e, recette), vitesse_mm_s: r.vitesse_mm_s, hauteur_mm: r.hauteur_mm,
+        ...(h ? { hauteurs_mm: h } : {}) };
     }),
-    z_deplacement_mm: recette.z_deplacement_mm,
+    hauteur_deplacement_mm: recette.hauteur_deplacement_mm,
+    epaisseur_mm: etatProjet.piece ? 0 : (recette.epaisseur_mm || 0),     // une pièce STL prime sur l'épaisseur
     pre_dosage_s: recette.pre_dosage_s,
     sans_dosage: !!sansDosage,
     ...(recetteId ? { recette_id: recetteId, recette_version: recetteVersion } : {}),
@@ -42,7 +47,7 @@ export function construireRequete(etatProjet, { sansDosage, recetteId = null, re
 }
 
 // Lancer et Essai à blanc déplacent le robot : mêmes conditions (le serveur exige aussi le doseur, même à blanc).
-export function etatBoutons({ etatServeur, nbElements, zoneDegagee, enCours, calibre, hauteurManquante = false, essaiRequis = false }) {
+export function etatBoutons({ etatServeur, nbElements, zoneDegagee, enCours, calibre, zeroManquant = false, ancienZ = false, essaiRequis = false }) {
   const raison = (() => {
     if (enCours) return "Run in progress";
     if (!etatServeur) return "Server unreachable";
@@ -53,7 +58,8 @@ export function etatBoutons({ etatServeur, nbElements, zoneDegagee, enCours, cal
     if (etatServeur.doseur.defaut) return "Dispenser fault: acknowledge it (Manual screen)";
     if (!calibre) return "Table not calibrated (Bench screen, Calibration)";
     if (nbElements < 1) return "Nothing to run";
-    if (hauteurManquante) return "Set the part height first";
+    if (zeroManquant) return "Measure the table zero first (Bench › Calibration)";
+    if (ancienZ) return "Old absolute heights: measure the table zero (Bench › Calibration) to convert them";
     if (!zoneDegagee) return "Tick “area clear, hand on the emergency stop”";
     return null;
   })();

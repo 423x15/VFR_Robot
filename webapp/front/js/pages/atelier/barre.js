@@ -9,7 +9,7 @@ import { dureeEstimee } from "./modele.js";
 const DELAI_CONFIRMATION_MS = 4000;
 let essaiReussi = null;              // signature du dernier essai à blanc réussi (survit au changement de page)
 
-export function monterBarre(racine, { projet, store, appeler, getCalibre, getVitesseApproche = () => 30, onVerrou = () => {}, onPosition = () => {} }) {
+export function monterBarre(racine, { projet, store, appeler, getCalibre, getZero = () => true, getVitesseApproche = () => 30, getZDeplacement = () => 0, onVerrou = () => {}, onPosition = () => {} }) {
   const kv = (valeur, libelle, titre) => { const d = el("div", "kv"); const b = el("b", "", valeur); const s = el("span", "", libelle); if (titre) d.title = titre; d.append(b, s); return { d, b }; };
   const nb = kv("0", "elements"), duree = kv("≈ 0 s", "estimated time", "Dispensing plus travel moves (rise/descent and moves between elements); the first move from home and the final return are only partly counted");
 
@@ -104,9 +104,9 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, getVit
   // ---- Enregistrer dans Recettes
   const corpsRecette = () => {
     const { recette, elements, piece } = projet.etat();
-    const { vitesse_mm_s, z_depot_mm, z_deplacement_mm, debit_v, duree_point_s, pre_dosage_s } = recette;
+    const { vitesse_mm_s, hauteur_mm, hauteur_deplacement_mm, debit_v, duree_point_s, pre_dosage_s, epaisseur_mm = 0 } = recette;
     return { nom: champNom.value.trim(), materiau: recette.materiau || "",
-      reglages: { vitesse_mm_s, z_depot_mm, z_deplacement_mm, debit_v, duree_point_s, pre_dosage_s }, elements, piece };
+      reglages: { vitesse_mm_s, hauteur_mm, hauteur_deplacement_mm, debit_v, duree_point_s, pre_dosage_s, epaisseur_mm }, elements, piece };
   };
   function ouvrirEnreg() {
     champNom.value = projet.etat().recette.nom || "";
@@ -118,6 +118,8 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, getVit
   async function enregistrer(ecraser) {
     const corps = corpsRecette();
     if (!corps.nom) { message("Give the recipe a name.", "err"); champNom.focus(); return; }
+    // anciennes hauteurs en Z absolus pas encore converties : enregistrer les perdrait (remplacées par les valeurs par défaut)
+    if (projet.aDesZAbsolus()) { message("This drawing still has old absolute heights: measure the table zero (Bench › Calibration) before saving it.", "err"); return; }
     projet.modifierRecette({ nom: corps.nom });
     const instantane = projet.instantane();                // ce qui part : une retouche pendant l'envoi restera « modifiée »
     try {
@@ -165,7 +167,7 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, getVit
   }
   const surPiece = () => {
     const e = projet.etat();
-    return e.piece ? { hauteurManquante: e.piece.z0 === null, essaiRequis: signatureProjet(e) !== essaiReussi } : {};
+    return { zeroManquant: !getZero(), ancienZ: projet.aDesZAbsolus(), ...(e.piece ? { essaiRequis: signatureProjet(e) !== essaiReussi } : {}) };
   };
   const etatLancer = () => etatBoutons({ etatServeur: store.courant(), nbElements: projet.totaux().nb, zoneDegagee: zone.checked,
     enCours: enCours() || envoi, calibre: getCalibre(), ...surPiece() }).lancer;
@@ -176,7 +178,7 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, getVit
     bEnreg.disabled = t.nb === 0; bEnreg.title = t.nb === 0 ? "Draw at least one element" : "Save the drawing to the recipes";
     modif.hidden = demo || t.nb === 0 || !projet.modifie();
     modif.textContent = projet.source() ? "Modified" : "Not saved";
-    const dureeS = dureeEstimee(projet.etat().elements, projet.etat().recette, getVitesseApproche());
+    const dureeS = dureeEstimee(projet.etat().elements, projet.etat().recette, getVitesseApproche(), getZDeplacement());
     duree.b.textContent = `≈ ${dureeS < 10 ? decimale(dureeS, 1) : Math.round(dureeS)} s`;
     const marche = enCours() || envoi;
     // Le sondage de l'état peut avoir une seconde de retard : une exécution qu'on vient de voir finir (`fini`) n'est pas

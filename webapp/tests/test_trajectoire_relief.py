@@ -54,15 +54,17 @@ def test_hors_piece_le_plateau_et_point_de_dosage():
     assert p["z_depot_mm"] == pytest.approx(Z0 + r.hauteur_max - r.hauteur(150, 150, 0.5), abs=0.05)
 
 
+# Une pente raide n'est plus un refus (2026-12-07) : marche et trou sont franchis, la pointe passe au-dessus de la surface.
 @pytest.mark.parametrize("piece, element, raison", [
-    (marche(), cordon([(140, 150), (160, 150)]), "too steep"),
-    (plaque_trouee(), cordon([(135, 150), (165, 150)]), "too steep"),
+    (marche(), cordon([(140, 150), (160, 150)]), None),
+    (plaque_trouee(), cordon([(135, 150), (165, 150)]), None),
     (rainure_etroite(), point(150, 150), "dispenser body"),
     (marche(), point(149.0, 150), None),
 ])
 def test_refus(piece, element, raison):
     elements, _, refus = pret([element], relief(piece))
     if raison is None:
+        assert not refus
         return
     assert refus and raison in refus[0]["raison"] and refus[0]["element"] == 1 and "u" in refus[0]
 
@@ -125,3 +127,12 @@ def test_petite_marche_le_bord_de_la_pointe_passe_au_dessus(saut, trait):
             t = k / 40
             q = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
             assert ha + (hb - ha) * t >= r.hauteur(*q, 0.5) - 0.1, (q, saut)
+
+
+def test_assez_haut_au_dessus_de_la_rainure_plus_de_collision():
+    """Le corps de l'aiguille se contrôle à la vraie hauteur de la pointe : 15 mm au-dessus du fond, il passe."""
+    from services.trajectoire_relief import geometrie
+    from services.aiguille import DEFAUT
+    r = relief(rainure_etroite())
+    assert geometrie({**cordon([(150, 140), (150, 160)]), "hauteur_mm": 0}, r, DEFAUT)[2]
+    assert not geometrie({**cordon([(150, 140), (150, 160)]), "hauteur_mm": 15}, r, DEFAUT)[2]

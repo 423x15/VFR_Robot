@@ -285,7 +285,7 @@ class ServiceRobot:
         return dict(self._suivi)
 
     def suivi_pas(self, cible_x: float, cible_y: float, vitesse_mm_s: float, limites: dict,
-                  pas_max_mm: float = PAS_SUIVI_MAX_MM) -> bool:
+                  pas_max_mm: float = PAS_SUIVI_MAX_MM, plancher=None) -> bool:
         """Un pas du suivi : M2 de la position suivie vers la cible (bornée à `limites`), de `pas_max_mm` au plus, à
         `min(vitesse, VITESSE_SUIVI_MAX_MM_S)`. Bloque jusqu'à l'arrivée. True si le robot a bougé."""
         if not self._suivi_actif:
@@ -301,6 +301,8 @@ class ServiceRobot:
         if d > pas_max_mm:
             dx, dy = dx * pas_max_mm / d, dy * pas_max_mm / d
         nx, ny = s["x"] + dx, s["y"] + dy
+        if plancher is not None and s["z"] > plancher(nx, ny) + 1e-6:      # plateau incliné : il remonte sous la pointe
+            raise RuntimeError("follow stopped: the table is higher here, raise the tip first")
         self._robot.ligne_a(nx, ny, s["z"], min(max(vitesse_mm_s, 1.0), VITESSE_SUIVI_MAX_MM_S))
         if self._robot.derniere_action_interrompue:
             self._suivi_actif = False
@@ -316,9 +318,10 @@ class ServiceRobot:
     def suivi_actif(self) -> bool:
         return self._suivi_actif
 
-    def deplacer_relatif(self, axe: str, delta_mm: float, vitesse_mm_s: float, limites: dict) -> None:
+    def deplacer_relatif(self, axe: str, delta_mm: float, vitesse_mm_s: float, limites: dict, plancher=None) -> None:
         """Pas à pas : déplace d'un axe de `delta_mm` (M2), cible bornée à `limites` {"x": (min, max), ...}.
-        Non bloquant. `ValueError` si, après bornage, il n'y a plus de déplacement."""
+        `plancher(x, y)` : Z maximum permis (zéro du plateau) ; un pas Z est raboté au plateau, un pas X/Y qui mettrait la pointe
+        sous le plateau est refusé. Non bloquant. `ValueError` si, après bornage, il n'y a plus de déplacement."""
         self._exiger_pret()
         cle = axe.lower()
         if cle not in ("x", "y", "z"):
@@ -327,9 +330,17 @@ class ServiceRobot:
         courant = {"x": pos["x_mm"], "y": pos["y_mm"], "z": pos["z_mm"]}
         bas, haut = limites[cle]
         cible = min(max(courant[cle] + delta_mm, bas), haut)
+        if plancher is not None and cle == "z" and delta_mm > 0:
+            sol = plancher(courant["x"], courant["y"])
+            if courant["z"] >= sol - 0.001:
+                raise ValueError(f"Stopped at the table: the tip touches the measured table zero (Z {sol:.2f} mm). "
+                                 "If the table has moved, delete the calibration (Bench › Calibration) and measure again.")
+            cible = min(cible, sol)
         if abs(cible - courant[cle]) < 0.001:
             raise ValueError(f"already at the limit on {axe.upper()} ({courant[cle]} mm, limits {bas}-{haut})")
         courant[cle] = cible
+        if plancher is not None and cle != "z" and courant["z"] > plancher(courant["x"], courant["y"]) + 1e-6:
+            raise ValueError("Stopped at the table: the table is higher there, raise the tip first")
         self._lancer_fond("pas", None, lambda: self._robot.ligne_a(courant["x"], courant["y"], courant["z"], vitesse_mm_s))
 
     # ------------------------------------------------------------------ tracé de chemin

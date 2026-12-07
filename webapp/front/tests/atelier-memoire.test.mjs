@@ -60,7 +60,7 @@ test("restaurer : recette incomplète fusionnée sur les valeurs par défaut (ja
   assert.equal(restaurer(p, s), true);
   const r = p.etat().recette;
   assert.equal(r.nom, "X");
-  for (const k of ["vitesse_mm_s", "z_depot_mm", "z_deplacement_mm", "debit_v", "duree_point_s"]) assert.ok(Number.isFinite(r[k]), k);
+  for (const k of ["vitesse_mm_s", "hauteur_mm", "hauteur_deplacement_mm", "debit_v", "duree_point_s"]) assert.ok(Number.isFinite(r[k]), k);
 });
 
 test("aller-retour : la version de la recette est conservée", () => {

@@ -117,11 +117,10 @@ def test_refus_rien_ne_bouge(banc, corps, code, texte):
     assert r.status_code == code and texte in r.json()["detail"] and not robot.j
 
 
-def test_pente_refusee_avec_numero_d_element(banc):
+def test_marche_franchie_sans_refus(banc):
     c, robot = banc
     p = projet(importer(c, marche()))
-    r = lancer(c, p, True)
-    assert r.status_code == 422 and r.json()["detail"].startswith("element 1: too steep here") and not robot.j
+    assert lancer(c, p, True).status_code == 200
 
 
 def test_calculs_refuses_pendant_une_execution(banc, monkeypatch):

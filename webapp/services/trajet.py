@@ -19,6 +19,11 @@ def _troncon(genre: str, element: int, points: list, raisons: list, vitesse: flo
     return {"type": genre, "element": element, "points": [list(p) for p in points], "raisons": raisons, "duree_s": duree}
 
 
+def _ecarts(e: dict, points: list) -> list[float]:
+    from services.trajectoire_relief import ecarts_de
+    return ecarts_de(e, points)
+
+
 def construire(elements: list[dict], relief: Relief, marge: float, aiguille: Aiguille, v_approche: float,
                calculer=geometrie) -> list[dict]:
     """Tronçons `travel` · `descend` · `dose` / `dwell` · `lift` de chaque élément, dans l'ordre d'exécution."""
@@ -26,7 +31,8 @@ def construire(elements: list[dict], relief: Relief, marge: float, aiguille: Aig
     sortie: list[dict] = []
     for k, e in enumerate(elements, start=1):
         points, h, _, raisons = calculer(e, relief, aiguille)
-        trace = [(u, v, z) for (u, v), z in zip(points, h)]
+        ecarts = _ecarts(e, points)                      # pointe à l'écart voulu au-dessus de la surface (0 : sur la surface)
+        trace = [(u, v, z + ec) for (u, v), z, ec in zip(points, h, ecarts)]
         debut, fin = (*points[0], haut), (*points[-1], haut)
         if sortie:
             sortie.append(_troncon("travel", k, [sortie[-1]["points"][-1], debut], [None, None], v_approche))
