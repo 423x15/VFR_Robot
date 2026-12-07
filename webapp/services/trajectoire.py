@@ -700,6 +700,13 @@ DUREE_POINT_MIN_S, DUREE_POINT_MAX_S = 0.1, 60.0      # le relais travaille au d
 TOLERANCE_PIECE_MM = 0.1                     # découpage en lignes d'un chemin calculé sur un relief
 
 
+def numero_de(e: dict, k: int) -> int:
+    """Numéro affiché d'un élément : celui de la forme dans la liste de l'Atelier (`numero`, une forme remplie part en
+    plusieurs cordons), sinon son rang `k` (1-based) dans la requête."""
+    n = e.get("numero")
+    return n if isinstance(n, int) and not isinstance(n, bool) and n >= 1 else k
+
+
 def valider_projet(elements: list[dict], z_deplacement_mm, cfg: dict) -> str | None:
     """Message d'erreur (rien ne doit bouger) ou None. Vérifie TOUS les éléments avant le premier mouvement."""
     from services.robot import VITESSE_MAX_MM_S
@@ -713,7 +720,7 @@ def valider_projet(elements: list[dict], z_deplacement_mm, cfg: dict) -> str | N
     if not isinstance(z_deplacement_mm, (int, float)) or isinstance(z_deplacement_mm, bool) or not (zmin <= z_deplacement_mm <= zmax):
         return f"invalid travel Z ({z_deplacement_mm!r}): must be between {zmin} and {zmax} mm"
     for k, e in enumerate(elements, start=1):
-        pre = f"element {k}: "
+        pre = f"element {numero_de(e, k)}: "
         z = e.get("z_depot_mm")
         if not isinstance(z, (int, float)) or not (zmin <= z <= zmax):
             return pre + f"dispense Z {z!r} out of range ({zmin} to {zmax} mm)"
@@ -809,21 +816,22 @@ def executer_projet(
                 robot.deplacer_a(x0, y0, z_deplacement_mm, v_approche, z_en_dernier=False, stop_event=stop_event)
                 erreurs: list[str] = []
                 cfg_e = {**cfg, "vitesse_avance_mm_s": e["vitesse_mm_s"], "z_depot_mm": e["z_depot_mm"]}
-                if e.get("relief"):                          # hauteurs calculées sur la pièce : découpage fin
+                exact = bool(e.get("relief")) or bool(e.get("chemin_exact"))
+                if exact:                                    # pièce ou passe de remplissage : chemin pris tel quel, découpage fin
                     cfg_e.update(simplification_tolerance_mm=TOLERANCE_PIECE_MM)
                 executer_cordon(pts, robot, doseur, cfg_e, lambda *a: None, lambda: None, erreurs.append, stop_event,
                                 tensions=None if sans_dosage else e["tensions"],      # à blanc : la consigne de débit n'est pas touchée
                                 on_position=on_position, dosage=not sans_dosage,
-                                retour_origine=False, z_par_point=e.get("z_mm"), deja_echantillonne=bool(e.get("relief")))
+                                retour_origine=False, z_par_point=e.get("z_mm"), deja_echantillonne=exact)
                 if erreurs:
-                    on_erreur(f"element {k + 1}: {erreurs[0]}" if erreurs[0] != "stop requested" else erreurs[0])
+                    on_erreur(f"element {numero_de(e, k + 1)}: {erreurs[0]}" if erreurs[0] != "stop requested" else erreurs[0])
                     return
         except Exception as exc:                  # défaut doseur, liaison robot… : tout s'arrête, dosage coupé
             try:
                 doseur.couper_dosage()
             except Exception:
                 pass
-            on_erreur(f"element {k + 1}: {exc}")
+            on_erreur(f"element {numero_de(e, k + 1)}: {exc}")
             return
     if stop_event.is_set():
         on_erreur("stop requested")

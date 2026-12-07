@@ -99,6 +99,8 @@ class ElementCordon(BaseModel):
     z_mm: list[float] | None = None              # Z variable : un Z (mm) par point ; absent = Z constant `z_depot_mm`
     hauteur_mm: float | None = Field(None, ge=0.2, le=100)          # écart pointe-surface (mode hauteurs)
     hauteurs_mm: list[Annotated[float, Field(ge=0.2, le=100)]] | None = None   # un écart par point
+    chemin_exact: bool = False                   # passe de remplissage : exécutée telle quelle (ni ré-échantillonnée ni lissée)
+    numero: int | None = Field(None, ge=1)       # numéro de la forme dans la liste (messages) ; absent = rang dans la requête
 
 
 class ElementPoint(BaseModel):
@@ -109,6 +111,7 @@ class ElementPoint(BaseModel):
     debit_v: float
     z_depot_mm: float | None = None
     hauteur_mm: float | None = Field(None, ge=0.2, le=100)
+    numero: int | None = Field(None, ge=1)
 
 
 class PoseBody(BaseModel):
@@ -354,8 +357,9 @@ def _convertir_hauteurs(body: ExecutionBody, elements: list[dict], cfg: dict) ->
     except ValueError as e:
         raise HTTPException(422, str(e))
     if refus:
+        from services.trajectoire import numero_de
         r = refus[0]
-        raise HTTPException(422, f"element {r['element']}: {r['raison']} (at {r['u']:.0f}, {r['v']:.0f} mm on the table)")
+        raise HTTPException(422, f"element {numero_de(elements[r['element'] - 1], r['element'])}: {r['raison']} (at {r['u']:.0f}, {r['v']:.0f} mm on the table)")
     return prets, z_deplacement
 
 
@@ -377,8 +381,9 @@ def _preparer_sur_piece(body: ExecutionBody, elements: list[dict], cfg: dict) ->
     relief = charger_relief(body.piece.id, body.piece.pose.model_dump())
     prets, z_deplacement, refus = preparer(elements, relief, body.piece.z0, body.piece.marge, cfg)
     if refus:
+        from services.trajectoire import numero_de
         r = refus[0]
-        raise HTTPException(422, f"element {r['element']}: {r['raison']} (at {r['u']:.0f}, {r['v']:.0f} mm on the table)")
+        raise HTTPException(422, f"element {numero_de(elements[r['element'] - 1], r['element'])}: {r['raison']} (at {r['u']:.0f}, {r['v']:.0f} mm on the table)")
     return prets, z_deplacement
 
 

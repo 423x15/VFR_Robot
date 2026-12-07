@@ -98,7 +98,7 @@ def preparer_hauteurs(elements: list[dict], relief: Relief, cfg: dict,
         points, h, r, _ = geometrie(e, relief, aiguille)
         bruts = [(e["x"], e["y"])] if e["type"] == "point" else [tuple(p) for p in e["points"]]
         hs = hauteurs.hauteurs_de(e, len(bruts))
-        hauteurs.verifier_sous_deplacement(k, hs, hauteur_deplacement_mm)
+        hauteurs.verifier_sous_deplacement(e.get("numero") or k, hs, hauteur_deplacement_mm)
         ecarts = hs if e["type"] == "point" else interpoler_tensions(hs, bruts, points)
         z = [plateau.z_plateau(calib, u, v) - (x + ec) for (u, v), x, ec in zip(points, h, ecarts)]
         hors = next((i for i, x in enumerate(z) if x > zmax + 1e-9), None)
