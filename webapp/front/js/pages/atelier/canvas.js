@@ -218,7 +218,8 @@ export function monterCanvas(plateauEl, { getPause = () => false, getManip = () 
     if (plateauEl.closest(".verrou")) return;                   // exécution en cours : le plateau est verrouillé
     if (e.pointerType === "mouse" && e.button !== 0 && e.button !== 1) return;   // bouton du milieu : déplace la vue
     e.preventDefault();
-    const manip = getManip();
+    const milieu = e.pointerType === "mouse" && e.button === 1;      // déplace la vue : ne saisit ni objet ni contour d'image
+    const manip = milieu ? null : getManip();
     if (manip) {                                   // objet saisissable : un élément dessiné dessus garde la priorité
       const cible = e.target && e.target.closest ? e.target.closest("[data-id]") : null;
       const [u, v] = versPlateau(e), prise = cible ? null : poigneeSous(manip, u, v, aPixelMm());
@@ -230,7 +231,7 @@ export function monterCanvas(plateauEl, { getPause = () => false, getManip = () 
       }
     }
     if (getPause()) return;                         // pièce ou image en cours de placement : pas de dessin
-    if (getImage()) {                              // image en cours d'import : un appui choisit / écarte une forme, ne dessine pas
+    if (getImage() && !milieu) {                              // image en cours d'import : un appui choisit / écarte une forme, ne dessine pas
       const [u, v] = versPlateau(e);
       if (onImage(u, v)) { onChange(); return; }
     }

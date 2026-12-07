@@ -637,3 +637,13 @@ test("selectionner un seul élément vide le groupe ; supprimer un élément le 
   assert.deepEqual(p.etat().groupe, []);
   assert.equal(p.etat().selection, "e1");
 });
+
+test("ajouter pendant une sélection groupée : le groupe est vidé (Suppr ne retire que le nouvel élément)", () => {
+  const p = trois();
+  p.toutSelectionner();
+  p.ajouter([pt(5, 5)]);
+  assert.deepEqual(p.etat().groupe, []);
+  assert.equal(p.etat().selection, "e4");
+  p.supprimerSelection();
+  assert.deepEqual(ids(p), ["e1", "e2", "e3"]);
+});

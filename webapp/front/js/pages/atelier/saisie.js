@@ -84,6 +84,7 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
       distancePincement = distanceDoigts();
       return;
     }
+    if (e.bouton === 1) return;                // bouton du milieu : déplace la vue, quel que soit l'outil (rôle « nav »)
     const cible = e.cible || null;
     if (s.peinture && !s.demo && e.type !== "touch") {                                 // peinture : prime sur les poignées (peindre près d'un point ne le déplace pas)
       if (!s.selection) return;
@@ -98,7 +99,7 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
     if (cible && cible.includes("#")) { p.role = "poignee"; p.cible = cible; p.mm = e.mm; onGeste("debut"); return; }
     if (cible && e.shift) { p.role = "fini"; onBasculer(cible); return; }                 // Maj + clic : ajoute / retire
     if (cible) { p.role = "elem"; p.cible = cible; s.selection = cible; onSelection(cible); onGeste("debut"); return; }
-    if (e.type !== "touch" && !s.espace && !e.bouton && s.mode === "naviguer") { p.role = "cadre"; p.u0 = e.u; p.v0 = e.v; }
+    if (e.type !== "touch" && !s.espace && s.mode === "naviguer") { p.role = "cadre"; p.u0 = e.u; p.v0 = e.v; }
   }
 
   const rectangle = (p) => ({ u0: Math.min(p.u0, p.u), v0: Math.min(p.v0, p.v), u1: Math.max(p.u0, p.u), v1: Math.max(p.v0, p.v) });

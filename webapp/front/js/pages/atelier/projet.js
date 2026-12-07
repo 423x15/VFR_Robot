@@ -119,7 +119,8 @@ export function creerProjet(recette) {
         return b.type === "point" ? creerElementPoint({ id, x: b.x, y: b.y })
           : migrerElement(recalculerChemin(creerElementCordon({ id, forme: b.forme, chemin: b.chemin.map((p) => [...p]), params: structuredClone(b.params) })));
       });
-      changer({ elements: [...etat.elements, ...crees], selection: crees.length ? crees[crees.length - 1].id : etat.selection });
+      changer({ elements: [...etat.elements, ...crees], selection: crees.length ? crees[crees.length - 1].id : etat.selection,
+        groupe: crees.length ? [] : etat.groupe });     // le nouvel élément est ouvert seul : jamais groupe ET sélection
       return crees.map((e) => e.id);
     },
     supprimer(id) {

@@ -522,6 +522,10 @@ export function monter(conteneur, { store, appeler }) {
       if (refaire) retablirDessin(); else annulerDessin();
       return;
     }
+    // Barre d'espace maintenue : la souris déplace la vue. Pas quand un bouton ou une case a le focus (Espace les active).
+    if (e.code === "Space" && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target && e.target.closest && e.target.closest("button, input, select, a"))) {
+      e.preventDefault(); saisie.espace = true; return;
+    }
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const outil = outilDepuisTouche(e);
     if (outil) { e.preventDefault(); saisie.choisirOutil(outil); majUI(); return; }
@@ -529,7 +533,6 @@ export function monter(conteneur, { store, appeler }) {
     if ((e.code === "Delete" || e.code === "Backspace") && projet.selectionnes().length) {
       e.preventDefault(); projet.supprimerSelection();
     }
-    if (e.code === "Space") { e.preventDefault(); saisie.espace = true; }       // barre d'espace maintenue : la souris déplace la vue
   }
   window.addEventListener("keydown", touche); nettoyages.push(() => window.removeEventListener("keydown", touche));
   const relache = (e) => { if (e.code === "Space") saisie.espace = false; };

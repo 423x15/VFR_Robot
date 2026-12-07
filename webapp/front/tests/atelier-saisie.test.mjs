@@ -494,3 +494,19 @@ test("un pincement qui commence sur un élément termine le geste (pas d'étape 
   s.pointeur(ev("up", 1, "touch", 10, 10)); s.pointeur(ev("up", 2, "touch", 50, 50));
   assert.deepEqual(gestes, ["debut", "fin"]);
 });
+
+test("bouton du milieu : déplace toujours la vue, ne dessine pas, ne peint pas, ne déplace aucun élément", () => {
+  const j = { vues: [], selections: [], deplacements: [], poignees: [], peintures: [] };
+  const s = creerSaisie({ plateau, onVue: (v) => j.vues.push(v), onSelection: (id) => j.selections.push(id),
+    onDeplacer: (...a) => j.deplacements.push(a), onPoignee: (...a) => j.poignees.push(a), onPeindre: (m) => j.peintures.push(m) });
+  const glisser = (cible) => {
+    s.pointeur(ev("down", 1, "mouse", 100, 100, { px: 100, py: 100, bouton: 1, cible }));
+    s.pointeur(ev("move", 1, "mouse", 108, 100, { du: 8, dv: 0, px: 108, py: 100, cible }));
+    s.pointeur(ev("up", 1, "mouse", 108, 100, { px: 108, py: 100, cible }));
+  };
+  glisser("e2"); glisser("e2#0");
+  s.choisirOutil("libre"); glisser(null);
+  assert.equal(s.brouillon, null);
+  assert.deepEqual([j.selections, j.deplacements, j.poignees, j.peintures], [[], [], [], []]);
+  assert.equal(j.vues.length, 3);
+});
