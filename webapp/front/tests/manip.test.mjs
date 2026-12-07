@@ -17,7 +17,8 @@ test("poigneeSous : rotation, coin, intérieur, dehors", () => {
   assert.equal(poigneeSous(o, 121, 111, 1), "coin");
   assert.equal(poigneeSous(o, 105, 102, 1), "deplacer");
   assert.equal(poigneeSous(o, 200, 200, 1), null);
-  assert.equal(poigneeSous(objet(E, { echelle: false }), 121, 111, 1), null);
+  assert.equal(poigneeSous(objet(E, { echelle: false }), 121, 111, 1), "deplacer");   // marge de prise autour de l'objet
+  assert.equal(poigneeSous(objet(E), 140, 100, 1), null);
 });
 
 test("geste : déplacer, agrandir en gardant les proportions, tourner", () => {

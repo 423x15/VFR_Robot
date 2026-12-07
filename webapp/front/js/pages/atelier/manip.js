@@ -28,7 +28,8 @@ export function poigneeSous(manip, u, v, px) {
   if (manip.rotation && Math.hypot(u - c.rotation[0], v - c.rotation[1]) <= r) return "rotation";
   if (manip.echelle && c.coins.some(([x, y]) => Math.hypot(u - x, v - y) <= r)) return "coin";
   const [lx, ly] = versLocal(e, u, v);
-  return Math.abs(lx) <= e.demiL && Math.abs(ly) <= e.demiP ? "deplacer" : null;
+  const marge = 6 * px;                                      // une pièce fine (5 mm) reste facile à attraper
+  return Math.abs(lx) <= e.demiL + marge && Math.abs(ly) <= e.demiP + marge ? "deplacer" : null;
 }
 
 // Nouvel état pendant un glisser : `etat0` = état au début, `depart` -> `p` = pointeur (plateau).

@@ -82,6 +82,31 @@ async def importer(request: Request, nom: str = "part.stl"):
     return {"id": identifiant, "nom": Path(nom).name[:100], **resultat}
 
 
+class OrienterBody(BaseModel):
+    triangle: int = Field(ge=0)                    # un triangle de la face qui doit reposer sur le plateau
+    nom: str = "part.stl"
+
+
+@router.post("/piece/{identifiant}/orienter")
+async def orienter(identifiant: str, body: OrienterBody):
+    """Nouvelle pièce : la même, tournée pour reposer sur la face choisie. L'original reste (retour possible)."""
+    _refuser_pendant_une_execution()
+    try:
+        triangles = stl.lire_stl(_lire(identifiant))
+        if body.triangle >= len(triangles):
+            raise HTTPException(422, "unknown face: pick a face of the part")
+        tournes = stl.orienter(triangles, stl.normale(triangles[body.triangle]))
+        if max(p[2] for p in tournes[body.triangle]) > 0.5:          # face creuse (intérieur d'un L) : elle ne touche pas le plateau
+            raise HTTPException(422, "This face cannot rest on the table (the part would stand on other faces): pick an outer flat face.")
+        donnees = stl.ecrire_stl(tournes)
+        resultat = await run_in_threadpool(_analyser, donnees)
+    except stl.ErreurPiece as e:
+        raise HTTPException(422, str(e))
+    nouveau = secrets.token_hex(8)
+    (DOSSIER / f"{nouveau}.stl").write_bytes(donnees)
+    return {"id": nouveau, "nom": Path(body.nom).name[:100], **resultat}
+
+
 class TrajectoirePieceBody(BaseModel):
     face: int
     operation: Literal["centerline", "outline"]

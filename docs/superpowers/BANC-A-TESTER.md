@@ -153,3 +153,8 @@ Conception : [`specs/2026-12-07-zero-plateau-vue-3d-design.md`](specs/2026-12-07
 - [ ] Logo réel du client (PNG ou SVG) : formes détectées correctes ? « Detail » et « Invert » suffisent-ils ? Une photo donne-t-elle une silhouette exploitable ?
 - [ ] iPad : choisir un fichier depuis Photos / Fichiers, appui sur une forme pour l'écarter (au doigt et au stylet).
 - [ ] Dosage à plat d'un logo de 60 à 100 mm : fluidité du tracé (M7) sur les formes courbes, coins du texte.
+
+## Retours du 2026-12-07 (manipulation à la souris) — simulation seulement
+- [ ] iPad : glisser l'image et la pièce au doigt, tirer un coin de l'image, tourner la pièce par la poignée ronde (le doigt ne doit pas dessiner en même temps).
+- [ ] Pièce posée sur une autre face (« Choose the face that rests on the table ») : la pièce réelle posée de la même façon, « Check at the highest point » tombe au bon endroit ?
+- [ ] Calibration : l'animation des trois coins est-elle claire pour un nouvel opérateur ?
