@@ -10,8 +10,10 @@ export const NOMS_COINS = ["arriere_gauche", "arriere_droit", "avant_gauche"];
 const LIBELLES = { arriere_gauche: "Rear-left corner", arriere_droit: "Rear-right corner", avant_gauche: "Front-left corner" };
 const CONSIGNES = { arriere_gauche: "rear-left", arriere_droit: "rear-right", avant_gauche: "front-left" };
 
+const coinValide = (c) => Array.isArray(c) && [2, 3].includes(c.length) && c.every((v) => typeof v === "number" && Number.isFinite(v));
+
 export function coinsComplets(coins) {
-  return NOMS_COINS.every((n) => Array.isArray(coins[n]) && [2, 3].includes(coins[n].length) && coins[n].every((v) => typeof v === "number" && Number.isFinite(v)));
+  return NOMS_COINS.every((n) => coinValide(coins[n]));
 }
 
 export const INCLINAISON_ALERTE_MM = 1;
@@ -36,6 +38,18 @@ export function positionCoin(p) {
   return { xyz: [p.x_mm, p.y_mm, p.z_mm] };
 }
 
+// Coins de la calibration enregistrée (relus du serveur) : affichés au chargement de la page, au lieu de « not recorded ».
+export function coinsEnregistres(c) {
+  const brut = (c && c.coins_robot) || {};
+  const sortie = {};
+  for (const n of NOMS_COINS) if (coinValide(brut[n])) sortie[n] = brut[n];
+  return sortie;
+}
+
+export function texteCoin(xyz) {
+  return `X ${decimale(xyz[0])}  Y ${decimale(xyz[1])}` + (xyz.length > 2 ? `  Z ${decimale(xyz[2], 2)}` : "");
+}
+
 export function consigneCoin(nom) {
   const c = CONSIGNES[nom];
   return c ? `Move the tip to the ${c} corner, then lower it until it just touches the table (1 mm steps, then 0.1 mm: ` +
@@ -51,6 +65,7 @@ export function monter(conteneur, { appeler, store }) {
   aide.className = "consigne-zero";
   const scene = el("div", "animation-zero"); scene.setAttribute("aria-label", "Animation: the needle touches the table at each corner");
   const coins = {};
+  const valeurs = {};                       // nom du coin -> span de sa valeur
   let ouverte = null;                       // { nom, pave, zone } : étape en cours (une seule à la fois)
 
   const fermerEtape = () => { if (ouverte) { ouverte.pave.demonter(); ouverte.zone.remove(); ouverte = null; animation.montrerCoin(null); } };
@@ -82,12 +97,13 @@ export function monter(conteneur, { appeler, store }) {
           const r = positionCoin(p);
           if (r.erreur) throw new Error(r.erreur);
           coins[nom] = r.xyz;
-          valeur.textContent = `X ${decimale(r.xyz[0])}  Y ${decimale(r.xyz[1])}  Z ${decimale(r.xyz[2], 2)}`;
+          valeur.textContent = texteCoin(r.xyz); valeur.className = "mono";
           fermerEtape(); maj(); montrer("");
         } catch (e) { montrer(e.message); }
       });
     });
     ligne.append(b, valeur);
+    valeurs[nom] = valeur;
     return ligne;
   });
   const btnAppliquer = el("button", "btn sm pri", "Apply calibration"); btnAppliquer.type = "button"; btnAppliquer.disabled = true;
@@ -101,16 +117,26 @@ export function monter(conteneur, { appeler, store }) {
   const maj = () => { btnAppliquer.disabled = !coinsComplets(coins); };
   const montrer = (texte, ok = false) => { msg.textContent = texte || ""; msg.className = "alerte " + (ok ? "ok" : "err"); msg.style.display = texte ? "" : "none"; };
   const afficherEtat = (c, inclinaison) => { const r = resumeCalibration(c, inclinaison); etat.textContent = r.texte; etat.className = "alerte " + r.niveau; };
-  const relire = () => appeler("/api/calibration").then((r) => afficherEtat(r.calibration, r.inclinaison_mm));
+  const relire = () => appeler("/api/calibration").then((r) => { afficherEtat(r.calibration, r.inclinaison_mm); return r; });
+  // Coins déjà enregistrés (config.json, gardés après un redémarrage) : affichés et repris, un seul coin peut être refait.
+  const afficherEnregistres = (c) => {
+    const enr = coinsEnregistres(c);
+    for (const n of NOMS_COINS) {
+      if (enr[n]) { coins[n] = [...enr[n]]; valeurs[n].textContent = texteCoin(enr[n]); valeurs[n].className = "mono"; }
+    }
+    maj();
+  };
 
-  relire().catch((e) => montrer(e.message));
+  relire().then((r) => afficherEnregistres(r.calibration)).catch((e) => montrer(e.message));
   btnAppliquer.addEventListener("click", async () => {
     try { await appeler("/api/calibration", { methode: "POST", corps: { coins } }); await relire(); montrer("Calibration and table zero saved.", true); }
     catch (e) { montrer(e.message); }
   });
   btnSupprimer.addEventListener("click", async () => {
     if (!confirm("Delete the saved calibration? Paths will go back to the old frame (X/Y mirrors).")) return;
-    try { await appeler("/api/calibration", { methode: "DELETE" }); afficherEtat(null); montrer("Calibration deleted.", true); }
+    try { await appeler("/api/calibration", { methode: "DELETE" }); afficherEtat(null); montrer("Calibration deleted.", true);
+      for (const n of NOMS_COINS) { delete coins[n]; valeurs[n].textContent = "not recorded"; valeurs[n].className = "mono hint"; }
+      maj(); }
     catch (e) { montrer(e.message); }
   });
   let dims = { largeur: 300, profondeur: 300 };
