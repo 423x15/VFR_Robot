@@ -148,3 +148,8 @@ Conception : [`specs/2026-12-07-zero-plateau-vue-3d-design.md`](specs/2026-12-07
 - [ ] **Check with robot** : « Go to point » monte d'abord à la hauteur de déplacement, se place, puis descend à la hauteur calculée ; « Save height here » enregistre l'écart (contrôler la valeur affichée).
 - [ ] **Recette ancienne** (Z absolus) ouverte après la mesure : bandeau « Heights converted… », valeurs plausibles (≈ ancien écart).
 - [ ] **Vue 3D** sans pièce et avec pièce : le cordon apparaît pendant la lecture, couleurs du débit, pointe au-dessus du cordon ; fluidité sur le PC du banc et l'iPad.
+
+## Import d'image (2026-12-07) — simulation seulement
+- [ ] Logo réel du client (PNG ou SVG) : formes détectées correctes ? « Detail » et « Invert » suffisent-ils ? Une photo donne-t-elle une silhouette exploitable ?
+- [ ] iPad : choisir un fichier depuis Photos / Fichiers, appui sur une forme pour l'écarter (au doigt et au stylet).
+- [ ] Dosage à plat d'un logo de 60 à 100 mm : fluidité du tracé (M7) sur les formes courbes, coins du texte.

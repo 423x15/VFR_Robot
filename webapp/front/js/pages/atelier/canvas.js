@@ -18,7 +18,7 @@ const dChemin = (chemin) => chemin.map(([u, v], i) => `${i ? "L" : "M"}${u.toFix
 const debutDe = (e) => (e.type === "point" ? [e.x, e.y] : e.chemin[0]);
 const finDe = (e) => (e.type === "point" ? [e.x, e.y] : e.chemin[e.chemin.length - 1]);
 
-export function monterCanvas(plateauEl, { getRelief = () => null, getRefus = () => [], getPinceau = () => null, getArrets = () => null, getPlateau, getProjet, getVue, getBrouillon, getPosition, getNoeud = () => -1, saisie, onChange = () => {}, onCurseur = () => {}, onMolette = () => {} }) {
+export function monterCanvas(plateauEl, { getImage = () => null, onImage = () => false, getRelief = () => null, getRefus = () => [], getPinceau = () => null, getArrets = () => null, getPlateau, getProjet, getVue, getBrouillon, getPosition, getNoeud = () => -1, saisie, onChange = () => {}, onCurseur = () => {}, onMolette = () => {} }) {
   let curseurPlateau = null, anneau = null;      // anneau du pinceau de débit au curseur
   const svg = noeud("svg", { preserveAspectRatio: "xMidYMid meet", role: "img", "aria-label": "Drawing table" });
   plateauEl.append(svg);
@@ -56,6 +56,12 @@ export function monterCanvas(plateauEl, { getRelief = () => null, getRefus = () 
           class: "relief", transform: `translate(${piece.pose.u} ${piece.pose.v}) rotate(${piece.pose.angle_deg})` }));
       }
       svg.append(noeud("path", { d: `${dChemin(empreintePiece(piece))}Z`, class: "empreinte" }));
+    }
+    const image = getImage();
+    if (image) {                                   // image importée en transparence, formes détectées (choisies en couleur)
+      svg.append(noeud("image", { href: image.url, x: image.u - image.largeur_mm / 2, y: image.v - image.hauteur_mm / 2,
+        width: image.largeur_mm, height: image.hauteur_mm, preserveAspectRatio: "none", class: "image-importee" }));
+      for (const c of image.contours) svg.append(noeud("path", { d: `${dChemin(c.points)}Z`, class: c.choisi ? "forme-image choisie" : "forme-image" }));
     }
     const g = graduations(plateau.largeur, plateau.profondeur);
     const taillePolice = 10 * px;
@@ -195,6 +201,10 @@ export function monterCanvas(plateauEl, { getRelief = () => null, getRefus = () 
     if (plateauEl.closest(".verrou")) return;                   // exécution en cours : le plateau est verrouillé
     if (e.pointerType === "mouse" && e.button !== 0) return;
     e.preventDefault();
+    if (getImage()) {                              // image en cours d'import : un appui choisit / écarte une forme, ne dessine pas
+      const [u, v] = versPlateau(e);
+      if (onImage(u, v)) { onChange(); return; }
+    }
     try { svg.setPointerCapture(e.pointerId); } catch (_) { /* pointeur déjà relâché */ }
     dernier.delete(e.pointerId);
     transmettre("down", e, e);

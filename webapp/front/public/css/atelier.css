@@ -302,3 +302,8 @@
 .atelier .vue-piece .lecteur .liste-refus:empty, .atelier .vue-piece .lecteur [hidden] { display: none; }
 .atelier .vue-piece .lecteur .liste-refus .btn { width: auto; min-height: 44px; color: #c4341b; }
 .atelier .vue-piece .lecteur p { margin: 0; padding: 0; text-align: left; font-size: 12px; }
+
+/* Import d'image : l'image en transparence, ses formes (choisies en couleur d'accent) */
+.atelier svg .image-importee { opacity: .35; pointer-events: none; }
+.atelier svg .forme-image { fill: none; stroke: var(--text-2); stroke-width: 1px; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
+.atelier svg .forme-image.choisie { stroke: var(--accent); stroke-width: 2px; stroke-dasharray: none; }

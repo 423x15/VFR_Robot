@@ -3,6 +3,7 @@
 import { el, saisieTexte, champNombre } from "../dom.js";
 import { decimale } from "../format.js";
 import { monterCanvas } from "./atelier/canvas.js";
+import { monterImagePanneau } from "./atelier/image-panneau.js";
 import { projetCourant, projetExiste } from "./atelier/projet.js";
 import { recetteInitiale, zCalibresChanges, reglagesEffectifs } from "./atelier/modele.js";
 import { surfaceEnvoyee } from "./atelier/execution.js";
@@ -93,7 +94,10 @@ export function monter(conteneur, { store, appeler }) {
   const bPiece = el("button", "outil outil-demo", "Import part"); bPiece.type = "button";
   bPiece.title = "Open an STL file and create a bead on one of its faces"; bPiece.setAttribute("aria-label", "Import part");
   const fichierPiece = el("input"); fichierPiece.type = "file"; fichierPiece.accept = ".stl"; fichierPiece.hidden = true;
-  outils.append(el("h4", "", "3D part"), bPiece, fichierPiece);
+  const bImage = el("button", "outil outil-demo", "Import image"); bImage.type = "button";
+  bImage.title = "Open a logo or a picture: its outlines become beads"; bImage.setAttribute("aria-label", "Import image");
+  const fichierImage = el("input"); fichierImage.type = "file"; fichierImage.accept = "image/png,image/jpeg,image/webp,image/svg+xml,.png,.jpg,.jpeg,.webp,.svg"; fichierImage.hidden = true;
+  outils.append(el("h4", "", "3D part"), bPiece, fichierPiece, el("h4", "", "Image"), bImage, fichierImage);
   const bDemo = el("button", "outil outil-demo", "Demo mode"); bDemo.type = "button";
   bDemo.title = "Table only, to hand the iPad to a prospect"; bDemo.setAttribute("aria-label", "Demo mode"); outils.append(el("h4", "", "Presentation"), bDemo);
 
@@ -261,6 +265,7 @@ export function monter(conteneur, { store, appeler }) {
     return positionVersPlateau(config && config.calibration, e && e.robot && e.robot.position);
   };
   const canvas = monterCanvas(plateauEl, {
+    getImage: () => (imageImport ? imageImport.etat() : null), onImage: (u, v) => !!imageImport && imageImport.basculer(u, v),
     getPlateau: () => plateau, getProjet: () => projet, getVue: () => vue,
     getRelief: () => suiviPiece.relief(), getRefus: () => suiviPiece.refus(),
     getBrouillon: () => saisie.brouillon, getArrets: () => {
@@ -310,6 +315,7 @@ export function monter(conteneur, { store, appeler }) {
     }
     bPiece.disabled = demo.actif() || barreVue.enCours();
     if (piece && (demo.actif() || barreVue.enCours())) fermerPiece();
+    if (imageImport && (demo.actif() || barreVue.enCours())) fermerImage();
     if (assistant && (demo.actif() || projet.etat().piece || projet.etat().selection !== assistantId)) fermerAssistant();   // démo, autre sélection, élément supprimé
     suiviPiece.suivre();
     majVue3d();
@@ -357,7 +363,7 @@ export function monter(conteneur, { store, appeler }) {
   // Assistant de hauteur « Check with robot » : remplace le panneau tant qu'il est ouvert (voir atelier/assistant-z.js).
   let assistant = null, assistantId = null;
   function ouvrirAssistant(id) {
-    fermerAssistant(); fermerPiece(); fermerHauteur();
+    fermerAssistant(); fermerPiece(); fermerHauteur(); fermerImage();
     misEnAvant = null; saisie.peinture = false;
     projet.selectionner(id); assistantId = id;
     assistant = monterAssistant(zoneAssistant, { store, appeler, projet, id, getCalibre: () => plateau.calibre,
@@ -374,7 +380,7 @@ export function monter(conteneur, { store, appeler }) {
   // Réglage de la hauteur sur la pièce (atelier/reglage-hauteur.js) : remplace le panneau tant qu'il est ouvert.
   let hauteur = null;
   function ouvrirHauteur() {
-    fermerAssistant(); fermerPiece(); fermerHauteur(); projet.selectionner(null);
+    fermerAssistant(); fermerPiece(); fermerHauteur(); fermerImage(); projet.selectionner(null);
     hauteur = monterReglageHauteur(zoneAssistant, { store, appeler, projet, getCalibre: () => plateau.calibre,
       onFermer: () => { fermerHauteur(); majUI(); } });
     panneauContenu.hidden = true;
@@ -388,9 +394,29 @@ export function monter(conteneur, { store, appeler }) {
   }
   nettoyages.push(fermerHauteur);
   // Import d'une pièce STL : la vue 3D recouvre le plateau et son panneau remplace celui de droite (atelier/piece-panneau.js).
+  // Import d'image (atelier/image-panneau.js) : remplace le panneau tant qu'il est ouvert ; crée des cordons fermés.
+  let imageImport = null;
+  function ouvrirImage(fichier) {
+    fermerImage(); fermerPiece(); fermerAssistant(); fermerHauteur(); saisie.annulerBrouillon(); saisie.peinture = false;
+    projet.selectionner(null); saisie.choisirOutil("selection");
+    imageImport = monterImagePanneau(zonePiece, { fichier, getPlateau: () => plateau, onChange: () => majUI(),
+      onCreer: (cordons) => { const ids = projet.ajouter(cordons); fermerImage(); saisie.message = `${ids.length} bead(s) created from the image.`; majUI(); },
+      onFermer: () => { fermerImage(); majUI(); } });
+    panneauContenu.hidden = true;
+    majUI();
+  }
+  function fermerImage() {
+    if (!imageImport) return;
+    const i = imageImport; imageImport = null;
+    i.demonter(); panneauContenu.hidden = false;
+  }
+  bImage.addEventListener("click", () => fichierImage.click());
+  fichierImage.addEventListener("change", () => { const f = fichierImage.files[0]; fichierImage.value = ""; if (f) ouvrirImage(f); });
+  nettoyages.push(fermerImage);
+
   let piece = null;
   function ouvrirPiece(fichier) {
-    fermerPiece(); fermerAssistant(); fermerHauteur(); saisie.annulerBrouillon(); saisie.peinture = false;
+    fermerImage(); fermerPiece(); fermerAssistant(); fermerHauteur(); saisie.annulerBrouillon(); saisie.peinture = false;
     voir3d = false; fermerVue3d();
     panneauContenu.hidden = true; vuePiece.hidden = false;
     piece = monterPiecePanneau(zonePiece, { appeler, fichier, plateau, conteneurVue: vuePiece,

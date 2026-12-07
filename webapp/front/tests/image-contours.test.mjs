@@ -67,7 +67,7 @@ test("contoursDeLImage : chaîne complète, contours fermés en mm sur le platea
   assert.ok(c.every(([u, v]) => u > 10 && u < 70 && v > 20 && v < 80));
 });
 
-import { dedans, cordonsDesFormes } from "../js/pages/atelier/image-panneau.js";
+import { dedans, cordonsDesFormes, formeTouchee } from "../js/pages/atelier/image-panneau.js";
 
 test("dedans : point dans un polygone", () => {
   const carre = [[0, 0], [10, 0], [10, 10], [0, 10]];
@@ -81,4 +81,12 @@ test("cordonsDesFormes : un cordon fermé par forme choisie ; refus hors plateau
   assert.deepEqual(r.cordons[0].chemin, [[10, 10], [20, 10], [20, 20], [10, 10]]);
   assert.equal(r.cordons[0].forme, "libre");
   assert.match(cordonsDesFormes([[[90, 90], [110, 90], [100, 100]]], new Set(), { largeur: 100, profondeur: 100 }).erreur, /outside the table/);
+});
+
+test("formeTouchee : la plus petite forme sous le doigt, avec une marge pour les traits fins", () => {
+  const grand = [[0, 0], [50, 0], [50, 50], [0, 50]], trou = [[20, 20], [30, 20], [30, 30], [20, 30]], fin = [[60, 10], [61, 10], [61, 20], [60, 20]];
+  assert.equal(formeTouchee([grand, trou, fin], 25, 25), 1);
+  assert.equal(formeTouchee([grand, trou, fin], 5, 5), 0);
+  assert.equal(formeTouchee([grand, trou, fin], 62, 15), 2);
+  assert.equal(formeTouchee([grand, trou, fin], 90, 90), null);
 });

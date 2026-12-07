@@ -16,6 +16,19 @@ export function dedans([u, v], poly) {
   return c;
 }
 
+// Forme touchée : la plus petite dont la boîte (agrandie de `marge` mm, pour les traits fins comme du texte) contient le point.
+export function formeTouchee(contours, u, v, marge = 1.5) {
+  let meilleure = null, plusPetite = Infinity;
+  contours.forEach((c, i) => {
+    const xs = c.map((p) => p[0]), ys = c.map((p) => p[1]);
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    if (u < x0 - marge || u > x1 + marge || v < y0 - marge || v > y1 + marge) return;
+    const a = (x1 - x0) * (y1 - y0);
+    if (a < plusPetite) { plusPetite = a; meilleure = i; }
+  });
+  return meilleure;
+}
+
 // Cordons à créer : un cordon fermé (libre) par forme choisie ; refus si une forme sort du plateau.
 export function cordonsDesFormes(contours, exclus, plateau) {
   const choisis = contours.filter((_, i) => !exclus.has(i));
@@ -131,10 +144,8 @@ export function monterImagePanneau(racine, { fichier, getPlateau, onChange, onCr
       contours: resultat.contours.map((points, i) => ({ points, choisi: !exclus.has(i) })) } : null),
     // appui sur le plateau : la plus petite forme qui contient le point change d'état ; vrai si une forme a été touchée
     basculer(u, v) {
-      const touchees = resultat.contours.map((c, i) => [c, i]).filter(([c]) => dedans([u, v], c));
-      if (!touchees.length) return false;
-      const aireBoite = (c) => (Math.max(...c.map((p) => p[0])) - Math.min(...c.map((p) => p[0]))) * (Math.max(...c.map((p) => p[1])) - Math.min(...c.map((p) => p[1])));
-      const [, i] = touchees.sort((a, b) => aireBoite(a[0]) - aireBoite(b[0]))[0];
+      const i = formeTouchee(resultat.contours, u, v);
+      if (i === null) return false;
       if (exclus.has(i)) exclus.delete(i); else exclus.add(i);
       rendre();
       return true;
