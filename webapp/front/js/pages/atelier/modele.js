@@ -96,7 +96,7 @@ export function longueurChemin(chemin) {
 export function reglagesEffectifs(element, recette) {
   const propre = (v, defaut) => (v === null || v === undefined ? defaut : v);
   return {
-    vitesse_mm_s: propre(element.vitesse_mm_s, recette.vitesse_mm_s),
+    vitesse_mm_s: recette.vitesse_mm_s,           // une seule vitesse de dosage, celle du Banc (accélérations du robot)
     hauteur_mm: propre(element.hauteur_mm, recette.hauteur_mm),
     debit_v: propre(element.debit_v, recette.debit_v),
     duree_s: propre(element.duree_s, recette.duree_point_s),
@@ -153,17 +153,15 @@ export function recetteInitiale(config) {
   };
 }
 
-// Hauteurs par défaut (Banc › Hauteurs) = valeurs par défaut de l'Atelier. La recette de l'Atelier survit aux rechargements
-// (mémoire locale), donc un nouveau réglage doit être REPRIS : on compare la config à celle vue la dernière fois
-// (`reference`, mémorisée) et, si elle a changé, on renvoie les hauteurs à appliquer à la recette. Sans changement : rien (une
-// hauteur ajustée à la main dans l'Atelier n'est pas écrasée à chaque ouverture de la page).
-export function zCalibresChanges(config, reference) {
-  const c = config || {};
-  const fini = (v) => typeof v === "number" && Number.isFinite(v);
-  if (!fini(c.hauteur_depot_mm) || !fini(c.hauteur_deplacement_mm)) return { reference: reference || null, appliquer: null };
-  const z = { hauteur_mm: c.hauteur_depot_mm, hauteur_deplacement_mm: c.hauteur_deplacement_mm };
-  const change = !reference || reference.hauteur_mm !== z.hauteur_mm || reference.hauteur_deplacement_mm !== z.hauteur_deplacement_mm;
-  return { reference: z, appliquer: change ? z : null };
+// Vitesse de dosage, hauteurs par défaut et latence se règlent UNIQUEMENT dans le Banc (Heights and speeds) : l'Atelier
+// n'a pas de champ pour elles. La recette ouverte (y compris une recette enregistrée avec d'autres valeurs) est donc
+// réalignée sur la config à chaque lecture. Renvoie les valeurs à changer, ou null. Une valeur illisible n'est pas reprise.
+export function ecartsAuBanc(recette, config) {
+  const c = config || {}, fini = (v) => typeof v === "number" && Number.isFinite(v);
+  const latence = c.materiau && fini(c.materiau.pre_dosage_s) ? c.materiau.pre_dosage_s : c.pre_dosage_s;
+  const banc = { vitesse_mm_s: c.vitesse_avance_mm_s, hauteur_mm: c.hauteur_depot_mm, hauteur_deplacement_mm: c.hauteur_deplacement_mm, pre_dosage_s: latence };
+  const ecarts = Object.fromEntries(Object.entries(banc).filter(([k, v]) => fini(v) && recette[k] !== v));
+  return Object.keys(ecarts).length ? ecarts : null;
 }
 
 // Réordonnancement par glisser dans la liste : position d'insertion = nombre de lignes (hors celle qu'on déplace)
@@ -176,3 +174,6 @@ export function indexDepuisY(y, milieux) {
 export function rayonPoint(duree_s) {
   return Math.min(20, Math.max(6, 9 + (duree_s - 0.3) * 10));
 }
+
+// Ce au-dessus de quoi se mesurent les hauteurs, pour les libellés : la pièce 3D posée, sinon la table (épaisseur comprise).
+export const surfaceNommee = (etat) => (etat && etat.piece ? "the part" : "the table");

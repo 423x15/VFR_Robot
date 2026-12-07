@@ -164,3 +164,7 @@ Conception : [`specs/2026-12-07-zero-plateau-vue-3d-design.md`](specs/2026-12-07
 - [ ] Pièce dans un creux, hauteur de dépôt 10 mm : plus aucun refus injustifié ; le corps de l'aiguille passe-t-il vraiment ?
 - [ ] Face d'appui sur une vraie pièce (grande face plane) : la pièce posée ainsi correspond-elle à la vue ?
 - [ ] **Pente raide sans refus** (depuis le 2026-12-07) : un cordon qui franchit une marche de 10 à 20 mm pendant le dosage — paquet de matière ? refus `FFFF` / erreur 22 « CP Speed Over » en M7 ? Si oui : avertissement ou dosage coupé sur les grands sauts de Z (à décider).
+
+## Panneau épuré (2026-12-07) — simulation seulement
+- [ ] Pièce 3D posée, cercle dessus, onglet Height › « Check with robot » : Go to point, la pointe arrive à la hauteur « above the part » réglée ; Save height here ; essai à blanc : la pointe suit ces hauteurs au-dessus de la pièce.
+- [ ] Recette enregistrée avec une autre vitesse que le Banc : à l'ouverture, la durée estimée et le tracé utilisent la vitesse du Banc.

@@ -7,7 +7,7 @@ import { creerImageFond, monterContoursPanneau, hauteurImage, coinsImage } from 
 import { monterVerifPosition } from "./atelier/verif-position.js";
 import { empreintePiece } from "./atelier/piece.js";
 import { projetCourant, projetExiste } from "./atelier/projet.js";
-import { recetteInitiale, zCalibresChanges, reglagesEffectifs } from "./atelier/modele.js";
+import { recetteInitiale, ecartsAuBanc, reglagesEffectifs } from "./atelier/modele.js";
 import { surfaceEnvoyee } from "./atelier/execution.js";
 import { sauvegarder } from "./atelier/memoire.js";
 import { prendre } from "./recettes/intention.js";
@@ -558,20 +558,14 @@ export function monter(conteneur, { store, appeler }) {
     return true;
   }
 
-  // Nouveau Z calibré dans le Banc : il est repris par la recette de l'Atelier (même si elle vient d'une recette enregistrée : le
-  // projet devient alors « non enregistré »). Les éléments qui ont leur propre Z de dépôt le gardent.
-  function reprendreZCalibres(cfg) {
-    const CLE_Z = "vfr.atelier.zcalibres";
-    let ref = null;
-    try { ref = JSON.parse(localStorage.getItem(CLE_Z)); } catch (_) { /* mémoire illisible : traité comme jamais vu */ }
-    const r = zCalibresChanges(cfg, ref);
-    try { if (r.reference) localStorage.setItem(CLE_Z, JSON.stringify(r.reference)); } catch (_) { /* tant pis */ }
-    if (!r.appliquer) return false;
-    const { hauteur_mm: zd, hauteur_deplacement_mm: zp } = projet.etat().recette;
-    if (zd === r.appliquer.hauteur_mm && zp === r.appliquer.hauteur_deplacement_mm) return false;
-    projet.modifierRecette(r.appliquer, { historique: false });
-    saisie.message = `Heights updated from the Bench: dispense ${decimale(r.appliquer.hauteur_mm)} mm, travel ${decimale(r.appliquer.hauteur_deplacement_mm)} mm above the surface.`;
-    return true;
+  // Vitesse, hauteurs par défaut et latence : celles du Banc, toujours (même une recette enregistrée avec d'autres valeurs ;
+  // le projet devient alors « non enregistré »). Les éléments qui ont leur propre hauteur de dépose la gardent.
+  function alignerSurBanc(cfg) {
+    const ecarts = ecartsAuBanc(projet.etat().recette, cfg);
+    if (!ecarts) return false;
+    const avant = JSON.stringify(projet.etat().recette);
+    projet.modifierRecette(ecarts, { historique: false });
+    return JSON.stringify(projet.etat().recette) !== avant;
   }
 
   // Aiguille du Banc : l'aperçu la suit, et une hauteur enregistrée avec une autre aiguille est à refaire.
@@ -588,7 +582,7 @@ export function monter(conteneur, { store, appeler }) {
     appeler("/api/config").then((cfg) => {
       if (demonte) return;
       config = cfg;
-      const a = convertirAnciensZ(cfg), b = reprendreZCalibres(cfg);
+      const a = convertirAnciensZ(cfg), b = alignerSurBanc(cfg);
       if (a || b) majUI();
     }).catch(() => { /* on réessaie au prochain tour */ });
     lireAiguille();
@@ -600,7 +594,7 @@ export function monter(conteneur, { store, appeler }) {
     config = cfg; plateau = plateauDepuisConfig(cfg); saisie.plateau = plateau;
     if (nouveau && !projet.restaure) projet.modifierRecette(recetteInitiale(cfg), { historique: false });
     convertirAnciensZ(cfg);
-    reprendreZCalibres(cfg);
+    alignerSurBanc(cfg);
     majUI();
   }).catch(() => { /* configuration illisible : course par défaut, puce « non calibré » */ });
 

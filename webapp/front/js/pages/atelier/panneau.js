@@ -5,7 +5,7 @@
 // Les valeurs saisies passent par les bornes du magasin (projet.js) ; un champ en cours d'édition n'est jamais réécrit.
 import { el } from "../../dom.js";
 import { decimale } from "../../format.js";
-import { indexDepuisY, reglagesEffectifs, longueurChemin, nomElement } from "./modele.js";
+import { indexDepuisY, reglagesEffectifs, longueurChemin, nomElement, surfaceNommee } from "./modele.js";
 import { monterGraphe } from "./graphe.js";
 import { profilParDefaut, profilPersoDepuis } from "./profils.js";
 import { borneesPinceau } from "./peinture.js";
@@ -33,7 +33,7 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
   const blocListe = el("div", "bloc"), blocElement = el("div", "bloc vue-element"), blocRecette = el("div", "bloc bloc-recette");
   const blocHauteurs = el("div", "bloc bloc-hauteurs"), blocImage = el("div", "bloc"), blocPlacement = el("div", "bloc");
   blocRecette.style.borderBottom = "0";
-  racine.replaceChildren(blocAriane, blocImage, blocHauteurs, blocListe, blocRecette, blocElement, blocPlacement);
+  racine.replaceChildren(blocAriane, blocImage, blocListe, blocHauteurs, blocRecette, blocElement, blocPlacement);
   let ongletEl = "forme";                            // onglet de la vue élément : forme | debit | hauteur
 
   let signatureListe = null, cleElement = null, actualisations = [], actualisationsRecette = [];
@@ -49,13 +49,14 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     droite.append(saisie); if (unite) droite.append(el("span", "unite", unite));
     let erreurZ = null, ligneRobot = null;
     if (robotZ && lireZRobot) {                                          // « Robot height » : écart actuel de la pointe à la surface
-      const b = el("button", "btn sm robot-z", "Robot height"); b.type = "button"; b.title = "Read how high the robot's tip is above the surface";
+      const b = el("button", "btn sm robot-z", "Robot height"); b.type = "button"; b.title = "Copy here how high the robot's tip is right now";
       erreurZ = el("div", "hint err"); erreurZ.hidden = true;
       b.addEventListener("click", async () => {
         try { erreurZ.hidden = true; saisie.value = await lireZRobot(); saisie.dispatchEvent(new Event("change")); }
         catch (e) { erreurZ.textContent = e.message || String(e); erreurZ.hidden = false; }
       });
-      ligneRobot = el("div", "lire-z"); ligneRobot.append(b);
+      ligneRobot = el("div", "lire-z");
+      ligneRobot.append(b, el("small", "hint", "Bring the tip to the right height first (Check with robot, or the pad in Manual), then press to copy it here."));
     }
     ligne.append(label, droite);
     const pastille = el("span", "heritage", "default"); pastille.title = "Inherited from the recipe"; label.append(pastille);
@@ -140,46 +141,33 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
       const maj = (patch) => projet.modifierRecette(patch);
       const ajouter = (c) => { corps.append(c.noeud); actualisationsRecette.push(c.actualiser); };
       ajouter(champ("Material", { texte: true, lire: () => r().materiau, ecrire: (v) => maj({ materiau: v }) }));
-      ajouter(champ("Speed", { unite: "mm/s", pas: "1", lire: () => r().vitesse_mm_s, ecrire: (v) => maj({ vitesse_mm_s: v }) }));
       ajouter(champ("Flow", { unite: "V", lire: () => r().debit_v, ecrire: (v) => maj({ debit_v: v }) }));
       ajouter(champ("Dot duration", { unite: "s", pas: "0.1", lire: () => r().duree_point_s, ecrire: (v) => maj({ duree_point_s: v }) }));
-      const latence = champ("Dispense lead time", { unite: "s", pas: "0.05", lire: () => r().pre_dosage_s, ecrire: (v) => maj({ pre_dosage_s: v }) });
-      latence.noeud.title = "How long the dispenser runs before the robot starts a bead (0 = together). Lower it if the product comes out too early.";
-      ajouter(latence);
       blocRecette.replaceChildren(entete, corps);
+      corps.append(el("p", "hint", "Speed, heights and dispense lead time: Bench › Heights and speeds."));
       blocRecette.title = "Recipe values apply to every element without its own setting.";
     }
     const [entete, corps] = blocRecette.children;
     entete.setAttribute("aria-expanded", String(recetteOuverte));
     entete.querySelector(".repli-titre").textContent = "Recipe settings";
-    entete.querySelector(".repli-resume").textContent = `${decimale(r().vitesse_mm_s, 0)} mm/s · ${decimale(r().debit_v, 1)} V ${recetteOuverte ? "▾" : "▸"}`;
+    entete.querySelector(".repli-resume").textContent = `${decimale(r().debit_v, 1)} V · ${decimale(r().duree_point_s, 1)} s ${recetteOuverte ? "▾" : "▸"}`;
     corps.hidden = !recetteOuverte;
     actualisationsRecette.forEach((f) => f());
   }
 
-  // ---------------------------------------------------------------- hauteurs (vue liste, toujours visibles)
-  let hauteursConstruites = false, actualisationsHauteurs = [];
+  // ---------------------------------------------------------------- épaisseur (vue liste, sous les éléments)
+  // Seule l'épaisseur d'une pièce plate se règle ici ; hauteurs et vitesses : Banc › Heights and speeds, nulle part ailleurs.
+  let epaisseur = null;
   function rendreHauteurs() {
-    const r = () => projet.etat().recette, maj = (patch) => projet.modifierRecette(patch);
-    if (!hauteursConstruites) {
-      hauteursConstruites = true;
-      const ajouter = (c, sous) => {
-        if (sous) { const s = el("small", "sous-libelle"); c.noeud.querySelector("label").append(s); actualisationsHauteurs.push(() => { s.textContent = sous(); }); }
-        blocHauteurs.append(c.noeud); actualisationsHauteurs.push(c.actualiser); return c;
-      };
-      blocHauteurs.append(el("h4", "", "Heights"));
-      const epaisseur = ajouter(champ("Part thickness", { unite: "mm", lire: () => r().epaisseur_mm || 0, ecrire: (v) => maj({ epaisseur_mm: v }) }),
-        () => "sheet, box or shim under the drawing");
+    const r = () => projet.etat().recette;
+    if (!epaisseur) {
+      epaisseur = champ("Part thickness", { unite: "mm", lire: () => r().epaisseur_mm || 0, ecrire: (v) => projet.modifierRecette({ epaisseur_mm: v }) });
+      epaisseur.noeud.querySelector("label").append(el("small", "sous-libelle", "sheet, box or shim under the drawing"));
       epaisseur.noeud.title = "Flat part on the table without a 3D file: its height above the table.";
-      actualisationsHauteurs.push(() => { epaisseur.noeud.hidden = !!projet.etat().piece; });
-      ajouter(champ("Dispense height", { unite: "mm", lire: () => r().hauteur_mm, ecrire: (v) => maj({ hauteur_mm: v }), robotZ: true }),
-        () => (projet.etat().piece ? "tip above the part" : "tip above the surface"));
-      ajouter(champ("Travel height", { unite: "mm", lire: () => r().hauteur_deplacement_mm, ecrire: (v) => maj({ hauteur_deplacement_mm: v }) }),
-        () => "above the highest point");
-      const alerte = el("div", "alerte warn"); alerte.hidden = true; blocHauteurs.append(alerte);
-      actualisationsHauteurs.push(() => { alerte.hidden = r().hauteur_deplacement_mm > r().hauteur_mm; alerte.textContent = "The travel height must be above the dispense height."; });
+      blocHauteurs.append(epaisseur.noeud);
     }
-    actualisationsHauteurs.forEach((f) => f());
+    blocHauteurs.hidden = !!projet.etat().piece;       // une pièce 3D donne sa propre hauteur
+    epaisseur.actualiser();
   }
 
   // ---------------------------------------------------------------- vue élément
@@ -201,7 +189,7 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     const heritable = (k) => ({ herite: () => courant()[k] === null, revenir: () => maj({ [k]: null }) });
     const dans = (conteneur) => (c) => { conteneur.append(c.noeud); actualisations.push(c.actualiser); };
 
-    // Onglets sans doublon : chaque réglage n'existe qu'à un endroit. Cordon : Shape (vitesse, forme) · Flow · Height.
+    // Onglets sans doublon : chaque réglage n'existe qu'à un endroit. Cordon : Shape (forme) · Flow · Height.
     // Point : Dot (durée, débit) · Height. Check with robot est dans Height (c'est là qu'on règle la hauteur).
     const onglets = e.type === "point" ? [["forme", "Dot"], ["hauteur", "Height"]] : [["forme", "Shape"], ["debit", "Flow"], ["hauteur", "Height"]];
     const onglet = getPeinture() ? "debit" : (onglets.some(([k]) => k === ongletEl) ? ongletEl : "forme");
@@ -215,11 +203,11 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
 
     if (onglet === "forme") {
       const s = el("section", "section-el");
-      if (e.type === "point") {
+      if (e.type === "point") {                          // la vitesse d'un cordon est celle du Banc : pas de champ ici
         dans(s)(champ("Duration", { unite: "s", pas: "0.1", lire: () => eff().duree_s, ecrire: (v) => maj({ duree_s: v }), heritage: heritable("duree_s") }));
         dans(s)(champ("Flow", { unite: "V", lire: () => eff().debit_v, ecrire: (v) => maj({ debit_v: v }), heritage: heritable("debit_v") }));
-      } else dans(s)(champ("Speed", { unite: "mm/s", pas: "1", lire: () => eff().vitesse_mm_s, ecrire: (v) => maj({ vitesse_mm_s: v }), heritage: heritable("vitesse_mm_s") }));
-      blocElement.append(s);
+        blocElement.append(s);
+      }
       const sForme = rendreForme(e, courant, pointIndex, dans);
       if (sForme) blocElement.append(sForme);
     } else if (onglet === "debit") {
@@ -228,7 +216,9 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
       blocElement.append(sFlow);
     } else {
       const s = el("section", "section-el");
-      dans(s)(champ("Dispense height", { unite: "mm", lire: () => eff().hauteur_mm, ecrire: (v) => maj({ hauteur_mm: v }), heritage: heritable("hauteur_mm"), robotZ: true }));
+      const surface = surfaceNommee(projet.etat());
+      dans(s)(champ(`Dispense height above ${surface}`, { unite: "mm", lire: () => eff().hauteur_mm, ecrire: (v) => maj({ hauteur_mm: v }), heritage: heritable("hauteur_mm"), robotZ: true }));
+      s.lastChild.title = `Gap between the tip and ${surface} while dispensing. Default: Bench › Heights and speeds.`;
       blocElement.append(s);
       if (e.type === "point") blocElement.append(rangee(bouton("Check with robot", () => onAssistant(e.id), "btn sm", "The robot comes above the dot: adjust the object, set the height.")));
       else blocElement.append(rendreHauteur(e, courant));
@@ -304,17 +294,17 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     const enAvant = getMisEnAvant() === e.id;
     const bCheck = bouton("Check with robot", () => onAssistant(e.id), enAvant ? "btn pri" : "btn sm",
       "The robot comes above each point: adjust the object, lower the tip, save the height.");
-    const bClear = bouton("Clear heights", () => projet.effacerHauteurs(e.id), "btn sm", "Back to the dispense height of the settings");
+    const bClear = bouton("Clear heights", () => projet.effacerHauteurs(e.id), "btn sm", "Forget the heights saved with the robot: the whole bead uses the dispense height above");
     const alerte = el("div", "alerte warn"); alerte.hidden = true;
     if (enAvant) s.append(el("p", "hint en-avant", "Check placement and height with the robot."));
     s.append(resume, svg, alerte, rangee(bCheck, bClear));
     const actualiser = () => {
       const el_ = courant(), arrets = arretsAssistant(el_), faits = arrets.filter((a) => a.z !== null);
       const zDefaut = reglagesEffectifs(el_, projet.etat().recette).hauteur_mm;
-      if (!faits.length) resume.textContent = `${decimale(zDefaut, 1)} mm above the surface everywhere`;
+      if (!faits.length) resume.textContent = `${decimale(zDefaut, 1)} mm above ${surfaceNommee(projet.etat())} everywhere`;
       else {
         const zs = faits.map((a) => a.z), mini = Math.min(...zs), maxi = Math.max(...zs);
-        resume.textContent = `${decimale(mini, 1)}${maxi > mini ? `–${decimale(maxi, 1)}` : ""} mm above the surface · ${faits.length} / ${arrets.length} points set`;
+        resume.textContent = `${decimale(mini, 1)}${maxi > mini ? `–${decimale(maxi, 1)}` : ""} mm above ${surfaceNommee(projet.etat())} · ${faits.length} / ${arrets.length} points set`;
       }
       bClear.hidden = !faits.length;
       const texteAlerte = alerteHauteur(faits.map((a) => [a.f, a.z]), projet.etat().recette.hauteur_deplacement_mm);
@@ -379,34 +369,50 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     return s;
   }
 
-  // ---------------------------------------------------------------- pièce posée (vue liste)
+  // ---------------------------------------------------------------- pièce posée
+  // Vue liste : une ligne comme un élément (nom, hauteur max) et les refus éventuels ; on la touche pour ouvrir sa vue
+  // détail (état de la position, Move / rotate, Check position with robot, Remove part), comme un élément.
+  let pieceOuverte = false;
   const blocPiece = el("div", "bloc"); blocPiece.hidden = true;
-  const nomPiece = el("p", "point-titre"), etatHauteur = el("p", "alerte"), refusPiece = el("div", "alerte err");
+  const lignePiece = el("div", "el el-piece"), textePiece = el("div", ""), refusPiece = el("div", "alerte err");
+  lignePiece.append(el("span", "num", "3D"), textePiece);
+  lignePiece.title = "Open the part: position, check with the robot, remove";
+  lignePiece.addEventListener("click", () => { pieceOuverte = true; projet.selectionner(null); rendre(); });
+  blocPiece.append(el("h4", "", "Part"), lignePiece, refusPiece);
+  blocListe.before(blocPiece);
+
   const champsPiece = [];
   for (const [nom, unite, pas, lire, ecrire] of [
     ["U", "mm", "0.5", (p) => p.pose.u, (v) => projet.reglerPose({ u: v }, getPlateau())],
     ["V", "mm", "0.5", (p) => p.pose.v, (v) => projet.reglerPose({ v }, getPlateau())],
     ["Angle", "°", "1", (p) => p.pose.angle_deg, (v) => projet.reglerPose({ angle_deg: v }, getPlateau())],
   ]) champsPiece.push(champ(nom, { unite, pas, ecrire, lire: () => { const p = projet.etat().piece; return p ? Math.round(lire(p) * 10) / 10 : ""; } }));
-  // Carte de la pièce : verrouillée une fois posée (on dessine dessus sans l'attraper) ; « Move / rotate » la déverrouille.
+
+  // Vue détail de la pièce : verrouillée une fois posée (on dessine dessus sans l'attraper) ; « Move / rotate » la déverrouille.
+  const blocPieceDetail = el("div", "bloc"); blocPieceDetail.hidden = true;
   const etatPiece = el("p", "etat-objet"), bPlacer = bouton("Move / rotate", () => onEditionPiece(true), "btn sm", "Unlock the part: drag it, turn it with the round handle");
   const bVerifPiece = bouton("Check position with robot", () => onVerifierPosition("piece"), "btn sm",
     "The robot goes to two corners of the part, tip just above it: slide then turn the real part to match");
-  blocPiece.append(el("h4", "", "Part on the table"), nomPiece, etatPiece, rangee(bPlacer, bVerifPiece),
-    rangee(bouton("Remove part", () => projet.retirerPiece(), "btn sm danger", "Take the part off the drawing (Ctrl+Z to undo)")), refusPiece);
-  blocPiece.title = "Heights follow the part surface.";
-  blocHauteurs.before(blocPiece);
+  blocPieceDetail.append(etatPiece, rangee(bPlacer, bVerifPiece),
+    rangee(bouton("Remove part", () => { pieceOuverte = false; projet.retirerPiece(); }, "btn sm danger", "Take the part off the drawing (Ctrl+Z to undo)")));
+  blocPieceDetail.title = "Heights follow the part surface.";
+  blocElement.before(blocPieceDetail);
 
   function rendrePiece(visible) {
     const p = projet.etat().piece;
     blocPiece.hidden = !visible || !p;
     if (blocPiece.hidden) return;
-    nomPiece.textContent = `${p.nom} · ${decimale(p.hauteur_max, 1)} mm high`;
+    textePiece.replaceChildren(p.nom, el("small", "", `${decimale(p.hauteur_max, 1)} mm high`));
+    const refus = getRefus(), texte = getErreurPiece() || refus.slice(0, 4).map((r) => `Element ${r.element}: ${r.raison}`).join(" · ");
+    refusPiece.hidden = !texte; refusPiece.textContent = texte;
+  }
+  function rendrePieceDetail(visible) {
+    const p = projet.etat().piece;
+    blocPieceDetail.hidden = !visible || !p;
+    if (blocPieceDetail.hidden) return;
     etatPiece.textContent = p.verifiee ? "Position checked with the robot" : "Position not checked yet";
     etatPiece.className = "etat-objet " + (p.verifiee ? "ok" : "warn");
     bVerifPiece.className = p.verifiee ? "btn sm" : "btn sm pri";
-    const refus = getRefus(), texte = getErreurPiece() || refus.slice(0, 4).map((r) => `Element ${r.element}: ${r.raison}`).join(" · ");
-    refusPiece.hidden = !texte; refusPiece.textContent = texte;
   }
 
   // Carte de l'image de fond : posée pour dessiner par-dessus, verrouillée ; les contours ne se font qu'à la demande.
@@ -448,12 +454,15 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     const pl = getPlacement();
     const { selection, elements } = projet.etat();
     const vueElement = !pl && !!selection && elements.some((x) => x.id === selection);
-    const vueListe = !pl && !vueElement;
-    blocListe.hidden = blocRecette.hidden = blocHauteurs.hidden = !vueListe;
+    if (vueElement || !projet.etat().piece) pieceOuverte = false;          // un élément touché ou la pièce retirée : retour normal
+    const vuePiece = !pl && !vueElement && pieceOuverte;
+    const vueListe = !pl && !vueElement && !vuePiece;
+    blocListe.hidden = blocRecette.hidden = !vueListe; if (!vueListe) blocHauteurs.hidden = true;
     blocElement.hidden = !vueElement;
-    rendrePiece(vueListe); rendreImage(vueListe); rendrePlacement(pl);
+    rendrePiece(vueListe); rendrePieceDetail(vuePiece); rendreImage(vueListe); rendrePlacement(pl);
     blocAriane.hidden = vueListe;                   // la liste n'a pas de titre : elle est l'écran de départ
     if (pl) majAriane(null, pl.titre);
+    else if (vuePiece) majAriane(() => { pieceOuverte = false; rendre(); }, `Part · ${projet.etat().piece.nom}`);
     else if (vueElement) {
       const e = elements.find((x) => x.id === selection);
       majAriane(() => projet.selectionner(null), `${elements.indexOf(e) + 1} · ${nomElement(e)}`);

@@ -44,12 +44,12 @@ test("durées : cordon = longueur / vitesse, point = durée, total = somme", () 
   assert.ok(Math.abs(dureeTotale([ligne(), p], recette) - 2.3) < 1e-9);
 });
 
-test("reglagesEffectifs : la valeur propre l'emporte, sinon la recette", () => {
+test("reglagesEffectifs : la valeur propre l'emporte, sinon la recette ; la vitesse est TOUJOURS celle du Banc (recette)", () => {
   assert.equal(reglagesEffectifs(ligne(), recette).vitesse_mm_s, 50);
   assert.equal(reglagesEffectifs(ligne({}), recette).hauteur_mm, 56.56);
-  const c = ligne(); c.vitesse_mm_s = 30; c.hauteur_mm = 10;
+  const c = ligne(); c.vitesse_mm_s = 30; c.hauteur_mm = 10;      // vitesse propre d'une ancienne recette : ignorée
   const r = reglagesEffectifs(c, recette);
-  assert.equal(r.vitesse_mm_s, 30);
+  assert.equal(r.vitesse_mm_s, 50);
   assert.equal(r.hauteur_mm, 10);
   const p = creerElementPoint({ id: "e5", x: 0, y: 0 });
   assert.equal(reglagesEffectifs(p, recette).duree_s, 0.3);
@@ -86,20 +86,19 @@ test("rayonPoint : plus la dépose est longue, plus le point est gros (9 px à 0
   assert.equal(rayonPoint(60), 20);
 });
 
-import { zCalibresChanges } from "../js/pages/atelier/modele.js";
+import { ecartsAuBanc } from "../js/pages/atelier/modele.js";
 
-test("hauteurs par défaut : un nouveau réglage du Banc est repris, sans changement on n'écrase rien", () => {
-  const cfg = { hauteur_depot_mm: 4, hauteur_deplacement_mm: 10 };
-  const premier = zCalibresChanges(cfg, null);
-  assert.deepEqual(premier.appliquer, { hauteur_mm: 4, hauteur_deplacement_mm: 10 });
-  assert.deepEqual(zCalibresChanges(cfg, premier.reference).appliquer, null);
-  const apres = zCalibresChanges({ ...cfg, hauteur_depot_mm: 6 }, premier.reference);
-  assert.deepEqual(apres.appliquer, { hauteur_mm: 6, hauteur_deplacement_mm: 10 });
+test("ecartsAuBanc : vitesse, hauteurs par défaut et latence viennent du Banc ; seules les valeurs différentes sont renvoyées", () => {
+  const cfg = { vitesse_avance_mm_s: 40, hauteur_depot_mm: 4, hauteur_deplacement_mm: 10, materiau: { pre_dosage_s: 0.3 } };
+  const r = { vitesse_mm_s: 50, hauteur_mm: 4, hauteur_deplacement_mm: 20, pre_dosage_s: 0.3, debit_v: 3 };
+  assert.deepEqual(ecartsAuBanc(r, cfg), { vitesse_mm_s: 40, hauteur_deplacement_mm: 10 });
+  assert.equal(ecartsAuBanc({ ...r, vitesse_mm_s: 40, hauteur_deplacement_mm: 10 }, cfg), null);
 });
-test("Z calibrés : config illisible ou incomplète -> rien à appliquer, référence conservée", () => {
-  const ref = { hauteur_mm: 5, hauteur_deplacement_mm: 0 };
-  assert.deepEqual(zCalibresChanges(null, ref), { reference: ref, appliquer: null });
-  assert.equal(zCalibresChanges({ hauteur_mm: "x" }, null).appliquer, null);
+test("ecartsAuBanc : latence sans matériau = celle du Banc ; config illisible ou incomplète -> on ne touche qu'aux valeurs lues", () => {
+  const r = { vitesse_mm_s: 50, hauteur_mm: 5, hauteur_deplacement_mm: 20, pre_dosage_s: 0.2 };
+  assert.deepEqual(ecartsAuBanc(r, { pre_dosage_s: 0.1 }), { pre_dosage_s: 0.1 });
+  assert.equal(ecartsAuBanc(r, null), null);
+  assert.equal(ecartsAuBanc(r, { hauteur_depot_mm: "x" }), null);
 });
 
 import { creerElementCourbe, recalculerChemin } from "../js/pages/atelier/modele.js";
@@ -174,4 +173,10 @@ test("dureeDepuisPosition : inverse arrondi à 0,05 s, borné 0,1–60", () => {
   }
   assert.equal(dureeDepuisPosition(pt, [50.5, 40]), 0.1);
   assert.equal(dureeDepuisPosition(pt, [50 + 5000, 40]), 60);
+});
+
+import { surfaceNommee } from "../js/pages/atelier/modele.js";
+test("surfaceNommee : les hauteurs se lisent au-dessus de la pièce 3D si elle est posée, sinon de la table", () => {
+  assert.equal(surfaceNommee({ piece: { id: "p" } }), "the part");
+  assert.equal(surfaceNommee({ piece: null }), "the table");
 });
