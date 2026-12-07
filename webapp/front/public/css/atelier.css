@@ -157,6 +157,8 @@
 .atelier .graphe-rang { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
 
 /* Tracé coloré selon le débit, et repères des nœuds du profil sur le cordon sélectionné */
+.atelier svg .tr-rempl { fill: none; stroke-width: 2.5px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; opacity: .85; }
+.atelier svg .tr-contour-seul { fill: none; stroke: var(--text-2); stroke-width: 1px; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; pointer-events: none; }
 .atelier svg .tr-col { fill: none; stroke-width: 4px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
 .atelier svg .nd-lien { stroke: var(--text-muted); stroke-width: 1px; fill: none; vector-effect: non-scaling-stroke; pointer-events: none; }
 .atelier svg .nd-pt { stroke: #fff; stroke-width: 1.5px; vector-effect: non-scaling-stroke; pointer-events: none; }

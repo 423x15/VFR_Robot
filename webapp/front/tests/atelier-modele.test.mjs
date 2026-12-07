@@ -225,3 +225,11 @@ test("elementsDansCadre : point dedans, cordon qui traverse sans point dedans, �
   assert.deepEqual(elementsDansCadre(els, { u0: 10, v0: 10, u1: 30, v1: 30 }), ["a", "b"]);
   assert.deepEqual(elementsDansCadre(els, { u0: 0, v0: 0, u1: 0.5, v1: 0.5 }), []);
 });
+
+test("dureeEstimee : une forme remplie compte ses passes (dosage, montées/descentes)", () => {
+  const rect = { id: "e1", type: "cordon", forme: "courbe", chemin: [[0, 0], [40, 0], [40, 40], [0, 40], [0, 0]], params: { ferme: true, points_cles: [] }, profil: null, vitesse_mm_s: null, hauteur_mm: null };
+  const rec = { ...recetteInitiale(null), hauteur_deplacement_mm: 10 };
+  const sans = dureeEstimee([rect], rec, 30, 50);
+  const avec = dureeEstimee([{ ...rect, remplissage: { motif: "zigzag", ecart_mm: 2, angle_deg: 0, contour: true } }], rec, 30, 50);
+  assert.ok(avec > sans + 300 / rec.vitesse_mm_s);       // ≥ 16 lignes de 36 mm environ
+});

@@ -12,6 +12,7 @@ import { borneesPinceau } from "./peinture.js";
 import { estRectangle } from "./projet.js";
 import { courbeZ, alerteHauteur } from "./hauteur.js";
 import { arretsAssistant, dessinerProfilZ } from "./assistant-z.js";
+import { estFerme, parcoursRemplissage } from "./remplissage.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const noeudSvg = (nom, attrs) => { const n = document.createElementNS(NS, nom); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; };
@@ -98,6 +99,9 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     if (groupe.length) {                       // plusieurs éléments sélectionnés : suppression groupée (une seule annulation)
       const barre = el("div", "barre-selection");
       barre.append(el("span", "", `${groupe.length} elements selected`),
+        ...(projet.etat().elements.some((x) => groupe.includes(x.id) && estFerme(x))
+          ? [bouton("Fill", () => projet.remplirSelection(true), "btn sm", "Fill the closed shapes in the selection"),
+            bouton("No fill", () => projet.remplirSelection(false), "btn sm")] : []),
         bouton("Delete", () => projet.supprimerSelection(), "btn sm", "Delete the selected elements (Delete key). Undo brings them back."),
         bouton("Deselect", () => projet.selectionner(null), "btn sm"));
       blocListe.append(barre);
@@ -190,7 +194,7 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     const pointIndex = e && pc && pc.id === e.id ? pc.index : -1;
     const formeCourbe = e && e.forme === "courbe" ? `${e.params.ferme}:${e.params.points_cles.length}:${estRectangle(e)}` : "";
     const cle = e ? [e.id, e.type, e.profil ? e.profil.type : "-", elements.indexOf(e), elements.length, formeCourbe,
-      getPeinture(), pointIndex, getMisEnAvant() === e.id, ongletEl, !!projet.etat().piece].join("|") : "";
+      getPeinture(), pointIndex, getMisEnAvant() === e.id, ongletEl, !!projet.etat().piece, estFerme(e), !!e.remplissage].join("|") : "";
     if (!force && cle === cleElement) { actualisations.forEach((f) => f()); return; }
     cleElement = cle; actualisations = [];
     if (!e) { blocElement.replaceChildren(); return; }
@@ -203,7 +207,8 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
 
     // Onglets sans doublon : chaque réglage n'existe qu'à un endroit. Cordon : Shape (forme) · Flow · Height.
     // Point : Dot (durée, débit) · Height. Check with robot est dans Height (c'est là qu'on règle la hauteur).
-    const onglets = e.type === "point" ? [["forme", "Dot"], ["hauteur", "Height"]] : [["forme", "Shape"], ["debit", "Flow"], ["hauteur", "Height"]];
+    const onglets = e.type === "point" ? [["forme", "Dot"], ["hauteur", "Height"]]
+      : [["forme", "Shape"], ["debit", "Flow"], ["hauteur", "Height"], ...(estFerme(e) ? [["remplir", "Fill"]] : [])];
     const onglet = getPeinture() ? "debit" : (onglets.some(([k]) => k === ongletEl) ? ongletEl : "forme");
     const barre = el("div", "onglets-el"); barre.setAttribute("role", "tablist");
     for (const [k, nom] of onglets) {
@@ -222,6 +227,8 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
       }
       const sForme = rendreForme(e, courant, pointIndex, dans);
       if (sForme) blocElement.append(sForme);
+    } else if (onglet === "remplir") {
+      blocElement.append(rendreRemplissage(e, courant, dans));
     } else if (onglet === "debit") {
       const sFlow = el("section", "section-el");
       rendreFlow(e, sFlow, courant, eff, maj, dans(sFlow));
@@ -237,6 +244,33 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     }
     blocElement.append(rangee(bouton("Move up", () => projet.monter(e.id)), bouton("Move down", () => projet.descendre(e.id)),
       bouton("Delete", () => projet.supprimer(e.id), "btn sm danger", "Delete this element (Ctrl+Z to undo)")));
+  }
+
+  // Remplissage d'une forme fermée (zone de colle) : case, écartement, angle, contour d'abord ; message si impossible.
+  function rendreRemplissage(e, courant, dans) {
+    const s = el("section", "section-el");
+    const r = () => courant().remplissage;
+    const caseFill = el("label", "securite securite-barre"), cFill = el("input"); cFill.type = "checkbox"; cFill.checked = !!e.remplissage;
+    caseFill.append(cFill, el("span", "", "Fill this shape"));
+    caseFill.title = "Cover the inside with parallel lines (glue area). Closed shapes inside become holes, unless they are filled too.";
+    cFill.addEventListener("change", () => projet.modifierRemplissage(e.id, cFill.checked ? {} : null));
+    s.append(caseFill);
+    if (e.remplissage) {
+      const motif = el("div", "champ"); motif.append(el("label", "", "Pattern"), el("span", "mono", "Lines"));
+      s.append(motif);
+      dans(s)(champ("Spacing", { unite: "mm", lire: () => r().ecart_mm, ecrire: (v) => projet.modifierRemplissage(e.id, { ecart_mm: v }) }));
+      s.lastChild.querySelector("label").append(el("small", "sous-libelle", "about one bead width: set it with a test"));
+      dans(s)(champ("Angle", { unite: "°", pas: "5", lire: () => r().angle_deg, ecrire: (v) => projet.modifierRemplissage(e.id, { angle_deg: v }) }));
+      const caseC = el("label", "securite securite-barre"), cC = el("input"); cC.type = "checkbox"; cC.checked = e.remplissage.contour;
+      caseC.append(cC, el("span", "", "Trace the outline first"));
+      cC.addEventListener("change", () => projet.modifierRemplissage(e.id, { contour: cC.checked }));
+      s.append(caseC, el("p", "hint", "The fill uses the shape's base flow and height."));
+      const erreur = el("div", "hint err");
+      const majErreur = () => { const x = parcoursRemplissage(courant(), projet.etat().elements).erreur; erreur.textContent = x || ""; erreur.hidden = !x; };
+      majErreur(); actualisations.push(majErreur);
+      s.append(erreur);
+    }
+    return s;
   }
 
   // Débit d'un cordon : graphe (nœuds retouchables), Paint (pinceau), profil et ses réglages.

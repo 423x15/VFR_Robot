@@ -7,6 +7,7 @@ import { couleurTension, pointSurChemin, segmentsColores } from "./debit-trace.j
 import { poigneesProfil } from "./profils.js";
 import { empreintePiece } from "./piece.js";
 import { poigneeSous, geste as calculerGeste, cadreManip } from "./manip.js";
+import { parcoursRemplissage } from "./remplissage.js";
 
 const NS = "http://www.w3.org/2000/svg";
 function noeud(tag, attrs = {}, texte) {
@@ -96,10 +97,18 @@ export function monterCanvas(plateauEl, { getPause = () => false, getManip = () 
       } else {
         const d = dChemin(e.chemin);
         if (choisi) svg.append(noeud("path", { d, class: "tr-sel", "data-id": e.id }));            // halo de sélection
-        const profil = e.profil || { type: "constant", debit_v: reglagesEffectifs(e, recette).debit_v };
-        for (const g of segmentsColores(e.chemin, profil, longueurChemin(e.chemin))) {
-          svg.append(noeud("path", { d: dChemin(g.points), class: "tr-col", style: `stroke:${couleurTension(g.v)}` }));
+        const { passes } = parcoursRemplissage(e, elements);
+        if (passes.length && !e.remplissage.contour) {
+          svg.append(noeud("path", { d, class: "tr-contour-seul" }));                              // contour non dosé : le bord de la zone
+        } else {
+          const profil = e.profil || { type: "constant", debit_v: reglagesEffectifs(e, recette).debit_v };
+          for (const g of segmentsColores(e.chemin, profil, longueurChemin(e.chemin))) {
+            svg.append(noeud("path", { d: dChemin(g.points), class: "tr-col", style: `stroke:${couleurTension(g.v)}` }));
+          }
         }
+        // passes de remplissage : débit de base, constant ; un appui dessus sélectionne la forme
+        const couleurRempl = couleurTension(reglagesEffectifs(e, recette).debit_v);
+        for (const pa of passes) svg.append(noeud("path", { d: dChemin(pa), class: "tr-rempl", style: `stroke:${couleurRempl}`, "data-id": e.id }));
         svg.append(noeud("path", { d, class: "touche-zone", "data-id": e.id }));
       }
     }

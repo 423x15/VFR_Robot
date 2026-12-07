@@ -3,7 +3,7 @@
 // Enregistrer dans Recettes : petit formulaire en ligne (nom), jamais de prompt() natif.
 import { el } from "../../dom.js";
 import { decimale } from "../../format.js";
-import { construireRequete, etatBoutons, libelleProgression, suiteAppuiLancer, signatureProjet } from "./execution.js";
+import { construireRequete, etatBoutons, libelleProgression, suiteAppuiLancer, signatureProjet, numerosEnvoyes } from "./execution.js";
 import { dureeEstimee } from "./modele.js";
 
 const DELAI_CONFIRMATION_MS = 4000;
@@ -62,9 +62,10 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, getZer
       let e; try { e = JSON.parse(m.data); } catch (_) { return; }
       if (e.type === "element") {
         onPosition(null);                     // la position estimée du cordon précédent n'a plus cours : on reprend la position lue
-        message(libelleProgression({ index: e.index, total: e.total, kind: e.kind }), "cours");
+        message(libelleProgression({ index: e.index, total: e.total, kind: e.kind }, numerosEnCours), "cours");
         remplissage.style.width = `${Math.round((e.index / e.total) * 100)}%`;
-        const el_ = projet.etat().elements[e.index]; if (el_) projet.selectionner(el_.id);
+        const n = numerosEnCours ? numerosEnCours[e.index] : e.index + 1;          // forme en cours (une forme remplie = plusieurs cordons)
+        const el_ = projet.etat().elements[n - 1]; if (el_) projet.selectionner(el_.id);
       } else if (e.type === "pos") onPosition([e.x, e.y]);
       else if (e.type === "fin") { if (essaiEnCours) essaiReussi = essaiEnCours; essaiEnCours = null; terminer("Done", "ok"); }
       else if (e.type === "erreur") { essaiEnCours = null; terminer(e.msg, "err"); }
@@ -72,7 +73,7 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, getZer
     flux.onerror = () => { /* le serveur ferme le flux à la fin : l'état du serveur (cordon_en_cours) fait foi */ };
   }
 
-  let essaiEnCours = null;
+  let essaiEnCours = null, numerosEnCours = null;
 
   function annulerConfirmation() { confirmer = false; clearTimeout(minuteur); bLancer.textContent = "Run"; }
 
@@ -82,6 +83,7 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, getZer
     annulerConfirmation();
     fini = false;
     essaiEnCours = sansDosage ? signatureProjet(projet.etat()) : null;
+    numerosEnCours = numerosEnvoyes(projet.etat());
     try {
       // Le serveur marque la recette « testée en réel » seulement si ce qui part est exactement ce qui est enregistré.
       const src = !projet.modifie() ? projet.source() : null;

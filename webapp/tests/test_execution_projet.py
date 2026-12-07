@@ -534,3 +534,61 @@ def test_route_aller_a_503_sans_robot_et_422_non_calibre(route, monkeypatch):
     mod._robot = None
     assert client.post("/api/aller-a", json={"u": 50.0, "v": 60.0}).status_code == 503
     assert j == []
+
+
+# ---------------------------------------------------------------- Remplissage (2026-12-08) : passes exactes, numéro de la forme
+
+class RobotQuiNote(FauxRobot):
+    def __init__(self, journal):
+        super().__init__(journal)
+        self.recus = []
+
+    def executer_chemin(self, points, z_mm, vitesse_mm_s, callback, stop_event, au_depart=None, **kw):
+        self.recus.append((list(points), kw.get("tolerance_arc_mm")))
+        return super().executer_chemin(points, z_mm, vitesse_mm_s, callback, stop_event, au_depart=au_depart, **kw)
+
+
+ZIGZAG = [(10.0, 10.0), (20.0, 10.0), (20.5, 10.2), (20.8, 10.6), (21.0, 11.0), (20.8, 11.4), (20.5, 11.8), (20.0, 12.0), (10.0, 12.0)]
+
+
+def test_cordon_chemin_exact_est_execute_tel_quel_avec_un_decoupage_fin():
+    j = Journal()
+    robot = RobotQuiNote(j)
+    ev = _lancer([cordon(ZIGZAG, chemin_exact=True)], j, robot=robot)
+    assert ev["erreurs"] == []
+    points, tolerance = robot.recus[0]
+    assert [tuple(map(float, p)) for p in points] == ZIGZAG          # ni ré-échantillonné ni lissé
+    assert tolerance == pytest.approx(0.1)
+
+
+def test_cordon_ordinaire_reste_reechantillonne():
+    j = Journal()
+    robot = RobotQuiNote(j)
+    _lancer([cordon(ZIGZAG)], j, robot=robot)
+    assert len(robot.recus[0][0]) != len(ZIGZAG)
+
+
+def test_messages_citent_le_numero_de_la_forme():
+    from services.trajectoire import valider_projet, numero_de
+    msg = valider_projet([cordon([(10, 10), (20, 10)], numero=3), cordon([(30, 10), (40, 10)], numero=3, z_depot_mm=120.0)], 46.0, CFG_CAL)
+    assert msg.startswith("element 3: "), msg
+    assert numero_de({"numero": 7}, 2) == 7 and numero_de({}, 2) == 2
+
+
+def test_hauteurs_message_cite_le_numero_de_la_forme():
+    from services.hauteurs import vers_absolu
+    cfg = {**CFG_CAL, "calibration": {**CFG_CAL["calibration"], "plan_z": {"z0": 70.0, "gu": 0.0, "gv": 0.0}}}
+    elements = [{"type": "cordon", "points": [(10, 10), (20, 10)], "tensions": [3.0, 3.0], "vitesse_mm_s": 50.0,
+                 "hauteur_mm": 30.0, "numero": 4}]
+    with pytest.raises(ValueError, match=r"^element 4: "):
+        vers_absolu(elements, 20.0, 0.0, cfg)
+
+
+def test_modele_execution_accepte_chemin_exact_et_numero():
+    from api.trajectoire import ExecutionBody
+    b = ExecutionBody(elements=[{"type": "cordon", "points": [[0, 0], [1, 0]], "tensions": [3, 3], "vitesse_mm_s": 20,
+                                 "hauteur_mm": 1, "chemin_exact": True, "numero": 2},
+                                {"type": "point", "x": 1, "y": 1, "duree_s": 0.5, "debit_v": 3, "hauteur_mm": 1, "numero": 3}],
+                      hauteur_deplacement_mm=10)
+    d = [e.model_dump(exclude_none=True) for e in b.elements]
+    assert d[0]["chemin_exact"] is True and d[0]["numero"] == 2 and d[1]["numero"] == 3
