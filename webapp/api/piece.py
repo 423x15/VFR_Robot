@@ -114,6 +114,8 @@ class CordonApercu(BaseModel):
     type: Literal["cordon"]
     points: list[tuple[float, float]] = Field(min_length=2)       # longueur totale bornée plus bas
     vitesse_mm_s: float = Field(gt=0, le=100)
+    hauteur_mm: float = Field(0.0, ge=0, le=100)                 # écart pointe-surface affiché (0 : pointe sur la surface)
+    hauteurs_mm: list[float] | None = None
 
 
 class PointApercu(BaseModel):
@@ -121,10 +123,11 @@ class PointApercu(BaseModel):
     x: float = Field(ge=-2000, le=2000)
     y: float = Field(ge=-2000, le=2000)
     duree_s: float = Field(ge=0.1, le=60)
+    hauteur_mm: float = Field(0.0, ge=0, le=100)
 
 
 class TrajetBody(BaseModel):
-    marge: float = Field(ge=1.0, le=50.0)
+    marge: float = Field(5.0, ge=0.5, le=100.0)                  # hauteur de déplacement au-dessus du point le plus haut
     elements: list[Annotated[Union[CordonApercu, PointApercu], Field(discriminator="type")]] = Field(max_length=500)
 
 
@@ -178,3 +181,22 @@ def maillage(identifiant: str):
         return {"id": identifiant, **_analyser(_lire(identifiant))}
     except stl.ErreurPiece as e:
         raise HTTPException(422, str(e))
+
+
+class ApercuPlatBody(BaseModel):
+    elements: list[Annotated[Union[CordonApercu, PointApercu], Field(discriminator="type")]] = Field(max_length=500)
+    epaisseur_mm: float = Field(0.0, ge=0, le=100)
+    hauteur_deplacement_mm: float = Field(20.0, ge=0.5, le=100)
+
+
+@router.post("/apercu")
+def apercu_plat(body: ApercuPlatBody):
+    """Trajet complet d'un projet sans pièce STL (plateau nu, ou pièce plate d'épaisseur connue), pour la vue 3D.
+    Hauteurs au-dessus du plateau ; ne dépend pas du zéro du plateau (aucun mouvement)."""
+    from services.relief import ReliefPlat
+    elements = [e.model_dump() for e in body.elements]
+    if _longueur(e["points"] for e in elements if e["type"] == "cordon") > 40_000:
+        raise HTTPException(422, "drawing too long for a preview")
+    cfg = config.read_config()
+    return {"trajet": construire(elements, ReliefPlat(body.epaisseur_mm), body.hauteur_deplacement_mm, depuis_config(cfg)[0],
+                                 float(cfg.get("vitesse_approche_mm_s", 30.0)))}

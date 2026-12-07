@@ -1,0 +1,97 @@
+"""API en mode hauteurs : Lancer, essai à blanc sur pièce, aller-à et aperçu sans pièce, à partir du zéro du plateau."""
+import copy
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+sys.path.insert(0, str(Path(__file__).parent.parent.parent / "banc-dosage"))
+sys.path.insert(0, str(Path(__file__).parent))
+
+from api import auth
+from api import piece as api_piece
+from api import trajectoire as api_trajectoire
+from services import config
+from test_api_relief import CFG, Robot, importer
+from test_execution_projet import FauxDoseur
+
+ZERO = {**CFG, "calibration": {**CFG["calibration"], "plan_z": {"z0": 60.0, "gu": 0.0, "gv": 0.0}}}
+
+
+@pytest.fixture
+def banc(monkeypatch, tmp_path):
+    from fastapi.testclient import TestClient
+    from main import app
+    etat = {"cfg": copy.deepcopy(ZERO)}
+    monkeypatch.setattr(auth, "PIN", None)
+    monkeypatch.setattr(api_piece, "DOSSIER", tmp_path / "pieces")
+    monkeypatch.setattr(config, "read_config", lambda *a, **k: copy.deepcopy(etat["cfg"]))
+    robot = Robot()
+    for nom, valeur in (("_robot", robot), ("_doseur", FauxDoseur([])), ("_en_cours", False), ("_essai_reussi", None)):
+        monkeypatch.setattr(api_trajectoire, nom, valeur, raising=False)
+    api_trajectoire._fil_actif.clear()
+    return TestClient(app), robot, etat
+
+
+def corps(**kw):
+    return {"elements": [{"type": "cordon", "points": [[130, 150], [170, 150]], "tensions": [3, 3], "vitesse_mm_s": 50, "hauteur_mm": 5}],
+            "hauteur_deplacement_mm": 20, **kw}
+
+
+def chemins(robot):
+    return [j for j in robot.j if j[0] == "chemin"]
+
+
+def test_lancer_a_plat_avec_epaisseur(banc):
+    c, robot, _ = banc
+    r = c.post("/api/execution", json=corps(epaisseur_mm=10))
+    assert r.status_code == 200, r.text
+    assert chemins(robot)[0][2] == pytest.approx(60 - 10 - 5)
+
+
+def test_sans_zero_rien_ne_part(banc):
+    c, robot, etat = banc
+    etat["cfg"] = copy.deepcopy(CFG)
+    r = c.post("/api/execution", json=corps())
+    assert r.status_code == 422 and "table zero" in r.text and not robot.j
+
+
+def test_element_sans_hauteur_refuse(banc):
+    c, _, _ = banc
+    b = corps()
+    del b["elements"][0]["hauteur_mm"]
+    assert c.post("/api/execution", json=b).status_code == 422
+
+
+def test_sur_piece_sans_reglage_de_hauteur_essai_a_blanc_exige(banc):
+    c, robot, _ = banc
+    i = importer(c)
+    b = corps(piece={"id": i, "nom": "coin.stl", "pose": {"u": 150, "v": 150, "angle_deg": 0}})
+    assert c.post("/api/execution", json={**b, "sans_dosage": False}).status_code == 409    # essai à blanc d'abord
+    assert c.post("/api/execution", json={**b, "sans_dosage": True}).status_code == 200
+    zs = chemins(robot)[0][2]
+    assert max(zs) <= 60 - 5 + 1e-6 and min(zs) < 60 - 5 - 20                             # la pointe monte avec la pièce
+
+
+def test_aller_a_en_hauteur(banc):
+    c, robot, _ = banc
+    vus = []
+    robot.aller_au_dessus = lambda x, y, z, v: vus.append(z)
+    r = c.post("/api/aller-a", json={"u": 50, "v": 50, "hauteur_mm": 3, "epaisseur_mm": 2})
+    assert r.status_code == 200, r.text
+    assert vus == [pytest.approx(55.0)]
+    assert c.post("/api/aller-a", json={"u": 50, "v": 50, "z_deplacement_mm": 61}).status_code == 422   # sous le plateau
+
+
+def test_apercu_sans_piece(banc):
+    c, _, _ = banc
+    r = c.post("/api/apercu", json={"epaisseur_mm": 4, "hauteur_deplacement_mm": 20,
+                                    "elements": [{"type": "cordon", "points": [[10, 10], [60, 10]], "vitesse_mm_s": 20, "hauteur_mm": 5},
+                                                 {"type": "point", "x": 80, "y": 10, "duree_s": 1, "hauteur_mm": 2}]})
+    assert r.status_code == 200, r.text
+    t = r.json()["trajet"]
+    assert [x["type"] for x in t] == ["descend", "dose", "lift", "travel", "descend", "dwell", "lift"]
+    assert t[1]["points"][0][2] == pytest.approx(9.0)                   # pointe à 4 + 5 mm au-dessus du plateau
+    assert t[0]["points"][0][2] == pytest.approx(24.0)                  # déplacement à 4 + 20 mm
+    assert t[5]["points"][0][2] == pytest.approx(6.0)

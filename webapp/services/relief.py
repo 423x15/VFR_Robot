@@ -153,3 +153,18 @@ def _max_sur_disque(fiche, x: float, y: float, r: float) -> float:
             if _dedans(p, det, qx, qy):
                 meilleur = max(meilleur, p[0][2] + gx * (qx - p[0][0]) + gy * (qy - p[0][1]))
     return meilleur
+
+
+class ReliefPlat:
+    """Pièce plate sans STL (boîte, cale, feuilles) ou plateau nu : hauteur constante partout. Même interface que `Relief`
+    pour `trajectoire_relief.geometrie` et `trajet.construire` (aperçu 3D)."""
+
+    def __init__(self, epaisseur_mm: float = 0.0):
+        self.hauteur_max = float(epaisseur_mm)
+        self.point_haut = (0.0, 0.0)
+
+    def hauteur(self, u: float, v: float, rayon: float = 0.0) -> float:
+        return self.hauteur_max
+
+    def depasse(self, u: float, v: float, rayon: float, seuil: float) -> bool:
+        return self.hauteur_max > seuil

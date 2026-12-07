@@ -95,8 +95,10 @@ class ElementCordon(BaseModel):
     points: list[tuple[float, float]]            # repère du plateau (mm)
     tensions: list[float]                        # une tension (V) par point, calculée par l'interface
     vitesse_mm_s: float
-    z_depot_mm: float
+    z_depot_mm: float | None = None              # ancien mode à Z absolus (tests, outils) ; sinon `hauteur_mm`
     z_mm: list[float] | None = None              # Z variable : un Z (mm) par point ; absent = Z constant `z_depot_mm`
+    hauteur_mm: float | None = Field(None, ge=0.2, le=100)          # écart pointe-surface (mode hauteurs)
+    hauteurs_mm: list[Annotated[float, Field(ge=0.2, le=100)]] | None = None   # un écart par point
 
 
 class ElementPoint(BaseModel):
@@ -105,7 +107,8 @@ class ElementPoint(BaseModel):
     y: float
     duree_s: float
     debit_v: float
-    z_depot_mm: float
+    z_depot_mm: float | None = None
+    hauteur_mm: float | None = Field(None, ge=0.2, le=100)
 
 
 class PoseBody(BaseModel):
@@ -125,7 +128,9 @@ class PieceProjet(BaseModel):
 
 class ExecutionBody(BaseModel):
     elements: list[Annotated[Union[ElementCordon, ElementPoint], Field(discriminator="type")]] = Field(min_length=1)
-    z_deplacement_mm: float
+    z_deplacement_mm: float | None = None        # ancien mode à Z absolus
+    hauteur_deplacement_mm: float | None = Field(None, ge=0.5, le=100)   # mode hauteurs : au-dessus du point le plus haut
+    epaisseur_mm: float = Field(0.0, ge=0.0, le=100)                     # pièce plate sans STL (boîte, cale, papier)
     piece: PieceProjet | None = None             # pièce posée : les Z du client sont ignorés, le serveur les calcule
     pre_dosage_s: float | None = Field(None, ge=0.0, le=2.0)   # latence du dosage de la recette (sinon celle du matériau / de la config)
     sans_dosage: bool = False                    # essai à blanc : mêmes mouvements, aucun dosage
@@ -139,6 +144,8 @@ class AllerABody(BaseModel):
     u: float                                        # point du plateau (mm), même repère que le dessin
     v: float
     z_deplacement_mm: float | None = None           # hauteur de déplacement (celle de la recette) ; sinon celle de la config
+    hauteur_mm: float | None = Field(None, ge=0.2, le=100)   # au-dessus de la surface (plateau + épaisseur) : prime sur Z
+    epaisseur_mm: float = Field(0.0, ge=0.0, le=100)
 
 
 @router.post("/aller-a")
@@ -162,6 +169,12 @@ def aller_a(body: AllerABody):
     course = cfg.get("limites_robot") or {"x": [0, 300], "y": [0, 320], "z": [0, 100]}
     zmin, zmax = course.get("z", [0, 100])
     z = body.z_deplacement_mm if body.z_deplacement_mm is not None else cfg.get("z_deplacement_mm", 0.0)
+    if body.hauteur_mm is not None:
+        from services.plateau import z_plateau
+        sol = z_plateau(cfg["calibration"], body.u, body.v)
+        if sol is None:
+            raise HTTPException(422, "Measure the table zero first (Bench › Calibration).")
+        z = sol - (body.epaisseur_mm + body.hauteur_mm)
     if not (isinstance(z, (int, float)) and zmin <= z <= zmax):
         raise HTTPException(422, f"invalid travel Z ({z!r}): must be between {zmin} and {zmax} mm")
     points, _, erreur = _repere(cfg, [(body.u, body.v)])
@@ -208,11 +221,17 @@ def _verifier_et_lancer(body: ExecutionBody, background_tasks: BackgroundTasks, 
     if body.pre_dosage_s is not None:                   # la recette ouverte prime sur le réglage du Banc
         cfg = {**cfg, "pre_dosage_s": body.pre_dosage_s,
                "materiau": {**cfg.get("materiau", {}), "pre_dosage_s": body.pre_dosage_s}}
-    elements = [e.model_dump() for e in body.elements]
+    elements = [e.model_dump(exclude_none=True) for e in body.elements]
     z_deplacement, essai = body.z_deplacement_mm, None
-    if body.piece is not None:
+    if body.hauteur_deplacement_mm is not None:         # mode hauteurs : le serveur calcule tous les Z
+        elements, z_deplacement = _convertir_hauteurs(body, elements, cfg)
+        if body.piece is not None:
+            essai = _signature(body, cfg)
+    elif body.piece is not None:
         elements, z_deplacement = _preparer_sur_piece(body, elements, cfg)
         essai = _signature(body, cfg)
+    elif z_deplacement is None or any("z_depot_mm" not in e for e in elements):
+        raise HTTPException(422, "give the heights (hauteur_deplacement_mm, hauteur_mm) or the absolute Z of every element")
     erreur = valider_projet(elements, z_deplacement, cfg)
     if erreur:
         raise HTTPException(422, erreur)
@@ -235,6 +254,32 @@ def _verifier_et_lancer(body: ExecutionBody, background_tasks: BackgroundTasks, 
     background_tasks.add_task(_executer_projet_en_fond, elements, z_deplacement, body.sans_dosage, cfg, jeton, arret, recette,
                               essai if body.sans_dosage else None)
     return {"ok": True}
+
+
+def _convertir_hauteurs(body: ExecutionBody, elements: list[dict], cfg: dict) -> tuple[list[dict], float]:
+    """Mode hauteurs : Z de chaque point = zéro du plateau - (surface + hauteur). HTTPException (rien ne bouge) sinon."""
+    from services.hauteurs import vers_absolu
+
+    if any("hauteur_mm" not in e for e in elements):
+        raise HTTPException(422, "every element needs a dispense height (hauteur_mm)")
+    try:
+        if body.piece is None:
+            return vers_absolu(elements, body.hauteur_deplacement_mm, body.epaisseur_mm, cfg)
+        from api.piece import charger_relief
+        from services.aiguille import depuis_config
+        from services.trajectoire_relief import preparer_hauteurs
+        if _en_cours or _fil_actif.is_set():
+            raise HTTPException(409, "A run is already in progress (or the robot is still stopping).")
+        if not depuis_config(cfg)[1]:
+            raise HTTPException(422, "Set your needle first (Bench › Needle).")
+        relief = charger_relief(body.piece.id, body.piece.pose.model_dump())
+        prets, z_deplacement, refus = preparer_hauteurs(elements, relief, cfg, body.hauteur_deplacement_mm)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    if refus:
+        r = refus[0]
+        raise HTTPException(422, f"element {r['element']}: {r['raison']} (at {r['u']:.0f}, {r['v']:.0f} mm on the table)")
+    return prets, z_deplacement
 
 
 def _preparer_sur_piece(body: ExecutionBody, elements: list[dict], cfg: dict) -> tuple[list[dict], float]:
@@ -264,6 +309,7 @@ def _signature(body: ExecutionBody, cfg: dict) -> str:
     """Empreinte de ce qui fait bouger et doser (hors Z du client, ignorés) : un essai à blanc ne vaut que pour elle."""
     contenu = {"elements": [e.model_dump(exclude={"z_depot_mm", "z_mm"}) for e in body.elements],
                "piece": body.piece.model_dump(), "connexion": _connexion,
+               "hauteurs": [body.hauteur_deplacement_mm, body.epaisseur_mm],
                # ce qui change la position réelle du robot pour un même dessin
                "banc": {k: cfg.get(k) for k in ("calibration", "limites_robot", "inverser_x", "inverser_y", "trace_continu_m7",
                                                 "simplification_tolerance_mm", "aiguille")}}

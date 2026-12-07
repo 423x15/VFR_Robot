@@ -75,6 +75,38 @@ def geometrie(element: dict, relief: Relief,
     return (points, *profil(points, relief, aiguille))
 
 
+def preparer_hauteurs(elements: list[dict], relief: Relief, cfg: dict,
+                      hauteur_deplacement_mm: float) -> tuple[list[dict], float, list[dict]]:
+    """Comme `preparer`, à partir du zéro du plateau : Z = Z0(u, v) - (H + hauteur) en chaque point, hauteur = `hauteur_mm`
+    (ou `hauteurs_mm` par point dessiné, interpolées). Aucun réglage enseigné. ValueError sans zéro ou hauteur incohérente."""
+    from services import hauteurs, plateau
+    if not plateau.zero_mesure(cfg):
+        raise ValueError(hauteurs.SANS_ZERO)
+    calib = cfg["calibration"]
+    zmax = (cfg.get("limites_robot") or {}).get("z", [0, 100])[1]
+    aiguille = depuis_config(cfg)[0]
+    z_dep = hauteurs.z_deplacement(calib, relief.hauteur_max, hauteur_deplacement_mm, cfg)
+    prets, refus = [], []
+    for k, e in enumerate(elements, start=1):
+        points, h, r, _ = geometrie(e, relief, aiguille)
+        bruts = [(e["x"], e["y"])] if e["type"] == "point" else [tuple(p) for p in e["points"]]
+        hs = hauteurs.hauteurs_de(e, len(bruts))
+        hauteurs.verifier_sous_deplacement(k, hs, hauteur_deplacement_mm)
+        ecarts = hs if e["type"] == "point" else interpoler_tensions(hs, bruts, points)
+        z = [plateau.z_plateau(calib, u, v) - (x + ec) for (u, v), x, ec in zip(points, h, ecarts)]
+        hors = next((i for i, x in enumerate(z) if x > zmax + 1e-9), None)
+        if hors is not None:
+            r.append({"u": points[hors][0], "v": points[hors][1], "raison": COURSE})
+        refus += [{"element": k, **x} for x in r]
+        base = {key: val for key, val in e.items() if key not in ("hauteur_mm", "hauteurs_mm")}
+        if e["type"] == "point":
+            prets.append({**base, "z_depot_mm": z[0], "relief": True})
+        else:
+            prets.append({**base, "points": points, "tensions": interpoler_tensions(e["tensions"], bruts, points),
+                          "z_mm": z, "z_depot_mm": z[0], "relief": True})
+    return prets, z_dep, refus
+
+
 def preparer(elements: list[dict], relief: Relief, z0: float, marge: float, cfg: dict) -> tuple[list[dict], float, list[dict]]:
     """(éléments prêts pour `executer_projet`, Z de déplacement, refus). Le moindre refus interdit tout lancement."""
     course = cfg.get("limites_robot") or {"x": [0, 300], "y": [0, 320], "z": [0, 100]}
