@@ -76,20 +76,16 @@ export function monter(conteneur, { store, appeler }) {
   };
   outils.append(el("h4", "", "Create"));
   for (const [id, nom, touche, info] of OUTILS_PRINCIPAUX) outils.append(boutonOutil(id, nom, touche, info));
-  // « Shape ▸ » : choisit la dernière forme utilisée et déplie / replie la liste des formes.
-  let derniereForme = "rectangle";
+  // « Shapes ▸ » : un menu de formes géométriques. Le bouton garde toujours ce nom ; la forme active est surlignée DANS le menu.
   const bForme = el("button", "outil outil-forme"); bForme.type = "button";
   bForme.setAttribute("aria-haspopup", "true");
   const sousFormes = el("div", "sous-formes"); sousFormes.hidden = true;
   for (const [id, nom, touche] of FORMES) {
     const b = boutonOutil(id, nom, touche);
-    b.addEventListener("click", () => { derniereForme = id; sousFormes.hidden = true; });
+    b.addEventListener("click", () => { sousFormes.hidden = true; });
     sousFormes.append(b);
   }
-  bForme.addEventListener("click", () => {
-    if (!FORMES.some(([id]) => id === saisie.outil)) saisie.choisirOutil(derniereForme);
-    sousFormes.hidden = !sousFormes.hidden; majUI();
-  });
+  bForme.addEventListener("click", () => { sousFormes.hidden = !sousFormes.hidden; majUI(); });
   outils.append(bForme, sousFormes);
   const bPiece = el("button", "outil outil-demo", "Import part"); bPiece.type = "button";
   bPiece.title = "Open an STL file and create a bead on one of its faces"; bPiece.setAttribute("aria-label", "Import part");
@@ -203,6 +199,7 @@ export function monter(conteneur, { store, appeler }) {
   const suiviPiece = creerSuiviPiece({ appeler, projet, getBrouillon: () => saisie.brouillon, onChange: () => majUI(), vue3dOuverte: () => voir3d });
   nettoyages.push(() => suiviPiece.demonter());
   const panneauVue = monterPanneau(panneauContenu, {
+    onEditionPiece: () => majUI(),
     projet, pinceau, getPlateau: () => plateau, lireZRobot: async () => (await lireHauteurRobot()).hauteur_mm,
     getPeinture: () => saisie.peinture, onPeinture: (actif) => basculerPeinture(actif),
     getPointChoisi: () => pointChoisi, onPointChoisi: (index) => { const e = elementChoisi(); pointChoisi = e && index !== null ? { id: e.id, index } : null; majUI(); },
@@ -266,6 +263,7 @@ export function monter(conteneur, { store, appeler }) {
   };
   const canvas = monterCanvas(plateauEl, {
     getImage: () => (imageImport ? imageImport.etat() : null), onImage: (u, v) => !!imageImport && imageImport.basculer(u, v),
+    getManip: () => (imageImport ? imageImport.manip() : manipPiece()),
     getPlateau: () => plateau, getProjet: () => projet, getVue: () => vue,
     getRelief: () => suiviPiece.relief(), getRefus: () => suiviPiece.refus(),
     getBrouillon: () => saisie.brouillon, getArrets: () => {
@@ -283,10 +281,8 @@ export function monter(conteneur, { store, appeler }) {
     for (const [id, b] of boutonsOutils) { b.classList.toggle("on", saisie.outil === id); b.setAttribute("aria-pressed", String(saisie.outil === id)); }
     {
       const forme = FORMES.find(([id]) => id === saisie.outil);
-      if (forme) derniereForme = forme[0];
-      const [, nomForme, toucheForme] = FORMES.find(([id]) => id === derniereForme);
-      bForme.replaceChildren(document.createTextNode(`${nomForme} ▸`), el("kbd", "", toucheForme));
-      bForme.title = "Shapes: Rectangle, Circle, Spiral, Sine wave"; bForme.setAttribute("aria-label", `Shape: ${nomForme}`);
+      bForme.replaceChildren(document.createTextNode(`Shapes ${sousFormes.hidden ? "▸" : "▾"}`));
+      bForme.title = "Geometric shapes: Rectangle, Circle, Spiral, Sine wave"; bForme.setAttribute("aria-label", "Shapes");
       bForme.classList.toggle("on", !!forme); bForme.setAttribute("aria-expanded", String(!sousFormes.hidden));
       if (pointChoisi && pointChoisi.id !== projet.etat().selection) pointChoisi = null;
       const sel = elementChoisi();
@@ -394,6 +390,20 @@ export function monter(conteneur, { store, appeler }) {
   }
   nettoyages.push(fermerHauteur);
   // Import d'une pièce STL : la vue 3D recouvre le plateau et son panneau remplace celui de droite (atelier/piece-panneau.js).
+  // Pièce posée, panneau « Part » déplié : glisser = déplacer, poignée ronde = tourner (une étape d'annulation par geste).
+  function manipPiece() {
+    const p = projet.etat().piece;
+    if (!p || !panneauVue.editionPiece() || demo.actif()) return null;
+    const xs = p.empreinte.map((q) => q[0]), ys = p.empreinte.map((q) => q[1]);
+    return {
+      echelle: false, rotation: true,
+      etat: () => { const q = projet.etat().piece; return { u: q.pose.u, v: q.pose.v, angle: q.pose.angle_deg,
+        demiL: (Math.max(...xs) - Math.min(...xs)) / 2, demiP: (Math.max(...ys) - Math.min(...ys)) / 2 }; },
+      appliquer: (e) => projet.reglerPose({ u: e.u, v: e.v, angle_deg: e.angle }, plateau),
+      debut: () => projet.debutGeste(), fin: () => projet.finGeste(),
+    };
+  }
+
   // Import d'image (atelier/image-panneau.js) : remplace le panneau tant qu'il est ouvert ; crée des cordons fermés.
   let imageImport = null;
   function ouvrirImage(fichier) {
@@ -420,7 +430,7 @@ export function monter(conteneur, { store, appeler }) {
     voir3d = false; fermerVue3d();
     panneauContenu.hidden = true; vuePiece.hidden = false;
     piece = monterPiecePanneau(zonePiece, { appeler, fichier, plateau, conteneurVue: vuePiece,
-      onPoser: (p) => { fermerPiece(); saisie.choisirOutil("selection"); projet.selectionner(null); projet.poserPiece(p); majUI(); },
+      onPoser: (p) => { fermerPiece(); saisie.choisirOutil("selection"); projet.selectionner(null); projet.poserPiece(p); panneauVue.ouvrirPiece(true); majUI(); },
       onFermer: () => { fermerPiece(); majUI(); } });
     majUI();
   }

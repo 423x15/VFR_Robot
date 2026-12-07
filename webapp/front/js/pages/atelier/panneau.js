@@ -25,7 +25,7 @@ const REGLAGES_PINCEAU = [
 // Options : pinceau (objet modifié en place), getPeinture/onPeinture (bouton Paint), getPointChoisi/onPointChoisi (point clé
 // touché d'une courbe), getMisEnAvant (id de l'élément qu'on vient de dessiner), onAssistant(id), onNoeud, lireZRobot.
 export function monterPanneau(racine, { projet, pinceau, getPeinture = () => false, onPeinture = () => {}, getPointChoisi = () => null, getRefus = () => [], getErreurPiece = () => "", onHauteur = () => {},
-  onPointChoisi = () => {}, getMisEnAvant = () => null, getPlateau = () => null, onAssistant = () => {}, onNoeud = () => {}, lireZRobot = null }) {
+  onPointChoisi = () => {}, getMisEnAvant = () => null, getPlateau = () => null, onAssistant = () => {}, onNoeud = () => {}, lireZRobot = null, onEditionPiece = () => {} }) {
   const blocListe = el("div", "bloc"), blocElement = el("div", "bloc vue-element"), blocRecette = el("div", "bloc bloc-recette");
   blocRecette.style.borderBottom = "0";
   racine.replaceChildren(blocListe, blocRecette, blocElement);
@@ -380,8 +380,17 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     ["Angle", "°", "1", (p) => p.pose.angle_deg, (v) => projet.reglerPose({ angle_deg: v }, getPlateau())],
   ]) champsPiece.push(champ(nom, { unite, pas, ecrire, lire: () => { const p = projet.etat().piece; return p ? Math.round(lire(p) * 10) / 10 : ""; } }));
   const bHauteur = bouton("Check at the highest point", () => onHauteur(), "btn sm", "The robot comes to the dispense height above the highest point: check by eye that the part is where the drawing says.");
-  blocPiece.append(el("h4", "", "Part"), nomPiece, ...champsPiece.map((c) => c.noeud), etatHauteur, refusPiece,
+  // Repliée sur une ligne une fois posée ; « Edit » la déplie et fait apparaître les poignées sur le plateau (glisser, tourner).
+  let editionPiece = false;
+  const entetePiece = el("button", "repli"); entetePiece.type = "button";
+  const resumePiece = el("span", "repli-resume");
+  entetePiece.append(el("span", "repli-titre", "Part"), resumePiece);
+  entetePiece.addEventListener("click", () => { editionPiece = !editionPiece; rendre(); onEditionPiece(editionPiece); });
+  const exact = el("details", "reglages-fins"); exact.append(el("summary", "", "Exact position"), ...champsPiece.map((c) => c.noeud));
+  const corpsPiece = el("div", "repli-corps");
+  corpsPiece.append(nomPiece, el("p", "hint", "Drag the part on the table to move it; turn the round handle to rotate it."), exact, etatHauteur,
     rangee(bHauteur, bouton("Remove part", () => projet.retirerPiece(), "btn sm danger", "Take the part off the drawing (Ctrl+Z to undo)")));
+  blocPiece.append(entetePiece, corpsPiece, refusPiece);
   blocPiece.title = "Position of the part centre on the table. Heights follow the part surface.";
   blocListe.before(blocPiece);
 
@@ -390,6 +399,9 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     blocPiece.hidden = !visible || !p;
     if (blocPiece.hidden) return;
     nomPiece.textContent = `${p.nom} · ${decimale(p.hauteur_max, 1)} mm high`;
+    resumePiece.textContent = `${p.nom} · ${decimale(p.hauteur_max, 1)} mm ${editionPiece ? "· Done ▾" : "· Edit ▸"}`;
+    entetePiece.setAttribute("aria-expanded", String(editionPiece));
+    corpsPiece.hidden = !editionPiece;
     champsPiece.forEach((c) => c.actualiser());
     const r = projet.etat().recette;
     etatHauteur.className = "alerte ok";
@@ -407,5 +419,5 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     else { cleElement = null; blocElement.replaceChildren(); rendreListe(); rendreRecette(); }
   }
   rendre();
-  return { rendre };
+  return { rendre, editionPiece: () => editionPiece && !!projet.etat().piece, ouvrirPiece(v) { editionPiece = !!v; rendre(); } };
 }

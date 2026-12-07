@@ -71,25 +71,26 @@ export function monterImagePanneau(racine, { fichier, getPlateau, onChange, onCr
     saisie.addEventListener(attrs.type === "range" ? "input" : "change", () => ecrire(Number(saisie.value)));
     return { ligne, actualiser: () => { if (document.activeElement !== saisie) saisie.value = String(lire()); } };
   };
+  // Position et taille : à la souris sur le plateau (glisser l'image, tirer un coin). Ici seulement les réglages fins, repliés.
   const champs = [
-    champ("U", "mm", { type: "number", step: "1" }, () => Math.round(pose.u), (v) => { if (Number.isFinite(v)) { pose.u = v; recalculer(); } }),
-    champ("V", "mm", { type: "number", step: "1" }, () => Math.round(pose.v), (v) => { if (Number.isFinite(v)) { pose.v = v; recalculer(); } }),
-    champ("Width", "mm", { type: "number", step: "1", min: "5" }, () => Math.round(pose.largeur_mm),
-      (v) => { if (Number.isFinite(v) && v >= 5) { pose.largeur_mm = v; recalculer(); } }),
-    champ("Detail", "", { type: "range", min: "1", max: "254", step: "1" }, () => resultat.seuil, (v) => { reglages.seuil = v; recalculer(true); }),
-    champ("Ignore shapes under", "mm", { type: "number", step: "0.5", min: "0" }, () => reglages.tailleMinMm,
+    champ("Light / dark threshold", "", { type: "range", min: "1", max: "254", step: "1" }, () => resultat.seuil, (v) => { reglages.seuil = v; recalculer(true); }),
+    champ("Remove specks under", "mm", { type: "number", step: "0.5", min: "0" }, () => reglages.tailleMinMm,
       (v) => { if (Number.isFinite(v) && v >= 0) { reglages.tailleMinMm = v; recalculer(true); } }),
   ];
-  champs[3].ligne.title = "Threshold between the drawing and its background (set automatically when the image opens).";
+  champs[0].ligne.title = "Which grey counts as part of the drawing. Set automatically; move it until the outlines look right.";
+  champs[1].ligne.title = "Shapes smaller than this (dust, tiny text) are not kept.";
   const inverser = el("label", "securite"), caseInv = el("input"); caseInv.type = "checkbox";
   inverser.append(caseInv, el("span", "", "Invert (light drawing on a dark background)"));
+  const fin = el("details", "reglages-fins"), resumeFin = el("summary", "", "Fine-tune");
+  fin.append(resumeFin, ...champs.map((c) => c.ligne), inverser);
   caseInv.addEventListener("change", () => { reglages.inverser = caseInv.checked; reglages.seuil = null; recalculer(true); });
   const compte = el("p", "hint");
   const bCreer = el("button", "btn pri", "Create beads"); bCreer.type = "button"; bCreer.disabled = true;
   const bTous = el("button", "btn sm", "Select all"); bTous.type = "button";
   bTous.addEventListener("click", () => { exclus.clear(); rendre(); });
-  bloc.append(entete, titre, msg, ...champs.map((c) => c.ligne), inverser, compte, bTous, bCreer,
-    el("p", "hint", "Tap a shape on the table to leave it out. Each shape becomes a closed bead you can edit like any other."));
+  const aide = el("p", "hint", "Drag the image to move it, pull a corner to resize it, tap a shape to leave it out.");
+  bloc.append(entete, titre, msg, aide, compte, bTous, bCreer, fin);
+  bCreer.title = "Each selected shape becomes a closed bead you can edit like any other.";
   racine.replaceChildren(bloc);
 
   const montrer = (texte, genre = "warn") => { msg.hidden = !texte; msg.textContent = texte || ""; msg.className = "alerte " + genre; };
@@ -149,6 +150,16 @@ export function monterImagePanneau(racine, { fichier, getPlateau, onChange, onCr
       if (exclus.has(i)) exclus.delete(i); else exclus.add(i);
       rendre();
       return true;
+    },
+    // objet saisissable sur le plateau (atelier/manip.js) : glisser = déplacer, coin = taille (proportions gardées)
+    manip() {
+      if (!image) return null;
+      return {
+        echelle: true, rotation: false,
+        etat: () => ({ u: pose.u, v: pose.v, demiL: pose.largeur_mm / 2, demiP: (pose.largeur_mm * image.h) / image.l / 2, angle: 0 }),
+        appliquer: (e) => { pose.u = e.u; pose.v = e.v; pose.largeur_mm = Math.max(5, e.demiL * 2); calculer(false); },
+        toucher: (u, v) => this.basculer(u, v),
+      };
     },
     demonter() { demonte = true; clearTimeout(minuteur); if (image) URL.revokeObjectURL(image.url); racine.replaceChildren(); },
   };

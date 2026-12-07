@@ -6,6 +6,7 @@ import { rayonPoint, reglagesEffectifs, longueurChemin, poigneesElement, poignee
 import { couleurTension, pointSurChemin, segmentsColores } from "./debit-trace.js";
 import { poigneesProfil } from "./profils.js";
 import { empreintePiece } from "./piece.js";
+import { poigneeSous, geste as calculerGeste, cadreManip } from "./manip.js";
 
 const NS = "http://www.w3.org/2000/svg";
 function noeud(tag, attrs = {}, texte) {
@@ -18,7 +19,8 @@ const dChemin = (chemin) => chemin.map(([u, v], i) => `${i ? "L" : "M"}${u.toFix
 const debutDe = (e) => (e.type === "point" ? [e.x, e.y] : e.chemin[0]);
 const finDe = (e) => (e.type === "point" ? [e.x, e.y] : e.chemin[e.chemin.length - 1]);
 
-export function monterCanvas(plateauEl, { getImage = () => null, onImage = () => false, getRelief = () => null, getRefus = () => [], getPinceau = () => null, getArrets = () => null, getPlateau, getProjet, getVue, getBrouillon, getPosition, getNoeud = () => -1, saisie, onChange = () => {}, onCurseur = () => {}, onMolette = () => {} }) {
+// getManip() : objet à saisir à la souris (image importée, pièce posée) ou null ; voir atelier/manip.js.
+export function monterCanvas(plateauEl, { getManip = () => null, getImage = () => null, onImage = () => false, getRelief = () => null, getRefus = () => [], getPinceau = () => null, getArrets = () => null, getPlateau, getProjet, getVue, getBrouillon, getPosition, getNoeud = () => -1, saisie, onChange = () => {}, onCurseur = () => {}, onMolette = () => {} }) {
   let curseurPlateau = null, anneau = null;      // anneau du pinceau de débit au curseur
   const svg = noeud("svg", { preserveAspectRatio: "xMidYMid meet", role: "img", "aria-label": "Drawing table" });
   plateauEl.append(svg);
@@ -62,6 +64,16 @@ export function monterCanvas(plateauEl, { getImage = () => null, onImage = () =>
       svg.append(noeud("image", { href: image.url, x: image.u - image.largeur_mm / 2, y: image.v - image.hauteur_mm / 2,
         width: image.largeur_mm, height: image.hauteur_mm, preserveAspectRatio: "none", class: "image-importee" }));
       for (const c of image.contours) svg.append(noeud("path", { d: `${dChemin(c.points)}Z`, class: c.choisi ? "forme-image choisie" : "forme-image" }));
+    }
+    const manip = getManip();
+    if (manip) {                                   // cadre de l'objet saisissable : poignées d'angle (taille) ou de rotation
+      const c = cadreManip(manip, px);
+      svg.append(noeud("path", { d: `${dChemin(c.coins)}Z`, class: "cadre-manip" }));
+      if (manip.echelle) for (const [u, v] of c.coins) svg.append(noeud("rect", { x: u - 5 * px, y: v - 5 * px, width: 10 * px, height: 10 * px, class: "poignee-manip" }));
+      if (manip.rotation) {
+        svg.append(noeud("path", { d: dChemin([c.milieuHaut, c.rotation]), class: "cadre-manip" }));
+        svg.append(noeud("circle", { cx: c.rotation[0], cy: c.rotation[1], r: 7 * px, class: "poignee-manip rotation" }));
+      }
     }
     const g = graduations(plateau.largeur, plateau.profondeur);
     const taillePolice = 10 * px;
@@ -201,6 +213,17 @@ export function monterCanvas(plateauEl, { getImage = () => null, onImage = () =>
     if (plateauEl.closest(".verrou")) return;                   // exécution en cours : le plateau est verrouillé
     if (e.pointerType === "mouse" && e.button !== 0) return;
     e.preventDefault();
+    const manip = getManip();
+    if (manip) {                                   // objet saisissable : un élément dessiné dessus garde la priorité
+      const cible = e.target && e.target.closest ? e.target.closest("[data-id]") : null;
+      const [u, v] = versPlateau(e), prise = cible ? null : poigneeSous(manip, u, v, aPixelMm());
+      if (prise) {
+        try { svg.setPointerCapture(e.pointerId); } catch (_) { /* déjà relâché */ }
+        enManip = { id: e.pointerId, prise, depart: [u, v], etat: manip.etat(), bouge: false, manip };
+        if (manip.debut) manip.debut();
+        return;
+      }
+    }
     if (getImage()) {                              // image en cours d'import : un appui choisit / écarte une forme, ne dessine pas
       const [u, v] = versPlateau(e);
       if (onImage(u, v)) { onChange(); return; }
@@ -235,7 +258,14 @@ export function monterCanvas(plateauEl, { getImage = () => null, onImage = () =>
     disque.setAttribute("r", r); bord.setAttribute("r", r); cercleDurete.setAttribute("r", Math.max(0.01, d * r));
     cercleDurete.style.display = d > 0.02 && d < 0.98 ? "" : "none";
   }
+  let enManip = null;                              // saisie en cours d'un objet (image, pièce)
   svg.addEventListener("pointermove", (e) => {
+    if (enManip && e.pointerId === enManip.id) {
+      const p = versPlateau(e), mm = aPixelMm();
+      if (Math.hypot(p[0] - enManip.depart[0], p[1] - enManip.depart[1]) > 3 * mm) enManip.bouge = true;
+      if (enManip.bouge) { enManip.manip.appliquer(calculerGeste(enManip.prise, enManip.etat, enManip.depart, p)); onChange(); }
+      return;
+    }
     curseurPlateau = versPlateau(e); majAnneau();
     onCurseur(versPlateau(e));
     if (!dernier.has(e.pointerId)) return;                     // survol sans appui : seulement le curseur
@@ -244,6 +274,13 @@ export function monterCanvas(plateauEl, { getImage = () => null, onImage = () =>
     onChange();
   });
   const fin = (phase) => (e) => {
+    if (enManip && e.pointerId === enManip.id) {
+      const m = enManip; enManip = null;
+      if (m.manip.fin) m.manip.fin();
+      if (!m.bouge && phase === "up" && m.prise === "deplacer" && m.manip.toucher) m.manip.toucher(...m.depart);   // appui sans glisser
+      onChange();
+      return;
+    }
     if (!dernier.has(e.pointerId)) return;
     transmettre(phase, e, e);
     dernier.delete(e.pointerId);

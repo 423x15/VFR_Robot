@@ -4,6 +4,7 @@
 import { el } from "../../dom.js";
 import { decimale } from "../../format.js";
 import { monterPave } from "../manuel/pave.js";
+import { monterAnimationZero } from "./animation-zero.js";
 
 export const NOMS_COINS = ["arriere_gauche", "arriere_droit", "avant_gauche"];
 const LIBELLES = { arriere_gauche: "Rear-left corner", arriere_droit: "Rear-right corner", avant_gauche: "Front-left corner" };
@@ -45,12 +46,14 @@ export function monter(conteneur, { appeler, store }) {
   const carte = el("div", "carte pad24");
   carte.append(el("h3", "", "Calibration"));
   const etat = el("div", "alerte warn"); etat.style.marginBottom = "12px";
-  const aide = el("p", "hint", "Click a corner, bring the tip to it touching the table, then record it. Do the three corners, then apply. " +
-    "Measure again after changing the needle.");
+  const aide = el("p", "", "At each of the three corners, lower the needle until it touches the table: X, Y and Z are recorded. " +
+    "Z sets the table zero, so you can then set heights in mm. Measure again after changing the needle.");
+  aide.className = "consigne-zero";
+  const scene = el("div", "animation-zero"); scene.setAttribute("aria-label", "Animation: the needle touches the table at each corner");
   const coins = {};
   let ouverte = null;                       // { nom, pave, zone } : étape en cours (une seule à la fois)
 
-  const fermerEtape = () => { if (ouverte) { ouverte.pave.demonter(); ouverte.zone.remove(); ouverte = null; } };
+  const fermerEtape = () => { if (ouverte) { ouverte.pave.demonter(); ouverte.zone.remove(); ouverte = null; animation.montrerCoin(null); } };
   const lignes = NOMS_COINS.map((nom) => {
     const ligne = el("div", "champ");
     const valeur = el("span", "mono hint", "not recorded");
@@ -71,6 +74,7 @@ export function monter(conteneur, { appeler, store }) {
       zone.append(actions);
       ligne.after(zone);
       ouverte = { nom, pave, zone };
+      animation.montrerCoin(nom);
       annuler.addEventListener("click", fermerEtape);
       enregistrer.addEventListener("click", async () => {
         try {
@@ -91,7 +95,7 @@ export function monter(conteneur, { appeler, store }) {
   const actions = el("div", ""); actions.style.cssText = "display:flex;gap:8px;margin-top:8px";
   actions.append(btnAppliquer, btnSupprimer);
   const msg = el("div", "alerte"); msg.style.cssText = "display:none;margin-top:12px";
-  carte.append(etat, aide, ...lignes, actions, msg);
+  carte.append(etat, aide, scene, ...lignes, actions, msg);
   conteneur.replaceChildren(carte);
 
   const maj = () => { btnAppliquer.disabled = !coinsComplets(coins); };
@@ -109,5 +113,8 @@ export function monter(conteneur, { appeler, store }) {
     try { await appeler("/api/calibration", { methode: "DELETE" }); afficherEtat(null); montrer("Calibration deleted.", true); }
     catch (e) { montrer(e.message); }
   });
-  return () => fermerEtape();
+  let dims = { largeur: 300, profondeur: 300 };
+  appeler("/api/calibration").then((r) => { if (r.calibration) dims = { largeur: r.calibration.largeur_mm, profondeur: r.calibration.profondeur_mm }; }).catch(() => {});
+  const animation = monterAnimationZero(scene, { appeler, getDimensions: () => dims });
+  return () => { fermerEtape(); animation.demonter(); };
 }
