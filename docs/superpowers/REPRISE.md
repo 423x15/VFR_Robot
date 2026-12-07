@@ -3,6 +3,8 @@
 > **La prochaine étape est fixée par [`PLAN-REFONTE-ET-VERIFICATION.md`](PLAN-REFONTE-ET-VERIFICATION.md) : les essais au robot (phase A).**
 > Ce fichier-ci garde le contexte : acquis, décisions, pièges, dette, historique.
 
+> **2026-12-07 : zéro du plateau, hauteurs en mm, vue 3D** (branche `feature/zero-plateau-vue-3d`, simulation seulement) : Z mesuré aux trois coins à la calibration (plan, inclinaison), plancher sur tous les mouvements (JOG continu interdit à 20 mm du plateau, après une aiguille cassée en JOG rapide), toutes les hauteurs de l'Atelier en mm au-dessus de la surface (plateau, épaisseur « Part thickness », ou pièce STL sans réglage enseigné), anciennes recettes converties, pavé partagé en pas, vue 3D toujours disponible façon logiciel de tranchage. Voir [`conformite/zero-plateau-vue-3d.md`](conformite/zero-plateau-vue-3d.md) et `BANC-A-TESTER.md` (section du 2026-12-07, **à faire en premier**). Suite demandée par Alexis : import d'image avec détection de contours, puis dépôt propre et licence avant publication.
+
 > **2026-12-03 : corrections de sécurité P0 fusionnées** (PR 12) : exécution, doseur, verrou ; ancienne route `POST /api/trajectoire` supprimée.
 
 > **2026-12-03 : dessin sur pièce STL en relief livré en simulation** (PR 11, fusionnée dans `master`) : `services/stl.py`, `piece.py`, `relief.py`, `trajectoire_relief.py`, `api/piece.py` ; front `atelier/piece.js`, `relief-plateau.js`, `reglage-hauteur.js`, `vue-piece.js`, `vue-traces.js`. Voir [`conformite/relief-dessin.md`](conformite/relief-dessin.md). Suite prévue : essais robot, puis agent texte. L'aperçu intégré de l'app ne lit pas le Bureau (macOS) : essais navigateur sur une copie isolée.

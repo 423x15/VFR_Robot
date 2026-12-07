@@ -135,3 +135,16 @@ Opérateur présent, vitesse basse (≤ 10 mm/s au début), pièce posée à pla
 - [ ] **Animation contre essai à blanc** : même ordre, mêmes passages ; aucun frottement là où l'app accepte, noter les refus injustifiés.
 - [ ] **À vide, sans pièce : après STOP, le robot en pause accepte-t-il une montée en Z (M2) avant R3 ?** Observer la réponse (`FFFF` ?) et le mouvement. Décide du futur « Go home » après STOP.
 - [ ] iPad : lecture, curseur et boutons du lecteur au doigt et au stylet.
+
+## Zéro du plateau, hauteurs en mm, vue 3D (2026-12-07) — simulation seulement, À FAIRE EN PREMIER
+Conception : [`specs/2026-12-07-zero-plateau-vue-3d-design.md`](specs/2026-12-07-zero-plateau-vue-3d-design.md). Robot dégagé, main sur l'arrêt d'urgence, aiguille montée.
+- [ ] **Mesure du zéro** (Bench › Calibration) : à chaque coin, pavé en **pas** (1 mm puis 0,1 mm), pointe au contact (feuille de papier qui accroche à peine), Record corner ; Apply. L'inclinaison affichée est-elle plausible (< 1 mm) ?
+- [ ] **Plancher** : après la mesure, pas de 10 mm vers le bas près du plateau → s'arrête **au** plateau (« Stopped at the table ») ; un pas de plus est refusé.
+- [ ] **JOG continu refusé** à moins de 20 mm du plateau (« Near the table: use steps ») ; JOG vers le bas lancé de plus haut : **coupé** en entrant dans la bande. Mesurer où il s'arrête réellement (dépassement après coupure, en lent et en rapide).
+- [ ] **Sans zéro** (aiguille changée dans Bench › Needle) : JOG rapide vers le bas refusé, lent permis ; Lancer refusé « Measure the table zero first ».
+- [ ] **Dosage à plat à 2 / 5 / 20 mm** (Recipe › Dispense height) : mesurer l'écart réel aux quatre coins du dessin.
+- [ ] **Épaisseur** : boîte ou cale d'épaisseur connue, « Part thickness », dosage dessus à 3 mm : écart réel ?
+- [ ] **Pièce STL** sans réglage enseigné : « Check at the highest point » descend à la hauteur de dépôt au sommet (vérifier à l'œil), essai à blanc puis dosage.
+- [ ] **Check with robot** : « Go to point » monte d'abord à la hauteur de déplacement, se place, puis descend à la hauteur calculée ; « Save height here » enregistre l'écart (contrôler la valeur affichée).
+- [ ] **Recette ancienne** (Z absolus) ouverte après la mesure : bandeau « Heights converted… », valeurs plausibles (≈ ancien écart).
+- [ ] **Vue 3D** sans pièce et avec pièce : le cordon apparaît pendant la lecture, couleurs du débit, pointe au-dessus du cordon ; fluidité sur le PC du banc et l'iPad.
