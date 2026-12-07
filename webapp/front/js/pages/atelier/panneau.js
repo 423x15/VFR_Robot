@@ -372,12 +372,12 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
   // ---------------------------------------------------------------- pièce posée
   // Vue liste : une ligne comme un élément (nom, hauteur max) et les refus éventuels ; on la touche pour ouvrir sa vue
   // détail (état de la position, Move / rotate, Check position with robot, Remove part), comme un élément.
-  let pieceOuverte = false;
+  let objetOuvert = null;                            // vue détail ouverte : "piece", "image" ou null
   const blocPiece = el("div", "bloc"); blocPiece.hidden = true;
   const lignePiece = el("div", "el el-piece"), textePiece = el("div", ""), refusPiece = el("div", "alerte err");
   lignePiece.append(el("span", "num", "3D"), textePiece);
   lignePiece.title = "Open the part: position, check with the robot, remove";
-  lignePiece.addEventListener("click", () => { pieceOuverte = true; projet.selectionner(null); rendre(); });
+  lignePiece.addEventListener("click", () => { objetOuvert = "piece"; projet.selectionner(null); rendre(); });
   blocPiece.append(el("h4", "", "Part"), lignePiece, refusPiece);
   blocListe.before(blocPiece);
 
@@ -394,7 +394,7 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
   const bVerifPiece = bouton("Check position with robot", () => onVerifierPosition("piece"), "btn sm",
     "The robot goes to two corners of the part, tip just above it: slide then turn the real part to match");
   blocPieceDetail.append(etatPiece, rangee(bPlacer, bVerifPiece),
-    rangee(bouton("Remove part", () => { pieceOuverte = false; projet.retirerPiece(); }, "btn sm danger", "Take the part off the drawing (Ctrl+Z to undo)")));
+    rangee(bouton("Remove part", () => { objetOuvert = null; projet.retirerPiece(); }, "btn sm danger", "Take the part off the drawing (Ctrl+Z to undo)")));
   blocPieceDetail.title = "Heights follow the part surface.";
   blocElement.before(blocPieceDetail);
 
@@ -415,19 +415,34 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     bVerifPiece.className = p.verifiee ? "btn sm" : "btn sm pri";
   }
 
-  // Carte de l'image de fond : posée pour dessiner par-dessus, verrouillée ; les contours ne se font qu'à la demande.
-  const nomImage = el("p", "point-titre"), etatImage = el("p", "etat-objet");
+  // Image de fond : comme la pièce, une ligne (nom, taille) dans la liste, et une vue détail quand on la touche. Posée pour
+  // dessiner par-dessus, verrouillée ; les contours ne se font qu'à la demande.
+  const ligneImage = el("div", "el el-image"), texteImage = el("div", "");
+  ligneImage.append(el("span", "num", "IMG"), texteImage);
+  ligneImage.title = "Open the image: position, check with the robot, outlines, remove";
+  ligneImage.addEventListener("click", () => { objetOuvert = "image"; projet.selectionner(null); rendre(); });
+  blocImage.append(el("h4", "", "Image"), ligneImage);
+
+  const blocImageDetail = el("div", "bloc"); blocImageDetail.hidden = true;
+  const etatImage = el("p", "etat-objet");
   const bVerifImage = bouton("Check position with robot", () => onVerifierPosition("image"), "btn sm",
     "The robot goes to two corners of the image, tip just above the surface: slide then turn the real sheet to match");
-  blocImage.append(el("h4", "", "Image on the table"), nomImage, etatImage,
+  blocImageDetail.append(etatImage,
     rangee(bouton("Move / resize", () => onImage("placer"), "btn sm", "Unlock the image: drag it, pull a corner"), bVerifImage),
     rangee(bouton("Outlines from the image…", () => onImage("contours"), "btn sm", "Make beads from the shapes of the image (optional)"),
-      bouton("Remove image", () => onImage("retirer"), "btn sm danger")));
+      bouton("Remove image", () => { objetOuvert = null; onImage("retirer"); }, "btn sm danger")));
+  blocElement.before(blocImageDetail);
+
   function rendreImage(visible) {
     const i = getImageFond();
     blocImage.hidden = !visible || !i;
     if (blocImage.hidden) return;
-    nomImage.textContent = `${i.nom} · ${decimale(i.largeur_mm, 0)} × ${decimale(i.hauteur_mm, 0)} mm`;
+    texteImage.replaceChildren(i.nom, el("small", "", `${decimale(i.largeur_mm, 0)} × ${decimale(i.hauteur_mm, 0)} mm`));
+  }
+  function rendreImageDetail(visible) {
+    const i = getImageFond();
+    blocImageDetail.hidden = !visible || !i;
+    if (blocImageDetail.hidden) return;
     etatImage.textContent = i.verifiee ? "Position checked with the robot" : "Position not checked yet";
     etatImage.className = "etat-objet " + (i.verifiee ? "ok" : "warn");
     bVerifImage.className = i.verifiee ? "btn sm" : "btn sm pri";
@@ -454,15 +469,17 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     const pl = getPlacement();
     const { selection, elements } = projet.etat();
     const vueElement = !pl && !!selection && elements.some((x) => x.id === selection);
-    if (vueElement || !projet.etat().piece) pieceOuverte = false;          // un élément touché ou la pièce retirée : retour normal
-    const vuePiece = !pl && !vueElement && pieceOuverte;
-    const vueListe = !pl && !vueElement && !vuePiece;
+    // un élément touché, ou l'objet ouvert retiré : retour à la vue normale
+    if (vueElement || (objetOuvert === "piece" && !projet.etat().piece) || (objetOuvert === "image" && !getImageFond())) objetOuvert = null;
+    const vuePiece = !pl && !vueElement && objetOuvert === "piece", vueImage = !pl && !vueElement && objetOuvert === "image";
+    const vueListe = !pl && !vueElement && !vuePiece && !vueImage;
     blocListe.hidden = blocRecette.hidden = !vueListe; if (!vueListe) blocHauteurs.hidden = true;
     blocElement.hidden = !vueElement;
-    rendrePiece(vueListe); rendrePieceDetail(vuePiece); rendreImage(vueListe); rendrePlacement(pl);
+    rendrePiece(vueListe); rendrePieceDetail(vuePiece); rendreImage(vueListe); rendreImageDetail(vueImage); rendrePlacement(pl);
     blocAriane.hidden = vueListe;                   // la liste n'a pas de titre : elle est l'écran de départ
     if (pl) majAriane(null, pl.titre);
-    else if (vuePiece) majAriane(() => { pieceOuverte = false; rendre(); }, `Part · ${projet.etat().piece.nom}`);
+    else if (vuePiece) majAriane(() => { objetOuvert = null; rendre(); }, `Part · ${projet.etat().piece.nom}`);
+    else if (vueImage) majAriane(() => { objetOuvert = null; rendre(); }, `Image · ${getImageFond().nom}`);
     else if (vueElement) {
       const e = elements.find((x) => x.id === selection);
       majAriane(() => projet.selectionner(null), `${elements.indexOf(e) + 1} · ${nomElement(e)}`);
