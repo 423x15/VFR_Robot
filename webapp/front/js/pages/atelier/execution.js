@@ -1,5 +1,6 @@
 // Exécution d'un dessin : requête envoyée au serveur (POST /api/execution) et état des boutons. Logique pure.
 import { longueurChemin, reglagesEffectifs } from "./modele.js";
+import { parcoursRemplissage } from "./remplissage.js";
 import { tensionA } from "./profils.js";
 import { borner } from "../manuel/debit.js";
 import { hauteursParPoint } from "./hauteur.js";
@@ -30,12 +31,20 @@ export function signatureProjet(etatProjet) {
 export function construireRequete(etatProjet, { sansDosage, recetteId = null, recetteVersion = null }) {
   const { recette, elements } = etatProjet;
   return {
-    elements: elements.map((e) => {
-      const r = reglagesEffectifs(e, recette);
-      if (e.type === "point") return { type: "point", x: e.x, y: e.y, duree_s: r.duree_s, debit_v: r.debit_v, hauteur_mm: r.hauteur_mm };
+    // `numero` : numéro de la forme dans la liste (une forme remplie part en plusieurs cordons : contour puis passes exactes,
+    // au débit de base et à la hauteur de la forme, constants).
+    elements: elements.flatMap((e, i) => {
+      const numero = i + 1, r = reglagesEffectifs(e, recette);
+      if (e.type === "point") return [{ type: "point", x: e.x, y: e.y, duree_s: r.duree_s, debit_v: r.debit_v, hauteur_mm: r.hauteur_mm, numero }];
       const h = hauteursParPoint(e, recette);           // hauteur variable : une clé hauteurs_mm seulement s'il y a des repères
-      return { type: "cordon", points: e.chemin.map((p) => [...p]), tensions: tensionsDuCordon(e, recette), vitesse_mm_s: r.vitesse_mm_s, hauteur_mm: r.hauteur_mm,
-        ...(h ? { hauteurs_mm: h } : {}) };
+      const contour = { type: "cordon", points: e.chemin.map((p) => [...p]), tensions: tensionsDuCordon(e, recette), vitesse_mm_s: r.vitesse_mm_s, hauteur_mm: r.hauteur_mm,
+        ...(h ? { hauteurs_mm: h } : {}), numero };
+      const { passes } = parcoursRemplissage(e, elements);
+      if (!passes.length) return [contour];
+      const debit = borner(r.debit_v);
+      const sorties = passes.map((pts) => ({ type: "cordon", points: pts.map((p) => [...p]), tensions: pts.map(() => debit),
+        vitesse_mm_s: r.vitesse_mm_s, hauteur_mm: r.hauteur_mm, chemin_exact: true, numero }));
+      return e.remplissage.contour ? [contour, ...sorties] : sorties;
     }),
     hauteur_deplacement_mm: recette.hauteur_deplacement_mm,
     epaisseur_mm: etatProjet.piece ? 0 : (recette.epaisseur_mm || 0),     // une pièce STL prime sur l'épaisseur
@@ -75,6 +84,11 @@ export function suiteAppuiLancer({ armee, instantaneArme, instantane }) {
 }
 
 const NOMS = { cordon: "Bead", point: "Dot" };
-export function libelleProgression({ index, total, kind }) {
-  return `Element ${index + 1} / ${total} · ${NOMS[kind] || kind}`;
+// `numeros` (numerosEnvoyes) : numéro de la forme de chaque cordon envoyé ; on affiche celui de la forme, pas celui d'une passe.
+export function libelleProgression({ index, total, kind }, numeros = null) {
+  const n = numeros && numeros.length ? numeros[Math.min(index, numeros.length - 1)] : index + 1;
+  const t = numeros && numeros.length ? numeros[numeros.length - 1] : total;
+  return `Element ${n} / ${t} · ${NOMS[kind] || kind}`;
 }
+
+export const numerosEnvoyes = (etatProjet) => construireRequete(etatProjet, { sansDosage: true }).elements.map((e) => e.numero);

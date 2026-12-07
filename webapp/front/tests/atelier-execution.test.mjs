@@ -13,7 +13,7 @@ test("cordon constant : une tension par point, réglages hérités de la recette
   const r = construireRequete(p.etat(), { sansDosage: false });
   assert.equal(r.hauteur_deplacement_mm, 25); assert.equal(r.epaisseur_mm, 0);
   assert.equal(r.sans_dosage, false);
-  assert.deepEqual(r.elements[0], { type: "cordon", points: [[0, 0], [100, 0]], tensions: [3, 3], vitesse_mm_s: 40, hauteur_mm: 5.5 });
+  assert.deepEqual(r.elements[0], { type: "cordon", points: [[0, 0], [100, 0]], tensions: [3, 3], vitesse_mm_s: 40, hauteur_mm: 5.5, numero: 1 });
 });
 
 test("rampe 2→6 V sur trois points alignés (0, 50, 100 mm) : 2, 4, 6", () => {
@@ -37,11 +37,11 @@ test("toutes les tensions envoyées sont entre 0 et 10 V (sinus, valeurs propres
 
 test("point : durée et débit hérités ou propres ; réglages de l'élément prioritaires", () => {
   const p = nouveau(); p.ajouter([{ type: "point", x: 10, y: 20 }, { type: "point", x: 30, y: 40 }]);
-  p.modifierElement("e2", { duree_s: 0.8, debit_v: 5, hauteur_mm: 50 });
+  p.modifierElement("e2", { duree_s: 0.8, debit_v: 5, hauteur_mm: 50, numero: 2 });
   const r = construireRequete(p.etat(), { sansDosage: true });
   assert.equal(r.sans_dosage, true);
-  assert.deepEqual(r.elements[0], { type: "point", x: 10, y: 20, duree_s: 0.3, debit_v: 3, hauteur_mm: 5.5 });
-  assert.deepEqual(r.elements[1], { type: "point", x: 30, y: 40, duree_s: 0.8, debit_v: 5, hauteur_mm: 50 });
+  assert.deepEqual(r.elements[0], { type: "point", x: 10, y: 20, duree_s: 0.3, debit_v: 3, hauteur_mm: 5.5, numero: 1 });
+  assert.deepEqual(r.elements[1], { type: "point", x: 30, y: 40, duree_s: 0.8, debit_v: 5, hauteur_mm: 50, numero: 2 });
 });
 
 const OK = { robot: { connecte: true, arme: true }, doseur: { connecte: true, defaut: false }, cordon_en_cours: false };
@@ -124,4 +124,61 @@ test("cordon à hauteur variable : hauteurs_mm de même longueur que points ; sa
   const r = construireRequete(p.etat(), { sansDosage: false }).elements[0];
   assert.equal(r.hauteurs_mm.length, r.points.length);
   proche(r.hauteurs_mm[0], 50, 1e-6); proche(r.hauteurs_mm[1], 55, 1e-6); proche(r.hauteurs_mm[2], 60, 1e-6);
+});
+
+// ---- Remplissage (2026-12-08) : une forme remplie part en contour puis passes
+import { numerosEnvoyes, signatureProjet } from "../js/pages/atelier/execution.js";
+const carreFerme = () => ({ type: "cordon", forme: "courbe", chemin: [[10, 10], [50, 10], [50, 50], [10, 50], [10, 10]],
+  params: { ferme: true, points_cles: [{ u: 10, v: 10, rayon_mm: 0 }, { u: 50, v: 10, rayon_mm: 0 }, { u: 50, v: 50, rayon_mm: 0 }, { u: 10, v: 50, rayon_mm: 0 }] } });
+
+test("forme remplie, contour coché : contour d'abord, puis passes exactes, toutes numérotées comme la forme", () => {
+  const p = nouveau();
+  const [a] = p.ajouter([carreFerme(), { type: "point", x: 100, y: 100 }]);
+  p.modifierRemplissage(a, {});
+  const els = construireRequete(p.etat(), { sansDosage: false }).elements;
+  assert.ok(els.length >= 3);
+  assert.equal(els[0].chemin_exact, undefined);
+  assert.deepEqual(els[0].points, p.etat().elements[0].chemin);
+  for (const e of els.slice(1, -1)) { assert.equal(e.chemin_exact, true); assert.equal(e.numero, 1); assert.equal(e.type, "cordon"); }
+  assert.equal(els[0].numero, 1);
+  assert.deepEqual(els.at(-1).numero, 2);
+  assert.deepEqual(numerosEnvoyes(p.etat()), els.map((e) => e.numero));
+});
+
+test("contour décoché : seulement les passes", () => {
+  const p = nouveau();
+  const [a] = p.ajouter([carreFerme()]);
+  p.modifierRemplissage(a, { contour: false });
+  const els = construireRequete(p.etat(), { sansDosage: false }).elements;
+  assert.ok(els.length >= 1 && els.every((e) => e.chemin_exact === true));
+});
+
+test("profil de débit sur la forme : les passes restent au débit de base, constant", () => {
+  const p = nouveau();
+  const [a] = p.ajouter([carreFerme()]);
+  p.modifierElement(a, { debit_v: 4, profil: { type: "rampe", debut_v: 1, fin_v: 8 } });
+  p.modifierRemplissage(a, {});
+  const passes = construireRequete(p.etat(), { sansDosage: false }).elements.filter((e) => e.chemin_exact);
+  assert.ok(passes.length);
+  for (const e of passes) assert.ok(e.tensions.every((t) => t === 4));
+});
+
+test("trop petit pour être rempli : seul le contour part", () => {
+  const p = nouveau();
+  const [a] = p.ajouter([carreFerme()]);
+  p.modifierRemplissage(a, { ecart_mm: 20 });
+  const els = construireRequete(p.etat(), { sansDosage: false }).elements;
+  assert.equal(els.length, 1);
+  assert.equal(els[0].chemin_exact, undefined);
+});
+
+test("la signature change avec l'écartement ; la progression affiche le numéro de la forme", () => {
+  const p = nouveau();
+  const [a] = p.ajouter([carreFerme()]);
+  p.modifierRemplissage(a, {});
+  const s1 = signatureProjet(p.etat());
+  p.modifierRemplissage(a, { ecart_mm: 3 });
+  assert.notEqual(signatureProjet(p.etat()), s1);
+  assert.equal(libelleProgression({ index: 3, total: 4, kind: "cordon" }, [1, 1, 1, 2]), "Element 2 / 2 · Bead");
+  assert.equal(libelleProgression({ index: 0, total: 3, kind: "point" }), "Element 1 / 3 · Dot");
 });
