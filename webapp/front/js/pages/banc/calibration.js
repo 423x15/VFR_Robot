@@ -1,5 +1,6 @@
 // Banc › Calibration : relevé de trois coins du plateau. Un clic sur un coin ouvre une étape guidée avec le pavé de
-// déplacement : on amène la pointe au coin avec les flèches, puis « Record corner » (aucun aller-retour vers Manuel).
+// déplacement : on amène la pointe au coin, AU CONTACT du plateau, puis « Record corner » : X, Y et Z. Les trois Z donnent le
+// zéro du plateau (un plan, services/plateau.py) : les hauteurs de l'Atelier se règlent ensuite en mm au-dessus du plateau.
 import { el } from "../../dom.js";
 import { decimale } from "../../format.js";
 import { monterPave } from "../manuel/pave.js";
@@ -9,32 +10,42 @@ const LIBELLES = { arriere_gauche: "Rear-left corner", arriere_droit: "Rear-righ
 const CONSIGNES = { arriere_gauche: "rear-left", arriere_droit: "rear-right", avant_gauche: "front-left" };
 
 export function coinsComplets(coins) {
-  return NOMS_COINS.every((n) => Array.isArray(coins[n]) && coins[n].length === 2 && coins[n].every((v) => typeof v === "number" && Number.isFinite(v)));
+  return NOMS_COINS.every((n) => Array.isArray(coins[n]) && [2, 3].includes(coins[n].length) && coins[n].every((v) => typeof v === "number" && Number.isFinite(v)));
 }
 
-export function resumeCalibration(c) {
-  if (!c) return "No calibration saved";
-  return `Table calibrated · ${decimale(c.largeur_mm)} × ${decimale(c.profondeur_mm)} mm`;
-}
-
-// Position du robot -> coin à enregistrer. Rien n'est enregistré si X/Y sont illisibles.
-export function positionCoin(p) {
-  if (!p || p.erreur || !Number.isFinite(p.x_mm) || !Number.isFinite(p.y_mm)) {
-    return { erreur: "Robot position unreadable: " + ((p && p.erreur) || "X/Y missing") };
+export const INCLINAISON_ALERTE_MM = 1;
+// État affiché : dimensions, et zéro du plateau mesuré (inclinaison) ou non.
+export function resumeCalibration(c, inclinaison = null) {
+  if (!c) return { texte: "No calibration saved", niveau: "warn" };
+  const dims = `Table calibrated · ${decimale(c.largeur_mm)} × ${decimale(c.profondeur_mm)} mm`;
+  if (!c.plan_z || !Number.isFinite(inclinaison)) {
+    return { texte: `${dims} · table zero not measured: record the corners again with the tip touching the table`, niveau: "warn" };
   }
-  return { xy: [p.x_mm, p.y_mm] };
+  const penche = inclinaison > INCLINAISON_ALERTE_MM;
+  return { texte: `${dims} · table zero measured · tilt ${decimale(inclinaison, 2)} mm over the table` +
+    (penche ? ": check that the table is level and that the tip touched it at each corner" : ""), niveau: penche ? "warn" : "ok" };
+}
+
+// Position du robot -> coin à enregistrer (X, Y et Z : pointe au contact du plateau). Rien n'est enregistré si illisible.
+export function positionCoin(p) {
+  if (!p || p.erreur || !Number.isFinite(p.x_mm) || !Number.isFinite(p.y_mm) || !Number.isFinite(p.z_mm)) {
+    return { erreur: "Robot position unreadable: " + ((p && p.erreur) || "X/Y/Z missing") };
+  }
+  return { xyz: [p.x_mm, p.y_mm, p.z_mm] };
 }
 
 export function consigneCoin(nom) {
   const c = CONSIGNES[nom];
-  return c ? `Move the tip to the ${c} corner with the arrows, then press Record corner.` : "";
+  return c ? `Move the tip to the ${c} corner, then lower it until it just touches the table (1 mm steps, then 0.1 mm: ` +
+    "a sheet of paper should just drag). Press Record corner." : "";
 }
 
 export function monter(conteneur, { appeler, store }) {
   const carte = el("div", "carte pad24");
   carte.append(el("h3", "", "Calibration"));
   const etat = el("div", "alerte warn"); etat.style.marginBottom = "12px";
-  const aide = el("p", "hint", "Click a corner, bring the tip to it with the arrows, then record it. Do the three corners, then apply.");
+  const aide = el("p", "hint", "Click a corner, bring the tip to it touching the table, then record it. Do the three corners, then apply. " +
+    "Measure again after changing the needle.");
   const coins = {};
   let ouverte = null;                       // { nom, pave, zone } : étape en cours (une seule à la fois)
 
@@ -65,8 +76,8 @@ export function monter(conteneur, { appeler, store }) {
           const p = pave.position() || await appeler("/api/robot/position");
           const r = positionCoin(p);
           if (r.erreur) throw new Error(r.erreur);
-          coins[nom] = r.xy;
-          valeur.textContent = `X ${decimale(r.xy[0])}  Y ${decimale(r.xy[1])}`;
+          coins[nom] = r.xyz;
+          valeur.textContent = `X ${decimale(r.xyz[0])}  Y ${decimale(r.xyz[1])}  Z ${decimale(r.xyz[2], 2)}`;
           fermerEtape(); maj(); montrer("");
         } catch (e) { montrer(e.message); }
       });
@@ -84,11 +95,12 @@ export function monter(conteneur, { appeler, store }) {
 
   const maj = () => { btnAppliquer.disabled = !coinsComplets(coins); };
   const montrer = (texte, ok = false) => { msg.textContent = texte || ""; msg.className = "alerte " + (ok ? "ok" : "err"); msg.style.display = texte ? "" : "none"; };
-  const afficherEtat = (c) => { etat.textContent = resumeCalibration(c); etat.className = "alerte " + (c ? "ok" : "warn"); };
+  const afficherEtat = (c, inclinaison) => { const r = resumeCalibration(c, inclinaison); etat.textContent = r.texte; etat.className = "alerte " + r.niveau; };
+  const relire = () => appeler("/api/calibration").then((r) => afficherEtat(r.calibration, r.inclinaison_mm));
 
-  appeler("/api/calibration").then((r) => afficherEtat(r.calibration)).catch((e) => montrer(e.message));
+  relire().catch((e) => montrer(e.message));
   btnAppliquer.addEventListener("click", async () => {
-    try { afficherEtat(await appeler("/api/calibration", { methode: "POST", corps: { coins } })); montrer("Calibration saved.", true); }
+    try { await appeler("/api/calibration", { methode: "POST", corps: { coins } }); await relire(); montrer("Calibration and table zero saved.", true); }
     catch (e) { montrer(e.message); }
   });
   btnSupprimer.addEventListener("click", async () => {

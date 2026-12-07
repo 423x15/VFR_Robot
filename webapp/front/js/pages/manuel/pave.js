@@ -11,6 +11,10 @@ const NIVEAUX = [["Slow", 5], ["Medium", 7], ["Fast", 47]];
 // Vitesses proposées : [libellé, mm/s, niveau JOG]. Pavé « Z seul » (assistant de hauteur) : lent et rapide seulement.
 export const niveauxPave = (axes = "xyz") => NIVEAUX.map(([nom, v], i) => [nom, v, i]).filter(([, , i]) => axes !== "z" || i !== 1);
 const robot = (axe, sens) => ({ action: "robot_continu", params: { axe, sens } });
+// Modes de déplacement : maintien (JOG continu) ou un pas par appui. Par défaut un pas de 1 mm : près du plateau le JOG continu
+// dépasse (le robot s'arrête 260-360 ms après le relâchement, ~15 mm en rapide) et le serveur le refuse à moins de 20 mm.
+export const MODES_PAVE = [["Hold", null], ["10 mm", 10], ["1 mm", 1], ["0.1 mm", 0.1]];
+export const MODE_PAVE_DEFAUT = 2;
 
 // Autorisation de bouger : pure. `etat` = état du store (etat.robot.connecte / arme / simule), ou null.
 export function autorisationPave({ zoneLibre, etat, liaisonOuverte }) {
@@ -28,10 +32,11 @@ export function autorisationPave({ zoneLibre, etat, liaisonOuverte }) {
 // vitesses Slow / Fast, pas de flèches X/Y.
 export function monterPave(conteneur, { store, axes = "xyz", onPosition = () => {} }) {
   let niveau = 0, liaison = null, position = null, demonte = false;      // vitesse lente par défaut
+  let mode = MODE_PAVE_DEFAUT;                                            // pas de 1 mm par défaut
 
   const pilote = creerPilote({
     envoyer: (m) => liaison && liaison.envoyer(m),
-    getNiveau: () => niveau, getPasMm: () => 1, getModePas: () => false, getDebit: () => 0,
+    getNiveau: () => niveau, getPasMm: () => MODES_PAVE[mode][1] || 1, getModePas: () => MODES_PAVE[mode][1] !== null, getDebit: () => 0,
     onChange: () => majEtat(),
   });
 
@@ -67,9 +72,20 @@ export function monterPave(conteneur, { store, axes = "xyz", onPosition = () => 
     b.addEventListener("click", () => { niveau = i; afficherVitesse(); });
     return b;
   }));
+  const segMode = el("div", "seg");
+  segMode.title = "Hold = moves while pressed. Steps = one press, one step (use 1 mm, then 0.1 mm, near the table).";
+  const afficherMode = () => {
+    segMode.replaceChildren(...MODES_PAVE.map(([nom], i) => {
+      const b = el("button", i === mode ? "on" : "", nom); b.type = "button";
+      b.setAttribute("aria-pressed", String(i === mode));
+      b.addEventListener("click", () => { pilote.toutArreter(); mode = i; afficherMode(); });
+      return b;
+    }));
+    segVitesse.hidden = MODES_PAVE[mode][1] !== null;                  // la vitesse ne sert qu'au maintien
+  };
   const posLigne = el("div", "pos-ligne mono");
   if (zSeul) racine.classList.add("pave-z-seul");
-  racine.append(cote, info, btnReconnecter, ...(zSeul ? [] : [pave]), paveZ, segVitesse, posLigne);
+  racine.append(cote, info, btnReconnecter, ...(zSeul ? [] : [pave]), paveZ, segMode, segVitesse, posLigne);
   conteneur.append(racine);
 
   function majPosition(p) {
@@ -105,7 +121,7 @@ export function monterPave(conteneur, { store, axes = "xyz", onPosition = () => 
   window.addEventListener("blur", toutArreter); window.addEventListener("pagehide", toutArreter);
   document.addEventListener("visibilitychange", surVisibilite);
 
-  afficherVitesse(); majPosition(null); majEtat(); connecter();
+  afficherVitesse(); afficherMode(); majPosition(null); majEtat(); connecter();
 
   return {
     // Dernière position reçue, mais null si la liaison est fermée (elle serait périmée : l'appelant relit alors le robot).
