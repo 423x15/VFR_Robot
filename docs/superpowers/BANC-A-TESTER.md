@@ -197,3 +197,11 @@ Conception : [`specs/2026-12-07-zero-plateau-vue-3d-design.md`](specs/2026-12-07
 - [ ] Pièce 3D posée, cercle dessus, onglet Height › « Check with robot » : Go to point, la pointe arrive à la hauteur « above the part » réglée ; Save height here ; essai à blanc : la pointe suit ces hauteurs au-dessus de la pièce.
 - [ ] Recette enregistrée avec une autre vitesse que le Banc : à l'ouverture, la durée estimée et le tracé utilisent la vitesse du Banc.
 - [ ] « Check with robot » sur une pièce dont la position n'est pas vérifiée : Go to point grisé (« Check the part position with the robot first »). Hauteur trop basse près d'une paroi : refus « … would hit the part », le robot ne descend pas.
+
+## Sélection multiple et remplissage (2026-12-08) — simulation seulement
+- [ ] **À faire avant tout autre remplissage** : carré de 20 × 20 mm, Fill, écartement 2 mm puis 1 mm, vitesse du Banc, essai à blanc puis avec colle. Les demi-tours s'enchaînent-ils **sans arrêt** du robot (pas de goutte en bout de ligne) ? Refus `FFFF` ou erreur 22 « CP Speed Over » ? Si oui : ralentir seulement dans les demi-tours (prévu dans la conception).
+- [ ] Lignes jointives : à quel écartement les cordons forment-ils un film continu avec la colle du jour (noter colle, débit, vitesse, écartement retenu) ?
+- [ ] Anneau (cercle dans un rectangle rempli) : le remplissage reste-t-il à distance du cordon du trou, sans le recouvrir ?
+- [ ] Contour d'image (un « O ») : grand cercle seul rempli = anneau ; les deux remplis = disque plein.
+- [ ] Progression pendant le tracé : « Element N / M » donne le numéro de la forme, pas celui d'une passe ; un refus cite le numéro de la forme.
+- [ ] iPad : cadre de sélection au stylet, vue au doigt ; PC du banc : bouton du milieu de la souris pour déplacer la vue (Windows).
