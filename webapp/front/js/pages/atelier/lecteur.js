@@ -6,7 +6,8 @@ import { profilAiguille, dureeTotale, positionA, instantDuRefus, libelleInstant 
 const VITESSES = [1, 4, 16];
 
 // montrer(position | null, profil) : place l'aiguille dans la vue ; position = {u, v, h, raison, …} en repère plateau.
-export function monterLecteur(conteneur, { montrer }) {
+// onInstant(instant) : à chaque image (révélation des cordons).
+export function monterLecteur(conteneur, { montrer, onInstant = () => {} }) {
   let trajet = [], refus = [], info = null, instant = 0, vitesse = 1, boucle = 0, avant = 0;
   const racine = el("div", "lecteur");
   const bLire = el("button", "btn sm pri", "Play"); bLire.type = "button";
@@ -17,7 +18,7 @@ export function monterLecteur(conteneur, { montrer }) {
   const commandes = el("div", "commandes"); commandes.append(bLire, ...vitesses, curseur, etat);
   const defaut = el("div", "alerte warn", "Default needle: set yours in Bench");
   const liste = el("div", "liste-refus");
-  const note = el("p", "hint", "Preview of the planned path. It assumes the part sits at the shown position.");
+  const note = el("p", "hint", "Preview of the planned path. Press Play: the beads appear as the needle lays them.");
   racine.append(commandes, defaut, liste, note);
   conteneur.append(racine);
 
@@ -31,6 +32,7 @@ export function monterLecteur(conteneur, { montrer }) {
     etat.classList.toggle("refuse", !!(p && p.raison));
     defaut.hidden = !info || info.enregistree;
     montrer(info ? p : null, info ? profilAiguille(info.aiguille) : null);
+    onInstant(instant);
   }
   function avancer(maintenant) {
     const total = dureeTotale(trajet);
@@ -62,6 +64,8 @@ export function monterLecteur(conteneur, { montrer }) {
       if (nouveauTrajet !== trajet) { arreter(); trajet = nouveauTrajet; instant = Math.min(instant, dureeTotale(trajet)); }
       refus = nouveauxRefus; listerRefus(); afficher();
     },
+    // texte sous la vue (écart de la pointe, pièce supposée à la position affichée…)
+    note(texte) { note.textContent = texte; },
     demonter() { arreter(); racine.remove(); },
   };
 }

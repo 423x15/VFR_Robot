@@ -54,13 +54,29 @@ function image(grille) {
   return c.toDataURL();
 }
 
+// Corps de `/api/apercu` (projet sans pièce STL : plateau nu ou pièce plate d'épaisseur connue).
+export function corpsApercuPlat(etatProjet) {
+  const { recette } = etatProjet;
+  return { elements: elementsApercu(etatProjet), epaisseur_mm: recette.epaisseur_mm || 0, hauteur_deplacement_mm: recette.hauteur_deplacement_mm };
+}
+
 // Suit la pièce du projet : image du relief (une fois par pièce) et aperçu (hauteurs, refus) après chaque changement.
-export function creerSuiviPiece({ appeler, projet, onChange, getBrouillon = () => null, delaiMs = 350 }) {
+// Sans pièce : seulement le trajet (vue 3D du plateau).
+export function creerSuiviPiece({ appeler, projet, onChange, getBrouillon = () => null, delaiMs = 350, vue3dOuverte = () => true }) {
   let relief = null, apercu = null, trajet = [], aiguille = null, erreur = "", cleRelief = "", cle = "", minuteur = null, demonte = false;
   // les éléments, puis le tracé en cours (visible en 3D avant validation)
   const chemins = () => { const b = getBrouillon(); return [...cheminsDuProjet(projet.etat().elements), ...(b && b.points.length ? [b.points] : [])]; };
   async function actualiser() {
     const { piece } = projet.etat(), demandee = cle;
+    if (!piece) {
+      try {
+        const a = await appeler("/api/apercu", { methode: "POST", corps: corpsApercuPlat(projet.etat()) });
+        if (demonte || demandee !== cle) return;
+        apercu = null; trajet = a.trajet || []; erreur = "";
+      } catch (e) { if (demandee !== cle) return; erreur = e.message || String(e); trajet = []; cle = ""; }
+      if (!demonte) onChange();
+      return;
+    }
     try {
       if (!relief || relief.id !== piece.id) {
         const g = await appeler(`/api/piece/${piece.id}/relief?pas=1`);
@@ -77,8 +93,17 @@ export function creerSuiviPiece({ appeler, projet, onChange, getBrouillon = () =
     if (!demonte) onChange();
   }
   function suivre() {
-    const { piece } = projet.etat();
-    if (!piece) { relief = apercu = null; trajet = []; erreur = ""; cleRelief = cle = ""; clearTimeout(minuteur); return; }
+    const { piece, elements } = projet.etat();
+    if (!piece) {
+      relief = apercu = null; cleRelief = "";
+      if (!elements.length || !vue3dOuverte()) { trajet = []; erreur = ""; cle = ""; clearTimeout(minuteur); return; }
+      const plate = JSON.stringify(["plat", aiguille && aiguille.empreinte, corpsApercuPlat(projet.etat())]);
+      if (plate === cle) return;
+      cle = plate; clearTimeout(minuteur);
+      if (trajet.length) trajet = [];
+      minuteur = setTimeout(actualiser, delaiMs);
+      return;
+    }
     const suivante = cleApercu(projet.etat(), chemins(), aiguille && aiguille.empreinte);
     if (suivante === cle) return;
     cle = suivante; clearTimeout(minuteur);

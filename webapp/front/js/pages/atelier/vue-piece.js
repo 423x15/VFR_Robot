@@ -1,12 +1,15 @@
-// Vue 3D d'une pièce (Three.js copié dans js/vendor) : Z vers le haut, rotation et zoom, face survolée / choisie, tracé.
+// Vue 3D de l'Atelier (Three.js copié dans js/vendor) : Z vers le haut, rotation et zoom ; la pièce STL s'il y en a une (face
+// survolée / choisie, tracé), le plateau et sa grille, les cordons posés (couleur du débit) qui apparaissent pendant la lecture.
 // Rendu à la demande seulement (pas de boucle d'animation).
 import * as THREE from "three";
 import { OrbitControls } from "../../vendor/three/OrbitControls.js";
 import { faceDuTriangle } from "./piece.js";
+import { grillePlateau, LARGEUR_CORDON_MM, DIAMETRE_POINT_MM } from "./scene3d.js";
 
 // onPoint(x, y, z) : point touché sur la pièce (repère du STL).
 
-export function monterVuePiece(conteneur, { sommets, triangles, faces = [], onFace = () => {}, onPoint = null }) {
+// `plateau` = {largeur, profondeur, vers3d(u, v, h) -> [x, y, z]} : le plateau et sa grille (repère plateau -> repère de la scène).
+export function monterVuePiece(conteneur, { sommets = [], triangles = [], faces = [], onFace = () => {}, onPoint = null, plateau = null }) {
   const rendu = new THREE.WebGLRenderer({ antialias: true, alpha: true });       // lève une erreur sans WebGL
   rendu.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   conteneur.replaceChildren(rendu.domElement);
@@ -28,8 +31,26 @@ export function monterVuePiece(conteneur, { sommets, triangles, faces = [], onFa
   const trace = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xe5482d, depthTest: false, transparent: true }));
   trace.renderOrder = 2; scene.add(trace);
 
-  geometrie.computeBoundingSphere();
-  const { center, radius } = geometrie.boundingSphere;
+  // plateau : plaque claire + grille 10 / 50 mm, juste sous la surface (h = 0)
+  const sol = new THREE.Group(); scene.add(sol);
+  if (plateau) {
+    const { largeur: L, profondeur: P, vers3d } = plateau;
+    const coins = [[0, 0], [L, 0], [L, P], [0, P]].map(([u, v]) => new THREE.Vector3(...vers3d(u, v, -0.05)));
+    const plaque = new THREE.BufferGeometry().setFromPoints([coins[0], coins[1], coins[2], coins[0], coins[2], coins[3]]);
+    plaque.computeVertexNormals();
+    sol.add(new THREE.Mesh(plaque, new THREE.MeshLambertMaterial({ color: 0xe9edf2, side: THREE.DoubleSide })));
+    for (const majeure of [false, true]) {
+      const pts = grillePlateau(L, P).filter((l) => l[2] === majeure).flatMap(([a, b]) => [new THREE.Vector3(...vers3d(...a, 0)), new THREE.Vector3(...vers3d(...b, 0))]);
+      sol.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: majeure ? 0x9aa4b2 : 0xd3d9e1 })));
+    }
+  }
+  const boite = new THREE.Box3();
+  if (triangles.length) boite.expandByObject(maillage);
+  if (plateau) boite.expandByObject(sol);
+  if (boite.isEmpty()) boite.set(new THREE.Vector3(0, 0, 0), new THREE.Vector3(100, 100, 10));
+  const sphere = boite.getBoundingSphere(new THREE.Sphere());
+  const center = triangles.length ? (geometrie.computeBoundingSphere(), geometrie.boundingSphere.center) : sphere.center;
+  const radius = triangles.length ? geometrie.boundingSphere.radius : sphere.radius * 0.8;
   camera.position.set(center.x, center.y - radius * 2.6, center.z + radius * 2.6);
   const orbite = new OrbitControls(camera, rendu.domElement);
   orbite.target.copy(center); orbite.update();
@@ -76,6 +97,32 @@ export function monterVuePiece(conteneur, { sommets, triangles, faces = [], onFa
     if (id !== survolee) { survolee = id; colorer(); }
   });
   orbite.addEventListener("change", dessiner);
+  // cordons posés sur la surface (couleur du débit par sommet) : drawRange pour les faire apparaître au fil de la lecture
+  const RADIAL = 8;
+  const matiereCordon = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const cordons = new THREE.Group(); scene.add(cordons);
+  let pieces = [];                                                   // [{troncon, mesh, segments | null}]
+  const viderCordons = () => { for (const o of [...cordons.children]) { o.geometry.dispose(); cordons.remove(o); } pieces = []; };
+  function cordonTube(c) {
+    const r = LARGEUR_CORDON_MM / 2, couleur = new THREE.Color();
+    if (c.type === "dwell" || c.points.length < 2) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(DIAMETRE_POINT_MM / 2, 16, 10), new THREE.MeshLambertMaterial({ color: couleur.setStyle(c.couleurs[0]) }));
+      m.scale.z = 0.5; m.position.copy(new THREE.Vector3(...c.points[0]).setZ(c.points[0][2] + DIAMETRE_POINT_MM / 4));
+      return { mesh: m, segments: null };
+    }
+    const chemin = new THREE.CurvePath();
+    const v = c.points.map(([x, y, z]) => new THREE.Vector3(x, y, z + r));
+    for (let i = 1; i < v.length; i++) chemin.add(new THREE.LineCurve3(v[i - 1], v[i]));
+    const segments = Math.min(3000, Math.max(2, v.length * 2));
+    const g = new THREE.TubeGeometry(chemin, segments, r, RADIAL, false);
+    const couleurs = new Float32Array((segments + 1) * (RADIAL + 1) * 3);
+    for (let i = 0; i <= segments; i++) {
+      couleur.setStyle(c.couleurs[Math.min(c.couleurs.length - 1, Math.round((i / segments) * (c.couleurs.length - 1)))]);
+      for (let j = 0; j <= RADIAL; j++) couleurs.set([couleur.r, couleur.g, couleur.b], (i * (RADIAL + 1) + j) * 3);
+    }
+    g.setAttribute("color", new THREE.BufferAttribute(couleurs, 3));
+    return { mesh: new THREE.Mesh(g, matiereCordon), segments };
+  }
   // plusieurs tracés et marques de refus (vue des tracés posés sur la pièce)
   const groupe = new THREE.Group(); scene.add(groupe);
   const matiereTrace = new THREE.MeshBasicMaterial({ color: 0x14a06f }), matiereRefus = new THREE.MeshBasicMaterial({ color: 0xe5482d, depthTest: false, transparent: true });
@@ -100,6 +147,21 @@ export function monterVuePiece(conteneur, { sommets, triangles, faces = [], onFa
 
   return {
     choisir(id) { choisie = id; colorer(); },
+    // liste de cordonsDuTrajet (points déjà en repère de la scène)
+    cordons(liste) {
+      viderCordons();
+      for (const c of liste) { const t = cordonTube(c); cordons.add(t.mesh); pieces.push({ troncon: c.troncon, ...t }); }
+      dessiner();
+    },
+    // fractions[i] = part du tronçon i du trajet déjà parcourue (scene3d.revelation)
+    reveler(fractions) {
+      for (const p of pieces) {
+        const f = fractions[p.troncon] ?? 1;
+        if (p.segments === null) p.mesh.visible = f > 0;
+        else p.mesh.geometry.setDrawRange(0, Math.floor(f * p.segments) * RADIAL * 6);
+      }
+      dessiner();
+    },
     montrer(chemins, refus = []) {
       vider();
       for (const c of chemins) if (c.length) groupe.add(tube(c, matiereTrace));
@@ -138,7 +200,8 @@ export function monterVuePiece(conteneur, { sommets, triangles, faces = [], onFa
       dessiner();
     },
     demonter() {
-      observateur.disconnect(); vider(); viderVide(); aiguille.geometry.dispose(); matiereAiguille.dispose(); matiereVide.dispose(); orbite.dispose(); geometrie.dispose(); aretes.geometry.dispose(); trace.geometry.dispose();
+      observateur.disconnect(); vider(); viderVide(); viderCordons(); matiereCordon.dispose();
+      for (const o of sol.children) { o.geometry.dispose(); o.material.dispose(); } aiguille.geometry.dispose(); matiereAiguille.dispose(); matiereVide.dispose(); orbite.dispose(); geometrie.dispose(); aretes.geometry.dispose(); trace.geometry.dispose();
       rendu.dispose(); rendu.forceContextLoss(); conteneur.replaceChildren();
     },
   };

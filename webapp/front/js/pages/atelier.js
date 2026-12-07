@@ -17,7 +17,7 @@ import { monterBarre } from "./atelier/barre.js";
 import { monterPiecePanneau } from "./atelier/piece-panneau.js";
 import { creerSuiviPiece } from "./atelier/relief-plateau.js";
 import { monterReglageHauteur } from "./atelier/reglage-hauteur.js";
-import { monterVueTraces } from "./atelier/vue-traces.js";
+import { monterVueTraces, cleVue3d } from "./atelier/vue-traces.js";
 import { couleurTension } from "./atelier/debit-trace.js";
 import { definirGarde } from "../garde.js";
 import { creerDemo, peutEntrer, peutQuitter, creerAppuiLong } from "./atelier/demo.js";
@@ -196,7 +196,7 @@ export function monter(conteneur, { store, appeler }) {
   };
   let misEnAvant = null;                               // élément qu'on vient de dessiner : « Check with robot » mis en avant
   let voir3d = false, vueTraces = null;
-  const suiviPiece = creerSuiviPiece({ appeler, projet, getBrouillon: () => saisie.brouillon, onChange: () => majUI() });
+  const suiviPiece = creerSuiviPiece({ appeler, projet, getBrouillon: () => saisie.brouillon, onChange: () => majUI(), vue3dOuverte: () => voir3d });
   nettoyages.push(() => suiviPiece.demonter());
   const panneauVue = monterPanneau(panneauContenu, {
     projet, pinceau, getPlateau: () => plateau, lireZRobot: async () => (await lireHauteurRobot()).hauteur_mm,
@@ -321,14 +321,16 @@ export function monter(conteneur, { store, appeler }) {
   }
 
   function majVue3d() {
-    const p = projet.etat().piece, possible = !!p && !demo.actif() && !piece;
+    // la vue 3D est toujours proposée (plateau seul, épaisseur ou pièce STL), sauf en démo et pendant l'import d'une pièce
+    const p = projet.etat().piece, possible = !demo.actif() && !piece, cle = cleVue3d(p);
     segVue.hidden = !possible; if (!possible) voir3d = false;
     bTable.classList.toggle("on", !voir3d); b3d.classList.toggle("on", voir3d);
     bTable.setAttribute("aria-pressed", String(!voir3d)); b3d.setAttribute("aria-pressed", String(voir3d));
-    if (vueTraces && (!voir3d || vueTraces.id !== p.id)) fermerVue3d();
+    if (vueTraces && (!voir3d || vueTraces.id !== cle)) fermerVue3d();
     if (voir3d && !vueTraces) {
       vuePiece.hidden = false;
-      vueTraces = { id: p.id, ...monterVueTraces(vuePiece, { appeler, projet, suivi: suiviPiece, onPoint: (u, v) => { saisie.ajouterPointCourbe(u, v); majUI(); },
+      vueTraces = { id: cle, ...monterVueTraces(vuePiece, { appeler, projet, suivi: suiviPiece, getPlateau: () => plateau,
+        onPoint: (u, v) => { saisie.ajouterPointCourbe(u, v); majUI(); },
         ajouteDesPoints: () => saisie.outil === "courbe",
         onCordon: (b) => {
           if (b.chemin.some(([u, v]) => u < 0 || v < 0 || u > plateau.largeur || v > plateau.profondeur)) { saisie.message = "This border goes outside the table: move the part."; majUI(); return; }
