@@ -90,3 +90,22 @@ def test_oublier_le_zero_garde_le_xy():
     sans = plateau.oublier_zero(c)
     assert "plan_z" not in sans and sans["coins_robot"]["arriere_droit"] == [110.0, 20.0]
     assert sans["largeur_mm"] == c["largeur_mm"]
+
+
+# ---- Zéro aberrant : un coin enregistré sans que la pointe touche (constaté au banc le 2026-12-08 : Z 70 / 0 / 70)
+def test_avec_zero_refuse_un_coin_pris_sans_toucher_le_plateau():
+    calib = calculer_calibration(COINS_XY)
+    with pytest.raises(ValueError, match=r"rear-right corner.*70\.0 mm.*Record it again"):
+        plateau.avec_zero(calib, {"arriere_gauche": 70.0, "arriere_droit": 0.0, "avant_gauche": 70.0})
+
+
+def test_calculer_calibration_refuse_un_zero_aberrant():
+    coins = {"arriere_gauche": (10, 20, 70.0), "arriere_droit": (110, 20, 70.0), "avant_gauche": (10, 70, 60.0)}
+    with pytest.raises(ValueError, match="front-left corner"):
+        calculer_calibration(coins)
+
+
+def test_avec_zero_accepte_un_plateau_un_peu_penche():
+    calib = calculer_calibration(COINS_XY)
+    z = {"arriere_gauche": 70.0, "arriere_droit": 72.5, "avant_gauche": 69.0}       # 3,5 mm d'écart : plausible
+    assert plateau.avec_zero(calib, z)["plan_z"]["z0"] == 70.0

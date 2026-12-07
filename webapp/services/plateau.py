@@ -8,6 +8,10 @@ from __future__ import annotations
 from services.calibration import COINS, canvas_vers_robot, robot_vers_canvas
 
 COURSE_Z_DEFAUT = (0.0, 100.0)
+# Écart maximal entre les Z des trois coins. Au-delà, un coin a été enregistré sans que la pointe touche le plateau.
+# Constaté au banc le 2026-12-08 : 70 / 0 / 70 donnait un plateau penché de 70 mm et des déplacements refusés partout.
+ECART_COINS_MAX_MM = 5.0
+_NOMS_COINS_EN = {"arriere_gauche": "rear-left", "arriere_droit": "rear-right", "avant_gauche": "front-left"}
 
 
 def avec_zero(calib: dict, z: dict[str, float], limites_robot: dict | None = None) -> dict:
@@ -18,11 +22,25 @@ def avec_zero(calib: dict, z: dict[str, float], limites_robot: dict | None = Non
             raise ValueError(f"missing Z for corner {c}")
         if not zmin - 1e-6 <= float(z[c]) <= zmax + 1e-6:
             raise ValueError(f"the Z of corner {c} ({z[c]} mm) is outside the robot travel ({zmin}-{zmax} mm)")
+    _verifier_ecart(z)
     xy = _coins_xy(calib)
     coins = {c: [*xy[c], float(z[c])] for c in COINS}
     z_ag, z_ad, z_avg = (float(z[c]) for c in COINS)
     plan = {"z0": z_ag, "gu": (z_ad - z_ag) / calib["largeur_mm"], "gv": (z_avg - z_ag) / calib["profondeur_mm"]}
     return {**calib, "coins_robot": coins, "plan_z": plan}
+
+
+def _verifier_ecart(z: dict[str, float]) -> None:
+    """ValueError si les trois Z s'écartent de plus de ECART_COINS_MAX_MM ; nomme le coin le plus à l'écart des deux autres."""
+    zs = {c: float(z[c]) for c in COINS}
+    if max(zs.values()) - min(zs.values()) <= ECART_COINS_MAX_MM:
+        return
+    def ecart(c: str) -> float:
+        autres = [zs[k] for k in COINS if k != c]
+        return abs(zs[c] - sum(autres) / len(autres))
+    pire = max(COINS, key=ecart)
+    raise ValueError(f"The Z of the {_NOMS_COINS_EN[pire]} corner ({zs[pire]:.2f} mm) is {ecart(pire):.1f} mm away from the "
+                     f"other corners: the tip probably did not touch the table. Record it again with the tip touching the table.")
 
 
 def _coins_xy(calib: dict) -> dict[str, list[float]]:
