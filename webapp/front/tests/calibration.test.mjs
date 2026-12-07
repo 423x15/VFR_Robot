@@ -40,3 +40,20 @@ test("consigneCoin : une consigne par coin, vide si inconnu", () => {
 });
 test("positionCoin : refuse une position périmée (robot encore en mouvement)", () =>
   assert.match(positionCoin({ x_mm: 1, y_mm: 2, z_mm: 3, perime: true }).erreur, /still moving/));
+
+import { coinsEnregistres, texteCoin } from "../js/pages/banc/calibration.js";
+
+test("coinsEnregistres : reprend les coins de la calibration enregistrée", () => {
+  const c = { coins_robot: { arriere_gauche: [0, 0, 70], arriere_droit: [0, 300, 70.5], avant_gauche: [300, 0, 69.8] } };
+  assert.deepEqual(coinsEnregistres(c), c.coins_robot);
+});
+test("coinsEnregistres : rien sans calibration, ignore un coin illisible", () => {
+  assert.deepEqual(coinsEnregistres(null), {});
+  assert.deepEqual(coinsEnregistres({}), {});
+  assert.deepEqual(coinsEnregistres({ coins_robot: { arriere_gauche: [0, "a", 1], avant_gauche: [1, 2, 3], autre: [1, 2, 3] } }),
+    { avant_gauche: [1, 2, 3] });
+});
+test("texteCoin : X Y Z, ou X Y pour un ancien coin sans Z", () => {
+  assert.equal(texteCoin([12, 34.5, 70]), "X 12.0  Y 34.5  Z 70.00");
+  assert.equal(texteCoin([12, 34.5]), "X 12.0  Y 34.5");
+});
