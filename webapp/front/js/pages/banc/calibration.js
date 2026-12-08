@@ -56,12 +56,134 @@ export function consigneCoin(nom) {
     "a sheet of paper should just drag). Press Record corner." : "";
 }
 
+// ---- Mesure du zéro seul : le plateau ne bouge pas, ses coins XY restent. Après un changement d'aiguille, le robot va
+// lui-même au-dessus de chaque coin enregistré (POST /api/calibration/aller-coin) et l'opérateur ne règle que Z.
+export const peutMesurerZSeul = (c) => NOMS_COINS.every((n) => {
+  const p = c && c.coins_robot && c.coins_robot[n];
+  return Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]);
+});
+export const coinSuivantZ = (mesures) => NOMS_COINS.find((n) => !Number.isFinite(mesures[n])) || null;
+// Z le plus haut déjà mesuré (le plus petit : Z+ fait descendre) : le robot arrive au coin suivant au-dessus de lui.
+export function zReferenceMesure(mesures) {
+  const zs = NOMS_COINS.map((n) => mesures[n]).filter(Number.isFinite);
+  return zs.length ? Math.min(...zs) : null;
+}
+export const TOLERANCE_COIN_MM = 1;
+// Position lue -> Z du coin, si la pointe est bien au-dessus du coin enregistré et à l'arrêt.
+export function verifierAuCoin(p, [x, y]) {
+  const r = positionCoin(p);
+  if (r.erreur) return r;
+  if (Math.abs(p.x_mm - x) > TOLERANCE_COIN_MM || Math.abs(p.y_mm - y) > TOLERANCE_COIN_MM) {
+    return { erreur: `The tip is not above the corner (X ${decimale(p.x_mm)} Y ${decimale(p.y_mm)} instead of X ${decimale(x)} Y ${decimale(y)}): press Go to corner again.` };
+  }
+  return { z: p.z_mm };
+}
+
+// Section « Needle height » : mesure guidée des trois Z. `getCalib()` = calibration enregistrée ; `apres(calib)` après l'enregistrement.
+function monterMesureZ(racine, { appeler, store, animation, getCalib, apres, montrer }) {
+  const aide = el("p", "", "The table does not move: its corners are kept. After changing the needle, only the height is measured again. " +
+    "The robot goes to each corner by itself; you lower the needle until it touches the table.");
+  aide.className = "consigne-zero";
+  const cote = el("label", "securite"), zoneLibre = el("input"); zoneLibre.type = "checkbox";
+  cote.append(zoneLibre, el("span", "", "Area clear, hand on the emergency stop"));
+  const bDebut = el("button", "btn sm pri", "Measure the needle height"); bDebut.type = "button";
+  bDebut.title = "The old table zero is cleared, then the robot goes to the three corners one after the other";
+  const lignes = {}, refaire = {}, liste = el("div", "");
+  for (const n of NOMS_COINS) {
+    const ligne = el("div", "champ"), valeur = el("span", "mono hint", "—");
+    const b = el("button", "btn sm", "Redo"); b.type = "button"; b.hidden = true;
+    b.title = "Measure this corner again";
+    b.addEventListener("click", () => { delete mesures[n]; afficher(); ouvrirCoin(n); });
+    const droite = el("span", ""); droite.style.cssText = "display:flex;gap:8px;align-items:center;white-space:nowrap";
+    droite.append(valeur, b);
+    ligne.append(el("span", "", LIBELLES[n]), droite); liste.append(ligne); lignes[n] = valeur; refaire[n] = b;
+  }
+  const etape = el("div", "etape-coin"); etape.style.margin = "8px 0 12px"; etape.hidden = true;
+  racine.append(aide, cote, bDebut, liste, etape);
+
+  let mesures = null, pave = null;                  // mesures : null = pas de mesure en cours
+  const fermerPave = () => { if (pave) { pave.demonter(); pave = null; } };
+  const afficher = () => {
+    const enregistre = (n) => { const c = getCalib(), p = c && c.plan_z && c.coins_robot && c.coins_robot[n]; return p && p.length > 2 ? p[2] : null; };
+    for (const n of NOMS_COINS) {
+      const z = mesures ? mesures[n] : enregistre(n);           // hors mesure : les Z enregistrés
+      lignes[n].textContent = Number.isFinite(z) ? `Z ${decimale(z, 2)}` : "—";
+      lignes[n].className = Number.isFinite(z) ? "mono" : "mono hint";
+      refaire[n].hidden = !(mesures && Number.isFinite(z));
+    }
+    bDebut.textContent = mesures ? "Start again" : "Measure the needle height";
+  };
+  const bouton = (texte, classe = "btn sm") => { const b = el("button", classe, texte); b.type = "button"; return b; };
+
+  function ouvrirCoin(nom) {
+    fermerPave();
+    animation.montrerCoin(nom);
+    const i = NOMS_COINS.indexOf(nom) + 1;
+    const consigne = el("p", "hint", `Corner ${i} of 3: ${CONSIGNES[nom]}. Press Go: the robot rises, then moves above the corner by itself.`);
+    const bAller = bouton(`Go to the ${CONSIGNES[nom]} corner`, "btn sm pri"), bAnnuler = bouton("Cancel");
+    const actions = el("div", ""); actions.style.cssText = "display:flex;gap:8px;margin-top:8px";
+    actions.append(bAller, bAnnuler);
+    etape.replaceChildren(consigne, actions); etape.hidden = false;
+    bAnnuler.addEventListener("click", annuler);
+    bAller.addEventListener("click", async () => {
+      if (!zoneLibre.checked) { montrer("Tick “Area clear” before the robot moves."); return; }
+      montrer("");
+      bAller.disabled = true;
+      try {
+        const r = await appeler("/api/calibration/aller-coin", { methode: "POST", corps: { coin: nom, z_reference_mm: zReferenceMesure(mesures) } });
+        consigne.textContent = `The robot goes above the ${CONSIGNES[nom]} corner (Z ${decimale(r.z_mm, 1)}). When it has stopped, lower the needle ` +
+          "with ▼ Down until it just touches the table (1 mm steps, then 0.1 mm: a sheet of paper should just drag), then press Record Z.";
+        const bEnreg = bouton("Record Z", "btn sm pri");
+        bAller.textContent = "Go again"; bAller.disabled = false; bAller.classList.remove("pri");
+        actions.prepend(bEnreg);
+        const zonePave = el("div", ""); actions.before(zonePave);
+        pave = monterPave(zonePave, { store, axes: "z" });
+        bEnreg.addEventListener("click", () => enregistrerZ(nom));
+      } catch (e) { bAller.disabled = false; montrer(e.message); }
+    });
+  }
+
+  async function enregistrerZ(nom) {
+    try {
+      const xy = getCalib().coins_robot[nom];
+      const r = verifierAuCoin(await appeler("/api/robot/position"), xy);
+      if (r.erreur) throw new Error(r.erreur);
+      mesures[nom] = r.z; afficher(); montrer("");
+      const suivant = coinSuivantZ(mesures);
+      if (suivant) { ouvrirCoin(suivant); return; }
+      fermerPave(); etape.replaceChildren(); etape.hidden = true; animation.montrerCoin(null);
+      const calib = await appeler("/api/calibration/zero", { methode: "POST", corps: { z: mesures } });
+      mesures = null; afficher();
+      await apres(calib); afficher();
+      montrer("Table zero saved. Raise the needle (▲ Up or Go home) before moving the robot.", true);
+    } catch (e) { montrer(e.message + (mesures && !coinSuivantZ(mesures) ? " Press Redo next to that corner." : "")); }
+  }
+
+  function annuler() {
+    fermerPave(); etape.replaceChildren(); etape.hidden = true; animation.montrerCoin(null);
+    mesures = null; afficher();
+    montrer("Measurement cancelled: the table zero is not measured. Measure it before running.");
+  }
+
+  bDebut.addEventListener("click", async () => {
+    montrer("");
+    try {
+      await appeler("/api/calibration/zero", { methode: "DELETE" });     // sinon l'ancien zéro bloquerait la descente (plancher)
+      mesures = {}; afficher();
+      await apres(null);
+      ouvrirCoin(NOMS_COINS[0]);
+    } catch (e) { montrer(e.message); }
+  });
+  afficher();
+  return { afficher, demonter: () => { fermerPave(); } };
+}
+
 export function monter(conteneur, { appeler, store }) {
   const carte = el("div", "carte pad24");
   carte.append(el("h3", "", "Calibration"));
   const etat = el("div", "alerte warn"); etat.style.marginBottom = "12px";
   const aide = el("p", "", "At each of the three corners, lower the needle until it touches the table: X, Y and Z are recorded. " +
-    "Z sets the table zero, so you can then set heights in mm. Measure again after changing the needle.");
+    "Z sets the table zero, so you can then set heights in mm. Only needed the first time or if the table has moved.");
   aide.className = "consigne-zero";
   const scene = el("div", "animation-zero"); scene.setAttribute("aria-label", "Animation: the needle touches the table at each corner");
   const coins = {};
@@ -111,13 +233,29 @@ export function monter(conteneur, { appeler, store }) {
   const actions = el("div", ""); actions.style.cssText = "display:flex;gap:8px;margin-top:8px";
   actions.append(btnAppliquer, btnSupprimer);
   const msg = el("div", "alerte"); msg.style.cssText = "display:none;margin-top:12px";
-  carte.append(etat, aide, scene, ...lignes, actions, msg);
+  // Section « Needle height » (zéro seul) quand les coins sont enregistrés ; la section des coins se replie alors (plateau déplacé).
+  const sectionZ = el("div", ""); sectionZ.hidden = true;
+  sectionZ.append(el("h4", "", "Needle height (table zero)"));
+  const coinsReplies = el("details", "");
+  const titreCoins = el("summary", "", "Table moved? Record the three corners again (X, Y and Z)");
+  const corpsCoins = el("div", "");
+  coinsReplies.append(titreCoins, corpsCoins);
+  corpsCoins.append(aide, ...lignes, actions);
+  carte.append(etat, scene, sectionZ, coinsReplies, msg);
   conteneur.replaceChildren(carte);
+  let calibEnregistree = null;
+  const disposer = (c) => {
+    calibEnregistree = c;
+    const zSeul = peutMesurerZSeul(c);
+    sectionZ.hidden = !zSeul;
+    if (!zSeul) coinsReplies.open = true;
+    titreCoins.textContent = zSeul ? "Table moved? Record the three corners again (X, Y and Z)" : "Record the three corners (X, Y and Z)";
+  };
 
   const maj = () => { btnAppliquer.disabled = !coinsComplets(coins); };
   const montrer = (texte, ok = false) => { msg.textContent = texte || ""; msg.className = "alerte " + (ok ? "ok" : "err"); msg.style.display = texte ? "" : "none"; };
   const afficherEtat = (c, inclinaison) => { const r = resumeCalibration(c, inclinaison); etat.textContent = r.texte; etat.className = "alerte " + r.niveau; };
-  const relire = () => appeler("/api/calibration").then((r) => { afficherEtat(r.calibration, r.inclinaison_mm); return r; });
+  const relire = () => appeler("/api/calibration").then((r) => { afficherEtat(r.calibration, r.inclinaison_mm); disposer(r.calibration); return r; });
   // Coins déjà enregistrés (config.json, gardés après un redémarrage) : affichés et repris, un seul coin peut être refait.
   const afficherEnregistres = (c) => {
     const enr = coinsEnregistres(c);
@@ -134,7 +272,7 @@ export function monter(conteneur, { appeler, store }) {
   });
   btnSupprimer.addEventListener("click", async () => {
     if (!confirm("Delete the saved calibration? Paths will go back to the old frame (X/Y mirrors).")) return;
-    try { await appeler("/api/calibration", { methode: "DELETE" }); afficherEtat(null); montrer("Calibration deleted.", true);
+    try { await appeler("/api/calibration", { methode: "DELETE" }); afficherEtat(null); disposer(null); montrer("Calibration deleted.", true);
       for (const n of NOMS_COINS) { delete coins[n]; valeurs[n].textContent = "not recorded"; valeurs[n].className = "mono hint"; }
       maj(); }
     catch (e) { montrer(e.message); }
@@ -142,5 +280,8 @@ export function monter(conteneur, { appeler, store }) {
   let dims = { largeur: 300, profondeur: 300 };
   appeler("/api/calibration").then((r) => { if (r.calibration) dims = { largeur: r.calibration.largeur_mm, profondeur: r.calibration.profondeur_mm }; }).catch(() => {});
   const animation = monterAnimationZero(scene, { appeler, getDimensions: () => dims });
-  return () => { fermerEtape(); animation.demonter(); };
+  const mesureZ = monterMesureZ(sectionZ, { appeler, store, animation, getCalib: () => calibEnregistree, montrer,
+    apres: () => relire().then((r) => afficherEnregistres(r.calibration)) });
+  relire().then(() => mesureZ.afficher()).catch(() => {});
+  return () => { fermerEtape(); mesureZ.demonter(); animation.demonter(); };
 }
