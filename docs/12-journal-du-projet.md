@@ -29,6 +29,7 @@ Chiffres : **29 jours** (2 → 30 novembre 2026), **plus de 130 commits**, ~**6 
 | 26 nov | **Atelier** | Modèle d'éléments, saisie au stylet (modes Naviguer / Dessiner), profils de débit **en graphique**, tracé coloré, **exécution multi-éléments** (PR 4 et 5) | 27 commits |
 | 27 nov | Recettes et démo | Recettes enregistrables avec statut « testé en réel » posé par le serveur (PR 6) ; **mode démo salon** : plateau seul pour l'iPad, lancer en deux temps, sortie protégée (PR 7) | 20 commits |
 | 30 nov | **Usage réel et finitions** | Lanceur Windows et accès iPad, mise en page (plus aucun élément qui recouvre le plateau), panneaux repliables, erreurs lisibles, enquête sur un refus du robot au stylet, **Go home**, vitesse de déplacement et Z calibré repris par l'Atelier, **suivi du stylet**, interface en anglais, hygiène du dépôt et documentation | voir « cas d'étude » |
+| 8 déc | **Démo à l'équipe ViscoTec France** | Retours de l'équipe livrés le soir même (simulation) : calibration « Needle height » (le robot va seul aux coins enregistrés, on ne règle que Z) et outil **Text** (message écrit en capitales à un trait, police faite pour le dosage) | `docs/superpowers/REPRISE.md` |
 
 ## Décisions d'architecture (et pourquoi)
 
