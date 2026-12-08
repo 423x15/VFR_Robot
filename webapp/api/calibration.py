@@ -17,7 +17,7 @@ class CalibrationBody(BaseModel):
 
 class AllerCoinBody(BaseModel):
     coin: str
-    z_reference_mm: float | None = Field(None, ge=0, le=100)    # Z le plus haut déjà mesuré à un autre coin
+    z_reference_mm: float | None = Field(None, ge=0)            # Z le plus haut déjà mesuré à un autre coin (borné à la course)
 
 
 class ZeroBody(BaseModel):
@@ -78,6 +78,29 @@ def oublier_zero() -> dict:
     return cfg["calibration"]
 
 
+@router.post("/calibration/zero/restaurer")
+def restaurer_zero() -> dict:
+    """Mesure abandonnée (Cancel, page quittée) : l'ancien zéro revient, pour que le plancher protège de nouveau le plateau.
+    Sans effet si un zéro est déjà en vigueur ; 422 s'il n'y a rien à restaurer."""
+    from api import trajectoire
+    if trajectoire._en_cours:
+        raise HTTPException(409, "a bead is running: wait for it to finish")
+    cfg = read_config()
+    calib = cfg.get("calibration")
+    if not calib:
+        raise HTTPException(422, "table not calibrated: take the three corners first")
+    if calib.get("plan_z"):
+        return calib
+    if not calib.get("zero_precedent"):
+        raise HTTPException(422, "no previous table zero to restore: measure the needle height")
+    try:
+        cfg["calibration"] = plateau.avec_zero(calib, calib["zero_precedent"], cfg.get("limites_robot"))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    write_config(cfg)
+    return cfg["calibration"]
+
+
 @router.post("/calibration/aller-coin")
 def aller_coin(body: AllerCoinBody) -> dict:
     """Amène la pointe au-dessus d'un coin enregistré, Z d'abord puis XY, lentement, pour y mesurer le zéro. Le robot BOUGE."""
@@ -91,6 +114,9 @@ def aller_coin(body: AllerCoinBody) -> dict:
     calib = cfg.get("calibration")
     if not calib:
         raise HTTPException(422, "table not calibrated: take the three corners first")
+    zmin, zmax = (cfg.get("limites_robot") or {}).get("z", plateau.COURSE_Z_DEFAUT)
+    if body.z_reference_mm is not None and not zmin <= body.z_reference_mm <= zmax:
+        raise HTTPException(422, f"reference Z {body.z_reference_mm} mm is outside the robot travel ({zmin}-{zmax} mm)")
     try:
         cible = plateau.approche_coin(calib, body.coin, body.z_reference_mm, float(cfg.get("z_deplacement_mm", 0.0)),
                                       cfg.get("limites_robot"))
@@ -98,7 +124,9 @@ def aller_coin(body: AllerCoinBody) -> dict:
         raise HTTPException(422, str(exc))
     try:
         robot.verifier_pret_a_tracer()
-        robot.aller_au_dessus(cible["x"], cible["y"], cible["z"], float(cfg.get("vitesse_approche_mm_s", 30.0)))
+        # traversée à la hauteur de déplacement (jamais bas au-dessus du plateau), puis descente verticale au-dessus du coin
+        passage = min(max(float(cfg.get("z_deplacement_mm", 0.0)), float(zmin)), cible["z"])
+        robot.aller_par_le_haut(cible["x"], cible["y"], cible["z"], passage, float(cfg.get("vitesse_approche_mm_s", 30.0)))
     except PermissionError as exc:
         raise HTTPException(403, str(exc))
     except RuntimeError as exc:

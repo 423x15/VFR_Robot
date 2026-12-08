@@ -102,6 +102,7 @@ function monterMesureZ(racine, { appeler, store, animation, getCalib, apres, mon
   racine.append(aide, cote, bDebut, liste, etape);
 
   let mesures = null, pave = null;                  // mesures : null = pas de mesure en cours
+  let jeton = 0;                                    // étape courante : une réponse arrivée après Cancel / Redo est ignorée
   const fermerPave = () => { if (pave) { pave.demonter(); pave = null; } };
   const afficher = () => {
     const enregistre = (n) => { const c = getCalib(), p = c && c.plan_z && c.coins_robot && c.coins_robot[n]; return p && p.length > 2 ? p[2] : null; };
@@ -117,29 +118,33 @@ function monterMesureZ(racine, { appeler, store, animation, getCalib, apres, mon
 
   function ouvrirCoin(nom) {
     fermerPave();
+    const monJeton = ++jeton;
     animation.montrerCoin(nom);
     const i = NOMS_COINS.indexOf(nom) + 1;
-    const consigne = el("p", "hint", `Corner ${i} of 3: ${CONSIGNES[nom]}. Press Go: the robot rises, then moves above the corner by itself.`);
+    const consigne = el("p", "hint", `Corner ${i} of 3: ${CONSIGNES[nom]}. Press Go: the robot rises, moves above the corner at travel height, then goes down above the table by itself.`);
     const bAller = bouton(`Go to the ${CONSIGNES[nom]} corner`, "btn sm pri"), bAnnuler = bouton("Cancel");
     const actions = el("div", ""); actions.style.cssText = "display:flex;gap:8px;margin-top:8px";
     actions.append(bAller, bAnnuler);
     etape.replaceChildren(consigne, actions); etape.hidden = false;
     bAnnuler.addEventListener("click", annuler);
+    const bEnreg = bouton("Record Z", "btn sm pri"); bEnreg.hidden = true;
+    actions.prepend(bEnreg);
+    const zonePave = el("div", ""); actions.before(zonePave);
+    bEnreg.addEventListener("click", () => enregistrerZ(nom));
     bAller.addEventListener("click", async () => {
       if (!zoneLibre.checked) { montrer("Tick “Area clear” before the robot moves."); return; }
       montrer("");
+      fermerPave(); bEnreg.hidden = true;                  // jamais deux pavés : celui d'avant est démonté
       bAller.disabled = true;
       try {
         const r = await appeler("/api/calibration/aller-coin", { methode: "POST", corps: { coin: nom, z_reference_mm: zReferenceMesure(mesures) } });
+        if (monJeton !== jeton) return;                   // Cancel / Redo pendant la requête : cette étape n'existe plus
         consigne.textContent = `The robot goes above the ${CONSIGNES[nom]} corner (Z ${decimale(r.z_mm, 1)}). When it has stopped, lower the needle ` +
           "with ▼ Down until it just touches the table (1 mm steps, then 0.1 mm: a sheet of paper should just drag), then press Record Z.";
-        const bEnreg = bouton("Record Z", "btn sm pri");
         bAller.textContent = "Go again"; bAller.disabled = false; bAller.classList.remove("pri");
-        actions.prepend(bEnreg);
-        const zonePave = el("div", ""); actions.before(zonePave);
+        bEnreg.hidden = false;
         pave = monterPave(zonePave, { store, axes: "z" });
-        bEnreg.addEventListener("click", () => enregistrerZ(nom));
-      } catch (e) { bAller.disabled = false; montrer(e.message); }
+      } catch (e) { if (monJeton === jeton) { bAller.disabled = false; montrer(e.message); } }
     });
   }
 
@@ -151,18 +156,24 @@ function monterMesureZ(racine, { appeler, store, animation, getCalib, apres, mon
       mesures[nom] = r.z; afficher(); montrer("");
       const suivant = coinSuivantZ(mesures);
       if (suivant) { ouvrirCoin(suivant); return; }
-      fermerPave(); etape.replaceChildren(); etape.hidden = true; animation.montrerCoin(null);
+      // le pavé reste ouvert tant que l'enregistrement n'est pas accepté : la pointe est au contact, il faut pouvoir la remonter
       const calib = await appeler("/api/calibration/zero", { methode: "POST", corps: { z: mesures } });
+      jeton++; fermerPave(); etape.replaceChildren(); etape.hidden = true; animation.montrerCoin(null);
       mesures = null; afficher();
       await apres(calib); afficher();
       montrer("Table zero saved. Raise the needle (▲ Up or Go home) before moving the robot.", true);
     } catch (e) { montrer(e.message + (mesures && !coinSuivantZ(mesures) ? " Press Redo next to that corner." : "")); }
   }
 
-  function annuler() {
-    fermerPave(); etape.replaceChildren(); etape.hidden = true; animation.montrerCoin(null);
+  // Mesure abandonnée : l'ancien zéro revient (il protège de nouveau le plateau en Manuel), avec un avertissement.
+  const restaurer = () => appeler("/api/calibration/zero/restaurer", { methode: "POST" });
+  async function annuler() {
+    jeton++; fermerPave(); etape.replaceChildren(); etape.hidden = true; animation.montrerCoin(null);
     mesures = null; afficher();
-    montrer("Measurement cancelled: the table zero is not measured. Measure it before running.");
+    try {
+      await restaurer(); await apres(null); afficher();
+      montrer("Measurement cancelled: the previous table zero is back. If you changed the needle, measure it before running.");
+    } catch (e) { montrer("Measurement cancelled: " + e.message); }
   }
 
   bDebut.addEventListener("click", async () => {
@@ -175,7 +186,8 @@ function monterMesureZ(racine, { appeler, store, animation, getCalib, apres, mon
     } catch (e) { montrer(e.message); }
   });
   afficher();
-  return { afficher, demonter: () => { fermerPave(); } };
+  // page quittée en pleine mesure : l'ancien zéro revient aussi (sans attendre la réponse)
+  return { afficher, demonter: () => { jeton++; fermerPave(); if (mesures) { mesures = null; restaurer().catch(() => {}); } } };
 }
 
 export function monter(conteneur, { appeler, store }) {

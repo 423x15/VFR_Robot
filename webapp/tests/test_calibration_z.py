@@ -86,7 +86,7 @@ def banc(monkeypatch, tmp_path):
     config.write_config(cfg)
     robot = Robot()
     vus = []
-    robot.aller_au_dessus = lambda x, y, z, v: vus.append((x, y, z))
+    robot.aller_par_le_haut = lambda x, y, z, z_passage, v: vus.append((x, y, z, z_passage))
     for nom, valeur in (("_robot", robot), ("_doseur", FauxDoseur([])), ("_en_cours", False)):
         monkeypatch.setattr(api_trajectoire, nom, valeur, raising=False)
     return TestClient(app), robot, vus
@@ -105,7 +105,7 @@ def test_route_aller_coin(banc):
     c.delete("/api/calibration/zero")
     r = c.post("/api/calibration/aller-coin", json={"coin": "arriere_droit"})
     assert r.status_code == 200, r.text
-    assert vus == [(20.0, 230.0, pytest.approx(61.0 - plateau.MARGE_PREMIER_COIN_MM))]
+    assert vus == [(20.0, 230.0, pytest.approx(61.0 - plateau.MARGE_PREMIER_COIN_MM), 0.0)]   # traversée en haut (Z 0)
     r = c.post("/api/calibration/aller-coin", json={"coin": "avant_gauche", "z_reference_mm": 59.0})
     assert vus[-1][2] == pytest.approx(59.0 - plateau.MARGE_COIN_SUIVANT_MM)
     assert r.json()["z_mm"] == pytest.approx(vus[-1][2])
@@ -130,4 +130,37 @@ def test_route_aller_coin_sans_calibration(banc):
     c.delete("/api/calibration")
     assert c.post("/api/calibration/aller-coin", json={"coin": "arriere_gauche"}).status_code == 422
     assert c.delete("/api/calibration/zero").status_code == 422
+    assert not vus
+
+
+def test_route_restaurer_le_zero_apres_abandon(banc):
+    c, _, _ = banc
+    c.delete("/api/calibration/zero")
+    assert not plateau.zero_mesure(config.read_config())
+    r = c.post("/api/calibration/zero/restaurer")
+    assert r.status_code == 200, r.text
+    calib = config.read_config()["calibration"]
+    assert calib["plan_z"]["z0"] == 60.0 and calib["coins_robot"]["arriere_droit"] == [20.0, 230.0, 61.0]
+    assert c.post("/api/calibration/zero/restaurer").status_code == 200       # déjà en vigueur : rien ne change
+
+
+def test_route_restaurer_sans_ancien_zero(banc):
+    c, _, _ = banc
+    cfg = config.read_config()
+    cfg["calibration"] = calculer_calibration({k: tuple(v[:2]) for k, v in COINS.items()}, LIMITES)
+    config.write_config(cfg)
+    assert c.post("/api/calibration/zero/restaurer").status_code == 422
+
+
+def test_routes_refusees_pendant_un_cordon(banc, monkeypatch):
+    c, _, vus = banc
+    monkeypatch.setattr(api_trajectoire, "_en_cours", True)
+    assert c.delete("/api/calibration/zero").status_code == 409
+    assert c.post("/api/calibration/zero/restaurer").status_code == 409
+    assert plateau.zero_mesure(config.read_config()) and not vus
+
+
+def test_route_aller_coin_reference_hors_course(banc):
+    c, _, vus = banc
+    assert c.post("/api/calibration/aller-coin", json={"coin": "arriere_gauche", "z_reference_mm": 150}).status_code == 422
     assert not vus

@@ -209,8 +209,9 @@ Conception : [`specs/2026-12-07-zero-plateau-vue-3d-design.md`](specs/2026-12-07
 ## Retours de la démo à l'équipe ViscoTec France (2026-12-08) — simulation seulement
 **Calibration « Needle height » (Z seul)** : le plateau ne bouge pas, ses coins XY sont gardés ; après un changement d'aiguille, Bench › Calibration › « Measure the needle height ».
 - [ ] « Measure the needle height » oublie l'ancien zéro : le pavé Z doit pouvoir descendre **plus bas** que l'ancien zéro (aiguille plus courte). Vérifier que l'Atelier refuse Run tant que la mesure n'est pas finie.
-- [ ] « Go to the rear-left corner » : le robot **monte d'abord**, puis va au-dessus du coin enregistré, à l'ancien zéro − 20 mm (noter la hauteur réelle de la pointe au-dessus du plateau à l'arrivée). Avec une aiguille plus longue de plus de 20 mm : **ne pas faire** (la pointe toucherait) ; dans ce cas, monter l'aiguille d'abord.
+- [ ] « Go to the rear-left corner » : le robot **monte d'abord** (hauteur de déplacement), traverse en haut, puis **descend à la verticale** au-dessus du coin enregistré, à l'ancien zéro − 20 mm (noter la hauteur réelle de la pointe au-dessus du plateau à l'arrivée). Avec une aiguille plus longue de plus de 20 mm : **ne pas faire** (la pointe toucherait) ; dans ce cas, monter l'aiguille d'abord.
 - [ ] Coins suivants : arrivée à (Z le plus haut déjà mesuré − 8 mm) ; la pointe ne doit jamais toucher en arrivant, même plateau un peu penché.
+- [ ] « Cancel » en pleine mesure : l'ancien zéro revient (le JOG du Manuel s'arrête de nouveau au plateau).
 - [ ] « Record Z » refusé si le robot bouge encore ou n'est pas au-dessus du coin ; « Redo » refait un seul coin ; au troisième coin le zéro est enregistré (inclinaison affichée).
 - [ ] Après la mesure, la pointe est au contact du dernier coin : « Go home » monte bien avant de partir (déjà observé après STOP le 2026-12-06).
 - [ ] Temps total d'une mesure (objectif : nettement plus court que le relevé complet des 3 coins).
