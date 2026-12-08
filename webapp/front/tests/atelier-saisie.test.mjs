@@ -510,3 +510,35 @@ test("bouton du milieu : déplace toujours la vue, ne dessine pas, ne peint pas,
   assert.deepEqual([j.selections, j.deplacements, j.poignees, j.peintures], [[], [], [], []]);
   assert.equal(j.vues.length, 3);
 });
+
+// ---- Outil Texte : appuyer pose le texte (coin haut-gauche), glisser le déplace, « Confirm path » crée les éléments.
+test("Texte : T choisit l'outil, appuyer-glisser place le message, valider crée un cordon par trait", () => {
+  const { s } = creer();
+  assert.equal(outilDepuisTouche({ code: "KeyT" }), "texte");
+  s.choisirOutil("texte");
+  s.reglerTexte({ message: "Hi", hauteur_mm: 20 });
+  assert.equal(s.brouillon, null);                               // rien tant qu'on n'a pas touché le plateau
+  trait(s, "mouse", [[10, 10], [30, 40]]);
+  assert.deepEqual(s.brouillon.origine, [30, 40]);
+  assert.ok(s.brouillon.traits.length === 4 && s.brouillon.traits[0][0][1] >= 40);
+  assert.match(s.texteBandeau(), /^Text “HI” · \d+ × 20 mm/);
+  s.reglerTexte({ hauteur_mm: 10 });                             // le brouillon suit les réglages
+  assert.ok(Math.max(...s.brouillon.traits.flat().map((p) => p[1])) <= 50 + 1e-9);
+  const r = s.validerBrouillon();
+  assert.equal(r.ok, true);
+  assert.equal(r.elements.length, 4);
+  assert.deepEqual(r.elements[0].params.texte, { message: "HI", lettre: "H" });
+  assert.equal(r.texte, true);
+});
+
+test("Texte : message vide ou hors du plateau refusé, caractères inconnus signalés", () => {
+  const { s } = creer();
+  s.choisirOutil("texte");
+  trait(s, "mouse", [[10, 10], [10, 10]]);
+  assert.match(s.validerBrouillon().message, /Type a message/);
+  s.reglerTexte({ message: "LONG MESSAGE", hauteur_mm: 60 });
+  s.pointeur(ev("down", 2, "mouse", 300, 10)); s.pointeur(ev("up", 2, "mouse", 300, 10));
+  assert.match(s.validerBrouillon().message, /outside the table/);
+  s.reglerTexte({ message: "A#B", hauteur_mm: 10 });
+  assert.match(s.message, /cannot be written: #/);
+});
