@@ -12,6 +12,12 @@ COURSE_Z_DEFAUT = (0.0, 100.0)
 # Constaté au banc le 2026-12-08 : 70 / 0 / 70 donnait un plateau penché de 70 mm et des déplacements refusés partout.
 ECART_COINS_MAX_MM = 5.0
 _NOMS_COINS_EN = {"arriere_gauche": "rear-left", "arriere_droit": "rear-right", "avant_gauche": "front-left"}
+# Mesure du zéro seul (Z de l'aiguille, le XY du plateau ne change pas) : le robot va lui-même au-dessus de chaque coin.
+# Premier coin : au-dessus de l'ancien zéro de ce coin (une aiguille plus longue de moins de 20 mm ne touche pas en arrivant).
+# Coins suivants : au-dessus du Z le plus haut déjà mesuré, de plus que l'écart permis entre coins (la pointe ne peut pas toucher).
+MARGE_PREMIER_COIN_MM = 20.0
+MARGE_COIN_SUIVANT_MM = 8.0
+MARGE_SOUS_ZERO_CONNU_MM = 1.0
 
 
 def avec_zero(calib: dict, z: dict[str, float], limites_robot: dict | None = None) -> dict:
@@ -27,7 +33,9 @@ def avec_zero(calib: dict, z: dict[str, float], limites_robot: dict | None = Non
     coins = {c: [*xy[c], float(z[c])] for c in COINS}
     z_ag, z_ad, z_avg = (float(z[c]) for c in COINS)
     plan = {"z0": z_ag, "gu": (z_ad - z_ag) / calib["largeur_mm"], "gv": (z_avg - z_ag) / calib["profondeur_mm"]}
-    return {**calib, "coins_robot": coins, "plan_z": plan}
+    nouvelle = {**calib, "coins_robot": coins, "plan_z": plan}
+    nouvelle.pop("zero_precedent", None)
+    return nouvelle
 
 
 def _verifier_ecart(z: dict[str, float]) -> None:
@@ -51,10 +59,39 @@ def _coins_xy(calib: dict) -> dict[str, list[float]]:
 
 
 def oublier_zero(calib: dict) -> dict:
-    """Copie de `calib` sans zéro (nouvelle aiguille) : le XY reste valable."""
+    """Copie de `calib` sans zéro (nouvelle aiguille) : le XY reste valable. Les anciens Z des coins sont gardés à part
+    (`zero_precedent`) : ils servent seulement à approcher le premier coin plus vite à la mesure suivante."""
     sans = {k: v for k, v in calib.items() if k != "plan_z"}
+    anciens = {c: float(p[2]) for c, p in calib.get("coins_robot", {}).items() if len(p) > 2}
     sans["coins_robot"] = {c: list(p[:2]) for c, p in calib.get("coins_robot", {}).items()}
+    if anciens:
+        sans["zero_precedent"] = anciens
     return sans
+
+
+def approche_coin(calib: dict, coin: str, z_reference: float | None, z_defaut: float,
+                  limites_robot: dict | None = None) -> dict:
+    """Où amener la pointe au-dessus d'un coin enregistré pour y mesurer le zéro : {"x", "y", "z"} (repère robot).
+    `z_reference` : Z le plus haut (le plus petit) déjà mesuré à un autre coin pendant cette mesure. Sans lui, l'ancien zéro
+    du coin moins MARGE_PREMIER_COIN_MM, sinon `z_defaut` (hauteur de déplacement). Jamais sous un zéro encore mesuré, jamais
+    hors de la course. ValueError si le coin est inconnu."""
+    if coin not in COINS:
+        raise ValueError(f"unknown corner: {coin}")
+    x, y = _coins_xy(calib)[coin]
+    precedent = (calib.get("zero_precedent") or {}).get(coin)
+    if precedent is None and len((calib.get("coins_robot") or {}).get(coin, [])) > 2:
+        precedent = float(calib["coins_robot"][coin][2])
+    if z_reference is not None:
+        z = float(z_reference) - MARGE_COIN_SUIVANT_MM
+    elif precedent is not None:
+        z = float(precedent) - MARGE_PREMIER_COIN_MM
+    else:
+        z = float(z_defaut)
+    if calib.get("plan_z"):                              # zéro encore en vigueur : jamais au contact en arrivant
+        uv = robot_vers_canvas(calib, x, y)
+        z = min(z, z_plateau(calib, *uv) - MARGE_SOUS_ZERO_CONNU_MM)
+    zmin, zmax = (limites_robot or {}).get("z", COURSE_Z_DEFAUT)
+    return {"x": x, "y": y, "z": min(max(z, float(zmin)), float(zmax))}
 
 
 def z_plateau(calib: dict | None, u: float, v: float) -> float | None:
