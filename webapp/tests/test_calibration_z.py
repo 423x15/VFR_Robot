@@ -164,3 +164,26 @@ def test_route_aller_coin_reference_hors_course(banc):
     c, _, vus = banc
     assert c.post("/api/calibration/aller-coin", json={"coin": "arriere_gauche", "z_reference_mm": 150}).status_code == 422
     assert not vus
+
+
+# ---------------------------------------------------------------- plateau = course du robot (coins fixes, une fois pour toutes)
+def test_coins_de_la_course():
+    from services.calibration import coins_course
+    assert coins_course(LIMITES) == {"arriere_gauche": (0.0, 0.0), "arriere_droit": (0.0, 320.0), "avant_gauche": (300.0, 0.0)}
+
+
+def test_route_plateau_course_garde_les_anciens_z_pour_l_approche(banc):
+    c, _, _ = banc
+    r = c.post("/api/calibration/course")
+    assert r.status_code == 200, r.text
+    calib = config.read_config()["calibration"]
+    assert calib["coins_robot"] == {"arriere_gauche": [0.0, 0.0], "arriere_droit": [0.0, 320.0], "avant_gauche": [300.0, 0.0]}
+    assert (calib["largeur_mm"], calib["profondeur_mm"]) == (320.0, 300.0)
+    assert "plan_z" not in calib                                   # le zéro se mesure ensuite (Needle height)
+    assert calib["zero_precedent"] == {"arriere_gauche": 60.0, "arriere_droit": 61.0, "avant_gauche": 60.5}
+
+
+def test_route_plateau_course_refusee_pendant_un_cordon(banc, monkeypatch):
+    c, _, _ = banc
+    monkeypatch.setattr(api_trajectoire, "_en_cours", True)
+    assert c.post("/api/calibration/course").status_code == 409

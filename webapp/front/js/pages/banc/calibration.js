@@ -22,7 +22,7 @@ export function resumeCalibration(c, inclinaison = null) {
   if (!c) return { texte: "No calibration saved", niveau: "warn" };
   const dims = `Table calibrated · ${decimale(c.largeur_mm)} × ${decimale(c.profondeur_mm)} mm`;
   if (!c.plan_z || !Number.isFinite(inclinaison)) {
-    return { texte: `${dims} · table zero not measured: record the corners again with the tip touching the table`, niveau: "warn" };
+    return { texte: `${dims} · table zero not measured: press Measure the needle height below`, niveau: "warn" };
   }
   const penche = inclinaison > INCLINAISON_ALERTE_MM;
   return { texte: `${dims} · table zero measured · tilt ${decimale(inclinaison, 2)} mm over the table` +
@@ -246,6 +246,13 @@ export function monter(conteneur, { appeler, store }) {
   actions.append(btnAppliquer, btnSupprimer);
   const msg = el("div", "alerte"); msg.style.cssText = "display:none;margin-top:12px";
   // Section « Needle height » (zéro seul) quand les coins sont enregistrés ; la section des coins se replie alors (plateau déplacé).
+  // Plateau = toute la course du robot : les coins sont fixes, un clic suffit (une fois pour toutes), puis on mesure Z.
+  const sectionCourse = el("div", "");
+  const bCourse = el("button", "btn sm pri", "Use the full robot travel as the table"); bCourse.type = "button";
+  bCourse.title = "Corners at the ends of the robot travel: rear-left X 0 Y 0, rear-right X 0 Y max, front-left X max Y 0. Nothing moves.";
+  const aideCourse = el("p", "hint", "The table covers the whole robot travel: its corners are fixed, set them once with this button " +
+    "(nothing moves), then measure the needle height below.");
+  sectionCourse.append(el("h4", "", "Table corners"), aideCourse, bCourse);
   const sectionZ = el("div", ""); sectionZ.hidden = true;
   sectionZ.append(el("h4", "", "Needle height (table zero)"));
   const coinsReplies = el("details", "");
@@ -253,19 +260,24 @@ export function monter(conteneur, { appeler, store }) {
   const corpsCoins = el("div", "");
   coinsReplies.append(titreCoins, corpsCoins);
   corpsCoins.append(aide, ...lignes, actions);
-  carte.append(etat, scene, sectionZ, coinsReplies, msg);
+  carte.append(etat, scene, sectionCourse, sectionZ, coinsReplies, msg);
   conteneur.replaceChildren(carte);
   let calibEnregistree = null;
   const disposer = (c) => {
     calibEnregistree = c;
     const zSeul = peutMesurerZSeul(c);
     sectionZ.hidden = !zSeul;
-    if (!zSeul) coinsReplies.open = true;
-    titreCoins.textContent = zSeul ? "Table moved? Record the three corners again (X, Y and Z)" : "Record the three corners (X, Y and Z)";
+    sectionCourse.hidden = zSeul;                   // déjà calibré : le bouton passe dans la section repliée
+    if (zSeul) corpsCoins.prepend(bCourseBis); else bCourseBis.remove();
+    titreCoins.textContent = zSeul ? "Table moved? Set the corners again" : "Or record the three corners by hand (X, Y and Z)";
   };
 
   const maj = () => { btnAppliquer.disabled = !coinsComplets(coins); };
-  const montrer = (texte, ok = false) => { msg.textContent = texte || ""; msg.className = "alerte " + (ok ? "ok" : "err"); msg.style.display = texte ? "" : "none"; };
+  // Un refus doit se voir (2026-12-08 : « Apply » refusé sans que l'opérateur le voie, calibration perdue au rechargement).
+  const montrer = (texte, ok = false) => {
+    msg.textContent = texte || ""; msg.className = "alerte " + (ok ? "ok" : "err"); msg.style.display = texte ? "" : "none";
+    if (texte && msg.scrollIntoView) msg.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  };
   const afficherEtat = (c, inclinaison) => { const r = resumeCalibration(c, inclinaison); etat.textContent = r.texte; etat.className = "alerte " + r.niveau; };
   const relire = () => appeler("/api/calibration").then((r) => { afficherEtat(r.calibration, r.inclinaison_mm); disposer(r.calibration); return r; });
   // Coins déjà enregistrés (config.json, gardés après un redémarrage) : affichés et repris, un seul coin peut être refait.
@@ -278,6 +290,17 @@ export function monter(conteneur, { appeler, store }) {
   };
 
   relire().then((r) => afficherEnregistres(r.calibration)).catch((e) => montrer(e.message));
+  const bCourseBis = el("button", "btn sm", "Use the full robot travel as the table"); bCourseBis.type = "button"; bCourseBis.title = bCourse.title;
+  bCourseBis.style.marginBottom = "8px";
+  const appliquerCourse = async () => {
+    try {
+      await appeler("/api/calibration/course", { methode: "POST" });
+      coinsReplies.open = false;
+      const r = await relire(); afficherEnregistres(r.calibration); mesureZ.afficher();
+      montrer("Table corners set to the robot travel. Now measure the needle height (Measure the needle height).", true);
+    } catch (e) { montrer(e.message); }
+  };
+  bCourse.addEventListener("click", appliquerCourse); bCourseBis.addEventListener("click", appliquerCourse);
   btnAppliquer.addEventListener("click", async () => {
     try { await appeler("/api/calibration", { methode: "POST", corps: { coins } }); await relire(); montrer("Calibration and table zero saved.", true); }
     catch (e) { montrer(e.message); }

@@ -182,3 +182,14 @@ test("la signature change avec l'écartement ; la progression affiche le numéro
   assert.equal(libelleProgression({ index: 3, total: 4, kind: "cordon" }, [1, 1, 1, 2]), "Element 2 / 2 · Bead");
   assert.equal(libelleProgression({ index: 0, total: 3, kind: "point" }), "Element 1 / 3 · Dot");
 });
+
+// Raison d'un Run / Dry run impossible, affichée en clair dans la barre (plus seulement en infobulle) avec un lien vers le Banc.
+test("raison visible : calibration et zéro manquants mènent à Bench › Calibration, mise en route à Start-up", async () => {
+  const { alerteLancer } = await import("../js/pages/atelier/execution.js");
+  assert.deepEqual(alerteLancer("Table not calibrated (Bench screen, Calibration)"),
+    { texte: "Table not calibrated (Bench screen, Calibration)", lien: "#/banc/calibration", libelleLien: "Calibrate" });
+  assert.equal(alerteLancer("Measure the table zero first (Bench › Calibration)").lien, "#/banc/calibration");
+  assert.equal(alerteLancer("Robot not armed (Bench screen, Start-up)").lien, "#/banc/miseenroute");
+  assert.equal(alerteLancer("Run a successful dry run first").lien, null);
+  for (const r of ["", "Nothing to run", "Run in progress", "Tick “area clear, hand on the emergency stop”"]) assert.equal(alerteLancer(r), null);
+});

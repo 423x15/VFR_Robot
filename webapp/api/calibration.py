@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from services.calibration import calculer_calibration
+from services.calibration import calculer_calibration, coins_course
 from services import plateau
 from services.config import read_config, write_config
 
@@ -40,6 +40,28 @@ def enregistrer(body: CalibrationBody) -> dict:
         calib = calculer_calibration(body.coins, cfg.get("limites_robot"))
     except ValueError as exc:
         raise HTTPException(400, str(exc))
+    cfg["calibration"] = calib
+    write_config(cfg)
+    return calib
+
+
+@router.post("/calibration/course")
+def plateau_course() -> dict:
+    """Plateau = toute la course du robot : les trois coins XY sont fixes (une fois pour toutes), seul le zéro (Z, selon
+    l'aiguille) se mesure ensuite. Les Z de l'ancienne calibration sont gardés pour approcher les coins plus vite."""
+    from api import trajectoire
+    if trajectoire._en_cours:
+        raise HTTPException(409, "a bead is running: wait for it to finish before recalibrating")
+    cfg = read_config()
+    limites = cfg.get("limites_robot") or {"x": [0, 300], "y": [0, 320], "z": [0, 100]}
+    ancienne = cfg.get("calibration") or {}
+    anciens_z = plateau.oublier_zero(ancienne).get("zero_precedent") if ancienne else None
+    try:
+        calib = calculer_calibration(coins_course(limites), limites)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    if anciens_z:
+        calib["zero_precedent"] = anciens_z
     cfg["calibration"] = calib
     write_config(cfg)
     return calib
