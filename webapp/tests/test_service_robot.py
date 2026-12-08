@@ -284,3 +284,20 @@ def test_aller_au_dessus_refuse_si_non_arme():
     s.desarmer()                                   # le robot simulé est armé d'office
     with pytest.raises(PermissionError):
         s.aller_au_dessus(30.0, 40.0, 5.0, 30.0)
+
+
+def test_aller_par_le_haut_monte_traverse_puis_descend_a_la_verticale():
+    """Approche d'un coin pour mesurer le zéro : jamais de trajet latéral bas (monter, XY en haut, descendre)."""
+    import time
+    from services.robot import ServiceRobot
+    s = ServiceRobot(sim=True)
+    s.armer()
+    s._robot.ligne_a(10.0, 10.0, 50.0, 30.0)                 # pointe près du plateau (dernier coin mesuré)
+    vus = []
+    origine = s._robot.ligne_a
+    s._robot.ligne_a = lambda x, y, z, v: (vus.append((x, y, z)), origine(x, y, z, v))[1]
+    s.aller_par_le_haut(200.0, 30.0, 42.0, 0.0, 30.0)
+    t0 = time.time()
+    while s.execution()["en_cours"] and time.time() - t0 < 10:
+        time.sleep(0.02)
+    assert vus == [(10.0, 10.0, 0.0), (200.0, 30.0, 0.0), (200.0, 30.0, 42.0)]

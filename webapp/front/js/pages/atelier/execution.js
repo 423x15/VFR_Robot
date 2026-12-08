@@ -55,6 +55,15 @@ export function construireRequete(etatProjet, { sansDosage, recetteId = null, re
   };
 }
 
+// Raison d'un lancement impossible à montrer en clair dans la barre (l'infobulle seule passait inaperçue : 2026-12-08), avec un
+// lien vers l'écran du Banc qui la lève. null quand il n'y a rien à dire (rien à lancer, case à cocher, exécution en cours).
+export function alerteLancer(raison) {
+  if (!raison || raison === "Nothing to run" || raison === "Run in progress" || raison.startsWith("Tick ")) return null;
+  if (/Calibration/.test(raison)) return { texte: raison, lien: "#/banc/calibration", libelleLien: "Calibrate" };
+  if (/Start-up/.test(raison)) return { texte: raison, lien: "#/banc/miseenroute", libelleLien: "Start-up" };
+  return { texte: raison, lien: null, libelleLien: null };
+}
+
 // Lancer et Essai à blanc déplacent le robot : mêmes conditions (le serveur exige aussi le doseur, même à blanc).
 export function etatBoutons({ etatServeur, nbElements, zoneDegagee, enCours, calibre, zeroManquant = false, ancienZ = false, essaiRequis = false }) {
   const raison = (() => {

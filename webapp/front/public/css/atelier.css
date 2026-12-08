@@ -357,3 +357,11 @@
 .atelier .lire-z { display: flex; justify-content: flex-end; margin: -4px 0 8px; }
 .atelier .section-el { margin-bottom: 8px; }
 .atelier .rangee { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+/* Outil Text : message et hauteur des lettres, sous son bouton (barre sombre : texte des champs lisible). */
+.atelier .texte-outil { margin: 4px 0 8px; display: flex; flex-direction: column; gap: 2px; }
+.atelier .texte-outil .val, .atelier .texte-outil textarea { color: var(--text); background: var(--surface); }
+.atelier .texte-outil textarea.val { height: auto; padding: 6px 8px; font: 400 14px var(--sans); }
+.atelier .texte-outil .hint { color: var(--ch-mut); }
+/* Raison d'un Run impossible, visible dans la barre du bas (calibration, zéro, mise en route…). */
+.atelier .pourquoi-lancer { display: flex; align-items: center; gap: 10px; padding: 6px 10px; margin: 0; font-size: 14px; font-weight: 600; }
+.atelier .pourquoi-lancer a { text-decoration: none; }

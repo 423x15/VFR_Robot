@@ -205,3 +205,26 @@ Conception : [`specs/2026-12-07-zero-plateau-vue-3d-design.md`](specs/2026-12-07
 - [ ] Contour d'image (un « O ») : grand cercle seul rempli = anneau ; les deux remplis = disque plein.
 - [ ] Progression pendant le tracé : « Element N / M » donne le numéro de la forme, pas celui d'une passe ; un refus cite le numéro de la forme.
 - [ ] iPad : cadre de sélection au stylet, vue au doigt ; PC du banc : bouton du milieu de la souris pour déplacer la vue (Windows).
+
+## Retours de la démo à l'équipe ViscoTec France (2026-12-08) — simulation seulement
+**Calibration « Needle height » (Z seul)** : le plateau ne bouge pas, ses coins XY sont gardés ; après un changement d'aiguille, Bench › Calibration › « Measure the needle height ».
+- [ ] « Measure the needle height » oublie l'ancien zéro : le pavé Z doit pouvoir descendre **plus bas** que l'ancien zéro (aiguille plus courte). Vérifier que l'Atelier refuse Run tant que la mesure n'est pas finie.
+- [ ] « Go to the rear-left corner » : le robot **monte d'abord** (hauteur de déplacement), traverse en haut, puis **descend à la verticale** au-dessus du coin enregistré, à l'ancien zéro − 20 mm (noter la hauteur réelle de la pointe au-dessus du plateau à l'arrivée). Avec une aiguille plus longue de plus de 20 mm : **ne pas faire** (la pointe toucherait) ; dans ce cas, monter l'aiguille d'abord.
+- [ ] Coins suivants : arrivée à (Z le plus haut déjà mesuré − 8 mm) ; la pointe ne doit jamais toucher en arrivant, même plateau un peu penché.
+- [ ] « Cancel » en pleine mesure : l'ancien zéro revient (le JOG du Manuel s'arrête de nouveau au plateau).
+- [ ] « Record Z » refusé si le robot bouge encore ou n'est pas au-dessus du coin ; « Redo » refait un seul coin ; au troisième coin le zéro est enregistré (inclinaison affichée).
+- [ ] Après la mesure, la pointe est au contact du dernier coin : « Go home » monte bien avant de partir (déjà observé après STOP le 2026-12-06).
+- [ ] Temps total d'une mesure (objectif : nettement plus court que le relevé complet des 3 coins).
+- [ ] Question ouverte : « il oubliait les réglages ». Le XY est enregistré dans `config.json` (non suivi par git, gardé par `git pull`). Le zéro est effacé **volontairement** quand on change la forme de l'aiguille (Bench › Needle). Noter quand l'oubli a été constaté (après un redémarrage ? un changement d'aiguille ?).
+
+**Plateau = course du robot** (« Use the full robot travel as the table », coins fixes X 0 / Y 0, X 0 / Y 320, X 300 / Y 0) :
+- [ ] **Avant tout** : vérifier au JOG que (X 0, Y 0) est bien l'arrière-gauche et (X 300, Y 0) l'avant-gauche (Alexis n'était plus sûr du sens X / Y). Sinon, ne pas utiliser ce bouton : relever les coins à la main.
+- [ ] La pointe est-elle au-dessus du plateau aux trois coins de la course (pas dans le vide, pas sur un bord) ? Le 2026-12-06, des coins posés en bout de course avaient donné un 4ᵉ coin hors course : avec ce bouton les coins sont exacts, le 4ᵉ tombe sur (300, 320).
+- [ ] Première mesure sans ancien zéro : le robot arrive à la hauteur de déplacement (Z 0, tout en haut) ; la descente au pavé Z (pas de 5 mm au plus) est longue mais sûre.
+- [ ] Atelier : sans calibration ou sans zéro, la raison s'affiche **en clair** dans la barre du bas avec un bouton « Calibrate » (avant : infobulle seulement, cause de la calibration « perdue » le 2026-12-08).
+
+**Outil Text (Workshop)** : touche T, message et « Letter height » sous le bouton, appuyer-glisser sur le plateau (coin haut-gauche), Confirm path.
+- [ ] Essai à blanc d'un mot court (« VFR », 30 mm) : ordre des traits, levées de pointe entre les traits, aucun trait repassé.
+- [ ] Dosage réel à 30 mm puis 15 mm : lisibilité (les « O », « S », « 8 » se referment-ils proprement ? les coins de « M », « W », « N » ?). Noter la plus petite hauteur lisible avec la colle du jour.
+- [ ] Points de « . », « ! », « ? », « : » : la durée de point de la recette donne-t-elle un point de la bonne taille ?
+- [ ] Durée réelle d'un message de 10 lettres contre la durée estimée.

@@ -56,6 +56,13 @@ def calculer_calibration(coins: dict[str, tuple[float, float]], limites_robot: d
     return calib
 
 
+def coins_course(limites_robot: dict) -> dict[str, tuple[float, float]]:
+    """Coins du plateau quand il occupe toute la course du robot (cas du banc) : arrière-gauche = (X min, Y min),
+    arrière-droit = (X min, Y max), avant-gauche = (X max, Y min). Sur ce robot X+ va vers l'avant, Y+ vers la droite."""
+    (x0, x1), (y0, y1) = (tuple(map(float, limites_robot[a])) for a in ("x", "y"))
+    return {"arriere_gauche": (x0, y0), "arriere_droit": (x0, y1), "avant_gauche": (x1, y0)}
+
+
 def canvas_vers_robot(calib: dict, u: float, v: float) -> tuple[float, float]:
     (ox, oy), (eux, euy), (evx, evy) = calib["origine"], calib["eu"], calib["ev"]
     return (ox + u * eux + v * evx, oy + u * euy + v * evy)

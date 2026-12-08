@@ -233,3 +233,9 @@ test("dureeEstimee : une forme remplie compte ses passes (dosage, montées/desce
   const avec = dureeEstimee([{ ...rect, remplissage: { motif: "zigzag", ecart_mm: 2, angle_deg: 0, contour: true } }], rec, 30, 50);
   assert.ok(avec > sans + 300 / rec.vitesse_mm_s);       // ≥ 16 lignes de 36 mm environ
 });
+
+test("nom d'un trait de texte : sa lettre", async () => {
+  const { nomElement } = await import("../js/pages/atelier/modele.js");
+  assert.equal(nomElement({ type: "cordon", forme: "libre", params: { texte: { message: "HI", lettre: "H" } } }), "Text “H”");
+  assert.equal(nomElement({ type: "cordon", forme: "libre", params: {} }), "Freehand bead");
+});

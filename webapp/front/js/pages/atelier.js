@@ -26,7 +26,8 @@ import { creerDemo, peutEntrer, peutQuitter, creerAppuiLong } from "./atelier/de
 
 // Barre de gauche : on CRÉE à gauche, on règle à droite. [outil, libellé, raccourci, infobulle].
 const OUTILS_PRINCIPAUX = [["selection", "Select", "V", "Select and move elements"], ["point", "Dot", "P", "Dispensing dot"],
-  ["libre", "Bead", "C", "Freehand bead"], ["courbe", "Curve", "U", "Curve through points (tap to add a point)"], ["ligne", "Line", "L", "Straight line"]];
+  ["libre", "Bead", "C", "Freehand bead"], ["courbe", "Curve", "U", "Curve through points (tap to add a point)"], ["ligne", "Line", "L", "Straight line"],
+  ["texte", "Text", "T", "Write a message in single-stroke capitals: one bead per stroke"]];
 // Formes rangées sous « Shape ▸ » (leurs touches marchent toujours directement).
 const FORMES = [["rectangle", "Rectangle", "R"], ["cercle", "Circle", "O"], ["spirale", "Spiral", "S"], ["sinusoide", "Sine wave", "N"]];
 
@@ -79,6 +80,28 @@ export function monter(conteneur, { store, appeler }) {
   };
   outils.append(el("h4", "", "Create"));
   for (const [id, nom, touche, info] of OUTILS_PRINCIPAUX) outils.append(boutonOutil(id, nom, touche, info));
+  // Réglages de l'outil Texte, sous son bouton : message et hauteur des lettres (le brouillon posé sur le plateau suit).
+  const panneauTexte = el("div", "texte-outil"); panneauTexte.hidden = true;
+  const champMessage = el("textarea", "val"); champMessage.rows = 2; champMessage.maxLength = 80;
+  champMessage.placeholder = "Your message"; champMessage.setAttribute("aria-label", "Message to write");
+  champMessage.style.cssText = "width:100%;box-sizing:border-box;resize:vertical";
+  const hauteurTexte = { ligne: el("label", ""), champ: el("input", "val") };
+  hauteurTexte.ligne.style.cssText = "display:block;margin-top:6px;font-size:13px";
+  hauteurTexte.champ.type = "number"; hauteurTexte.champ.step = "1"; hauteurTexte.champ.value = String(saisie.texte.hauteur_mm);
+  hauteurTexte.champ.style.cssText = "width:100%;box-sizing:border-box;margin-top:2px";
+  hauteurTexte.ligne.append(document.createTextNode("Letter height (mm)"), hauteurTexte.champ);
+  hauteurTexte.champ.min = "5"; hauteurTexte.champ.max = "200";
+  hauteurTexte.champ.title = "Height of the capitals, 5 to 200 mm (15 mm or more reads best once dispensed)";
+  const aideTexte = el("p", "hint", "Press on the table where the text starts (top-left), drag to adjust, then Confirm path.");
+  aideTexte.style.margin = "4px 0 0";
+  panneauTexte.append(champMessage, hauteurTexte.ligne, aideTexte);
+  champMessage.addEventListener("input", () => { saisie.reglerTexte({ message: champMessage.value }); majUI(); });
+  hauteurTexte.champ.addEventListener("input", () => {
+    const h = Number(hauteurTexte.champ.value);
+    if (Number.isFinite(h) && h > 0) { saisie.reglerTexte({ hauteur_mm: h }); majUI(); }
+  });
+  hauteurTexte.champ.addEventListener("change", () => { hauteurTexte.champ.value = String(saisie.texte.hauteur_mm); });
+  outils.append(panneauTexte);
   // « Shapes ▸ » : un menu de formes géométriques. Le bouton garde toujours ce nom ; la forme active est surlignée DANS le menu.
   const bForme = el("button", "outil outil-forme"); bForme.type = "button";
   bForme.setAttribute("aria-haspopup", "true");
@@ -291,6 +314,7 @@ export function monter(conteneur, { store, appeler }) {
   function majUI() {
     const dims = `${decimale(plateau.largeur, 0)} × ${decimale(plateau.profondeur, 0)} mm`;
     puceTaille.textContent = plateau.calibre ? `Table ${dims}` : `Travel ${dims} · not calibrated`;
+    panneauTexte.hidden = saisie.outil !== "texte";
     for (const [id, b] of boutonsOutils) { b.classList.toggle("on", saisie.outil === id); b.setAttribute("aria-pressed", String(saisie.outil === id)); }
     {
       const forme = FORMES.find(([id]) => id === saisie.outil);
@@ -368,7 +392,10 @@ export function monter(conteneur, { store, appeler }) {
   bAnnuler.addEventListener("click", () => { saisie.annulerBrouillon(); saisie.message = ""; majUI(); });
   bValider.addEventListener("click", () => {
     const r = saisie.validerBrouillon();
-    if (r.ok) { const ids = projet.ajouter(r.elements); misEnAvant = ids.length === 1 ? ids[0] : null; } else saisie.message = r.message;
+    if (r.ok) {
+      const ids = projet.ajouter(r.elements); misEnAvant = ids.length === 1 ? ids[0] : null;
+      if (r.texte && ids.length > 1) projet.selectionnerPlusieurs(ids);       // tout le message sélectionné : Delete l'efface d'un coup
+    } else saisie.message = r.message;
     majUI();
   });
   // Assistant de hauteur « Check with robot » : remplace le panneau tant qu'il est ouvert (voir atelier/assistant-z.js).

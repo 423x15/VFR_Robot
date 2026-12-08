@@ -3,7 +3,7 @@
 // Enregistrer dans Recettes : petit formulaire en ligne (nom), jamais de prompt() natif.
 import { el } from "../../dom.js";
 import { decimale } from "../../format.js";
-import { construireRequete, etatBoutons, libelleProgression, suiteAppuiLancer, signatureProjet, numerosEnvoyes } from "./execution.js";
+import { alerteLancer, construireRequete, etatBoutons, libelleProgression, suiteAppuiLancer, signatureProjet, numerosEnvoyes } from "./execution.js";
 import { dureeEstimee } from "./modele.js";
 
 const DELAI_CONFIRMATION_MS = 4000;
@@ -33,7 +33,11 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, getZer
   champNom.setAttribute("aria-label", "Recipe name");
   const bOk = bouton("Save", "btn sm pri"), bSous = bouton("Save as", "btn sm"), bFerme = bouton("Cancel", "btn sm");
   bOk.type = "submit"; enreg.append(champNom, bOk, bSous, bFerme);
-  racine.replaceChildren(nb.d, duree.d, modif, progression, el("div", "espace"), enreg, securite, bEnreg, bEssai, bLancer);
+  // Pourquoi Run est grisé, en clair (pas seulement en infobulle), avec un lien vers l'écran du Banc qui règle le problème.
+  const pourquoi = el("div", "alerte warn pourquoi-lancer"); pourquoi.hidden = true; pourquoi.setAttribute("role", "status");
+  const pourquoiTexte = el("span", ""), pourquoiLien = el("a", "btn sm");
+  pourquoi.append(pourquoiTexte, pourquoiLien);
+  racine.replaceChildren(nb.d, duree.d, modif, progression, pourquoi, el("div", "espace"), enreg, securite, bEnreg, bEssai, bLancer);
 
   let instantaneArme = null, enCoursLocal = false, confirmer = false, minuteur = null, flux = null, verrouAffiche = false, fini = false, suivi = false, pret = false, envoi = false;
   // cordon_actif : le fil d'exécution tourne encore (il survit quelques secondes à ARRÊT, le temps que le robot s'arrête)
@@ -194,6 +198,13 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, getZer
     const b = etatBoutons({ etatServeur: store.courant(), nbElements: t.nb, zoneDegagee: zone.checked, enCours: marche, calibre: getCalibre(), ...surPiece() });
     bEssai.disabled = !b.essai.actif; bEssai.title = b.essai.raison || "Same moves, no dispensing at all";
     bLancer.disabled = !b.lancer.actif; bLancer.title = b.lancer.raison || "Runs the drawing on the robot (confirmation required)";
+    const a = demo || !progression.hidden ? null : alerteLancer(b.lancer.raison);
+    pourquoi.hidden = !a;
+    if (a) {
+      pourquoiTexte.textContent = a.texte;
+      pourquoiLien.hidden = !a.lien;
+      if (a.lien) { pourquoiLien.href = a.lien; pourquoiLien.textContent = a.libelleLien; }
+    }
     if (!b.lancer.actif && confirmer) annulerConfirmation();
     if (pret && marche !== verrouAffiche) { verrouAffiche = marche; onVerrou(marche); }
     if (!marche && flux && !enCoursLocal) fermerFlux();

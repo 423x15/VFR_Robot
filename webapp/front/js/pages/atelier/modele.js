@@ -113,6 +113,8 @@ function libelleDebit(element, recette) {
 export function nomElement(element) {
   if (element.type === "point") return "Dot";
   if (element.forme === "courbe" && element.params && element.params.modele === "rectangle") return "Rectangle";
+  const t = element.params && element.params.texte;               // trait d'un message (outil Text)
+  if (t && typeof t.lettre === "string") return `Text “${t.lettre}”`;
   return NOMS_FORMES[element.forme] || "Bead";
 }
 

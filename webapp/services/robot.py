@@ -251,6 +251,20 @@ class ServiceRobot:
         self._exiger_pret()
         self._lancer_fond("aller_au_dessus", None, lambda: self._deplacer_doucement(x, y, z, vitesse_mm_s, z_en_dernier=False))
 
+    def aller_par_le_haut(self, x: float, y: float, z: float, z_passage: float, vitesse_mm_s: float) -> None:
+        """Amène la pointe à (x, y, z) sans jamais traverser bas : montée à `z_passage` (ou plus haut si elle y est déjà),
+        trajet XY à cette hauteur, puis descente à la verticale jusqu'à `z`. Le robot BOUGE. Non bloquant. Sert à approcher
+        un coin du plateau pour mesurer le zéro (la cible est à quelques mm du plateau)."""
+        self._exiger_pret()
+
+        def sequence() -> None:
+            cur = self._robot.position()
+            haut = min(float(z_passage), float(z), float(cur.get("z_mm", z_passage)))   # Z+ fait descendre : le plus petit = le plus haut
+            self._deplacer_doucement(x, y, haut, vitesse_mm_s, z_en_dernier=False)
+            self._deplacer_doucement(x, y, z, vitesse_mm_s, z_en_dernier=True)
+
+        self._lancer_fond("aller_par_le_haut", None, sequence)
+
     def arreter(self) -> None:
         """R4 : arrêt temporaire. Toujours permis. Annule le cycle (le robot repart au départ)."""
         self._robot.arret_temporaire()

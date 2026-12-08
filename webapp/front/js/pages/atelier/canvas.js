@@ -182,7 +182,11 @@ export function monterCanvas(plateauEl, { getPause = () => false, getManip = () 
     const br = getBrouillon();
     if (br) {
       if (br.outil === "courbe") for (const k of br.pointsCles) svg.append(noeud("circle", { cx: k.u, cy: k.v, r: 5 * px, class: "brouillon-pt" }));
-      if (br.outil === "point") for (const [u, v] of br.points) svg.append(noeud("circle", { cx: u, cy: v, r: 9 * px, class: "brouillon-pt" }));
+      if (br.outil === "texte") {                       // un tracé par trait (jamais reliés entre eux), les points de dosage en ronds
+        for (const t of br.traits) if (t.length > 1) svg.append(noeud("path", { d: dChemin(t), class: "brouillon" }));
+        for (const [u, v] of br.pointsDoses) svg.append(noeud("circle", { cx: u, cy: v, r: 4 * px, class: "brouillon-pt" }));
+        svg.append(noeud("circle", { cx: br.origine[0], cy: br.origine[1], r: 3 * px, class: "brouillon-pt" }));
+      } else if (br.outil === "point") for (const [u, v] of br.points) svg.append(noeud("circle", { cx: u, cy: v, r: 9 * px, class: "brouillon-pt" }));
       else if (br.points.length > 1) svg.append(noeud("path", { d: dChemin(br.points), class: "brouillon" }));
       else svg.append(noeud("circle", { cx: br.points[0][0], cy: br.points[0][1], r: 4 * px, class: "brouillon-pt" }));
     }

@@ -9,9 +9,10 @@
 import { formeDepuisGeste, echantillonner, pointsHorsPlateau } from "./formes.js";
 import { longueurChemin } from "./modele.js";
 import { echantillonnerCourbe } from "./courbe.js";
+import { traitsTexte, elementsTexte, normaliserMessage, HAUTEUR_LETTRE_MM, LONGUEUR_MESSAGE_MAX } from "./texte.js";
 
-export const OUTILS = ["selection", "point", "libre", "courbe", "ligne", "rectangle", "cercle", "spirale", "sinusoide"];
-const TOUCHES = { KeyV: "selection", KeyP: "point", KeyC: "libre", KeyL: "ligne", KeyR: "rectangle", KeyO: "cercle", KeyS: "spirale", KeyN: "sinusoide", KeyU: "courbe" };
+export const OUTILS = ["selection", "point", "libre", "courbe", "ligne", "texte", "rectangle", "cercle", "spirale", "sinusoide"];
+const TOUCHES = { KeyV: "selection", KeyP: "point", KeyC: "libre", KeyL: "ligne", KeyR: "rectangle", KeyO: "cercle", KeyS: "spirale", KeyN: "sinusoide", KeyU: "courbe", KeyT: "texte" };
 
 // Outil lié à une touche (sans modificateur) ; Échap n'y figure jamais : elle est réservée à l'ARRÊT.
 export function outilDepuisTouche(e) {
@@ -21,13 +22,14 @@ export function outilDepuisTouche(e) {
 
 const SEUIL_PX = 5;      // en dessous, un appui qui tremble reste un appui (pas de translation ni de déplacement de vue)
 
-const NOMS = { libre: "Freehand bead", courbe: "Curve", ligne: "Line", rectangle: "Rectangle", cercle: "Circle", spirale: "Spiral", sinusoide: "Sine wave" };
+const NOMS = { texte: "Text", libre: "Freehand bead", courbe: "Curve", ligne: "Line", rectangle: "Rectangle", cercle: "Circle", spirale: "Spiral", sinusoide: "Sine wave" };
 const FORMES = ["ligne", "rectangle", "cercle", "spirale", "sinusoide"];
 
 export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {}, onDeplacer = () => {}, onPoignee = () => {}, onPointCle = () => {}, onPeindre = () => {}, onAjouter = () => {}, onGeste = () => {}, onCadre = () => {}, onBasculer = () => {} }) {
   // peinture : bouton « Paint » de l'élément sélectionné (le pinceau de débit n'est plus un outil) ; toute souris / stylet
   // posé sur le plateau peint alors CET élément, sans sélectionner ni déplacer.
-  const s = { plateau, demo: false, outil: "selection", mode: "naviguer", brouillon: null, message: "", selection: null, peinture: false, cadre: null, espace: false };
+  const s = { plateau, demo: false, outil: "selection", mode: "naviguer", brouillon: null, message: "", selection: null, peinture: false, cadre: null, espace: false,
+    texte: { message: "", hauteur_mm: HAUTEUR_LETTRE_MM.defaut } };       // réglages de l'outil Texte
   const actifs = new Map();
   let distancePincement = null;
 
@@ -56,7 +58,19 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
       s.brouillon = { outil: "libre", points: [pt], nb: 1 };
     } else if (FORMES.includes(s.outil)) {
       s.brouillon = { outil: s.outil, points: [pt], nb: 1, p0: pt, forme: null };
+    } else if (s.outil === "texte") {
+      s.brouillon = majTexte({ outil: "texte", origine: pt });
     }
+  }
+
+  // Brouillon de texte : `origine` = coin haut-gauche ; traits et points recalculés depuis les réglages (message, hauteur).
+  function majTexte(b) {
+    const r = traitsTexte(s.texte.message, { origine: b.origine, hauteur_mm: s.texte.hauteur_mm });
+    b.traits = r.traits; b.pointsDoses = r.points; b.largeur_mm = r.largeur_mm; b.hauteur_mm = r.hauteur_mm;
+    b.points = [...r.traits.flat(), ...r.points];
+    if (!b.points.length) b.points = [b.origine];
+    b.nb = r.traits.length + r.points.length;
+    return b;
   }
 
   // Brouillon de courbe : `points` = chemin échantillonné (ou les points clés seuls tant qu'il y en a moins de 2).
@@ -124,6 +138,7 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
         const b = s.brouillon;
         b.points.push([e.u, e.v]); b.nb = b.points.length;
       } else if (FORMES.includes(s.outil)) majForme(e);
+      else if (s.outil === "texte") { s.brouillon.origine = [e.u, e.v]; majTexte(s.brouillon); }
     } else if (p.role === "peinture") {
       onPeindre({ phase: "move", id: p.cible, u: e.u, v: e.v, mm: e.mm || p.mm });
     } else if (p.role === "elem") {
@@ -221,6 +236,15 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
 
   s.annulerBrouillon = () => { s.brouillon = null; abandonnerDessins(); };
 
+  // Réglages de l'outil Texte ({ message, hauteur_mm }, partiels) : le brouillon posé suit. Les caractères sans dessin sont signalés.
+  s.reglerTexte = (patch) => {
+    if (typeof patch.message === "string") s.texte.message = patch.message.slice(0, LONGUEUR_MESSAGE_MAX);
+    if (Number.isFinite(patch.hauteur_mm)) s.texte.hauteur_mm = Math.min(HAUTEUR_LETTRE_MM.max, Math.max(HAUTEUR_LETTRE_MM.min, patch.hauteur_mm));
+    const { inconnus } = normaliserMessage(s.texte.message);
+    s.message = inconnus.length ? `These characters cannot be written: ${inconnus.join(" ")} (letters, digits and . , ! ? - ' : + / ( ) only)` : "";
+    if (s.brouillon && s.brouillon.outil === "texte") majTexte(s.brouillon);
+  };
+
   // Point ajouté en touchant la pièce dans la vue 3D : même brouillon de courbe que sur le plateau.
   s.ajouterPointCourbe = (u, v) => {
     if (s.outil !== "courbe") { s.message = "Pick the Curve tool to add points on the part."; return false; }
@@ -241,6 +265,13 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
       if (b.pointsCles.length < 2) return { ok: false, message: "A curve needs at least 2 points" };
       if (!points.length) return { ok: false, message: "A curve needs at least 2 distinct points" };
       elements = [{ type: "cordon", forme: "courbe", chemin: points, params: { points_cles: b.pointsCles.map((k) => ({ ...k })), ferme: b.ferme } }];
+    } else if (b.outil === "texte") {
+      if (!b.traits.length && !b.pointsDoses.length) return { ok: false, message: "Type a message first (Text panel on the left)" };
+      elements = elementsTexte(s.texte.message, { origine: b.origine, hauteur_mm: s.texte.hauteur_mm });
+      if (pointsHorsPlateau(points, s.plateau.largeur, s.plateau.profondeur).length) {
+        return { ok: false, message: `The text (${Math.round(b.largeur_mm)} × ${Math.round(b.hauteur_mm)} mm) goes outside the table ` +
+          `(${Math.round(s.plateau.largeur)} × ${Math.round(s.plateau.profondeur)} mm): press further left or up, or lower the letter height.` };
+      }
     } else if (b.outil === "libre") {
       if (points.length < 2 || longueurChemin(points) < 1) return { ok: false, message: "Path too short: draw at least 1 mm" };
       elements = [{ type: "cordon", forme: "libre", chemin: points, params: {} }];
@@ -254,9 +285,10 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
       const liste = hors.slice(0, 10).map((i) => i + 1).join(", ") + (hors.length > 10 ? " …" : "");
       return { ok: false, message: `path outside the table: points no. ${liste} (table ${Math.round(s.plateau.largeur)} × ${Math.round(s.plateau.profondeur)} mm)` };
     }
+    const texte = b.outil === "texte";
     s.brouillon = null; abandonnerDessins();
     s.message = "";
-    return { ok: true, elements };
+    return { ok: true, elements, ...(texte ? { texte: true } : {}) };
   };
 
   s.texteBandeau = () => {
@@ -265,6 +297,10 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
     if (b.outil === "point") return `Dot · ${b.nb} dot${b.nb > 1 ? "s" : ""}`;
     if (b.outil === "courbe") return `Curve in progress · ${b.nb} point${b.nb > 1 ? "s" : ""}`;
     if (b.outil === "libre") return `${NOMS.libre} in progress · ${b.nb} points`;
+    if (b.outil === "texte") {
+      const { texte } = normaliserMessage(s.texte.message);
+      return texte.trim() ? `Text “${texte.replace(/\n/g, " ")}” · ${Math.round(b.largeur_mm)} × ${Math.round(b.hauteur_mm)} mm` : "Text: type a message";
+    }
     return `${NOMS[b.outil]} in progress`;
   };
 
