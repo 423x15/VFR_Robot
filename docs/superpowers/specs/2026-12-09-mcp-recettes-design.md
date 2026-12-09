@@ -20,7 +20,7 @@ Le dépôt va devenir public ; il n'a aucune brique d'IA aujourd'hui.
 - Rien ne sort de la machine : pas d'API d'embedding distante, pas d'envoi de recettes. (Le modèle d'embedding est téléchargé une fois, rien n'est envoyé.)
 - Pas d'hébergement ni d'API YouTube : on stocke seulement des URL.
 - Pas de suppression de recette par le MCP (se fait dans l'interface).
-- Pas de modèle « diamètre de cordon → tension de débit » : il n'existe pas dans le projet (voir Limites).
+- Pas de modèle **précis** « diamètre de cordon → tension de débit » : une estimation linéaire approximative est prévue (section « Estimation du débit »), à régler au banc.
 
 ## Anti-objectifs (échec même si « ça marche »)
 - **Le MCP peut atteindre le robot ou le doseur.** Il ne doit avoir aucun chemin vers le matériel, par construction.
@@ -81,15 +81,31 @@ Aucun outil ne lance, n'arme, ne connecte ni ne déplace quoi que ce soit.
 - Pour les trajectoires, le MCP émet des éléments `cordon` avec `chemin` (polyligne en mm, repère plateau) et `forme`/`params` lorsqu'ils existent (cercle, spirale, sinusoïde, courbe) pour que l'élément reste éditable dans l'Atelier. v1 : ligne, rectangle, cercle, sinusoïde, spirale, polyligne libre, points. Une petite bibliothèque Python de générateurs de chemins est nécessaire (la géométrie de `formes.js` est simple, ~100 lignes).
 - **Texte** (« écris mon prénom ») : la police à un trait est en JS. v1 : Claude peut fournir lui-même des polylignes (qualité variable) ; un **port Python de la police** est une étape ultérieure si l'usage le justifie. Choix du constructeur : port dès la v1 seulement s'il tient en peu de lignes.
 
-## Livraison en deux PR (mon choix)
-1. **PR A — backend + MCP** : champs de données, service d'index/recherche, serveur MCP, tests, `requirements-mcp.txt`, doc d'installation (config Claude Desktop / `claude mcp add`).
-2. **PR B — interface** : champs dans « Save to Recipes » (description, application, product, bead diameter, tags) pour que les commerciaux saisissent à la main ; liens vidéo sur les cartes de la page Recettes (libellés « Public video » / « Customer video »). Tout en anglais.
+## Construction en direct (vue « Live »)
+Voir Claude construire l'expérience sans que le MCP passe par l'API HTTP (il reste sans chemin vers le matériel) :
+- Le MCP construit **par étapes** : `creer_recette` (vide), puis `ajouter_element` / `modifier_element` ; chaque appel est un enregistrement atomique.
+- L'app expose une vue **Live en lecture seule** (page Recettes, recette en cours) qui sonde la recette chaque seconde (comme `/api/etat`) et affiche tracé, points et courbe de débit au fur et à mesure ; bouton « Open in Workshop » à la fin.
+- **Pas de rechargement en direct dans l'Atelier** : il garde un projet local non enregistré (`localStorage`), une écriture externe pourrait écraser ce que l'opérateur est en train de modifier.
+- Sondage simple d'abord ; un événement SSE serveur pourra le remplacer si le sondage gêne.
+
+## Estimation du débit (approximative, à régler au banc)
+Source : réponse NotebookLM sur la fiche de l'eco-PEN XS 180, **non vérifiée par un essai** (règle du projet : un chiffre se confirme au banc).
+- Hypothèse : sur l'EC200 2.0, débit **linéaire** en tension : `Q = (U / 10) × Q_max`. Pour l'XS 180 : `Q_max = 0,35 ml/min = 5,83 µl/s` ; plage régulée annoncée 0,0044–0,35 ml/min (soit environ 1,3 % à 100 % : en dessous, pas de débit fiable).
+- Section d'un cordon rond de diamètre `d` : `π (d/2)²` ; débit requis `Q = section × vitesse d'avance` ; tension `U = 10 × Q / Q_max`. La masse volumique ne sert qu'à convertir en masse (contrôle à la balance).
+- **Exemple qui compte** : cordon de 2 mm à 10 mm/s = 31,4 µl/s, soit **5,4 fois** le `Q_max` de l'XS 180 ; à Q_max, ce stylo ne fait que **1,9 mm/s** pour 2 mm. L'estimation sert donc surtout de **garde-fou** : `verifier_recette` signale « débit requis > débit maximal du doseur » ou « sous le minimum régulé ».
+- Mise en œuvre : `Q_max` (ml/min) et plage min du doseur dans la config du matériau/doseur ; nouvel outil `estimer_tension(diametre_mm, vitesse_mm_s)` ; toute estimation est étiquetée **« estimate »** dans la sortie. Le modèle du stylo du banc n'est pas noté dans le dépôt : **à renseigner** (valeur par défaut = aucune estimation tant qu'il est vide).
+- Réglage ultérieur : mesure à la balance (dosage de N s à une tension donnée) pour remplacer `Q_max` par la valeur réelle par matériau ; la section réelle d'un cordon écrasé sur la pièce peut différer du cercle.
+
+## Livraison en trois PR (mon choix)
+1. **PR A — backend + MCP** : champs de données, service d'index/recherche, serveur MCP (outils par étapes, `estimer_tension`, `verifier_recette`), tests, `requirements-mcp.txt`, doc d'installation (config Claude Desktop / `claude mcp add`).
+2. **PR B — vue Live** : lecture seule de la recette en construction, bouton « Open in Workshop » (visible en démo, d'où sa place avant C).
+3. **PR C — champs et vidéos dans l'interface** : champs dans « Save to Recipes » (description, application, product, bead diameter, tags) pour que les commerciaux saisissent à la main ; liens vidéo sur les cartes (« Public video » / « Customer video »). Tout en anglais.
 
 ## Tests (TDD)
 Service d'index (empreinte, resynchronisation, seuil, tri) avec faux embedder ; validation des nouveaux champs (URL http/https seulement, bornes) ; outils MCP appelés sans transport ; **test d'imports interdits** ; test que `creer_recette` produit un fichier relu par `services/recettes.py` et accepté par `valider_projet` côté simulation quand le plateau est calibré.
 
 ## Limites connues
-- **Diamètre de cordon et tension de débit** : aucun lien modélisé. Claude choisit la tension à partir du matériau configuré (`materiau.tension_debit_V`) ou d'une recette proche déjà testée ; seul l'essai à blanc puis l'essai réel le confirment. Le diamètre est une métadonnée.
+- **Diamètre de cordon et tension de débit** : estimation linéaire approximative seulement (voir plus haut). Seuls l'essai à blanc puis l'essai réel la confirment.
 - La qualité de l'anonymisation dépend de celui qui rédige la description ; le MCP rappelle la règle dans la description de l'outil mais ne peut pas détecter un nom de client.
 - Une recette modifiée perd son statut « testé en réel » (comportement existant).
 
