@@ -542,3 +542,42 @@ test("Texte : message vide ou hors du plateau refusé, caractères inconnus sign
   s.reglerTexte({ message: "A#B", hauteur_mm: 10 });
   assert.match(s.message, /cannot be written: #/);
 });
+
+// ---- Déplacement d'un groupe (2026-12-09) : glisser un élément déjà sélectionné avec d'autres garde le groupe
+function creerAvecGroupe(groupe) {
+  const j = { selections: [], deplacements: [], gestes: [] };
+  const s = creerSaisie({ plateau, estDansGroupe: (id) => groupe.includes(id), onSelection: (id) => j.selections.push(id),
+    onDeplacer: (...a) => j.deplacements.push(a), onGeste: (g) => j.gestes.push(g) });
+  return { s, j };
+}
+
+test("glisser un élément du groupe : le groupe reste sélectionné et se déplace, en un seul geste", () => {
+  const { s, j } = creerAvecGroupe(["e1", "e2"]);
+  s.pointeur(ev("down", 1, "mouse", 10, 10, { cible: "e2", px: 10, py: 10 }));
+  s.pointeur(ev("move", 1, "mouse", 30, 10, { du: 20, dv: 0, px: 30, py: 10 }));
+  s.pointeur(ev("up", 1, "mouse", 30, 10, { px: 30, py: 10 }));
+  assert.deepEqual(j.selections, []);
+  assert.deepEqual(j.deplacements, [["e2", 20, 0]]);
+  assert.deepEqual(j.gestes, ["debut", "fin"]);
+});
+
+test("clic bref sur un élément du groupe : lui seul est sélectionné", () => {
+  const { s, j } = creerAvecGroupe(["e1", "e2"]);
+  s.pointeur(ev("down", 1, "mouse", 10, 10, { cible: "e2", px: 10, py: 10 }));
+  s.pointeur(ev("up", 1, "mouse", 10, 10, { px: 10, py: 10 }));
+  assert.deepEqual(j.selections, ["e2"]);
+  assert.deepEqual(j.deplacements, []);
+});
+
+test("appui hors du groupe : l'élément touché est sélectionné seul, comme avant", () => {
+  const { s, j } = creerAvecGroupe(["e1", "e2"]);
+  s.pointeur(ev("down", 1, "mouse", 10, 10, { cible: "e3", px: 10, py: 10 }));
+  assert.deepEqual(j.selections, ["e3"]);
+});
+
+test("geste annulé sur un élément du groupe : la sélection ne change pas", () => {
+  const { s, j } = creerAvecGroupe(["e1", "e2"]);
+  s.pointeur(ev("down", 1, "mouse", 10, 10, { cible: "e1", px: 10, py: 10 }));
+  s.pointeur(ev("cancel", 1, "mouse", 10, 10, { px: 10, py: 10 }));
+  assert.deepEqual(j.selections, []);
+});

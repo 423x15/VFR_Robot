@@ -25,7 +25,7 @@ const SEUIL_PX = 5;      // en dessous, un appui qui tremble reste un appui (pas
 const NOMS = { texte: "Text", libre: "Freehand bead", courbe: "Curve", ligne: "Line", rectangle: "Rectangle", cercle: "Circle", spirale: "Spiral", sinusoide: "Sine wave" };
 const FORMES = ["ligne", "rectangle", "cercle", "spirale", "sinusoide"];
 
-export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {}, onDeplacer = () => {}, onPoignee = () => {}, onPointCle = () => {}, onPeindre = () => {}, onAjouter = () => {}, onGeste = () => {}, onCadre = () => {}, onBasculer = () => {} }) {
+export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {}, onDeplacer = () => {}, onPoignee = () => {}, onPointCle = () => {}, onPeindre = () => {}, onAjouter = () => {}, onGeste = () => {}, onCadre = () => {}, onBasculer = () => {}, estDansGroupe = () => false }) {
   // peinture : bouton « Paint » de l'élément sélectionné (le pinceau de débit n'est plus un outil) ; toute souris / stylet
   // posé sur le plateau peint alors CET élément, sans sélectionner ni déplacer.
   const s = { plateau, demo: false, outil: "selection", mode: "naviguer", brouillon: null, message: "", selection: null, peinture: false, cadre: null, espace: false,
@@ -112,7 +112,11 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
     if (e.type === "touch" && s.mode === "dessiner") return;          // le doigt ne dessine jamais : il navigue
     if (cible && cible.includes("#")) { p.role = "poignee"; p.cible = cible; p.mm = e.mm; onGeste("debut"); return; }
     if (cible && e.shift) { p.role = "fini"; onBasculer(cible); return; }                 // Maj + clic : ajoute / retire
-    if (cible) { p.role = "elem"; p.cible = cible; s.selection = cible; onSelection(cible); onGeste("debut"); return; }
+    if (cible) {
+      p.role = "elem"; p.cible = cible; p.groupe = estDansGroupe(cible);                  // groupe : on le garde pour le glisser
+      if (!p.groupe) { s.selection = cible; onSelection(cible); }
+      onGeste("debut"); return;
+    }
     if (e.type !== "touch" && !s.espace && s.mode === "naviguer") { p.role = "cadre"; p.u0 = e.u; p.v0 = e.v; }
   }
 
@@ -158,6 +162,7 @@ export function creerSaisie({ plateau, onVue = () => {}, onSelection = () => {},
     if (!p) return;
     actifs.delete(e.id);
     if (p.role === "elem" || p.role === "poignee") onGeste("fin");      // tout le glisser = une seule étape d'annulation
+    if (p.role === "elem" && p.groupe && !p.depasse && !annule) { s.selection = p.cible; onSelection(p.cible); }   // clic bref : lui seul
     if (p.role === "pinch") {
       distancePincement = null;
       for (const [, t] of touchesActives()) t.role = "nav";

@@ -59,6 +59,7 @@ export function monter(conteneur, { store, appeler }) {
     onSelection: (id) => projet.selectionner(id),
     onCadre: (c) => projet.selectionnerPlusieurs(elementsDansCadre(projet.etat().elements, c)),
     onBasculer: (id) => projet.basculerSelection(id),
+    estDansGroupe: (id) => projet.etat().groupe.includes(id),
     onDeplacer: (id, du, dv) => projet.deplacer(id, du, dv, plateau),
     onPoignee: (id, i, u, v, mm) => projet.deplacerPoignee(id, i, u, v, plateau, mm),
     onPointCle: (id, index) => { projet.selectionner(id); pointChoisi = { id, index }; majUI(); },

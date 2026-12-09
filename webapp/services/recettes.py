@@ -200,7 +200,7 @@ def _charger(chemin: Path) -> dict:
         recette = json.loads(chemin.read_text(encoding="utf-8"))
     except FileNotFoundError:
         raise RecetteIntrouvable("Recipe not found.") from None
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         raise ErreurRecette("Recipe file unreadable.") from None
     if (not isinstance(recette, dict) or not isinstance(recette.get("elements"), list)
             or not all(isinstance(e, dict) for e in recette["elements"])):
@@ -266,7 +266,9 @@ def marquer_teste(id_: str, version: int, dossier: Path | None = None) -> bool:
             return False
         recette["teste_reel"] = True
         recette["teste_version"] = version
+        avant = chemin.stat()
         _ecrire(chemin, recette)
+        os.utime(chemin, ns=(avant.st_atime_ns, avant.st_mtime_ns))   # pas une modification : la vue Live ne doit pas y sauter
     return True
 
 
@@ -302,6 +304,28 @@ def resume(recette: dict) -> dict:
         "produit": recette.get("produit", ""), "diametre_cordon_mm": recette.get("diametre_cordon_mm"),
         "tags": recette.get("tags", []), "videos": recette.get("videos", []),
     }
+
+
+def derniere(dossier: Path | None = None) -> dict | None:
+    """Recette écrite le plus récemment (vue Live, sondée chaque seconde : un seul fichier est lu). Illisibles ignorés."""
+    d = _dossier(dossier)
+    if not d.is_dir():
+        return None
+    dates = []
+    for f in d.glob("*.json"):
+        try:
+            dates.append((f.stat().st_mtime_ns, f))
+        except OSError:                   # supprimé entre-temps
+            continue
+    for _, f in sorted(dates, reverse=True):
+        try:
+            with _VERROU:                 # Windows refuse de remplacer un fichier ouvert en lecture : pas pendant une écriture
+                recette = _charger(f)
+            json.dumps(recette, ensure_ascii=False, allow_nan=False).encode("utf-8")     # NaN, surrogate… : réponse impossible
+        except (ErreurRecette, ValueError, RecursionError):
+            continue
+        return recette
+    return None
 
 
 def lister(dossier: Path | None = None) -> list[dict]:

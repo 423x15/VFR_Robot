@@ -10,6 +10,7 @@ build/
 
 # Environnements virtuels
 .venv/
+.venv-mcp/
 venv/
 env/
 

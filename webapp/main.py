@@ -27,14 +27,15 @@ from api.aiguille import router as aiguille_router
 app = FastAPI(title="VFR Robot", version="0.1.0")
 
 
-class _SansSondageEtat(logging.Filter):
-    """L'interface interroge GET /api/etat chaque seconde : on ne le garde pas dans les logs d'accès (les vraies
-    erreurs et les autres requêtes restent visibles)."""
+class _SansSondage(logging.Filter):
+    """L'interface interroge GET /api/etat (et la vue Live la dernière recette) chaque seconde : on ne les garde pas
+    dans les logs d'accès (les vraies erreurs et les autres requêtes restent visibles)."""
     def filter(self, record: logging.LogRecord) -> bool:
-        return "/api/etat" not in record.getMessage()
+        message = record.getMessage()
+        return "/api/etat" not in message and "/api/recettes/derniere" not in message
 
 
-logging.getLogger("uvicorn.access").addFilter(_SansSondageEtat())
+logging.getLogger("uvicorn.access").addFilter(_SansSondage())
 
 auth.initialiser(os.environ.get("VFR_PIN"))
 if auth.actif():
