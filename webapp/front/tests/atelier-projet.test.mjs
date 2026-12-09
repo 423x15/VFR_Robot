@@ -765,3 +765,23 @@ test("élément hors du groupe : déplacé seul", () => {
   p.deplacer("e3", 5, 0, plateau);
   assert.deepEqual(positions(p), [[10, 10], [20, 20], [35, 30]]);
 });
+
+test("élément du groupe déjà hors plateau : aucun saut, et il ne sort pas davantage", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.ajouter([pt(100, 100), pt(50, -60)]);
+  p.selectionnerPlusieurs(["e1", "e2"]);
+  p.deplacer("e1", 1, 0, plateau);                       // glisser en X : Y ne bouge pas
+  assert.deepEqual(positions(p), [[101, 100], [51, -60]]);
+  p.deplacer("e1", 0, -5, plateau);                      // plus loin dehors : refusé
+  assert.deepEqual(positions(p), [[101, 100], [51, -60]]);
+  p.deplacer("e1", 0, 20, plateau);                      // vers l'intérieur : accepté
+  assert.deepEqual(positions(p), [[101, 120], [51, -40]]);
+});
+
+test("groupe qui dépasse des deux côtés : un glisser nul ne déplace rien", () => {
+  const p = creerProjet(recetteInitiale(null));
+  p.ajouter([pt(-10, 10), pt(400, 10)]);
+  p.selectionnerPlusieurs(["e1", "e2"]);
+  p.deplacer("e1", 0, 0, plateau);
+  assert.deepEqual(positions(p), [[-10, 10], [400, 10]]);
+});

@@ -207,8 +207,9 @@ export function creerProjet(recette) {
       const pts = etat.elements.filter((e) => ids.has(e.id)).flatMap(pointsDe);
       if (!pts.length) return;
       const us = pts.map((p) => p[0]), vs = pts.map((p) => p[1]);
-      const dx = borne(du, -Math.min(...us), plateau.largeur - Math.max(...us));
-      const dy = borne(dv, -Math.min(...vs), plateau.profondeur - Math.max(...vs));
+      // Le 0 reste toujours permis : un élément déjà hors plateau ne fait ni sauter les autres, ni sortir davantage.
+      const dx = borne(du, Math.min(0, -Math.min(...us)), Math.max(0, plateau.largeur - Math.max(...us)));
+      const dy = borne(dv, Math.min(0, -Math.min(...vs)), Math.max(0, plateau.profondeur - Math.max(...vs)));
       changer({ elements: etat.elements.map((e) => (ids.has(e.id) ? translater(e, dx, dy) : e)) });
     },
     deplacerPoignee(id, index, u, v, plateau, mmParPixel = 0.5) {
