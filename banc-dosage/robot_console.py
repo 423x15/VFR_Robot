@@ -1,6 +1,6 @@
 """Interactive console for the Janome JR3303N-BC robot.
 
-    python robot_console.py --lister
+    python robot_console.py --list
     python robot_console.py --port COM3 --debug
     python robot_console.py --ip 192.168.200.180 --debug   (robot on Ethernet, port 10031)
     python robot_console.py --sim
@@ -224,10 +224,10 @@ def main() -> int:
     p.add_argument("--sim", action="store_true", help="simulation without hardware (COM1 link)")
     p.add_argument("--sim-eth", action="store_true", help="simulation without hardware (Ethernet link, with JOG)")
     p.add_argument("--debug", action="store_true", help="print the frames")
-    p.add_argument("--lister", action="store_true", help="list the available serial ports")
+    p.add_argument("--list", action="store_true", help="list the available serial ports")
     a = p.parse_args()
 
-    if a.lister:
+    if a.list:
         from serial.tools import list_ports
         for port in list_ports.comports():
             print(f"  {port.device:<12} {port.description}")
