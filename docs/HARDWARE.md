@@ -112,7 +112,7 @@ Signals needed to drive it from this bench (0-10 V flow + external start):
 | Remote (external) mode | **X3.11** | digital input | +24 V, to switch the controller into automatic remote mode — *how it is driven on the bench (fixed link or a relay channel) is to be completed* |
 | Dispensing confirmation | **X1.12** | digital output | optional: a relay input (24 V high while dispensing) |
 | Ready | **X1.13** | digital output | optional: a relay input (high when ready to dispense) |
-| Fault / error active | **X1.3** | digital output | Relay input `DI2` — **polarity to verify**, see below |
+| Fault / error active | **X1.3** | digital output (PNP: 24 V = healthy, 0 V = fault) | Relay input `DI2` — see “To verify” below |
 
 Other X1 pins exist (external stop, level sensors, error acknowledgement, 4-20 mA speed input, alarms…). They are not used by this project: see the controller manual for the full 20-pin map, and leave unused pins unconnected.
 
@@ -121,7 +121,7 @@ Other X1 pins exist (external stop, level sensors, error acknowledgement, 4-20 m
 **Suck-back.** The EC200 does its own suck-back at the end of every dose, so the relay channel CH2 is **not needed** on this controller. The software still waits for the suck-back to finish before starting a new dose (setting `suckback_t_r_s`).
 
 **To verify against the manual before relying on this table**
-1. **Fault polarity.** The summary says the fault output (X1.3) goes **low (0 V) when an error is active**, which is the usual fail-safe convention. An earlier project note says the EC200 2.0 fault output is a **high level = error**. These contradict each other. The software's fault detection was written for a *blinking* output on the older model, does **not** treat a steady level as a fault, and has never been tried on real hardware: **do not rely on it as a safety** on the EC200 until the polarity is established and the detection adapted.
+1. **Fault polarity (two summaries agree, still to confirm in the manual or by measurement).** The fault output X1.3 (“Error_active”) is **fail-safe, active low**: it stays **high (24 V)** in normal operation after the controller has initialised, and goes **low (0 V)** on any error — and also when power is lost or the cable is cut. The digital I/O are **PNP by default** (the output supplies +24 V when healthy and goes to ground on a fault); they can be switched to NPN in `Settings → External control → Digital I/O`, which changes the external wiring. An earlier project note that described it as “high level = error” was wrong or referred to another controller. **Consequence for the software:** its fault detection was written for a *blinking* output on the older model and does **not** treat a steady level as a fault, so on the EC200 2.0 it would not notice a fault (a steady low is the fault). It has never been tried on real hardware: **do not rely on it as a safety** on the EC200 until it is adapted (low level on `DI2` = fault, with the signal low at power-up and while the controller is off taken into account) and tested.
 2. Pin 4 of the full map was garbled in the source (“warning … purge”): read it in the manual.
 3. The summary mentions a “X12” connector name once and “X1” elsewhere: confirm the connector designation.
 4. External-start pulse width: the controller needs a start signal wider than about 20 ms (about 90 ms if the confirmation output is not read). The relay works in steps of 100 ms, so its shortest pulse (0.1 s) is wide enough.
