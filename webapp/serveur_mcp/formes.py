@@ -22,6 +22,8 @@ HAUTEUR_MIN_MM, HAUTEUR_MAX_MM = 0.2, 100.0
 DUREE_POINT_MIN_S, DUREE_POINT_MAX_S = 0.1, 60.0     # = services.trajectoire (le relais travaille au dixième de seconde)
 PERIODE_MIN_MM, PERIODE_MAX_MM = 1.0, 1000.0
 FORMES = ("ligne", "rectangle", "cercle", "spirale", "sinusoide", "polyligne", "point")
+ECART_MIN_MM, ECART_MAX_MM, ECART_DEFAUT_MM = 1.0, 20.0, 2.0     # = remplissage.js
+FERMETURE_MM = 0.5                                              # = remplissage.js
 _EPS = 1e-9
 
 
@@ -171,6 +173,64 @@ def _profil_depuis_dict(p: dict) -> dict:
     if not isinstance(p, dict) or "type" not in p:
         raise ErreurMCP("A flow profile is an object with a “type”.")
     return profil(p["type"], **{k: v for k, v in p.items() if k != "type"})
+
+
+# ---- remplissage ---------------------------------------------------------------------------------------------------
+
+def est_fermee(e: dict) -> bool:
+    """Même règle que `estFerme` (remplissage.js) : seules ces formes peuvent être remplies."""
+    chemin = e.get("chemin") or []
+    if e.get("type") != "cordon" or len(chemin) < 2:
+        return False
+    if e.get("forme") == "cercle":
+        return True
+    if e.get("forme") == "courbe":
+        return bool((e.get("params") or {}).get("ferme"))
+    return len(chemin) >= 4 and math.dist(chemin[0], chemin[-1]) <= FERMETURE_MM
+
+
+def remplissage(actuel: dict | None, ecart_mm=None, angle_deg=None, contour=None) -> dict:
+    """Réglages de remplissage stockés sur l'élément ; `None` = garder l'existant, sinon la valeur par défaut de l'Atelier.
+    Les passes elles-mêmes sont calculées par l'Atelier."""
+    r = actuel or {"ecart_mm": ECART_DEFAUT_MM, "angle_deg": 0.0, "contour": True}
+    return {"motif": "zigzag",
+            "ecart_mm": _borne(r.get("ecart_mm") if ecart_mm is None else ecart_mm, "ecart_mm", ECART_MIN_MM, ECART_MAX_MM),
+            "angle_deg": _nombre(r.get("angle_deg") if angle_deg is None else angle_deg, "angle_deg") % 180,
+            "contour": bool(r.get("contour", True) if contour is None else contour)}
+
+
+def _se_croise(poly) -> bool:
+    def cote(a, b, c):
+        o = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+        return 1 if o > 1e-12 else -1 if o < -1e-12 else 0
+    n = len(poly)
+    for i in range(n):
+        a, b = poly[i], poly[(i + 1) % n]
+        for j in range(i + 2, n - 1 if i == 0 else n):
+            c, d = poly[j], poly[(j + 1) % n]
+            if cote(a, b, c) * cote(a, b, d) < 0 and cote(c, d, a) * cote(c, d, b) < 0:
+                return True
+    return False
+
+
+def raison_non_remplissable(e: dict, r: dict) -> str | None:
+    """Pourquoi l'Atelier ne saurait pas remplir cette forme (il ne doserait alors que le contour), ou None.
+    Reprend les refus de remplissage.js ; la taille est une condition nécessaire, pas le calcul complet des passes."""
+    poly: list = []
+    for q in e["chemin"]:
+        if not poly or math.dist(q, poly[-1]) > 1e-9:
+            poly.append(q)
+    while len(poly) > 2 and math.dist(poly[0], poly[-1]) <= FERMETURE_MM:
+        poly.pop()
+    if len(poly) >= 3 and _se_croise(poly):
+        return "This shape crosses itself: it cannot be filled."
+    a = math.radians(r.get("angle_deg", 0))
+    xs = [u * math.cos(a) + v * math.sin(a) for u, v in poly]
+    ys = [-u * math.sin(a) + v * math.cos(a) for u, v in poly]
+    marge = r.get("ecart_mm", ECART_DEFAUT_MM) * (1 if r.get("contour", True) else 0.5)
+    if len(poly) < 3 or max(ys) - min(ys) < 2 * marge - 1e-9 or max(xs) - min(xs) < 2 * marge + 0.5:
+        return "Too small to fill at this spacing: use a smaller ecart_mm or a bigger shape."
+    return None
 
 
 # ---- éléments ------------------------------------------------------------------------------------------------------

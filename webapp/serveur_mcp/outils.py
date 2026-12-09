@@ -146,8 +146,11 @@ def modifier_element(ctx: Contexte, id_: str, element_id: str, champs: dict) -> 
                 e = formes.construire_element("point", champs["params"], e["id"])
         else:
             if "params" in champs:
-                e = {**formes.construire_element(_forme_outil(e), champs["params"], e["id"]),
-                     "profil": e.get("profil"), "vitesse_mm_s": e.get("vitesse_mm_s"), "hauteur_mm": e.get("hauteur_mm")}
+                nouveau = {**formes.construire_element(_forme_outil(e), champs["params"], e["id"]),
+                           "profil": e.get("profil"), "vitesse_mm_s": e.get("vitesse_mm_s"), "hauteur_mm": e.get("hauteur_mm")}
+                if e.get("remplissage") and formes.est_fermee(nouveau):
+                    nouveau["remplissage"] = e["remplissage"]
+                e = nouveau
             reglages = {c: champs[c] for c in ("profil", "vitesse_mm_s", "hauteur_mm") if c in champs}
             if reglages:
                 p, v, h = formes.valider_reglages_cordon(reglages.get("profil"), reglages.get("vitesse_mm_s"), reglages.get("hauteur_mm"))
@@ -158,6 +161,40 @@ def modifier_element(ctx: Contexte, id_: str, element_id: str, champs: dict) -> 
         return corps
     with _erreurs():
         return _sortie(recettes.mettre_a_jour(id_, transformer, ctx.dossier))
+
+
+def retirer_element(ctx: Contexte, id_: str, element_id: str) -> dict:
+    """Retire une forme d'une recette (jamais la recette elle-même)."""
+    def transformer(corps: dict) -> dict:
+        restants = [e for e in corps["elements"] if e.get("id") != element_id]
+        if len(restants) == len(corps["elements"]):
+            raise ErreurMCP(f"Element “{element_id}” not found in this recipe.")
+        corps["elements"] = restants
+        return corps
+    with _erreurs():
+        r = recettes.mettre_a_jour(id_, transformer, ctx.dossier)
+    return _sortie(r, nb_elements=len(r["elements"]))
+
+
+def remplir_forme(ctx: Contexte, id_: str, element_id: str, actif: bool = True, ecart_mm: float | None = None,
+                  angle_deg: float | None = None, contour: bool | None = None) -> dict:
+    """Remplit (ou vide, `actif=False`) une forme fermée, comme la case « Fill this shape » de l'Atelier."""
+    def transformer(corps: dict) -> dict:
+        elements = list(corps["elements"])
+        k = next((i for i, e in enumerate(elements) if e.get("id") == element_id), None)
+        if k is None:
+            raise ErreurMCP(f"Element “{element_id}” not found in this recipe.")
+        e = elements[k]
+        if not formes.est_fermee(e):
+            raise ErreurMCP("Only a closed shape can be filled: cercle, rectangle, or a polyligne whose last point is the first one.")
+        reglages = formes.remplissage(e.get("remplissage"), ecart_mm, angle_deg, contour) if actif else None
+        if reglages and (raison := formes.raison_non_remplissable(e, reglages)):
+            raise ErreurMCP(raison)
+        elements[k] = {**e, "remplissage": reglages}
+        corps["elements"] = elements
+        return corps
+    with _erreurs():
+        return _sortie(recettes.mettre_a_jour(id_, transformer, ctx.dossier), element_id=element_id)
 
 
 def ajouter_video(ctx: Contexte, id_: str, url: str, visibilite: str, note: str = "") -> dict:
@@ -219,6 +256,10 @@ def decrire_format_recette() -> dict:
         },
         "reglages_d_element": {"vitesse_mm_s": "1-100 (stored, but the Workshop runs every bead at the Bench speed)",
                                "hauteur_mm": "0.2-100 (dispense height above the surface)"},
+        "remplissage": ("To cover an area (glue area, potting), draw its outline as a closed shape then call remplir_forme: "
+                        "never fake a fill with a spiral or a zigzag polyline. ecart_mm 1-20 (line spacing, default 2), "
+                        "angle_deg (line direction), contour (draw the outline first, default true). A closed shape lying "
+                        "inside a filled one is a hole, unless it is filled too."),
         "pieces": {
             "ordre": "creer_piece, creer_recette, placer_piece, ajouter_cordon_sur_piece, verifier_recette",
             "formes": {

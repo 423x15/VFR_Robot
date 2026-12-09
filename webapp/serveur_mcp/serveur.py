@@ -14,7 +14,8 @@ INSTRUCTIONS = (
     "Tools to build and search dispensing recipes (simulation only: nothing here can move the robot or run the dispenser; "
     "the operator opens the recipe in the web app and runs it). Build a recipe step by step: creer_recette, then "
     "ajouter_element for each shape, then verifier_recette. Call decrire_format_recette first if unsure about shapes and "
-    "flow profiles. When the request is about a real object (a phone, a housing, a lid), also make the part to 3D print: "
+    "flow profiles. To fill an area (glue area, potting), draw its outline as a closed shape then call remplir_forme: never "
+    "fake a fill with a spiral. When the request is about a real object (a phone, a housing, a lid), also make the part to 3D print: "
     "creer_piece, creer_recette, placer_piece, then ajouter_cordon_sur_piece (or ajouter_element for free paths), then "
     "verifier_recette; give the user the path of the STL file to print. A simple recognisable mock-up is enough. Always write descriptions WITHOUT any customer name. To answer 'have we already done something like "
     "this?', use chercher_recettes_proches and only offer the public videos it returns."
@@ -67,6 +68,20 @@ def construire_serveur(ctx: outils.Contexte) -> FastMCP:
     def modifier_element(id_: str, element_id: str, champs: dict) -> dict:
         """Change an element: profil, vitesse_mm_s, hauteur_mm, or new params (the path is regenerated)."""
         return outils.modifier_element(ctx, id_, element_id, champs)
+
+    @mcp.tool()
+    def retirer_element(id_: str, element_id: str) -> dict:
+        """Remove one shape or dot from a recipe (element ids are given by lire_recette). The recipe itself is kept."""
+        return outils.retirer_element(ctx, id_, element_id)
+
+    @mcp.tool()
+    def remplir_forme(id_: str, element_id: str, actif: bool = True, ecart_mm: float | None = None,
+                      angle_deg: float | None = None, contour: bool | None = None) -> dict:
+        """Fill a closed shape with parallel lines (the Workshop's Fill option): use it for any area to be covered
+        (glue area, potting) instead of drawing a spiral or a zigzag. Works on cercle, rectangle, a closed polyligne, or an
+        "outline" bead on a part. `ecart_mm` line spacing 1-20 (default 2), `angle_deg` line direction, `contour` draws the
+        outline first (default true). A closed shape inside it is a hole, unless it is filled too. actif=false removes the fill."""
+        return outils.remplir_forme(ctx, id_, element_id, actif, ecart_mm, angle_deg, contour)
 
     @mcp.tool()
     def creer_piece(nom: str, formes: list[dict]) -> dict:

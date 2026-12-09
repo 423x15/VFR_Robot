@@ -220,6 +220,8 @@ export function monterVuePiece(conteneur, { sommets = [], triangles = [], faces 
       }
       dessiner();
     },
+    // Image fixe de la scène (vignette des recettes) : lue juste après le rendu, avant que le navigateur n'efface le canvas.
+    photo() { camera.zoom = 1.25; redimensionner(); return rendu.domElement.toDataURL(); },       // cadré plus serré : image petite
     demonter() {
       observateur.disconnect(); viderProvisoire(); matiereProvisoire.dispose(); vider(); viderVide(); viderCordons(); matiereCordon.dispose();
       for (const o of sol.children) { o.geometry.dispose(); o.material.dispose(); } aiguille.geometry.dispose(); matiereAiguille.dispose(); matiereVide.dispose(); orbite.dispose(); geometrie.dispose(); aretes.geometry.dispose(); trace.geometry.dispose();

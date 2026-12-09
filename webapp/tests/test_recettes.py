@@ -326,3 +326,9 @@ def test_reglages_en_hauteurs_et_epaisseur(dossier):
         R.creer({**corps(), "reglages": {k: v for k, v in reglages.items() if k != "hauteur_deplacement_mm"}}, dossier)
     with pytest.raises(R.ErreurRecette, match="epaisseur_mm"):
         R.creer({**corps(), "reglages": {**reglages, "epaisseur_mm": 500}}, dossier)
+
+
+def test_resume_donne_la_piece_posee_pour_la_vignette():
+    piece = {"id": "0123456789abcdef", "pose": {"u": 100, "v": 100, "angle_deg": 0}}
+    assert R.resume({"elements": [], "piece": piece})["piece"] == piece
+    assert R.resume({"elements": []})["piece"] is None
