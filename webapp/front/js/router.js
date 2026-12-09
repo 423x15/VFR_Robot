@@ -2,6 +2,7 @@
 export const PAGES = ["atelier", "manuel", "recettes", "banc"];
 export const SOUS_PAGES = {
   banc: ["miseenroute", "calibration", "hauteurs", "aiguille", "reseau", "acces"],
+  recettes: ["live"],
 };
 
 export function routeDepuisHash(hash) {

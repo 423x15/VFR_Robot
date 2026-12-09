@@ -1,0 +1,77 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { elementChange, dessinSvg, courbeSvg, age, sonder } from "../js/pages/recettes/live-modele.js";
+import { routeDepuisHash } from "../js/router.js";
+
+const carre = { id: "e1", type: "cordon", forme: "libre", params: {}, chemin: [[10, 10], [50, 10], [50, 50]], profil: null };
+const rond = { id: "e2", type: "cordon", forme: "cercle", params: {}, chemin: [[60, 60], [80, 80]], profil: { type: "rampe", debut_v: 0, fin_v: 10 } };
+const point = { id: "e3", type: "point", x: 20, y: 30, duree_s: 1, debit_v: null };
+const recette = (elements, id = "a") => ({ id, elements });
+
+test("la vue Live est une sous-page des Recettes", () =>
+  assert.deepEqual(routeDepuisHash("#/recettes/live"), { page: "recettes", sous: "live" }));
+
+test("élément mis en évidence : le dernier ajouté", () =>
+  assert.equal(elementChange(recette([carre]), recette([carre, rond])), "e2"));
+test("élément mis en évidence : celui qui a été modifié", () =>
+  assert.equal(elementChange(recette([carre, rond]), recette([{ ...carre, chemin: [[0, 0], [1, 1]] }, rond])), "e1"));
+test("rien de changé : aucun nouvel élément", () => assert.equal(elementChange(recette([carre]), recette([carre])), null));
+test("première lecture ou autre recette : le dernier élément", () => {
+  assert.equal(elementChange(null, recette([carre, rond])), "e2");
+  assert.equal(elementChange(recette([carre, rond], "b"), recette([carre])), "e1");
+});
+test("recette vide : rien à mettre en évidence", () => assert.equal(elementChange(null, recette([])), null));
+
+test("dessin : repère du plateau en mm, nouvel élément marqué", () => {
+  const svg = dessinSvg(recette([carre, rond, point]), { largeur: 200, profondeur: 100 }, "e2");
+  assert.match(svg, /viewBox="0 0 200 100"/);
+  assert.match(svg, /class="tr" d="M10 10L50 10L50 50"/);
+  assert.match(svg, /class="tr nouveau" d="M60 60L80 80"/);
+  assert.match(svg, /<circle class="pt" cx="20" cy="30"/);
+});
+test("dessin : un élément abîmé est ignoré", () => {
+  const svg = dessinSvg(recette([{ id: "x", type: "cordon" }, { id: "y", type: "point", x: "a" }, null, carre]), { largeur: 100, profondeur: 100 }, null);
+  assert.equal((svg.match(/<path class="tr/g) || []).length, 1);
+});
+
+test("courbe de débit : 0 V en bas, 10 V en haut", () =>
+  assert.match(courbeSvg(rond), /points="0,40 [^"]* 160,0"/));
+test("courbe de débit : rien pour un point ni pour un profil abîmé", () => {
+  assert.equal(courbeSvg(point), null);
+  assert.equal(courbeSvg(null), null);
+  assert.equal(courbeSvg({ ...rond, profil: { type: "perso" } }), null);
+});
+
+test("âge de la dernière modification", () => {
+  const t = Date.parse("2026-12-09T10:00:00Z");
+  const a = (s) => age("2026-12-09T10:00:00.000000+00:00", t + s * 1000);
+  assert.deepEqual(a(0), { texte: "updated just now", direct: true });
+  assert.deepEqual(a(5), { texte: "updated 5 s ago", direct: true });
+  assert.deepEqual(a(180), { texte: "updated 3 min ago", direct: false });
+  assert.deepEqual(a(7200), { texte: "updated 2 h ago", direct: false });
+  assert.deepEqual(a(200000), { texte: "updated 2 d ago", direct: false });
+  assert.deepEqual(age("", t), { texte: "", direct: false });
+});
+
+const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test("sondage : continue après une erreur, s'arrête sur demande", async () => {
+  let n = 0;
+  const vus = [];
+  const arreter = sonder(async () => { n++; if (n === 1) throw new Error("réseau"); return n; }, (v, e) => vus.push(e ? "erreur" : v), 1);
+  await attendre(40);
+  arreter();
+  const total = n;
+  await attendre(20);
+  assert.equal(n, total);
+  assert.deepEqual(vus.slice(0, 3), ["erreur", 2, 3]);
+});
+test("sondage : jamais deux lectures en même temps, rien rendu après l'arrêt", async () => {
+  let enCours = 0, max = 0, rendus = 0;
+  const arreter = sonder(async () => { max = Math.max(max, ++enCours); await attendre(10); enCours--; }, () => rendus++, 1);
+  await attendre(5);
+  arreter();
+  await attendre(25);
+  assert.equal(max, 1);
+  assert.equal(rendus, 0);
+});

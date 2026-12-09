@@ -7,12 +7,14 @@ import { recetteInitiale } from "./atelier/modele.js";
 import { plateauDepuisConfig } from "./atelier/plateau.js";
 import { sauvegarder } from "./atelier/memoire.js";
 import { demander } from "./recettes/intention.js";
+import { monterLive } from "./recettes/live.js";
 import { libelleStatut, filtrer, meta, vignetteSvg } from "./recettes/modele.js";
 
 const DELAI_CONFIRMATION_MS = 4000;
 const CATEGORIES = [["toutes", "All"], ["cordons", "Beads"], ["potting", "Potting"]];
 
-export function monter(conteneur, { store, appeler }) {
+export function monter(conteneur, { store, appeler, sous }) {
+  const live = sous === "live";
   let liste = [], config = null, texte = "", categorie = "toutes", erreur = "", message = "", charge = false, demonte = false;
   const minuteurs = new Set();
   const projet = projetCourant(recetteInitiale(null));
@@ -33,7 +35,9 @@ export function monter(conteneur, { store, appeler }) {
   }
   const bNouvelle = el("button", "btn pri", "New recipe"); bNouvelle.type = "button";
   const info = el("span", "hint info-recettes"); info.setAttribute("role", "status");
-  barre.append(recherche, seg, info, el("div", "espace"), bNouvelle);
+  const bLive = el("a", "btn sm", "Live"); bLive.href = hashPour("recettes", "live");
+  bLive.title = "Watch the latest recipe being built";
+  barre.append(recherche, seg, info, el("div", "espace"), bLive, bNouvelle);
   recherche.addEventListener("input", () => { texte = recherche.value; rendre(); });
 
   const enCours = () => { const e = store.courant(); return !!(e && (e.cordon_en_cours || e.cordon_actif)); };
@@ -103,8 +107,9 @@ export function monter(conteneur, { store, appeler }) {
 
   function rendre() {
     if (demonte) return;
-    for (const [id, b] of boutonsCat) { b.classList.toggle("on", id === categorie); b.setAttribute("aria-pressed", String(id === categorie)); }
     info.textContent = message;
+    if (live) return;                                  // la vue Live se rend elle-même (recettes/live.js)
+    for (const [id, b] of boutonsCat) { b.classList.toggle("on", id === categorie); b.setAttribute("aria-pressed", String(id === categorie)); }
     const vues = filtrer(liste, { texte, categorie });
     if (erreur) {
       const bloc = el("div", "vide alerte err", erreur), re = el("button", "btn sm", "Retry"); re.type = "button";
@@ -126,9 +131,17 @@ export function monter(conteneur, { store, appeler }) {
     rendre();
   }
 
-  rendre();
   appeler("/api/config").then((c) => { config = c; rendre(); }).catch(() => { /* vignettes sur le plateau par défaut */ });
-  recharger();
+  let quitterLive = () => {};
+  if (live) {
+    quitterLive = monterLive(racine, {
+      appeler, info, getConfig: () => config,
+      boutonOuvrir: (bouton, getId) => deuxTemps(bouton, "Replace the unsaved drawing?", () => { const id = getId(); if (id) ouvrir(id, null); }, dessinAPerdre),
+    });
+  } else {
+    rendre();
+    recharger();
+  }
 
-  return () => { demonte = true; minuteurs.forEach(clearTimeout); conteneur.replaceChildren(); };
+  return () => { demonte = true; quitterLive(); minuteurs.forEach(clearTimeout); conteneur.replaceChildren(); };
 }
