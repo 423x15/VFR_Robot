@@ -75,3 +75,12 @@ test("sondage : jamais deux lectures en même temps, rien rendu après l'arrêt"
   assert.equal(max, 1);
   assert.equal(rendus, 0);
 });
+
+import { existsSync } from "node:fs";
+import { GUIDE } from "../js/pages/recettes/live-modele.js";
+
+test("guide de connexion : trois étapes, et le lanceur qu'il nomme existe à la racine du dépôt", () => {
+  assert.equal(GUIDE.etapes.length, 3);
+  assert.match(GUIDE.etapes[0], new RegExp(GUIDE.lanceur.replaceAll(".", "\\.")));
+  assert.ok(existsSync(new URL(`../../../${GUIDE.lanceur}`, import.meta.url)));
+});

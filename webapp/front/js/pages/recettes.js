@@ -35,8 +35,8 @@ export function monter(conteneur, { store, appeler, sous }) {
   }
   const bNouvelle = el("button", "btn pri", "New recipe"); bNouvelle.type = "button";
   const info = el("span", "hint info-recettes"); info.setAttribute("role", "status");
-  const bLive = el("a", "btn sm", "Live"); bLive.href = hashPour("recettes", "live");
-  bLive.title = "Watch the latest recipe being built";
+  const bLive = el("a", "btn sm", "Live with Claude"); bLive.href = hashPour("recettes", "live");
+  bLive.title = "Ask Claude to create a recipe and watch it being drawn";
   barre.append(recherche, seg, info, el("div", "espace"), bLive, bNouvelle);
   recherche.addEventListener("input", () => { texte = recherche.value; rendre(); });
 

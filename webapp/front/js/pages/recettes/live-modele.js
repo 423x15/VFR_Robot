@@ -5,6 +5,23 @@ import { courbe } from "../atelier/profils.js";
 const DIRECT_S = 60;                     // au-delà, plus personne n'est en train de construire
 const L = 160, H = 40;                   // taille de la courbe de débit
 
+const LANCEUR = "Lancer-MCP-VFR.command";
+// Guide affiché dans la vue Live à qui découvre l'application (aucune recette, ou sur demande).
+export const GUIDE = {
+  lanceur: LANCEUR,
+  titre: "Watch Claude build a recipe",
+  intro: "Describe a dispensing test to Claude in plain words, and the shapes appear on this page as Claude adds them. "
+    + "Claude only writes recipes: it cannot move the robot. You open the recipe and run it yourself.",
+  etapes: [
+    `Once per computer: on the Mac that runs this app, open the project folder and double-click ${LANCEUR}. `
+      + "It installs what is needed and connects Claude (Claude Desktop or Claude Code must be installed).",
+    "Quit Claude completely (Cmd+Q), reopen it and start a new conversation.",
+    "Ask Claude, for example:",
+  ],
+  exemple: "Create a recipe with a 60 mm square bead, then a circle with sinusoidal flow inside it.",
+  note: "There is no server to keep running: Claude starts the connection by itself whenever it needs it.",
+};
+
 const fini = (v) => typeof v === "number" && Number.isFinite(v);
 const arrondi = (v) => Math.round(v * 10) / 10;
 const points = (chemin) => (Array.isArray(chemin) ? chemin.filter((p) => Array.isArray(p) && fini(p[0]) && fini(p[1])) : []);

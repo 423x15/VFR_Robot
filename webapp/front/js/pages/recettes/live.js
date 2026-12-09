@@ -4,20 +4,31 @@ import { el } from "../../dom.js";
 import { hashPour } from "../../router.js";
 import { plateauDepuisConfig } from "../atelier/plateau.js";
 import { resumeElement, dureeTotale } from "../atelier/modele.js";
-import { elementChange, dessinSvg, courbeSvg, age, sonder } from "./live-modele.js";
+import { elementChange, dessinSvg, courbeSvg, age, sonder, GUIDE } from "./live-modele.js";
 import { meta } from "./modele.js";
 
 const DELAI_MS = 1000;
 
+function creerGuide() {
+  const bloc = el("div", "guide"), carte = el("div", "guide-carte");
+  const etapes = el("ol", "");
+  etapes.append(...GUIDE.etapes.map((texte) => el("li", "", texte)));
+  etapes.lastElementChild.append(el("blockquote", "", GUIDE.exemple));
+  carte.append(el("h3", "", GUIDE.titre), el("p", "", GUIDE.intro), etapes, el("p", "hint", GUIDE.note));
+  bloc.append(carte);
+  return bloc;
+}
+
 export function monterLive(racine, { appeler, getConfig, info, boutonOuvrir }) {
-  let recette = null, empreinte = "", idNouveau = null;
+  let recette = null, empreinte = "", idNouveau = null, aideDemandee = false;
   racine.classList.add("mode-live");
 
   const barre = el("div", "rbar");
   const retour = el("a", "btn sm", "← Recipes"); retour.href = hashPour("recettes");
   const titre = el("h2", "titre-live");
   const badge = el("span", "badge b-idle", "Connecting…"); badge.setAttribute("role", "status");
-  barre.append(retour, titre, badge, el("div", "espace"), info);
+  const bAide = el("button", "btn sm", "How to connect Claude"); bAide.type = "button";
+  barre.append(retour, titre, badge, el("div", "espace"), info, bAide);
 
   const corps = el("div", "live");
   const dessin = el("div", "dessin");
@@ -35,8 +46,23 @@ export function monterLive(racine, { appeler, getConfig, info, boutonOuvrir }) {
   };
   let ouvrir = creerBoutonOuvrir(null);
   cote.append(description, liste, blocCourbe, total, ouvrir);
-  corps.append(dessin, cote);
+  const guide = creerGuide();
+  corps.append(dessin, guide, cote);
   racine.replaceChildren(barre, corps);
+
+  // Sans recette, le guide prend toute la page ; sinon le bouton l'affiche à la place du dessin.
+  function disposer() {
+    const montrer = !recette || aideDemandee;
+    guide.hidden = !montrer;
+    dessin.hidden = montrer;
+    cote.hidden = !recette;
+    corps.classList.toggle("sans-recette", !recette);
+    bAide.hidden = !recette;
+    bAide.textContent = aideDemandee ? "Back to the recipe" : "How to connect Claude";
+    bAide.setAttribute("aria-pressed", String(aideDemandee));
+  }
+  bAide.addEventListener("click", () => { aideDemandee = !aideDemandee; disposer(); });
+  disposer();
 
   function ligne(e) {
     let texte;
@@ -66,16 +92,17 @@ export function monterLive(racine, { appeler, getConfig, info, boutonOuvrir }) {
     if (erreur) { badge.textContent = "Connection lost, retrying…"; badge.className = "badge b-warn"; return; }
     if (!lue) {
       recette = null; empreinte = "";
-      badge.textContent = "Waiting"; badge.className = "badge b-idle";
-      titre.textContent = ""; cote.hidden = true;
-      dessin.replaceChildren(el("p", "hint", "No recipe yet. Ask Claude to create one: it will appear here."));
+      badge.textContent = "Waiting for a recipe"; badge.className = "badge b-idle";
+      titre.textContent = ""; aideDemandee = false;
+      disposer();
       return;
     }
     const nouvelleEmpreinte = `${lue.id}|${lue.version}|${lue.modifie}|${getConfig() ? 1 : 0}`;
     if (nouvelleEmpreinte !== empreinte) {
       if (lue.id !== recette?.id) { const neuf = creerBoutonOuvrir(lue.id); ouvrir.replaceWith(neuf); ouvrir = neuf; }
       idNouveau = elementChange(recette, lue) ?? (lue.elements.some((e) => e?.id === idNouveau) ? idNouveau : null);
-      recette = lue; empreinte = nouvelleEmpreinte; cote.hidden = false;
+      recette = lue; empreinte = nouvelleEmpreinte;
+      disposer();
       dessiner();
     }
     const a = age(recette.modifie, Date.now());

@@ -18,7 +18,7 @@ Le PC du banc n'en a pas besoin (`requirements.txt` est inchangé). Après le pr
 À la main, sans le lanceur : `cd webapp && ../.venv/bin/python -m serveur_mcp` (le répertoire de travail doit être `webapp/`).
 
 ## Voir Claude construire (vue Live)
-Dans l'app : **Recipes › Live** (`#/recettes/live`). La page affiche la dernière recette modifiée, relue chaque seconde (`GET /api/recettes/derniere`), avec la dernière forme ajoutée en orange et sa courbe de débit. Lecture seule ; « Open in Workshop » charge la recette comme depuis la liste. Après une mise à jour du code, relancer l'app (`Lancer-VFR-Robot.command`) pour que la route existe.
+Dans l'app : **Recipes › Live** (`#/recettes/live`). La page affiche la dernière recette modifiée, relue chaque seconde (`GET /api/recettes/derniere`), avec la dernière forme ajoutée en orange et sa courbe de débit. Lecture seule ; « Open in Workshop » charge la recette comme depuis la liste. Sans aucune recette, la page explique comment connecter Claude (aussi via « How to connect Claude » ; texte dans `front/js/pages/recettes/live-modele.js`). Après une mise à jour du code, relancer l'app (`Lancer-VFR-Robot.command`) pour que la route existe.
 
 ## Outils
 `lister_recettes`, `lire_recette`, `creer_recette`, `modifier_recette`, `ajouter_element` (une forme à la fois : le tracé se construit par étapes), `modifier_element`, `ajouter_video`, `verifier_recette`, `estimer_tension`, `chercher_recettes_proches`, `decrire_format_recette`. Formes : ligne, rectangle, cercle, spirale, sinusoïde, polyligne, point ; profils de débit : constant, rampe, sinus (« débit sinusoïdal »), perso.
