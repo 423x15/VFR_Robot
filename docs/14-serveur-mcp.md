@@ -7,21 +7,15 @@ Conception : [`superpowers/specs/2026-12-09-mcp-recettes-design.md`](superpowers
 Aucun outil ne lance, n'arme, ne connecte ni ne déplace le robot ou le doseur. Le paquet `webapp/serveur_mcp/` n'importe ni `services.robot`, `services.doseur`, `services.trajectoire`, ni l'API HTTP, ni les modules réseau ; un test (`tests/test_mcp_imports.py`) le vérifie : analyse statique des imports du paquet, et import réel du paquet dans un sous-processus qui contrôle qu'aucun module robot/doseur/API n'est chargé (le réseau n'est vérifié que statiquement : le SDK MCP lui-même en charge). Il lit et écrit seulement les fichiers de `webapp/data/recettes/`. Pas de suppression de recette non plus (à faire dans l'interface). Tout est local : aucune donnée ne sort du PC.
 
 ## Installation (sur le poste qui lance Claude)
-```bash
-pip install -r webapp/requirements-mcp.txt     # SDK mcp + fastembed (modèle d'embedding local)
-```
-Le PC du banc n'en a pas besoin (`requirements.txt` est inchangé). Le modèle d'embedding (~220 Mo, `paraphrase-multilingual-MiniLM-L12-v2`, français et anglais) se télécharge une fois, à la première recherche ; ensuite tout tourne hors ligne.
+**Le plus simple (macOS) : double-cliquer sur [`Lancer-MCP-VFR.command`](../Lancer-MCP-VFR.command).** Il utilise le `.venv` du projet, y installe `webapp/requirements-mcp.txt` (SDK `mcp` **< 2** : la 2.x a renommé FastMCP et casse le serveur, + `fastembed`), télécharge le modèle d'embedding (~220 Mo, une fois, rangé dans `webapp/data/modeles/`), enregistre le serveur dans Claude Code (`claude mcp add … --scope user`) et affiche le bloc à coller pour Claude Desktop. Le même fichier sert ensuite de commande à Claude : lancé sans terminal, il démarre le serveur MCP sur stdio (rien n'est affiché, la sortie standard est réservée au protocole).
 
-**Claude Code** (depuis la racine du dépôt) :
-```bash
-claude mcp add vfr-recettes --scope user -- python3 -m serveur_mcp
-```
-… à lancer avec le répertoire de travail `webapp/` (sinon `services` n'est pas trouvé) : utiliser `cd webapp` avant, ou la configuration JSON ci-dessous.
+Le PC du banc n'en a pas besoin (`requirements.txt` est inchangé). Après le premier téléchargement, tout tourne hors ligne.
 
-**Claude Desktop** (`claude_desktop_config.json`) :
+**Claude Desktop** (`claude_desktop_config.json`, menu Claude > Settings > Developer > Edit Config) :
 ```json
-{ "mcpServers": { "vfr-recettes": { "command": "python3", "args": ["-m", "serveur_mcp"], "cwd": "/chemin/vers/VFR_Robot/webapp" } } }
+{ "mcpServers": { "vfr-recettes": { "command": "/chemin/vers/VFR_Robot/Lancer-MCP-VFR.command" } } }
 ```
+À la main, sans le lanceur : `cd webapp && ../.venv/bin/python -m serveur_mcp` (le répertoire de travail doit être `webapp/`).
 
 ## Outils
 `lister_recettes`, `lire_recette`, `creer_recette`, `modifier_recette`, `ajouter_element` (une forme à la fois : le tracé se construit par étapes), `modifier_element`, `ajouter_video`, `verifier_recette`, `estimer_tension`, `chercher_recettes_proches`, `decrire_format_recette`. Formes : ligne, rectangle, cercle, spirale, sinusoïde, polyligne, point ; profils de débit : constant, rampe, sinus (« débit sinusoïdal »), perso.

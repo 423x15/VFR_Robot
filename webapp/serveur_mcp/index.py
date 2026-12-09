@@ -18,6 +18,8 @@ from typing import Protocol
 from serveur_mcp.erreurs import ErreurMCP
 from services import recettes
 
+DOSSIER_MODELES = Path(__file__).resolve().parent.parent / "data" / "modeles"
+
 # Seuil calibré le 2026-12-09 avec MODELE_DEFAUT sur 6 descriptions et 7 demandes (anglais/français) : vraies correspondances
 # 0,74 à 0,93 (0,58 à 0,80 d'une langue à l'autre), même application mais autre forme 0,43 à 0,66, sans rapport au plus 0,43.
 # 0,6 garde les bonnes pistes ; Claude juge ensuite. Petit échantillon : à réviser avec de vraies recettes.
@@ -125,7 +127,8 @@ def embedder_fastembed(nom_modele: str = MODELE_DEFAUT) -> Embedder:
         from fastembed import TextEmbedding
     except ImportError:
         raise ErreurMCP("The embedding library is missing: pip install -r webapp/requirements-mcp.txt") from None
-    modele = TextEmbedding(model_name=nom_modele)
+    # Le modèle (~220 Mo) va dans data/modeles (non versionné) : le dossier temporaire par défaut de fastembed est purgé par le système.
+    modele = TextEmbedding(model_name=nom_modele, cache_dir=str(DOSSIER_MODELES))
 
     class _Fastembed:
         nom = nom_modele

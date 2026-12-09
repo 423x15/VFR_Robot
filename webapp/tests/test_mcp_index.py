@@ -1,5 +1,6 @@
 """Index d'embeddings local : synchronisation paresseuse, cosinus, seuil, robustesse."""
 import json
+from pathlib import Path
 
 import pytest
 
@@ -156,3 +157,18 @@ def test_embedder_paresseux_ne_charge_le_modele_qu_a_la_premiere_utilisation():
     assert e.embarquer(["epoxy"]) == [[1.0, 0, 0, 0, 0, 0, 0]]
     e.embarquer(["bead"])
     assert crees == [1]
+
+
+def test_embedder_fastembed_garde_le_modele_dans_data_et_pas_dans_le_dossier_temporaire(monkeypatch):
+    import sys
+    import types
+
+    appels = {}
+
+    class FauxTextEmbedding:
+        def __init__(self, **kw):
+            appels.update(kw)
+
+    monkeypatch.setitem(sys.modules, "fastembed", types.SimpleNamespace(TextEmbedding=FauxTextEmbedding))
+    index.embedder_fastembed()
+    assert Path(appels["cache_dir"]).parts[-2:] == ("data", "modeles")
