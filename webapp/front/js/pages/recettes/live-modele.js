@@ -13,14 +13,43 @@ export const GUIDE = {
   intro: "Describe a dispensing test to Claude in plain words, and the shapes appear on this page as Claude adds them. "
     + "Claude only writes recipes: it cannot move the robot. You open the recipe and run it yourself.",
   etapes: [
-    `Once per computer: on the Mac that runs this app, open the project folder and double-click ${LANCEUR}. `
-      + "It installs what is needed and connects Claude (Claude Desktop or Claude Code must be installed).",
-    "Quit Claude completely (Cmd+Q), reopen it and start a new conversation.",
+    "Once per computer, on the computer that runs this app: open the Claude app, click the Code tab, paste the text below "
+      + "and press Enter. Claude does the installation; accept when it asks for permission.",
+    "Quit Claude completely, reopen it and start a new conversation.",
     "Ask Claude, for example:",
   ],
   exemple: "Create a recipe with a 60 mm square bead, then a circle with sinusoidal flow inside it.",
   note: "There is no server to keep running: Claude starts the connection by itself whenever it needs it.",
 };
+
+// Texte que l'utilisateur colle dans Claude (onglet Code) : Claude exécute l'installation à sa place.
+// Windows : environnement séparé (.venv-mcp), le lanceur de l'application utiliserait sinon un .venv sans ses dépendances.
+export function texteInstallation({ dossier, windows }) {
+  const python = `${dossier}\\.venv-mcp\\Scripts\\python.exe`;
+  const entree = windows
+    ? { command: python, args: ["-m", "serveur_mcp"], env: { PYTHONPATH: `${dossier}\\webapp` } }
+    : { command: `${dossier}/${LANCEUR}` };
+  const etapes = windows ? [
+    "In that folder, create a separate Python environment: python -m venv .venv-mcp",
+    "Install the tools: .venv-mcp\\Scripts\\python.exe -m pip install -r webapp\\requirements-mcp.txt",
+    `If the "claude" command exists, run: claude mcp add vfr-recettes --scope user -e "PYTHONPATH=${dossier}\\webapp" -- "${python}" -m serveur_mcp`,
+  ] : [
+    `Run: "${dossier}/${LANCEUR}" --install\n   (the first time it downloads about 220 MB)`,
+  ];
+  const config = windows ? "%APPDATA%\\Claude\\claude_desktop_config.json" : "~/Library/Application Support/Claude/claude_desktop_config.json";
+  etapes.push(
+    `Add the server to the Claude desktop app: in ${config}, under "mcpServers", add\n   "vfr-recettes": ${JSON.stringify(entree)}\n   Keep everything already in the file.`,
+    "Tell me when it is done, so I can quit and reopen Claude.",
+  );
+  return [
+    `Please connect the VFR Robot recipe tools (an MCP server named "vfr-recettes") to Claude on this ${windows ? "Windows PC" : "Mac"}.`,
+    `The project folder is: ${dossier}`,
+    "",
+    ...etapes.map((e, i) => `${i + 1}. ${e}`),
+    "",
+    "I am not a developer: if something fails, explain it in simple words.",
+  ].join("\n");
+}
 
 const fini = (v) => typeof v === "number" && Number.isFinite(v);
 const arrondi = (v) => Math.round(v * 10) / 10;

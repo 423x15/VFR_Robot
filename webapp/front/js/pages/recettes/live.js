@@ -4,15 +4,32 @@ import { el } from "../../dom.js";
 import { hashPour } from "../../router.js";
 import { plateauDepuisConfig } from "../atelier/plateau.js";
 import { resumeElement, dureeTotale } from "../atelier/modele.js";
-import { elementChange, dessinSvg, courbeSvg, age, sonder, GUIDE } from "./live-modele.js";
+import { elementChange, dessinSvg, courbeSvg, age, sonder, GUIDE, texteInstallation } from "./live-modele.js";
 import { meta } from "./modele.js";
 
 const DELAI_MS = 1000;
 
-function creerGuide() {
+// Texte à copier dans Claude, avec son bouton. Sans presse-papiers (iPad en http), le texte est sélectionné à la place.
+function creerTexteACopier(appeler) {
+  const bloc = el("div", "a-copier");
+  const texte = el("pre", "", "Loading…");
+  const copier = el("button", "btn sm pri", "Copy text"); copier.type = "button"; copier.disabled = true;
+  copier.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(texte.textContent); copier.textContent = "Copied"; }
+    catch { getSelection().selectAllChildren(texte); copier.textContent = "Text selected: copy it"; }
+  });
+  appeler("/api/recettes/installation-claude")
+    .then((infos) => { texte.textContent = texteInstallation(infos); copier.disabled = false; })
+    .catch(() => { texte.textContent = "The installation text could not be loaded. Reload the page."; });
+  bloc.append(texte, copier);
+  return bloc;
+}
+
+function creerGuide(appeler) {
   const bloc = el("div", "guide"), carte = el("div", "guide-carte");
   const etapes = el("ol", "");
   etapes.append(...GUIDE.etapes.map((texte) => el("li", "", texte)));
+  etapes.firstElementChild.append(creerTexteACopier(appeler));
   etapes.lastElementChild.append(el("blockquote", "", GUIDE.exemple));
   carte.append(el("h3", "", GUIDE.titre), el("p", "", GUIDE.intro), etapes, el("p", "hint", GUIDE.note));
   bloc.append(carte);
@@ -46,7 +63,7 @@ export function monterLive(racine, { appeler, getConfig, info, boutonOuvrir }) {
   };
   let ouvrir = creerBoutonOuvrir(null);
   cote.append(description, liste, blocCourbe, total, ouvrir);
-  const guide = creerGuide();
+  const guide = creerGuide(appeler);
   corps.append(dessin, guide, cote);
   racine.replaceChildren(barre, corps);
 

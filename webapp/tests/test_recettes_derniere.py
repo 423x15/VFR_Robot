@@ -78,3 +78,11 @@ def test_marquer_teste_ne_change_pas_la_derniere_recette(tmp_path):
     _dater(tmp_path, b["id"], 2000)
     assert recettes.marquer_teste(a["id"], 1, tmp_path)
     assert recettes.derniere(tmp_path)["id"] == b["id"]
+
+
+def test_infos_d_installation_pour_le_texte_a_copier():
+    app = FastAPI()
+    app.include_router(api_recettes.router, prefix="/api")
+    infos = TestClient(app).get("/api/recettes/installation-claude").json()
+    assert os.path.isfile(os.path.join(infos["dossier"], "webapp", "serveur_mcp", "__main__.py"))
+    assert infos["windows"] is (os.name == "nt")

@@ -1,5 +1,7 @@
 """Routes des recettes : liste, lecture, enregistrement, suppression, export. La validation est dans services/recettes.py."""
 import json
+import os
+from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
@@ -29,6 +31,12 @@ def creer(corps: dict):
 @router.get("/recettes/derniere")        # avant /{id_} : un identifiant généré a toujours un suffixe, pas de collision
 def derniere():
     return recettes.derniere()
+
+
+@router.get("/recettes/installation-claude")
+def installation_claude():
+    """Où est le projet sur cette machine : la vue Live en fait le texte à copier dans Claude pour installer le MCP."""
+    return {"dossier": str(Path(__file__).resolve().parents[2]), "windows": os.name == "nt"}
 
 
 @router.get("/recettes/{id_}")

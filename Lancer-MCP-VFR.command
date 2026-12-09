@@ -5,6 +5,8 @@
 #  - double-clic dans le Finder (terminal interactif) : installe / met à jour les dépendances,
 #    télécharge le modèle d'embedding, branche le serveur sur Claude Code et affiche la
 #    configuration pour Claude Desktop ;
+#  - avec --install : la même installation, sans terminal (c'est Claude qui l'exécute, voir
+#    le texte à copier de la page « Live with Claude » de l'application) ;
 #  - lancé par Claude (pas de terminal) : démarre le serveur MCP sur stdio, sans rien afficher
 #    sur la sortie standard (elle est réservée au protocole).
 # Le serveur ne peut ni lancer ni piloter le robot ou le doseur ; tout reste sur ce Mac.
@@ -21,14 +23,14 @@ DIR="$(cd "$(dirname "$SRC")" && pwd)"
 PY="$DIR/.venv/bin/python"
 
 # ---------- Mode serveur : lancé par Claude, aucun terminal ----------
-if [ ! -t 0 ]; then
+if [ "$1" != "--install" ] && [ ! -t 0 ]; then
     [ -x "$PY" ] || { echo "VFR MCP: environment missing, double-click Lancer-MCP-VFR.command once." >&2; exit 1; }
     cd "$DIR/webapp" || exit 1
     exec "$PY" -m serveur_mcp
 fi
 
-# ---------- Mode installation : double-clic ----------
-pause() { echo; read -n 1 -s -r -p "Press any key to close..."; }
+# ---------- Mode installation : double-clic ou --install ----------
+pause() { [ -t 0 ] || return 0; echo; read -n 1 -s -r -p "Press any key to close..."; }
 cd "$DIR" 2>/dev/null && [ -f webapp/serveur_mcp/__main__.py ] || {
     echo "Project not found (looked in $DIR)."; pause; exit 1
 }

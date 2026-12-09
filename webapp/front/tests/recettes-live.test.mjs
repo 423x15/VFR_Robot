@@ -81,6 +81,23 @@ import { GUIDE } from "../js/pages/recettes/live-modele.js";
 
 test("guide de connexion : trois étapes, et le lanceur qu'il nomme existe à la racine du dépôt", () => {
   assert.equal(GUIDE.etapes.length, 3);
-  assert.match(GUIDE.etapes[0], new RegExp(GUIDE.lanceur.replaceAll(".", "\\.")));
   assert.ok(existsSync(new URL(`../../../${GUIDE.lanceur}`, import.meta.url)));
+});
+
+import { texteInstallation } from "../js/pages/recettes/live-modele.js";
+
+test("texte à copier, Mac : le lanceur avec --install et la config de l'app Claude", () => {
+  const t = texteInstallation({ dossier: "/Users/jo/VFR Robot", windows: false });
+  assert.ok(t.includes(`"/Users/jo/VFR Robot/${GUIDE.lanceur}" --install`));
+  assert.ok(t.includes('"vfr-recettes": {"command":"/Users/jo/VFR Robot/Lancer-MCP-VFR.command"}'));
+  assert.match(t, /claude_desktop_config\.json/);
+  assert.match(t, /Keep everything already in the file/);
+});
+test("texte à copier, Windows : environnement séparé de celui de l'application, chemins échappés dans le JSON", () => {
+  const t = texteInstallation({ dossier: "C:\\VFR_Robot", windows: true });
+  assert.ok(t.includes("python -m venv .venv-mcp"));
+  assert.ok(t.includes(".venv-mcp\\Scripts\\python.exe -m pip install -r webapp\\requirements-mcp.txt"));
+  assert.ok(t.includes('-e "PYTHONPATH=C:\\VFR_Robot\\webapp"'));
+  assert.ok(t.includes('"command":"C:\\\\VFR_Robot\\\\.venv-mcp\\\\Scripts\\\\python.exe"'));
+  assert.ok(!t.includes("--install\n"));
 });
