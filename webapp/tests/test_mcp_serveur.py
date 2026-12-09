@@ -1,0 +1,58 @@
+"""Enveloppe FastMCP : outils exposés, aucun outil de matériel, erreurs lisibles."""
+import asyncio
+import json
+
+import pytest
+
+pytest.importorskip("mcp")
+
+from serveur_mcp import index, outils, serveur                       # noqa: E402
+from services import config                                          # noqa: E402
+
+ATTENDUS = {"lister_recettes", "lire_recette", "creer_recette", "modifier_recette", "ajouter_element", "modifier_element",
+            "ajouter_video", "verifier_recette", "estimer_tension", "chercher_recettes_proches", "decrire_format_recette"}
+INTERDITS = ("run", "start", "arm", "connect", "move", "stop", "execute", "robot", "doseur", "delete", "supprimer")
+
+
+class FauxEmbedder:
+    nom = "faux"
+
+    def embarquer(self, textes):
+        return [[float(len(t))] for t in textes]
+
+
+@pytest.fixture
+def srv(tmp_path):
+    cfg = config.read_config(tmp_path / "absent.json")
+    ctx = outils.Contexte(dossier=tmp_path / "r", lire_config=lambda: cfg,
+                          index=index.Index(tmp_path / "r", tmp_path / "i.json", FauxEmbedder()))
+    return serveur.construire_serveur(ctx)
+
+
+def appeler(srv, nom, args):
+    return json.loads(asyncio.run(srv.call_tool(nom, args))[0].text)
+
+
+def test_outils_exposes(srv):
+    noms = {t.name for t in asyncio.run(srv.list_tools())}
+    assert noms == ATTENDUS
+    assert not [n for n in noms if any(m in n for m in INTERDITS)]
+
+
+def test_appel_d_outil_comme_la_fonction_pure(srv):
+    r = appeler(srv, "creer_recette", {"nom": "Via MCP"})
+    assert r["version"] == 1
+    assert appeler(srv, "lire_recette", {"id_": r["id"]})["nom"] == "Via MCP"
+    e = appeler(srv, "ajouter_element", {"id_": r["id"], "forme": "cercle", "params": {"centre": [50, 50], "rayon_mm": 10}})
+    assert e["element_id"] == "e1"
+
+
+def test_erreur_d_outil_lisible(srv):
+    from mcp.server.fastmcp.exceptions import ToolError
+    with pytest.raises(ToolError, match="Recipe not found."):
+        asyncio.run(srv.call_tool("lire_recette", {"id_": "inconnue"}))
+
+
+def test_contexte_par_defaut_ne_charge_pas_le_modele():
+    ctx = serveur.contexte_par_defaut()
+    assert ctx.index.embedder.nom == index.MODELE_DEFAUT

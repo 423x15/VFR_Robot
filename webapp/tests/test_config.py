@@ -187,3 +187,27 @@ def test_hauteurs_par_defaut_et_coherence(tmp_path, monkeypatch):
     assert c.put("/api/config", json={"hauteur_depot_mm": 3}).status_code == 200
     assert c.put("/api/config", json={"hauteur_deplacement_mm": 2}).status_code == 422
     assert c.put("/api/config", json={"hauteur_depot_mm": 0}).status_code == 422
+
+
+def test_config_doseur_debit_par_defaut(tmp_path):
+    from services.config import read_config
+    assert read_config(tmp_path / "absent.json")["doseur"] == {"debit_max_ml_min": None, "debit_min_ml_min": None}
+
+
+def test_config_doseur_fusion_partielle(tmp_path):
+    from services.config import read_config
+    (tmp_path / "c.json").write_text(json.dumps({"doseur": {"debit_max_ml_min": 0.35}}), encoding="utf-8")
+    d = read_config(tmp_path / "c.json")["doseur"]
+    assert d["debit_max_ml_min"] == 0.35 and d["debit_min_ml_min"] is None
+
+
+def test_put_config_conserve_le_reglage_doseur(monkeypatch, tmp_path):
+    from fastapi.testclient import TestClient
+    from api import auth
+    from main import app
+    from services import config
+    monkeypatch.setattr(auth, "PIN", None)
+    monkeypatch.setattr(config, "_CHEMIN_DEFAUT", tmp_path / "config.json")
+    config.write_config({"doseur": {"debit_max_ml_min": 0.35, "debit_min_ml_min": 0.0044}})
+    assert TestClient(app).put("/api/config", json={"z_depot_mm": 6}).status_code == 200
+    assert config.read_config()["doseur"]["debit_max_ml_min"] == 0.35

@@ -48,6 +48,9 @@ _DEFAUTS: dict = {
         {"touche": "Equal", "action": "debit_plus", "params": {}},
         {"touche": "Minus", "action": "debit_moins", "params": {}},
     ],
+    # Débit volumique du doseur (ml/min) : maximum à 10 V et minimum régulé de la fiche du stylo ; None = jamais réglé
+    # (le serveur MCP n'estime alors aucune tension de débit). Se règle dans config.json pour l'instant.
+    "doseur": {"debit_max_ml_min": None, "debit_min_ml_min": None},
     "materiau": {
         "nom": "materiau test",
         "viscosite_mPas": 1000,
