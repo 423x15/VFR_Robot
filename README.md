@@ -131,10 +131,11 @@ cd webapp      && node --test "front/tests/*.test.mjs"   # 556 tests: front-end 
 - 🔶 **Not yet tried on the robot**: the Text tool (writing messages), the “Needle height” calibration, volumes on a scale, running a recipe created by an AI assistant (tried in simulation only), the MCP installation on Windows.
 - 🔶 **Known limits**: speeds well above 30 mm/s are not validated (a 100 mm/s path locked up the robot); fault detection of the EC200 2.0 controller (fixed level or blinking?) is not validated, so a real dispenser fault is only covered in simulation; flow / voltage calibration is still to be done.
 
-## Way of working
+## How it was built
 
-Developed in pairs with a coding assistant (Claude Code): the human sets the requirements, does **all the trials on the hardware** and makes the safety decisions;
-the assistant writes and tests the code, in a loop of design → plan → tests first → check in the browser → review → fix. The commit history shows that process step by step.
+With Claude Code. For each feature we first talk it through and agree on a plan, then work on a branch: tests first, then the code. A second agent reviews the diff, I try the result, and it is merged once CI passes. Trials on the real robot and anything related to safety are my call.
+
+The project rules the agent works from are in [`CLAUDE.md`](CLAUDE.md).
 
 ## Disclaimers
 
