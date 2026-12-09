@@ -65,6 +65,14 @@ function reglerCercleSpirale(el, { rayon, tours } = {}, plateau = null) {
   return recalculerChemin({ ...el, params });
 }
 
+function translater(el, dx, dy) {
+  if (el.type === "point") return { ...el, x: el.x + dx, y: el.y + dy };
+  const deplace = { ...el, chemin: el.chemin.map(([u, v]) => [u + dx, v + dy]) };
+  if (el.forme === "courbe") deplace.params = { ...el.params, points_cles: el.params.points_cles.map((k) => ({ ...k, u: k.u + dx, v: k.v + dy })) };
+  if (el.params && Array.isArray(el.params.centre)) deplace.params = { ...el.params, centre: [el.params.centre[0] + dx, el.params.centre[1] + dy] };
+  return deplace;
+}
+
 export function creerProjet(recette) {
   // selection : l'élément ouvert à droite (un seul) ; groupe : 2 éléments ou plus sélectionnés ensemble (cadre, Maj + clic,
   // Select all), jamais en même temps qu'une sélection simple.
@@ -193,20 +201,15 @@ export function creerProjet(recette) {
     monter(id) { projet.reordonner(id, indexDe(id) - 1); },
     descendre(id) { projet.reordonner(id, indexDe(id) + 1); },
 
+    // Un élément du groupe entraîne tout le groupe : il se déplace d'un bloc et s'arrête quand l'un d'eux touche le bord.
     deplacer(id, du, dv, plateau) {
-      const e = etat.elements[indexDe(id)];
-      if (!e) return;
-      const pts = pointsDe(e);
+      const ids = new Set(etat.groupe.includes(id) ? etat.groupe : [id]);
+      const pts = etat.elements.filter((e) => ids.has(e.id)).flatMap(pointsDe);
+      if (!pts.length) return;
       const us = pts.map((p) => p[0]), vs = pts.map((p) => p[1]);
       const dx = borne(du, -Math.min(...us), plateau.largeur - Math.max(...us));
       const dy = borne(dv, -Math.min(...vs), plateau.profondeur - Math.max(...vs));
-      remplacer(id, (el) => {
-        if (el.type === "point") return { ...el, x: el.x + dx, y: el.y + dy };
-        const deplace = { ...el, chemin: el.chemin.map(([u, v]) => [u + dx, v + dy]) };
-        if (el.forme === "courbe") deplace.params = { ...el.params, points_cles: el.params.points_cles.map((k) => ({ ...k, u: k.u + dx, v: k.v + dy })) };
-        if (el.params && Array.isArray(el.params.centre)) deplace.params = { ...el.params, centre: [el.params.centre[0] + dx, el.params.centre[1] + dy] };
-        return deplace;
-      });
+      changer({ elements: etat.elements.map((e) => (ids.has(e.id) ? translater(e, dx, dy) : e)) });
     },
     deplacerPoignee(id, index, u, v, plateau, mmParPixel = 0.5) {
       remplacer(id, (el) => {

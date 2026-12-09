@@ -729,3 +729,39 @@ test("trousDe : un trou rempli sans contour est signalé sans bord", () => {
   const grand = { id: "a", ...cercle(100, 100, 50) }, trou = { id: "b", ...cercle(100, 100, 20), remplissage: { ...REMPLISSAGE_DEFAUT, contour: false } };
   assert.deepEqual(trousDe(grand, [grand, trou]), [{ chemin: trou.chemin, sansBord: true }]);
 });
+
+// ---- Déplacement d'un groupe (2026-12-09)
+const positions = (p) => p.etat().elements.map((e) => [e.x, e.y]);
+
+test("déplacer un élément du groupe déplace tout le groupe, et lui seul", () => {
+  const p = trois();
+  p.selectionnerPlusieurs(["e1", "e2"]);
+  p.deplacer("e2", 5, 7, plateau);
+  assert.deepEqual(positions(p), [[15, 17], [25, 27], [30, 30]]);
+  assert.deepEqual(p.etat().groupe, ["e1", "e2"]);
+});
+
+test("groupe poussé contre le bord : il s'arrête d'un bloc, les écarts sont conservés", () => {
+  const p = trois();
+  p.selectionnerPlusieurs(["e1", "e3"]);
+  p.deplacer("e3", -500, 500, plateau);
+  assert.deepEqual(positions(p), [[0, 280], [20, 20], [20, 300]]);
+});
+
+test("déplacement d'un groupe : une seule étape d'annulation pour tout le geste", () => {
+  const p = trois();
+  p.selectionnerPlusieurs(["e1", "e2", "e3"]);
+  p.debutGeste();
+  p.deplacer("e1", 1, 0, plateau); p.deplacer("e1", 1, 0, plateau);
+  p.finGeste();
+  assert.deepEqual(positions(p), [[12, 10], [22, 20], [32, 30]]);
+  p.annuler();
+  assert.deepEqual(positions(p), [[10, 10], [20, 20], [30, 30]]);
+});
+
+test("élément hors du groupe : déplacé seul", () => {
+  const p = trois();
+  p.selectionnerPlusieurs(["e1", "e2"]);
+  p.deplacer("e3", 5, 0, plateau);
+  assert.deepEqual(positions(p), [[10, 10], [20, 20], [35, 30]]);
+});
