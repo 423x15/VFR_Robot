@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from serveur_mcp import index, outils, pieces
+from serveur_mcp import index, outils, pieces, verification
 from serveur_mcp.erreurs import ErreurMCP
-from services import config, piece, stl
+from services import config, piece, recettes, stl
 
 pytest.importorskip("manifold3d")
 
@@ -110,3 +110,76 @@ def test_sans_la_bibliotheque_3d(ctx, monkeypatch):
     monkeypatch.setitem(sys.modules, "manifold3d", None)
     with pytest.raises(ErreurMCP, match="requirements-mcp.txt"):
         pieces.creer_piece(ctx, "X", BOITIER)
+
+
+# ------------------------------------------------------------------ pose et cordons
+
+def recette_avec(ctx, formes, **pose):
+    p = pieces.creer_piece(ctx, "Part", formes)
+    r = outils.creer_recette(ctx, "Demo")
+    return r["id"], p, pieces.placer_piece(ctx, r["id"], p["id_piece"], **pose)
+
+
+def bornes(chemin):
+    us, vs = [p[0] for p in chemin], [p[1] for p in chemin]
+    return [min(us), max(us), min(vs), max(vs)]
+
+
+def test_piece_posee_au_centre_avec_tout_ce_que_l_atelier_attend(ctx):
+    id_, p, placee = recette_avec(ctx, BOITIER)
+    champ = recettes.lire(id_, ctx.dossier)["piece"]
+    assert champ["id"] == p["id_piece"] and champ["nom"] == p["nom"]
+    assert champ["pose"] == {"u": 160.0, "v": 150.0, "angle_deg": 0.0} == placee["pose"]
+    assert champ["z0"] is None and champ["marge"] == 5
+    assert champ["hauteur_max"] == pytest.approx(20) and len(champ["empreinte"]) == 4 and len(champ["point_haut"]) == 2
+
+
+def test_cordon_au_milieu_de_la_gorge_piece_tournee(ctx):
+    id_, _, placee = recette_avec(ctx, BOITIER, u=100, v=100, angle_deg=90)
+    gorge = next(f for f in placee["faces"] if f["nature"] == "ring" and f["hauteur_mm"] == pytest.approx(18))
+    r = pieces.ajouter_cordon_sur_piece(ctx, id_, gorge["face"], "centerline",
+                                        profil={"type": "constant", "debit_v": 4})
+    assert r["largeur_gorge_mm"] == pytest.approx(3, abs=0.05)
+    e = recettes.lire(id_, ctx.dossier)["elements"][0]
+    assert e["id"] == r["element_id"] and e["forme"] == "libre" and e["profil"] == {"type": "constant", "debit_v": 4.0}
+    assert bornes(e["chemin"]) == pytest.approx([80.5, 119.5, 65.5, 134.5], abs=0.1)      # 69 × 39 tourné de 90°
+    assert verification.verifier(recettes.lire(id_, ctx.dossier), ctx.lire_config())["ok"]
+
+
+def test_piece_decentree_le_cordon_tombe_sur_la_face(ctx):
+    formes = [boite(u=30, v=20, largeur=40, profondeur=20, h=4), cylindre(45, 20, 4, 4, 2)]
+    id_, _, placee = recette_avec(ctx, formes, u=100, v=100)
+    dessus = next(f for f in placee["faces"] if f["hauteur_mm"] == pytest.approx(6))
+    assert dessus["centre"] == pytest.approx([115, 100], abs=0.05)        # repère plateau après la pose
+    pieces.ajouter_cordon_sur_piece(ctx, id_, dessus["face"], "outline", retrait_mm=1)
+    e = recettes.lire(id_, ctx.dossier)["elements"][0]
+    assert bornes(e["chemin"]) == pytest.approx([112, 118, 97, 103], abs=0.1)
+
+
+def test_refus_de_pose_et_de_cordon(ctx):
+    p = pieces.creer_piece(ctx, "Part", BOITIER)
+    id_ = outils.creer_recette(ctx, "R")["id"]
+    with pytest.raises(ErreurMCP, match="no part"):
+        pieces.ajouter_cordon_sur_piece(ctx, id_, 0)
+    with pytest.raises(ErreurMCP, match="Part not found"):
+        pieces.placer_piece(ctx, id_, "0123456789abcdef")
+    with pytest.raises(ErreurMCP, match="Part not found"):
+        pieces.placer_piece(ctx, id_, "../../secret")
+    with pytest.raises(ErreurMCP, match="outside the table"):
+        pieces.placer_piece(ctx, id_, p["id_piece"], u=10, v=150)
+    pieces.placer_piece(ctx, id_, p["id_piece"])
+    with pytest.raises(ErreurMCP, match="unknown face"):
+        pieces.ajouter_cordon_sur_piece(ctx, id_, 999)
+    with pytest.raises(ErreurMCP, match="operation"):
+        pieces.ajouter_cordon_sur_piece(ctx, id_, 0, "spiral")
+    with pytest.raises(ErreurMCP, match="too large"):
+        pieces.ajouter_cordon_sur_piece(ctx, id_, 0, "outline", retrait_mm=60)
+
+
+def test_verifier_signale_un_element_hors_de_la_piece(ctx):
+    id_, _, _ = recette_avec(ctx, BOITIER)
+    outils.ajouter_element(ctx, id_, "point", {"x": 160, "y": 150})
+    outils.ajouter_element(ctx, id_, "point", {"x": 20, "y": 20})
+    a = outils.verifier_recette(ctx, id_)["avertissements"]
+    assert not [x for x in a if x.startswith("element 1:") and "part" in x]
+    assert [x for x in a if x.startswith("element 2:") and "outside the part" in x]

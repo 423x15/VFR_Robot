@@ -13,8 +13,11 @@ import secrets
 import unicodedata
 from pathlib import Path
 
+from serveur_mcp import formes, outils
 from serveur_mcp.erreurs import ErreurMCP
-from services import piece, stl
+from services import piece, recettes, stl
+from services.recettes import ErreurRecette
+from services.relief import Relief
 
 FORMES_MAX = 200
 DIMENSION_MAX_MM = 500.0
@@ -218,3 +221,89 @@ def creer_piece(ctx, nom: str, formes: list[dict]) -> dict:
     dims = analyse["dimensions"]
     return {"id_piece": identifiant, "nom": nom_fichier, "dimensions_mm": dims, "fichier_a_imprimer": str(Path(a_imprimer)),
             "faces": decrire_faces(analyse), "avertissements": avertissements}
+
+
+# ------------------------------------------------------------------ pose dans une recette, cordons sur la pièce
+
+MARGE_DEFAUT_MM = 5                   # = MARGE_DEFAUT_MM de l'Atelier (front/js/pages/atelier/piece.js)
+_ID_PIECE = re.compile(r"[0-9a-f]{16}")
+OPERATIONS_CORDON = ("outline", "centerline")
+
+
+def _charger(ctx, id_piece) -> tuple[str, list, dict]:
+    """(nom, triangles, analyse) d'une pièce gardée par l'app (créée ici ou importée dans l'Atelier)."""
+    if not isinstance(id_piece, str) or not _ID_PIECE.fullmatch(id_piece):
+        raise ErreurMCP("Part not found.")
+    try:
+        donnees = (ctx.dossier_pieces / f"{id_piece}.stl").read_bytes()
+    except FileNotFoundError:
+        raise ErreurMCP("Part not found: create it with creer_piece first.") from None
+    try:
+        nom = json.loads((ctx.dossier_pieces / f"{id_piece}.json").read_text(encoding="utf-8"))["nom"]
+    except (OSError, ValueError, KeyError, TypeError):
+        nom = "part.stl"
+    try:
+        triangles = stl.lire_stl(donnees)
+        return nom, triangles, piece.analyser(triangles)
+    except stl.ErreurPiece as e:
+        raise ErreurMCP(str(e)) from None
+
+
+def _sur_le_plateau(analyse: dict, relief: Relief) -> list[dict]:
+    """Les faces de `decrire_faces`, centres en repère plateau pour la pose donnée."""
+    xs, ys = ([s[i] for s in analyse["sommets"]] for i in (0, 1))
+    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    sortie = []
+    for f in decrire_faces(analyse):
+        u, v = f["centre"]                                       # repère des formes : u = x, v = -y
+        sortie.append({**f, "centre": [round(c, 2) for c in relief.vers_plateau(u - cx, v + cy)]})
+    return sortie
+
+
+def placer_piece(ctx, id_recette: str, id_piece: str, u: float | None = None, v: float | None = None,
+                 angle_deg: float = 0.0) -> dict:
+    nom, triangles, analyse = _charger(ctx, id_piece)
+    plateau = plateau_de(ctx.lire_config())
+    if (u is None or v is None) and plateau is None:
+        raise ErreurMCP("The table is not calibrated: give u and v.")
+    pose = {"u": u if u is not None else plateau[0] / 2, "v": v if v is not None else plateau[1] / 2, "angle_deg": angle_deg}
+    pose = {k: _nombre(pose, k, -2000, 2000) for k in pose}
+    relief = Relief(triangles, pose)
+    if plateau and any(not (-1e-6 <= a <= plateau[0] + 1e-6 and -1e-6 <= b <= plateau[1] + 1e-6) for a, b in relief.empreinte):
+        raise ErreurMCP(f"The part would be outside the table ({plateau[0]:g} × {plateau[1]:g} mm): move it inward.")
+    champ = {"id": id_piece, "nom": nom, "pose": pose, "z0": None, "marge": MARGE_DEFAUT_MM,
+             "hauteur_max": relief.hauteur_max, "empreinte": relief.empreinte_locale, "point_haut": relief.point_haut_local}
+    try:
+        r = recettes.mettre_a_jour(id_recette, lambda corps: {**corps, "piece": champ}, ctx.dossier)
+    except ErreurRecette as e:
+        raise ErreurMCP(str(e)) from None
+    return {"id": r["id"], "version": r["version"], "pose": pose, "faces": _sur_le_plateau(analyse, relief)}
+
+
+def ajouter_cordon_sur_piece(ctx, id_recette: str, face: int, operation: str = "outline", retrait_mm: float = 0.0,
+                             profil: dict | None = None) -> dict:
+    if operation not in OPERATIONS_CORDON:
+        raise ErreurMCP("“operation” must be “outline” (edge of a face) or “centerline” (middle of a groove).")
+    infos = {}
+
+    def transformer(corps: dict) -> dict:
+        posee = corps.get("piece")
+        if not posee:
+            raise ErreurMCP("This recipe has no part: call placer_piece first.")
+        _, triangles, analyse = _charger(ctx, posee["id"])
+        try:
+            t = (piece.ligne_mediane(analyse, face) if operation == "centerline"
+                 else piece.contour(analyse, face, _nombre({"retrait_mm": retrait_mm}, "retrait_mm", 0, DIMENSION_MAX_MM)))
+        except stl.ErreurPiece as e:
+            raise ErreurMCP(str(e)) from None
+        relief = Relief(triangles, posee["pose"])
+        chemin = [[round(c, 3) for c in relief.vers_plateau(*p)] for p in t["chemin_local"]]
+        infos.update(element_id=outils.prochain_id(corps["elements"]), longueur_mm=t["longueur_mm"],
+                     largeur_gorge_mm=t["largeur_mm"])
+        element = formes.construire_element("polyligne", {"points": chemin}, infos["element_id"], profil_=profil)
+        return {**corps, "elements": [*corps["elements"], element]}
+    try:
+        r = recettes.mettre_a_jour(id_recette, transformer, ctx.dossier)
+    except ErreurRecette as e:
+        raise ErreurMCP(str(e)) from None
+    return {"id": r["id"], "version": r["version"], **infos}

@@ -95,7 +95,7 @@ def modifier_recette(ctx: Contexte, id_: str, champs: dict) -> dict:
         return _sortie(recettes.mettre_a_jour(id_, transformer, ctx.dossier))
 
 
-def _prochain_id(elements: list[dict]) -> str:
+def prochain_id(elements: list[dict]) -> str:
     numeros = [int(m.group(1)) for e in elements if (m := _ID_ELEMENT.match(str(e.get("id", ""))))]
     return f"e{max(numeros, default=0) + 1}"
 
@@ -105,7 +105,7 @@ def ajouter_element(ctx: Contexte, id_: str, forme: str, params: dict, profil: d
     nouvel = {}
 
     def transformer(corps: dict) -> dict:
-        nouvel["id"] = _prochain_id(corps["elements"])
+        nouvel["id"] = prochain_id(corps["elements"])
         corps["elements"] = [*corps["elements"], formes.construire_element(
             forme, params, nouvel["id"], profil_=profil, vitesse_mm_s=vitesse_mm_s, hauteur_mm=hauteur_mm)]
         return corps
