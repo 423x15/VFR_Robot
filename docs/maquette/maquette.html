@@ -225,7 +225,7 @@ body.demo{grid-template-rows:1fr}body.demo>header{display:none}
       <span class="chip" style="border-radius:var(--r-md);padding:6px 12px;font-family:var(--sans)">Cordon libre en cours · 14 points</span>
       <button class="btn sm">Cancel</button><button class="btn sm pri" style="padding:0 16px">Confirm the path</button>
     </div>
-    <div class="info"><span class="chip">Plateau 320 × 300 mm</span><span class="chip">Curseur 212,0 · 154,5</span></div>
+    <div class="info"><span class="chip">Table 320 × 300 mm</span><span class="chip">Curseur 212,0 · 154,5</span></div>
     <div class="zoom"><button>−</button><button class="mono" style="width:56px;font-size:12px">100 %</button><button>+</button></div>
   </div>
 
@@ -249,7 +249,7 @@ body.demo{grid-template-rows:1fr}body.demo>header{display:none}
       <div class="seg"><button>Constant</button><button class="on">Rampe</button><button>Sinus</button><button>Perso</button></div>
       <div class="champ"><label>Start</label><div class="val">2,0<span>V</span></div></div>
       <div class="champ"><label>Fin</label><div class="val">6,0<span>V</span></div></div>
-      <div class="champ"><label>Vitesse<span class="heritage">recette</span></label><div class="val">30<span>mm/s</span></div></div>
+      <div class="champ"><label>Speed<span class="heritage">recipe</span></label><div class="val">30<span>mm/s</span></div></div>
       <div class="champ"><label>Dispense Z<span class="heritage">recipe</span></label><div class="val">56,6<span>mm</span></div></div>
     </div>
     <div class="bloc" style="border-bottom:0">
@@ -264,9 +264,9 @@ body.demo{grid-template-rows:1fr}body.demo>header{display:none}
     <div class="kv"><b>7</b><span>elements</span></div>
     <div class="kv"><b>≈ 21 s</b><span>estimated duration</span></div>
     <div class="spacer"></div>
-    <button class="btn">Enregistrer dans Recettes</button>
+    <button class="btn">Save to Recipes</button>
     <button class="btn">Dry run</button>
-    <button class="btn pri">Lancer</button>
+    <button class="btn pri">Run</button>
   </div>
 </section>
 
@@ -275,7 +275,7 @@ body.demo{grid-template-rows:1fr}body.demo>header{display:none}
   <div class="zone">
     <div class="plateau" data-svg="plateau-robot"></div>
     <div class="pos-big"><div><span>X</span><b>124,5</b></div><div><span>Y</span><b>88,0</b></div><div><span>Z</span><b>56,6</b></div></div>
-    <div class="info"><span class="chip">Plateau 320 × 300 mm</span><span class="chip">Position lue sur le robot</span></div>
+    <div class="info"><span class="chip">Table 320 × 300 mm</span><span class="chip">Position read from the robot</span></div>
   </div>
   <aside class="panneau">
     <div class="bloc">
@@ -287,7 +287,7 @@ body.demo{grid-template-rows:1fr}body.demo>header{display:none}
       <div style="display:flex;gap:8px;justify-content:center;margin-bottom:12px">
         <div class="key" style="width:116px;height:40px;font-size:13px">Z + (descendre)</div><div class="key" style="width:116px;height:40px;font-size:13px">Z − (monter)</div>
       </div>
-      <div class="hint" style="margin-bottom:6px">Vitesse</div>
+      <div class="hint" style="margin-bottom:6px">Speed</div>
       <div class="seg"><button>Lente · 5 mm/s</button><button class="on">Moyenne · 7</button><button>Rapide · 47</button></div>
       <div class="hint" style="margin-bottom:6px">Mode</div>
       <div class="seg" style="margin-bottom:0"><button class="on">Continuous</button><button>Step by step · 1 mm</button></div>
@@ -307,7 +307,7 @@ body.demo{grid-template-rows:1fr}body.demo>header{display:none}
         <tr><td>Flow + / −</td><td><kbd>+</kbd> <kbd>−</kbd></td></tr>
         <tr><td>Retrait</td><td><kbd>R</kbd></td></tr>
       </table>
-      <button class="btn sm" style="margin-top:12px;width:100%">Modifier les touches</button>
+      <button class="btn sm" style="margin-top:12px;width:100%">Edit keys</button>
     </div>
   </aside>
 </section>
@@ -315,10 +315,10 @@ body.demo{grid-template-rows:1fr}body.demo>header{display:none}
 <!-- ============ RECETTES ============ -->
 <section class="page" id="recettes">
   <div class="rbar">
-    <div class="val"><span style="margin:0;color:var(--text-muted)">Rechercher une recette…</span></div>
+    <div class="val"><span style="margin:0;color:var(--text-muted)">Search for a recipe…</span></div>
     <div class="seg" style="margin:0;width:340px"><button class="on">All</button><button>Beads</button><button>Potting</button><button>Imported</button></div>
     <div class="spacer"></div>
-    <button class="btn pri" style="height:36px;padding:0 20px">Nouvelle recette</button>
+    <button class="btn pri" style="height:36px;padding:0 20px">New recipe</button>
   </div>
   <div class="grille" id="grille"></div>
 </section>
@@ -328,7 +328,7 @@ body.demo{grid-template-rows:1fr}body.demo>header{display:none}
   <aside class="sub">
     <a class="on" href="#"><i>1</i>Mise en route</a>
     <a href="#"><i>2</i>Calibration</a>
-    <a href="#"><i>3</i>Zone de travail</a>
+    <a href="#"><i>3</i>Working area</a>
     <a href="#"><i>4</i>Hauteurs Z</a>
     <a href="#"><i>5</i>Network and wiring</a>
     <a href="#"><i>6</i>Access</a>
@@ -339,13 +339,13 @@ body.demo{grid-template-rows:1fr}body.demo>header{display:none}
       <div class="step ok"><span class="n">1</span><div>PC network<small>192.168.200.250 · same subnet as the robot</small></div><span class="badge b-ok">OK</span><button class="btn sm">Check again</button></div>
       <div class="step ok"><span class="n">2</span><div>Robot ping<small>4 replies out of 4</small></div><span class="badge b-ok">OK</span><button class="btn sm">Retry</button></div>
       <div class="step ok"><span class="n">3</span><div>Robot connection<small>192.168.200.180 : 10031</small></div><span class="badge b-ok">Connected</span><button class="btn sm">Reconnect</button></div>
-      <div class="step ok"><span class="n">4</span><div>Mode External Run, canal Ethernet<small>Lu sur le robot</small></div><span class="badge b-ok">OK</span><button class="btn sm">Relire</button></div>
+      <div class="step ok"><span class="n">4</span><div>External Run mode, Ethernet channel<small>Read from the robot</small></div><span class="badge b-ok">OK</span><button class="btn sm">Read again</button></div>
       <div class="step ok"><span class="n">5</span><div>Arming<small>Operator present, area clear, hand on the emergency stop</small></div><span class="badge b-ok">Armed</span><button class="btn sm">Disarmer</button></div>
-      <div class="step"><span class="n">6</span><div>Initialisation (R0)<small>Le robot va bouger</small></div><span class="badge b-warn">À faire</span><button class="btn sm pri" style="padding:0 16px">Initialiser</button></div>
+      <div class="step"><span class="n">6</span><div>Initialisation (R0)<small>The robot will move</small></div><span class="badge b-warn">À faire</span><button class="btn sm pri" style="padding:0 16px">Initialiser</button></div>
       <div class="step ok"><span class="n">7</span><div>Dispenser<small>COM5 · Relay and analogue output</small></div><span class="badge b-ok">Connected</span><button class="btn sm">Reconnect</button></div>
     </div>
     <div class="carte pad24">
-      <h3>Zone de travail</h3>
+      <h3>Working area</h3>
       <div class="deux">
         <div>
           <div class="alert ok" style="margin-bottom:12px">Table calibrated · 320 × 300 mm</div>
@@ -374,7 +374,7 @@ body.demo{grid-template-rows:1fr}body.demo>header{display:none}
         <div>
           <div class="champ"><label>Dispense Z</label><div class="val">56,6<span>mm</span></div></div>
           <div class="champ"><label>Travel Z</label><div class="val">46,6<span>mm</span></div></div>
-          <button class="btn sm">Lire Z sur le robot</button>
+          <button class="btn sm">Read Z from the robot</button>
         </div>
         <div><div class="hint" style="margin-bottom:6px">Profil de hauteur</div>
           <div class="seg" style="margin-bottom:8px"><button class="on">Plan unique</button><button disabled>Selon l'objet</button><button disabled>Variable</button></div>
@@ -389,7 +389,7 @@ body.demo{grid-template-rows:1fr}body.demo>header{display:none}
   <div class="zone"><div class="plateau" data-svg="plateau-demo"></div></div>
   <div class="flot haut"><button class="btn quitter" id="quitter-demo">Exit demo mode</button></div>
   <div class="flot droite"><button class="arret">ARRÊT</button></div>
-  <div class="flot bas"><button class="btn">Effacer</button><button class="btn pri">Lancer</button></div>
+  <div class="flot bas"><button class="btn">Effacer</button><button class="btn pri">Run</button></div>
 </section>
 
 <template id="plateau-elements">
@@ -450,7 +450,7 @@ $$('#nav button').forEach(b=>b.onclick=()=>{
 $('#theme').onclick=()=>{const h=document.documentElement;const d=h.dataset.theme==='dark';h.dataset.theme=d?'light':'dark';$('#theme').textContent=d?'Dark theme':'Light theme'};
 // canvas : on clone les gabarits SVG
 $$('[data-svg]').forEach(el=>el.appendChild($('#'+el.dataset.svg).content.cloneNode(true)));
-// recettes
+// recipes
 const R=[
  ['Bars and test points','7 elements · 21 s','Silicone A','Tested on the real robot',[[1,'l'],[2,'l'],[3,'p'],[4,'p'],[5,'p'],[6,'c']]],
  ['Potting 4 points','4 points · 6 s','Epoxy glue B','Tested on the real robot',[[3,'p'],[4,'p'],[5,'p'],[6,'p']]],
@@ -462,7 +462,7 @@ const shapes={l:'<path class="tr" d="M60 120H280" stroke-width="8"/>',p:'<circle
 $('#grille').innerHTML=R.map(([n,m,mat,st,els],i)=>{
   const g=(i==1)?'<g class="pt"><circle cx="90" cy="90" r="12"/><circle cx="230" cy="90" r="12"/><circle cx="90" cy="210" r="12"/><circle cx="230" cy="210" r="12"/></g>':(i==0?'<path class="tr" d="M60 70V210" stroke-width="8"/><path class="tr" d="M60 230H200" stroke-width="8"/><g class="pt"><circle cx="240" cy="70" r="11"/><circle cx="280" cy="70" r="11"/></g>':(i==4?'<path class="tr" d="M50 60H270V240H50Z" stroke-width="7"/><circle class="tr" cx="160" cy="150" r="40" stroke-width="7"/>':els.map(e=>shapes[e[1]]).join('')));
   const b=st.startsWith('Tested')?'b-ok':(st.startsWith('Simu')?'b-warn':'b-idle');
-  return `<div class="carte"><div class="vig"><svg viewBox="0 0 320 300">${g}</svg></div><div class="cb"><h3>${n}</h3><div class="meta">${m} · ${mat}</div><span class="badge ${b}">${st}</span></div><div class="ca"><button class="btn sm">Ouvrir</button><button class="btn sm">Simuler</button><button class="btn sm pri" style="padding:0 12px">Lancer</button></div></div>`}).join('');
+  return `<div class="carte"><div class="vig"><svg viewBox="0 0 320 300">${g}</svg></div><div class="cb"><h3>${n}</h3><div class="meta">${m} · ${mat}</div><span class="badge ${b}">${st}</span></div><div class="ca"><button class="btn sm">Open</button><button class="btn sm">Simulate</button><button class="btn sm pri" style="padding:0 12px">Run</button></div></div>`}).join('');
 
 $('#entrer-demo').onclick=()=>{document.body.classList.add('demo');$$('section.page').forEach(s=>s.classList.toggle('on',s.id==='demo'))};
 $('#quitter-demo').onclick=()=>{document.body.classList.remove('demo');const b=$('#nav .on');$$('section.page').forEach(s=>s.classList.toggle('on',s.id===b.dataset.p))};
