@@ -8,10 +8,12 @@ import { plateauDepuisConfig } from "./atelier/plateau.js";
 import { sauvegarder } from "./atelier/memoire.js";
 import { demander } from "./recettes/intention.js";
 import { monterLive } from "./recettes/live.js";
+import { creerVignettes, photographier } from "./recettes/vignette3d.js";
 import { libelleStatut, filtrer, meta, vignetteSvg } from "./recettes/modele.js";
 
 const DELAI_CONFIRMATION_MS = 4000;
 const CATEGORIES = [["toutes", "All"], ["cordons", "Beads"], ["potting", "Potting"]];
+let vignette3d = null;                 // gardé entre deux visites de la page : chaque photo n'est prise qu'une fois
 
 export function monter(conteneur, { store, appeler, sous }) {
   const live = sous === "live";
@@ -84,6 +86,14 @@ export function monter(conteneur, { store, appeler, sous }) {
   function carte(r) {
     const c = el("div", "carte");
     const vig = el("div", "vig"); vig.innerHTML = vignetteSvg(r.elements, config ? plateauDepuisConfig(config) : null);
+    if (r.piece) {                       // recette avec une pièce : la vue 3D remplace le dessin dès qu'elle est prête
+      vignette3d ||= creerVignettes((recette) => photographier(recette, appeler));
+      vignette3d(r).then((url) => {
+        if (!url) return;
+        const img = el("img"); img.src = url; img.alt = "3D preview of the part and its beads";
+        vig.replaceChildren(img);
+      });
+    }
     const cb = el("div", "cb");
     const st = libelleStatut(r.statut);
     const badge = el("span", `badge ${st.classe}`, st.texte);
