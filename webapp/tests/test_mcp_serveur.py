@@ -11,7 +11,7 @@ from services import config                                          # noqa: E40
 
 ATTENDUS = {"lister_recettes", "lire_recette", "creer_recette", "modifier_recette", "ajouter_element", "modifier_element",
             "ajouter_video", "verifier_recette", "estimer_tension", "chercher_recettes_proches", "decrire_format_recette",
-            "creer_piece", "placer_piece", "ajouter_cordon_sur_piece"}
+            "creer_piece", "placer_piece", "ajouter_cordon_sur_piece", "remplir_forme"}
 INTERDITS = ("run", "start", "arm", "connect", "move", "stop", "execute", "robot", "doseur", "delete", "supprimer")
 
 

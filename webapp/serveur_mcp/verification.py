@@ -102,6 +102,8 @@ def verifier(recette: dict, cfg: dict) -> dict:
                     avertissements += [pre + "(estimate) " + a for a in est["avertissements"]]
                 except ErreurMCP as exc:
                     avertissements.append(pre + str(exc))
+        if e.get("remplissage"):
+            avertissements.append(pre + "the estimated duration does not include the fill lines: check the fill in the Workshop.")
         if largeur is not None:
             hors = [i + 1 for i, q in enumerate(pts)
                     if not (_fini(q[0]) and _fini(q[1]) and 0 <= q[0] <= largeur and 0 <= q[1] <= profondeur)]

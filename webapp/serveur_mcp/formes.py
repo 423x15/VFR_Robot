@@ -22,6 +22,8 @@ HAUTEUR_MIN_MM, HAUTEUR_MAX_MM = 0.2, 100.0
 DUREE_POINT_MIN_S, DUREE_POINT_MAX_S = 0.1, 60.0     # = services.trajectoire (le relais travaille au dixième de seconde)
 PERIODE_MIN_MM, PERIODE_MAX_MM = 1.0, 1000.0
 FORMES = ("ligne", "rectangle", "cercle", "spirale", "sinusoide", "polyligne", "point")
+ECART_MIN_MM, ECART_MAX_MM, ECART_DEFAUT_MM = 1.0, 20.0, 2.0     # = remplissage.js
+FERMETURE_MM = 0.5                                              # = remplissage.js
 _EPS = 1e-9
 
 
@@ -171,6 +173,30 @@ def _profil_depuis_dict(p: dict) -> dict:
     if not isinstance(p, dict) or "type" not in p:
         raise ErreurMCP("A flow profile is an object with a “type”.")
     return profil(p["type"], **{k: v for k, v in p.items() if k != "type"})
+
+
+# ---- remplissage ---------------------------------------------------------------------------------------------------
+
+def est_fermee(e: dict) -> bool:
+    """Même règle que `estFerme` (remplissage.js) : seules ces formes peuvent être remplies."""
+    chemin = e.get("chemin") or []
+    if e.get("type") != "cordon" or len(chemin) < 2:
+        return False
+    if e.get("forme") == "cercle":
+        return True
+    if e.get("forme") == "courbe":
+        return bool((e.get("params") or {}).get("ferme"))
+    return len(chemin) >= 4 and math.dist(chemin[0], chemin[-1]) <= FERMETURE_MM
+
+
+def remplissage(actuel: dict | None, ecart_mm=None, angle_deg=None, contour=None) -> dict:
+    """Réglages de remplissage stockés sur l'élément ; `None` = garder l'existant, sinon la valeur par défaut de l'Atelier.
+    Les passes elles-mêmes sont calculées par l'Atelier."""
+    r = actuel or {"ecart_mm": ECART_DEFAUT_MM, "angle_deg": 0.0, "contour": True}
+    return {"motif": "zigzag",
+            "ecart_mm": _borne(r.get("ecart_mm") if ecart_mm is None else ecart_mm, "ecart_mm", ECART_MIN_MM, ECART_MAX_MM),
+            "angle_deg": _nombre(r.get("angle_deg") if angle_deg is None else angle_deg, "angle_deg") % 180,
+            "contour": bool(r.get("contour", True) if contour is None else contour)}
 
 
 # ---- éléments ------------------------------------------------------------------------------------------------------
