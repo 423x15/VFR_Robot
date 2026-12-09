@@ -270,3 +270,83 @@ test("réglage de hauteur : le bouton reste inactif tant que la pointe est trop 
   assert.deepEqual(etatSauvegarde({ ...base, ici: false, z: 0 }), { actif: false, aide: "" });
   assert.deepEqual(etatSauvegarde({ ...base, enCours: true, z: 20 }), { actif: false, aide: "" });
 });
+
+// ---- Les éléments posés sur la pièce la suivent (pièce 60 × 40 au centre du plateau : u 130–190, v 130–170).
+const avecElements = (brouillons) => { const p = creerProjet(recetteInitiale({ hauteur_depot_mm: 5, hauteur_deplacement_mm: 20 })); p.poserPiece(creerPieceProjet(IMPORT, RELIEF, plateau)); p.ajouter(brouillons); return p; };
+const SUR = { type: "cordon", forme: "ligne", chemin: [[140, 150], [180, 150]], params: {} };
+const A_COTE = { type: "cordon", forme: "ligne", chemin: [[20, 20], [60, 20]], params: {} };
+const rond = { type: "cordon", forme: "cercle", chemin: [[160, 140], [170, 150]], params: { centre: [170, 150], rayon: 10 } };
+
+test("déplacer la pièce emporte ce qui est dessus, pas ce qui est à côté", () => {
+  const p = avecElements([SUR, A_COTE, { type: "point", x: 150, y: 140 }, rond]);
+  p.reglerPose({ u: 200, v: 160 }, plateau);
+  const [sur, aCote, point, cercle] = p.etat().elements;
+  proche(sur.chemin, [[180, 160], [220, 160]]);
+  proche(aCote.chemin, A_COTE.chemin);
+  proche([[point.x, point.y]], [[190, 150]]);
+  proche([cercle.params.centre], [[210, 160]]);
+});
+
+test("tourner la pièce tourne ce qui est dessus ; Ctrl+Z ramène pièce et éléments", () => {
+  const p = avecElements([SUR, { type: "point", x: 180, y: 150 }, rond]);
+  p.reglerPose({ angle_deg: 90 }, plateau);
+  const [sur, point, cercle] = p.etat().elements;
+  proche(sur.chemin, [[160, 130], [160, 170]]);
+  proche([[point.x, point.y]], [[160, 170]]);
+  proche([cercle.params.centre], [[160, 160]]);
+  p.annuler();
+  assert.equal(piece(p).pose.angle_deg, 0);
+  proche(p.etat().elements[0].chemin, SUR.chemin);
+});
+
+test("une courbe tourne avec ses points clés ; une spirale tournée devient un tracé libre", () => {
+  const p = avecElements([
+    { type: "cordon", forme: "courbe", chemin: [], params: { points_cles: [{ u: 140, v: 150, rayon_mm: 0 }, { u: 180, v: 150, rayon_mm: 0 }], ferme: false } },
+    { type: "cordon", forme: "spirale", chemin: [], params: { centre: [160, 150], rayon: 10, tours: 2 } }]);
+  const spirale = p.etat().elements[1].chemin;
+  p.reglerPose({ angle_deg: 90 }, plateau);
+  const [courbe, s] = p.etat().elements;
+  proche(courbe.params.points_cles.map((k) => [k.u, k.v]), [[160, 130], [160, 170]]);
+  proche([courbe.chemin[0]], [[160, 130]]);
+  assert.equal(s.forme, "libre");
+  proche(s.chemin, appliquerPose(spirale.map(([u, v]) => [u - 160, v - 150]), { u: 160, v: 150, angle_deg: 90 }));
+});
+
+test("un glisser en plusieurs pas n'emporte pas un élément rencontré en route", () => {
+  const p = avecElements([SUR, { type: "point", x: 250, y: 150 }]);
+  p.debutGeste();
+  p.reglerPose({ u: 240 }, plateau);          // la pièce passe sur le point
+  p.reglerPose({ u: 300 }, plateau);
+  p.finGeste();
+  const [sur, point] = p.etat().elements;
+  proche(sur.chemin, [[280, 150], [320, 150]]);
+  proche([[point.x, point.y]], [[250, 150]]);
+  p.annuler();
+  proche(p.etat().elements[0].chemin, SUR.chemin);
+  assert.equal(piece(p).pose.u, 160);
+});
+
+test("positions saisies une à une : un élément recouvert en route n'est pas emporté", () => {
+  const p = avecElements([SUR, { type: "point", x: 250, y: 150 }]);
+  p.reglerPose({ u: 240 }, plateau);          // saisie « U » : la pièce recouvre le point
+  p.marquerPieceVerifiee();                   // change l'objet pièce sans toucher au dessin
+  p.reglerPose({ u: 160 }, plateau);
+  const [sur, point] = p.etat().elements;
+  proche(sur.chemin, SUR.chemin);
+  proche([[point.x, point.y]], [[250, 150]]);
+});
+
+test("un élément dessiné après un déplacement suit aussi la pièce", () => {
+  const p = avecElements([SUR]);
+  p.reglerPose({ u: 170 }, plateau);
+  p.ajouter([{ type: "point", x: 170, y: 140 }]);
+  p.reglerPose({ u: 200 }, plateau);
+  proche([[p.etat().elements[1].x, p.etat().elements[1].y]], [[200, 140]]);
+});
+
+test("le sens du remplissage tourne avec la pièce", () => {
+  const p = avecElements([rond]);
+  p.modifierRemplissage(p.etat().elements[0].id, { angle_deg: 30 });
+  p.reglerPose({ angle_deg: 90 }, plateau);
+  assert.equal(p.etat().elements[0].remplissage.angle_deg, 120);
+});

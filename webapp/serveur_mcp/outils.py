@@ -27,6 +27,12 @@ class Contexte:
     dossier: Path
     lire_config: Callable[[], dict]
     index: Index
+    dossier_pieces: Path | None = None           # STL gardés par l'app ; défaut : voisin des recettes
+    dossier_impression: Path | None = None       # copie à envoyer à l'imprimante 3D
+
+    def __post_init__(self):
+        self.dossier_pieces = self.dossier_pieces or self.dossier.parent / "pieces"
+        self.dossier_impression = self.dossier_impression or self.dossier.parent / "a-imprimer"
 
 
 @contextmanager
@@ -89,7 +95,7 @@ def modifier_recette(ctx: Contexte, id_: str, champs: dict) -> dict:
         return _sortie(recettes.mettre_a_jour(id_, transformer, ctx.dossier))
 
 
-def _prochain_id(elements: list[dict]) -> str:
+def prochain_id(elements: list[dict]) -> str:
     numeros = [int(m.group(1)) for e in elements if (m := _ID_ELEMENT.match(str(e.get("id", ""))))]
     return f"e{max(numeros, default=0) + 1}"
 
@@ -99,7 +105,7 @@ def ajouter_element(ctx: Contexte, id_: str, forme: str, params: dict, profil: d
     nouvel = {}
 
     def transformer(corps: dict) -> dict:
-        nouvel["id"] = _prochain_id(corps["elements"])
+        nouvel["id"] = prochain_id(corps["elements"])
         corps["elements"] = [*corps["elements"], formes.construire_element(
             forme, params, nouvel["id"], profil_=profil, vitesse_mm_s=vitesse_mm_s, hauteur_mm=hauteur_mm)]
         return corps
@@ -213,5 +219,17 @@ def decrire_format_recette() -> dict:
         },
         "reglages_d_element": {"vitesse_mm_s": "1-100 (stored, but the Workshop runs every bead at the Bench speed)",
                                "hauteur_mm": "0.2-100 (dispense height above the surface)"},
+        "pieces": {
+            "ordre": "creer_piece, creer_recette, placer_piece, ajouter_cordon_sur_piece, verifier_recette",
+            "formes": {
+                "boite": "centre [u, v], largeur_mm, profondeur_mm, rayon_coin_mm (optional), paroi_mm (optional: ring)",
+                "cylindre": "centre [u, v], rayon_mm, paroi_mm (optional: ring)",
+                "extrusion": "points [[u, v], ...] around the outline",
+            },
+            "communs": "z_bas_mm (>= 0), hauteur_mm, operation ajouter (default) or retirer",
+            "conseils": ("Overlap shapes that must stick together. A groove = a cut boite or cylindre with paroi_mm, "
+                         "starting below the top surface. Walls of at least 0.8 mm print well. A face with two or more "
+                         "holes or bosses cannot be followed: bead the faces of the bosses instead."),
+        },
         "limites": "A recipe holds at most 500 elements. Flow is a voltage between 0 and 10 V.",
     }

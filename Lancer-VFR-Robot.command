@@ -54,6 +54,13 @@ else
 fi
 echo
 
+# Une ancienne fenêtre encore ouverte garderait le port : le navigateur montrerait l'ancien serveur, sans les nouveautés.
+if lsof -nP -iTCP:8000 -sTCP:LISTEN >/dev/null 2>&1; then
+    echo "A VFR Robot server is already running (port 8000)."
+    echo "Close its Terminal window first, then launch again: otherwise you keep the old version."
+    read -n 1 -s -r -p "Press any key to close..."; exit 1
+fi
+
 # Ouvre le navigateur après 4 secondes
 ( sleep 4; open "http://localhost:8000" ) &
 

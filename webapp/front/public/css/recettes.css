@@ -29,7 +29,11 @@
 .recettes a.btn { display: inline-flex; align-items: center; text-decoration: none; color: var(--text); }
 .recettes .titre-live { font: 600 18px/24px var(--sans); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .recettes .live { display: grid; grid-template-columns: minmax(0, 1fr) 340px; min-height: 0; }
-.recettes .live .dessin { display: grid; place-items: center; padding: 24px; min-height: 0; overflow: hidden; background: var(--zone); }
+.recettes .live .dessin { position: relative; min-height: 0; overflow: hidden; background: var(--zone); }
+.recettes .live .plan { display: grid; place-items: center; box-sizing: border-box; height: 100%; padding: 24px; min-height: 0; }
+.recettes .live .volume { position: absolute; inset: 0; }
+.recettes .live .volume canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.recettes .live .plan[hidden], .recettes .live .volume[hidden] { display: none; }
 .recettes .live .dessin svg { width: 100%; height: 100%; max-height: calc(100vh - 190px); overflow: visible; }
 .recettes .live .dessin svg { outline: 1px solid var(--border-strong); background: var(--surface); }
 .recettes .live .tr { fill: none; stroke: var(--accent); stroke-width: 3px; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
@@ -45,6 +49,7 @@
 .recettes .live .courbe svg { width: 100%; height: 56px; overflow: visible; }
 .recettes .live .courbe polyline { fill: none; stroke: #E8890C; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
 .recettes .live .dessin[hidden], .recettes .live .guide[hidden] { display: none; }
+.recettes .live .attente .guide-carte blockquote { margin: 8px 0 16px; }
 .recettes .live.sans-recette { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .recettes .live .guide { overflow: auto; padding: 24px; min-height: 0; }
 .recettes .live .guide-carte { max-width: 620px; margin: 0 auto; padding: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); line-height: 1.5; }

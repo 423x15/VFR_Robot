@@ -76,7 +76,7 @@ test("sondage : jamais deux lectures en même temps, rien rendu après l'arrêt"
   assert.equal(rendus, 0);
 });
 
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { GUIDE } from "../js/pages/recettes/live-modele.js";
 
 test("guide de connexion : trois étapes, et le lanceur qu'il nomme existe à la racine du dépôt", () => {
@@ -93,11 +93,63 @@ test("texte à copier, Mac : le lanceur avec --install et la config de l'app Cla
   assert.match(t, /claude_desktop_config\.json/);
   assert.match(t, /Keep everything already in the file/);
 });
-test("texte à copier, Windows : environnement séparé de celui de l'application, chemins échappés dans le JSON", () => {
+test("texte à copier, Windows : le lanceur .bat avec --install, chemins échappés dans le JSON", () => {
   const t = texteInstallation({ dossier: "C:\\VFR_Robot", windows: true });
-  assert.ok(t.includes("python -m venv .venv-mcp"));
-  assert.ok(t.includes(".venv-mcp\\Scripts\\python.exe -m pip install -r webapp\\requirements-mcp.txt"));
-  assert.ok(t.includes('-e "PYTHONPATH=C:\\VFR_Robot\\webapp"'));
+  assert.ok(t.includes('"C:\\VFR_Robot\\Lancer-MCP-VFR.bat" --install'));
   assert.ok(t.includes('"command":"C:\\\\VFR_Robot\\\\.venv-mcp\\\\Scripts\\\\python.exe"'));
-  assert.ok(!t.includes("--install\n"));
+  assert.ok(t.includes('"env":{"PYTHONPATH":"C:\\\\VFR_Robot\\\\webapp"}'));
+});
+test("lanceur Windows : présent, et fait ce que le texte annonce", () => {
+  const bat = readFileSync(new URL("../../../Lancer-MCP-VFR.bat", import.meta.url), "utf8");
+  for (const attendu of ["--install", ".venv-mcp", "webapp\\requirements-mcp.txt", "claude mcp add vfr-recettes", "serveur_mcp"]) {
+    assert.ok(bat.includes(attendu), attendu);
+  }
+});
+
+import { aIgnorer, dejaLa } from "../js/pages/recettes/live-modele.js";
+
+test("à l'ouverture, une recette qui n'est pas en cours de construction n'est pas affichée", () => {
+  const maintenant = Date.parse("2026-12-09T10:00:00Z");
+  const vieille = { id: "a", version: 3, modifie: "2026-12-09T09:00:00.000000+00:00" };
+  const enCours = { id: "b", version: 1, modifie: "2026-12-09T09:59:40.000000+00:00" };
+  const repere = aIgnorer(vieille, maintenant);
+  assert.equal(dejaLa(vieille, repere), true);
+  assert.equal(dejaLa({ ...vieille, version: 4, modifie: "2026-12-09T10:00:05.000000+00:00" }, repere), false);   // modifiée depuis
+  assert.equal(dejaLa({ id: "z", modifie: "2026-12-08T08:00:00.000000+00:00" }, repere), true);   // plus ancienne (la dernière a été supprimée)
+  assert.equal(dejaLa(enCours, aIgnorer(enCours, maintenant)), false);
+  assert.equal(dejaLa(enCours, aIgnorer(null, maintenant)), false);
+});
+
+import { cheminsLive, cordonsLive } from "../js/pages/recettes/live-modele.js";
+
+test("3D : un chemin par cordon ou point, les éléments abîmés sont ignorés", () => {
+  const c = cheminsLive([carre, point, null, { id: "x", type: "cordon" }]);
+  assert.deepEqual(c, [{ id: "e1", chemin: carre.chemin }, { id: "e3", chemin: [[20, 30]] }]);
+});
+test("3D : les cordons posés sur la pièce, le dernier en orange", () => {
+  const chemins = [{ id: "e1", chemin: [[0, 0], [1, 0]] }, { id: "e3", chemin: [[2, 2]] }];
+  const reponses = [{ points: [[0, 0, 4], [1, 0, 4]] }, { points: [[2, 2, 6]] }];
+  const [a, b] = cordonsLive(chemins, reponses, "e3", (u, v, h) => [u, -v, h]);
+  assert.deepEqual(a.points, [[0, -0, 4], [1, -0, 4]]);
+  assert.equal(a.type, "dose");
+  assert.equal(b.type, "dwell");
+  assert.notEqual(a.couleurs[0], b.couleurs[0]);
+  assert.equal(b.couleurs[0], "#E8890C");
+});
+
+import { construction, MONTEE_MS, ETAPE_MS } from "../js/pages/recettes/live-modele.js";
+
+test("construction : la première forme monte du plateau, puis les suivantes s'ajoutent une à une", () => {
+  assert.deepEqual(construction(0, 4), { etape: 0, montee: 0, fini: false });
+  assert.deepEqual(construction(MONTEE_MS / 2, 4), { etape: 0, montee: 0.5, fini: false });
+  assert.deepEqual(construction(MONTEE_MS, 4), { etape: 1, montee: 1, fini: false });
+  assert.deepEqual(construction(MONTEE_MS + ETAPE_MS, 4), { etape: 2, montee: 1, fini: false });
+  assert.deepEqual(construction(MONTEE_MS + 2 * ETAPE_MS, 4), { etape: null, montee: 1, fini: true });
+});
+test("construction : une pièce d'une seule forme (ou sans étapes) monte quand même, assez longtemps pour être vue", () => {
+  assert.ok(MONTEE_MS >= 2000);
+  for (const n of [0, 1]) {
+    assert.deepEqual(construction(MONTEE_MS / 2, n), { etape: null, montee: 0.5, fini: false });
+    assert.equal(construction(MONTEE_MS, n).fini, true);
+  }
 });

@@ -10,7 +10,8 @@ from serveur_mcp import index, outils, serveur                       # noqa: E40
 from services import config                                          # noqa: E402
 
 ATTENDUS = {"lister_recettes", "lire_recette", "creer_recette", "modifier_recette", "ajouter_element", "modifier_element",
-            "ajouter_video", "verifier_recette", "estimer_tension", "chercher_recettes_proches", "decrire_format_recette"}
+            "ajouter_video", "verifier_recette", "estimer_tension", "chercher_recettes_proches", "decrire_format_recette",
+            "creer_piece", "placer_piece", "ajouter_cordon_sur_piece"}
 INTERDITS = ("run", "start", "arm", "connect", "move", "stop", "execute", "robot", "doseur", "delete", "supprimer")
 
 
@@ -45,6 +46,18 @@ def test_appel_d_outil_comme_la_fonction_pure(srv):
     assert appeler(srv, "lire_recette", {"id_": r["id"]})["nom"] == "Via MCP"
     e = appeler(srv, "ajouter_element", {"id_": r["id"], "forme": "cercle", "params": {"centre": [50, 50], "rayon_mm": 10}})
     assert e["element_id"] == "e1"
+
+
+def test_de_la_piece_au_cordon_par_le_mcp(srv):
+    pytest.importorskip("manifold3d")
+    p = appeler(srv, "creer_piece", {"nom": "Lens ring", "formes": [
+        {"type": "cylindre", "centre": [0, 0], "rayon_mm": 20, "z_bas_mm": 0, "hauteur_mm": 5}]})
+    r = appeler(srv, "creer_recette", {"nom": "Lens ring"})
+    posee = appeler(srv, "placer_piece", {"id_": r["id"], "id_piece": p["id_piece"], "u": 100, "v": 100})
+    c = appeler(srv, "ajouter_cordon_sur_piece",
+                {"id_": r["id"], "face": posee["faces"][0]["face"], "retrait_mm": 2})
+    assert c["element_id"] == "e1" and c["longueur_mm"] == pytest.approx(113, abs=1)
+    assert appeler(srv, "decrire_format_recette", {})["pieces"]["formes"]
 
 
 def test_erreur_d_outil_lisible(srv):

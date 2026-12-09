@@ -36,6 +36,26 @@ def _hors_bornes(valeurs) -> bool:
     return any(not (_fini(v) and 0 <= v <= 10) for v in valeurs)
 
 
+def sur_la_piece(element: dict, posee: dict) -> bool:
+    """L'élément est-il tout entier dans l'empreinte de la pièce posée (à 0,5 mm près) ?"""
+    pose, coins = posee["pose"], posee["empreinte"]
+    demi_l, demi_p = max(abs(c[0]) for c in coins) + 0.5, max(abs(c[1]) for c in coins) + 0.5
+    a = math.radians(pose["angle_deg"])
+    cos, sin = math.cos(a), math.sin(a)
+    pts = [[element["x"], element["y"]]] if element.get("type") == "point" else element.get("chemin") or []
+    return bool(pts) and all(abs((u - pose["u"]) * cos + (v - pose["v"]) * sin) <= demi_l
+                             and abs(-(u - pose["u"]) * sin + (v - pose["v"]) * cos) <= demi_p for u, v in pts)
+
+
+def _hors_de_la_piece(recette: dict) -> list[str]:
+    """Éléments qui sortent de l'empreinte de la pièce posée (avertissement : on peut vouloir doser à côté)."""
+    try:
+        return [f"element {k}: goes outside the part." for k, e in enumerate(recette.get("elements") or [], start=1)
+                if not sur_la_piece(e, recette["piece"])]
+    except (KeyError, TypeError, ValueError, IndexError):          # pas de pièce, ou pièce d'une ancienne forme
+        return []
+
+
 def verifier(recette: dict, cfg: dict) -> dict:
     erreurs: list[str] = []
     avertissements: list[str] = []
@@ -88,6 +108,7 @@ def verifier(recette: dict, cfg: dict) -> dict:
             if hors:
                 erreurs.append(pre + f"{'point' if e.get('type') == 'point' else 'path point(s) n° ' + ', '.join(map(str, hors[:5]))} "
                                      f"outside the table ({largeur:g} × {profondeur:g} mm).")
+    avertissements += _hors_de_la_piece(recette)
     try:
         duree_s = recettes.resume({**recette, "elements": elements})["duree_s"]
     except Exception:                  # noqa: BLE001 — une recette bancale se signale par ses erreurs, pas par une exception

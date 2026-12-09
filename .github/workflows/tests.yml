@@ -15,7 +15,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Dépendances
-        run: pip install -r webapp/requirements.txt -r banc-dosage/requirements.txt "mcp>=1.12,<2"      # mcp : tests du serveur MCP (pas fastembed : le test du vrai modèle est ignoré)
+        run: pip install -r webapp/requirements.txt -r banc-dosage/requirements.txt "mcp>=1.12,<2" "manifold3d==4.0.0"      # tests du serveur MCP (pas fastembed : le test du vrai modèle est ignoré)
       - name: Tests des pilotes (banc-dosage)
         working-directory: banc-dosage
         run: python -m pytest -q

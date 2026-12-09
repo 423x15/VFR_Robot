@@ -13,6 +13,20 @@ export function creerPieceProjet(importe, relief, plateau) {
 }
 
 export const empreintePiece = (piece) => appliquerPose(piece.empreinte, piece.pose);
+// Plateau → repère local de la pièce (inverse de `appliquerPose`).
+function versLocal([pu, pv], { u, v, angle_deg }) {
+  const a = (angle_deg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), du = pu - u, dv = pv - v;
+  return [du * c + dv * s, -du * s + dv * c];
+}
+// Un point du plateau qui suit la pièce quand sa pose passe de `avant` à `apres`.
+export const repositionner = (p, avant, apres) => appliquerPose([versLocal(p, avant)], apres)[0];
+// L'élément est-il posé sur la pièce (tout entier dans son empreinte, à 0,5 mm près) ?
+export function elementSurPiece(element, piece) {
+  const demiL = Math.max(...piece.empreinte.map((q) => Math.abs(q[0]))) + 0.5;
+  const demiP = Math.max(...piece.empreinte.map((q) => Math.abs(q[1]))) + 0.5;
+  const points = element.type === "point" ? [[element.x, element.y]] : element.chemin;
+  return points.length > 0 && points.every((p) => { const [x, y] = versLocal(p, piece.pose); return Math.abs(x) <= demiL && Math.abs(y) <= demiP; });
+}
 export const pointHautPiece = (piece) => appliquerPose([piece.point_haut], piece.pose)[0];
 
 const fini = (v) => typeof v === "number" && Number.isFinite(v);

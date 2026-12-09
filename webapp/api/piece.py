@@ -7,7 +7,7 @@ from collections import OrderedDict
 from pathlib import Path
 from typing import Annotated, Literal, Union
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, model_validator, Field
 
@@ -204,6 +204,18 @@ def apercu(identifiant: str, body: ApercuBody):
     complet = construire(elements, r, body.trajet.marge, forme, float(cfg.get("vitesse_approche_mm_s", 30.0)), calculer) \
         if body.trajet else []
     return {"chemins": sortie, "trajet": complet}
+
+
+@router.get("/piece/{identifiant}/etapes")
+def etapes(identifiant: str):
+    """Étapes de construction d'une pièce créée par Claude (vue Live) ; liste vide pour une pièce importée."""
+    if not _ID.fullmatch(identifiant):
+        raise HTTPException(422, "invalid part identifier")
+    try:                              # tel quel, sans décoder : rien qui occupe le processeur pendant un tracé du robot
+        donnees = (DOSSIER / f"{identifiant}.etapes.json").read_bytes()
+    except OSError:
+        return {"etapes": []}
+    return Response(donnees, media_type="application/json")
 
 
 @router.get("/piece/{identifiant}")

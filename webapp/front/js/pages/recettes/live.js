@@ -4,8 +4,9 @@ import { el } from "../../dom.js";
 import { hashPour } from "../../router.js";
 import { plateauDepuisConfig } from "../atelier/plateau.js";
 import { resumeElement, dureeTotale } from "../atelier/modele.js";
-import { elementChange, dessinSvg, courbeSvg, age, sonder, GUIDE, texteInstallation } from "./live-modele.js";
+import { elementChange, dessinSvg, courbeSvg, age, sonder, aIgnorer, dejaLa, GUIDE, texteInstallation } from "./live-modele.js";
 import { meta } from "./modele.js";
+import { monterLive3d } from "./live-3d.js";
 
 const DELAI_MS = 1000;
 
@@ -36,8 +37,20 @@ function creerGuide(appeler) {
   return bloc;
 }
 
+// Rien en cours de construction : la page attend, la dernière recette reste à un clic.
+function creerAttente(montrerDerniere) {
+  const bloc = el("div", "guide attente"), carte = el("div", "guide-carte");
+  const derniere = el("button", "btn sm", "Show the last recipe"); derniere.type = "button";
+  derniere.addEventListener("click", montrerDerniere);
+  carte.append(el("h3", "", "Waiting for Claude"), el("p", "", "Ask Claude for a recipe: it appears here as it is being built."),
+    el("blockquote", "", GUIDE.exemple), derniere);
+  bloc.append(carte);
+  return bloc;
+}
+
 export function monterLive(racine, { appeler, getConfig, info, boutonOuvrir }) {
   let recette = null, empreinte = "", idNouveau = null, aideDemandee = false;
+  let ignoree, lueEnDernier = null;               // `ignoree` : recette déjà là à l'ouverture (undefined = pas encore lu)
   racine.classList.add("mode-live");
 
   const barre = el("div", "rbar");
@@ -64,18 +77,21 @@ export function monterLive(racine, { appeler, getConfig, info, boutonOuvrir }) {
   let ouvrir = creerBoutonOuvrir(null);
   cote.append(description, liste, blocCourbe, total, ouvrir);
   const guide = creerGuide(appeler);
-  corps.append(dessin, guide, cote);
+  const attente = creerAttente(() => { ignoree = null; rendre(lueEnDernier); });
+  corps.append(dessin, guide, attente, cote);
   racine.replaceChildren(barre, corps);
 
-  // Sans recette, le guide prend toute la page ; sinon le bouton l'affiche à la place du dessin.
+  // Sans aucune recette, le guide prend toute la page ; en attente ou avec une recette, le bouton l'affiche à la place.
   function disposer() {
-    const montrer = !recette || aideDemandee;
-    guide.hidden = !montrer;
-    dessin.hidden = montrer;
+    const enAttente = !recette && !!lueEnDernier;
+    const montrerGuide = aideDemandee || (!recette && !enAttente);
+    guide.hidden = !montrerGuide;
+    attente.hidden = montrerGuide || !enAttente;
+    dessin.hidden = !recette || montrerGuide;
     cote.hidden = !recette;
     corps.classList.toggle("sans-recette", !recette);
-    bAide.hidden = !recette;
-    bAide.textContent = aideDemandee ? "Back to the recipe" : "How to connect Claude";
+    bAide.hidden = !recette && !enAttente;
+    bAide.textContent = aideDemandee ? (recette ? "Back to the recipe" : "Back") : "How to connect Claude";
     bAide.setAttribute("aria-pressed", String(aideDemandee));
   }
   bAide.addEventListener("click", () => { aideDemandee = !aideDemandee; disposer(); });
@@ -88,9 +104,22 @@ export function monterLive(racine, { appeler, getConfig, info, boutonOuvrir }) {
     return el("li", e.id === idNouveau ? "nouveau" : "", texte);
   }
 
+  // Recette avec une pièce : vue 3D (la pièce se construit) ; sinon, ou si la 3D n'est pas possible, le plateau à plat.
+  const plan = el("div", "plan"), volume = el("div", "volume");
+  dessin.append(plan, volume);
+  let sans3d = null;                                              // pièce dont la 3D a échoué (pas de WebGL, fichier disparu)
+  const vue3d = monterLive3d(volume, { appeler, getPlateau: () => plateauDepuisConfig(getConfig()),
+    onEchec: () => { sans3d = recette?.piece?.id ?? null; if (recette) dessiner(); } });
+  function dessinerScene() {
+    const en3d = !!(recette.piece?.pose && recette.piece.id !== sans3d);
+    plan.hidden = en3d; volume.hidden = !en3d;
+    if (en3d) { vue3d.montrer(recette, idNouveau); return; }
+    vue3d.fermer();
+    plan.innerHTML = dessinSvg(recette, plateauDepuisConfig(getConfig()), idNouveau);
+  }
+
   function dessiner() {
-    const config = getConfig();
-    dessin.innerHTML = dessinSvg(recette, plateauDepuisConfig(config), idNouveau);
+    dessinerScene();
     const elements = recette.elements.filter(Boolean);
     titre.textContent = recette.nom;
     description.textContent = recette.description || "";
@@ -107,13 +136,17 @@ export function monterLive(racine, { appeler, getConfig, info, boutonOuvrir }) {
 
   function rendre(lue, erreur) {
     if (erreur) { badge.textContent = "Connection lost, retrying…"; badge.className = "badge b-warn"; return; }
-    if (!lue) {
-      recette = null; empreinte = "";
+    lueEnDernier = lue;
+    if (ignoree === undefined) ignoree = aIgnorer(lue, Date.now());
+    if (!lue || dejaLa(lue, ignoree)) {
+      if (recette || !lue) aideDemandee = false;
+      recette = null; empreinte = ""; vue3d.fermer();
       badge.textContent = "Waiting for a recipe"; badge.className = "badge b-idle";
-      titre.textContent = ""; aideDemandee = false;
+      titre.textContent = "";
       disposer();
       return;
     }
+    if (!recette) aideDemandee = false;             // la recette arrive : elle passe devant le guide
     const nouvelleEmpreinte = `${lue.id}|${lue.version}|${lue.modifie}|${getConfig() ? 1 : 0}`;
     if (nouvelleEmpreinte !== empreinte) {
       if (lue.id !== recette?.id) { const neuf = creerBoutonOuvrir(lue.id); ouvrir.replaceWith(neuf); ouvrir = neuf; }
@@ -128,5 +161,5 @@ export function monterLive(racine, { appeler, getConfig, info, boutonOuvrir }) {
   }
 
   const arreter = sonder(() => appeler("/api/recettes/derniere", { delaiMs: 5000 }), rendre, DELAI_MS);
-  return () => { arreter(); racine.classList.remove("mode-live"); };
+  return () => { arreter(); vue3d.demonter(); racine.classList.remove("mode-live"); };
 }

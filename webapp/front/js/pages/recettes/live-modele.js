@@ -6,6 +6,7 @@ const DIRECT_S = 60;                     // au-delà, plus personne n'est en tra
 const L = 160, H = 40;                   // taille de la courbe de débit
 
 const LANCEUR = "Lancer-MCP-VFR.command";
+const LANCEUR_WINDOWS = "Lancer-MCP-VFR.bat";
 // Guide affiché dans la vue Live à qui découvre l'application (aucune recette, ou sur demande).
 export const GUIDE = {
   lanceur: LANCEUR,
@@ -23,19 +24,13 @@ export const GUIDE = {
 };
 
 // Texte que l'utilisateur colle dans Claude (onglet Code) : Claude exécute l'installation à sa place.
-// Windows : environnement séparé (.venv-mcp), le lanceur de l'application utiliserait sinon un .venv sans ses dépendances.
+// Windows : le .bat crée un environnement séparé (.venv-mcp), celui de l'application n'est pas touché.
 export function texteInstallation({ dossier, windows }) {
-  const python = `${dossier}\\.venv-mcp\\Scripts\\python.exe`;
   const entree = windows
-    ? { command: python, args: ["-m", "serveur_mcp"], env: { PYTHONPATH: `${dossier}\\webapp` } }
+    ? { command: `${dossier}\\.venv-mcp\\Scripts\\python.exe`, args: ["-m", "serveur_mcp"], env: { PYTHONPATH: `${dossier}\\webapp` } }
     : { command: `${dossier}/${LANCEUR}` };
-  const etapes = windows ? [
-    "In that folder, create a separate Python environment: python -m venv .venv-mcp",
-    "Install the tools: .venv-mcp\\Scripts\\python.exe -m pip install -r webapp\\requirements-mcp.txt",
-    `If the "claude" command exists, run: claude mcp add vfr-recettes --scope user -e "PYTHONPATH=${dossier}\\webapp" -- "${python}" -m serveur_mcp`,
-  ] : [
-    `Run: "${dossier}/${LANCEUR}" --install\n   (the first time it downloads about 220 MB)`,
-  ];
+  const lanceur = windows ? `${dossier}\\${LANCEUR_WINDOWS}` : `${dossier}/${LANCEUR}`;
+  const etapes = [`Run: "${lanceur}" --install\n   (the first time it downloads about 220 MB)`];
   const config = windows ? "%APPDATA%\\Claude\\claude_desktop_config.json" : "~/Library/Application Support/Claude/claude_desktop_config.json";
   etapes.push(
     `Add the server to the Claude desktop app: in ${config}, under "mcpServers", add\n   "vfr-recettes": ${JSON.stringify(entree)}\n   Keep everything already in the file.`,
@@ -88,6 +83,35 @@ export function dessinSvg(recette, plateau, idNouveau) {
   return `<svg viewBox="0 0 ${arrondi(largeur)} ${arrondi(profondeur)}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Recipe on the table">${corps.join("")}</svg>`;
 }
 
+// Chemins dosés de la recette, un par cordon (ou par passe de remplissage) et par point : [{id, chemin}].
+export function cheminsLive(elements) {
+  const tous = (elements || []).filter(Boolean), sortie = [];
+  for (const e of tous) {
+    if (e.type === "point" && fini(e.x) && fini(e.y)) sortie.push({ id: e.id, chemin: [[e.x, e.y]] });
+    else if (e.type === "cordon" && Array.isArray(e.chemin)) {
+      for (const chemin of chemins(e, tous)) { const pts = points(chemin); if (pts.length > 1) sortie.push({ id: e.id, chemin: pts }); }
+    }
+  }
+  return sortie;
+}
+
+// Les mêmes, posés sur la pièce (`reponses` = hauteurs rendues par le serveur) au format de la vue 3D ; le dernier en orange.
+export function cordonsLive(liste, reponses, idNouveau, poser) {
+  return liste.map((c, i) => {
+    const pts = (reponses[i]?.points || []).map(([u, v, h]) => poser(u, v, h));
+    return { troncon: i, type: pts.length < 2 ? "dwell" : "dose", points: pts, couleurs: pts.map(() => (c.id === idNouveau ? "#E8890C" : "#14a06f")) };
+  }).filter((c) => c.points.length);
+}
+
+export const MONTEE_MS = 2500, ETAPE_MS = 900;
+// Où en est la construction à l'écran après `t` ms, pour une pièce à `n` étapes : la première forme monte du plateau comme
+// une impression, puis les suivantes apparaissent une à une. `etape` null = la pièce finie.
+export function construction(t, n) {
+  if (t < MONTEE_MS) return { etape: n > 1 ? 0 : null, montee: t / MONTEE_MS, fini: false };
+  const k = 1 + Math.floor((t - MONTEE_MS) / ETAPE_MS);
+  return k < n - 1 ? { etape: k, montee: 1, fini: false } : { etape: null, montee: 1, fini: true };
+}
+
 // Débit le long d'un cordon qui a un profil (0 à 10 V) ; null s'il n'y a rien à tracer.
 export function courbeSvg(element) {
   if (element?.type !== "cordon" || !element.profil) return null;
@@ -106,6 +130,11 @@ export function age(modifie, maintenant) {
     : s < 86400 ? `updated ${Math.floor(s / 3600)} h ago` : `updated ${Math.floor(s / 86400)} d ago`;
   return { texte, direct: s < DIRECT_S };
 }
+
+// À l'ouverture de la page, la dernière recette n'est montrée que si elle est en train d'être construite : sinon sa date est
+// retenue et la page attend une recette modifiée après (les dates ISO du serveur se comparent comme du texte).
+export const aIgnorer = (lue, maintenant) => (lue && !age(lue.modifie, maintenant).direct ? String(lue.modifie) : null);
+export const dejaLa = (lue, repere) => repere !== null && String(lue.modifie) <= repere;
 
 // Lit, rend, attend, recommence : jamais deux lectures en même temps ; une erreur est rendue et la boucle continue.
 export function sonder(lire, rendre, delaiMs) {

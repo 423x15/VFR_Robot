@@ -7,11 +7,13 @@ Conception : [`superpowers/specs/2026-12-09-mcp-recettes-design.md`](superpowers
 Aucun outil ne lance, n'arme, ne connecte ni ne déplace le robot ou le doseur. Le paquet `webapp/serveur_mcp/` n'importe ni `services.robot`, `services.doseur`, `services.trajectoire`, ni l'API HTTP, ni les modules réseau ; un test (`tests/test_mcp_imports.py`) le vérifie : analyse statique des imports du paquet, et import réel du paquet dans un sous-processus qui contrôle qu'aucun module robot/doseur/API n'est chargé (le réseau n'est vérifié que statiquement : le SDK MCP lui-même en charge). Il lit et écrit seulement les fichiers de `webapp/data/recettes/`. Pas de suppression de recette non plus (à faire dans l'interface). Tout est local : aucune donnée ne sort du PC.
 
 ## Installation (sur le poste qui lance Claude)
-**Sans rien connaître : la page Recipes › Live with Claude** affiche un texte à copier dans l'onglet Code de l'app Claude ; Claude fait l'installation (Mac : `Lancer-MCP-VFR.command --install` ; Windows : environnement `.venv-mcp` et commandes explicites, **non essayé sur un PC Windows**).
+**Sans rien connaître : la page Recipes › Live with Claude** affiche un texte à copier dans l'onglet Code de l'app Claude ; Claude fait l'installation (Mac : `Lancer-MCP-VFR.command --install` ; Windows : `Lancer-MCP-VFR.bat --install`).
 
 **À la main (macOS) : double-cliquer sur [`Lancer-MCP-VFR.command`](../Lancer-MCP-VFR.command).** Il utilise le `.venv` du projet, y installe `webapp/requirements-mcp.txt` (SDK `mcp` **< 2** : la 2.x a renommé FastMCP et casse le serveur, + `fastembed`), télécharge le modèle d'embedding (~220 Mo, une fois, rangé dans `webapp/data/modeles/`), enregistre le serveur dans Claude Code (`claude mcp add … --scope user`) et affiche le bloc à coller pour Claude Desktop. Le même fichier sert ensuite de commande à Claude : lancé sans terminal, il démarre le serveur MCP sur stdio (rien n'est affiché, la sortie standard est réservée au protocole).
 
-Le PC du banc n'en a pas besoin (`requirements.txt` est inchangé). Après le premier téléchargement, tout tourne hors ligne.
+**À la main (Windows) : double-cliquer sur [`Lancer-MCP-VFR.bat`](../Lancer-MCP-VFR.bat)** (**non essayé sur un PC Windows**). Il crée un environnement séparé `.venv-mcp`, installe les mêmes dépendances, télécharge le modèle, enregistre le serveur dans Claude Code et affiche le bloc pour Claude Desktop. Contrairement au `.command`, il ne sert qu'à installer : Claude lance ensuite directement le Python de `.venv-mcp`. À relancer après une mise à jour qui ajoute une dépendance.
+
+L'app de pilotage n'a besoin de rien de tout cela (`requirements.txt` est inchangé). Après le premier téléchargement, tout tourne hors ligne.
 
 **Claude Desktop** (`claude_desktop_config.json`, menu Claude > Settings > Developer > Edit Config) :
 ```json
@@ -20,10 +22,20 @@ Le PC du banc n'en a pas besoin (`requirements.txt` est inchangé). Après le pr
 À la main, sans le lanceur : `cd webapp && ../.venv/bin/python -m serveur_mcp` (le répertoire de travail doit être `webapp/`).
 
 ## Voir Claude construire (vue Live)
-Dans l'app : **Recipes › Live** (`#/recettes/live`). La page affiche la dernière recette modifiée, relue chaque seconde (`GET /api/recettes/derniere`), avec la dernière forme ajoutée en orange et sa courbe de débit. Lecture seule ; « Open in Workshop » charge la recette comme depuis la liste. Sans aucune recette, la page explique comment connecter Claude (aussi via « How to connect Claude » ; texte dans `front/js/pages/recettes/live-modele.js`). Après une mise à jour du code, relancer l'app (`Lancer-VFR-Robot.command`) pour que la route existe.
+Dans l'app : **Recipes › Live** (`#/recettes/live`). La page attend, puis affiche la recette que Claude est en train de construire (une recette plus ancienne reste à un clic : « Show the last recipe »), relue chaque seconde (`GET /api/recettes/derniere`), avec la dernière forme ajoutée en orange et sa courbe de débit. Si la recette a une pièce, la vue est en 3D : la pièce se construit forme par forme (`GET /api/piece/{id}/etapes`), puis les cordons se posent dessus. Lecture seule ; « Open in Workshop » charge la recette comme depuis la liste. Sans aucune recette, la page explique comment connecter Claude (aussi via « How to connect Claude » ; texte dans `front/js/pages/recettes/live-modele.js`). Après une mise à jour du code, relancer l'app (`Lancer-VFR-Robot.command`) pour que la route existe.
 
 ## Outils
-`lister_recettes`, `lire_recette`, `creer_recette`, `modifier_recette`, `ajouter_element` (une forme à la fois : le tracé se construit par étapes), `modifier_element`, `ajouter_video`, `verifier_recette`, `estimer_tension`, `chercher_recettes_proches`, `decrire_format_recette`. Formes : ligne, rectangle, cercle, spirale, sinusoïde, polyligne, point ; profils de débit : constant, rampe, sinus (« débit sinusoïdal »), perso.
+`lister_recettes`, `lire_recette`, `creer_recette`, `modifier_recette`, `ajouter_element` (une forme à la fois : le tracé se construit par étapes), `modifier_element`, `ajouter_video`, `verifier_recette`, `estimer_tension`, `chercher_recettes_proches`, `decrire_format_recette`, `creer_piece`, `placer_piece`, `ajouter_cordon_sur_piece`. Formes : ligne, rectangle, cercle, spirale, sinusoïde, polyligne, point ; profils de débit : constant, rampe, sinus (« débit sinusoïdal »), perso.
+
+## Pièces à imprimer
+À partir d'une demande sur un objet réel (« un cordon autour des caméras d'un téléphone »), Claude peut fabriquer la maquette :
+1. `creer_piece` assemble des boîtes, cylindres et contours extrudés, ajoutés ou creusés, et écrit le STL dans **`Téléchargements/VFR parts/`** (l'app garde l'original dans `webapp/data/pieces/`) ;
+2. `placer_piece` la pose sur le plateau de la recette ;
+3. `ajouter_cordon_sur_piece` trace le cordon sur une face (contour en retrait, ou milieu d'une gorge).
+
+On imprime le STL, on pose la pièce, on ouvre la recette. Si la pièce n'est pas exactement à l'endroit prévu, la déplacer dans l'Atelier (les cordons la suivent), puis « Check position with robot ».
+Limites : formes simples seulement (pas de congés 3D ni de surfaces courbes) ; une face percée de plusieurs trous ne peut pas être suivie ; la collision de l'aiguille se voit dans l'Atelier, le MCP ne la contrôle pas. La bibliothèque 3D (`manifold3d`) est dans `requirements-mcp.txt` : relancer `Lancer-MCP-VFR.command --install` après une mise à jour.
+Conception : [`superpowers/specs/2026-12-09-mcp-pieces-stl-design.md`](superpowers/specs/2026-12-09-mcp-pieces-stl-design.md).
 
 ## Règles à connaître
 - **Anonymiser.** La `description` d'une recette dit ce que l'essai montre, jamais pour qui ; pas de nom de client non plus dans `nom`. Le nom n'entre jamais dans l'embedding, mais la description oui.
