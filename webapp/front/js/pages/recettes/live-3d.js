@@ -1,9 +1,9 @@
 // Vue Live en 3D, pour une recette avec une pièce : la pièce se construit forme par forme (étapes gardées par le serveur
 // MCP), puis les cordons se posent dessus. Lecture seule.
 import { centreMaillage, plateauVers3d } from "../atelier/piece.js";
-import { cheminsLive, cordonsLive } from "./live-modele.js";
+import { cheminsLive, cordonsLive, construction } from "./live-modele.js";
 
-const ETAPE_MS = 700;
+const IMAGE_MS = 33;
 const REESSAI_MS = 3000;
 // refus qui passera : robot en train de tracer (409), serveur injoignable
 const passager = (e) => e?.statut === 409 || e?.code === "reseau";
@@ -30,14 +30,21 @@ export function monterLive3d(conteneur, { appeler, getPlateau, onEchec }) {
     } catch { /* refusé (tracé en cours sur le robot…) : la vue reste, le prochain changement redemande les cordons */ }
   }
 
-  function construire(id, etapes) {
+  function construire(id, etapes, sommets) {
     enConstruction = true;
-    let k = 0;
-    const suivante = () => {
-      if (k < etapes.length - 1) { vue.etape(etapes[k].sommets, etapes[k].triangles); k++; minuteur = setTimeout(suivante, ETAPE_MS); return; }
-      vue.etape(null); enConstruction = false; rejouees.add(id); cordons();
+    const haut = Math.max(...sommets.map((p) => p[2])) - centre.zmin, debut = performance.now();
+    let montree;
+    const image = () => {
+      const c = construction(performance.now() - debut, etapes.length);
+      if (c.etape !== montree) {
+        montree = c.etape;
+        if (c.etape === null) vue.etape(null); else vue.etape(etapes[c.etape].sommets, etapes[c.etape].triangles);
+      }
+      vue.couper(c.montee < 1 ? centre.zmin + c.montee * haut : null);
+      if (!c.fini) { minuteur = setTimeout(image, IMAGE_MS); return; }
+      enConstruction = false; rejouees.add(id); cordons();
     };
-    suivante();
+    image();
   }
 
   async function ouvrir() {
@@ -45,14 +52,16 @@ export function monterLive3d(conteneur, { appeler, getPlateau, onEchec }) {
     const g = ++ouverture, id = recette.piece.id;
     try {
       const [module, maillage, { etapes }] = await Promise.all([import("../atelier/vue-piece.js"),
-        appeler(`/api/piece/${id}`), appeler(`/api/piece/${id}/etapes`)]);
+        appeler(`/api/piece/${id}`),
+        // sans les étapes (serveur pas encore redémarré…), la pièce finie monte quand même à l'écran
+        appeler(`/api/piece/${id}/etapes`).catch(() => ({ etapes: [] }))]);
       if (demonte || g !== ouverture) return;
       centre = centreMaillage(maillage.sommets);
       const { largeur, profondeur } = getPlateau();
       vue = module.monterVuePiece(conteneur, { sommets: maillage.sommets, triangles: maillage.triangles,
         plateau: { largeur, profondeur, vers3d: poser } });
-      if (rejouees.has(id) || etapes.length < 2) cordons();
-      else construire(id, etapes);
+      if (rejouees.has(id)) cordons();
+      else construire(id, etapes, maillage.sommets);
     } catch (e) {
       if (demonte || g !== ouverture) return;
       if (passager(e)) minuteur = setTimeout(ouvrir, REESSAI_MS);

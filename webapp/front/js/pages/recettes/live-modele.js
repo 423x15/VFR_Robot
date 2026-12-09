@@ -103,6 +103,15 @@ export function cordonsLive(liste, reponses, idNouveau, poser) {
   }).filter((c) => c.points.length);
 }
 
+export const MONTEE_MS = 2500, ETAPE_MS = 900;
+// Où en est la construction à l'écran après `t` ms, pour une pièce à `n` étapes : la première forme monte du plateau comme
+// une impression, puis les suivantes apparaissent une à une. `etape` null = la pièce finie.
+export function construction(t, n) {
+  if (t < MONTEE_MS) return { etape: n > 1 ? 0 : null, montee: t / MONTEE_MS, fini: false };
+  const k = 1 + Math.floor((t - MONTEE_MS) / ETAPE_MS);
+  return k < n - 1 ? { etape: k, montee: 1, fini: false } : { etape: null, montee: 1, fini: true };
+}
+
 // Débit le long d'un cordon qui a un profil (0 à 10 V) ; null s'il n'y a rien à tracer.
 export function courbeSvg(element) {
   if (element?.type !== "cordon" || !element.profil) return null;

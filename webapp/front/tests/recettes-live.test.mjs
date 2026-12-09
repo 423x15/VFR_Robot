@@ -136,3 +136,20 @@ test("3D : les cordons posés sur la pièce, le dernier en orange", () => {
   assert.notEqual(a.couleurs[0], b.couleurs[0]);
   assert.equal(b.couleurs[0], "#E8890C");
 });
+
+import { construction, MONTEE_MS, ETAPE_MS } from "../js/pages/recettes/live-modele.js";
+
+test("construction : la première forme monte du plateau, puis les suivantes s'ajoutent une à une", () => {
+  assert.deepEqual(construction(0, 4), { etape: 0, montee: 0, fini: false });
+  assert.deepEqual(construction(MONTEE_MS / 2, 4), { etape: 0, montee: 0.5, fini: false });
+  assert.deepEqual(construction(MONTEE_MS, 4), { etape: 1, montee: 1, fini: false });
+  assert.deepEqual(construction(MONTEE_MS + ETAPE_MS, 4), { etape: 2, montee: 1, fini: false });
+  assert.deepEqual(construction(MONTEE_MS + 2 * ETAPE_MS, 4), { etape: null, montee: 1, fini: true });
+});
+test("construction : une pièce d'une seule forme (ou sans étapes) monte quand même, assez longtemps pour être vue", () => {
+  assert.ok(MONTEE_MS >= 2000);
+  for (const n of [0, 1]) {
+    assert.deepEqual(construction(MONTEE_MS / 2, n), { etape: null, montee: 0.5, fini: false });
+    assert.equal(construction(MONTEE_MS, n).fini, true);
+  }
+});

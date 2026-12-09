@@ -152,6 +152,8 @@ export function monterVuePiece(conteneur, { sommets = [], triangles = [], faces 
 
   return {
     choisir(id) { choisie = id; colorer(); },
+    // Cache tout ce qui dépasse la hauteur `z` de la scène (la pièce « monte » du plateau) ; null = tout montrer.
+    couper(z) { rendu.clippingPlanes = z === null ? [] : [new THREE.Plane(new THREE.Vector3(0, 0, -1), z)]; dessiner(); },
     // `etape(sommets, triangles)` montre une pièce en cours de construction ; `etape(null)` revient à la pièce finie.
     etape(s, t) {
       viderProvisoire();
