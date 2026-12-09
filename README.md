@@ -1,126 +1,126 @@
-# VFR Robot — banc de dosage piloté par une webapp
+# VFR Robot — a dispensing bench driven by a web app
 
 [![tests](https://github.com/423x15/VFR_Robot/actions/workflows/tests.yml/badge.svg)](https://github.com/423x15/VFR_Robot/actions/workflows/tests.yml)
 
-Pilotage depuis un PC Windows d'un **doseur ViscoTec preeflow eco-PEN** (contrôleur **EC200 2.0**) monté sur un **robot de table Janome JR3303N-BC** :
-on dessine des points et des cordons de dosage sur une tablette (iPad + stylet) ou au clavier, la webapp les convertit en trajectoires, les envoie au robot
-par Ethernet et module le débit du doseur pendant le déplacement. Usage : démos clients et essais de dosage.
+A web app that drives, from a Windows PC, a **ViscoTec preeflow eco-PEN dispenser** (**EC200 2.0** controller) mounted on a **Janome JR3303N-BC table-top robot**:
+you draw dispensing dots and beads on a tablet (iPad + stylus) or with the keyboard, the app converts them into trajectories, sends them to the robot
+over Ethernet and modulates the dispenser flow while the robot moves. Use cases: customer demos and dispensing trials.
 
-> *English summary — A FastAPI + vanilla-JS web app that drives a dispensing robot (Janome JR3303N-BC over the Ethernet external-control protocol documented in the manufacturer's manual) and a
+> *In short — A FastAPI + vanilla-JS web app that drives a dispensing robot (Janome JR3303N-BC over the Ethernet external-control protocol documented in the manufacturer's manual) and a
 > ViscoTec dispenser (Modbus RTU relays + 0-10 V flow setpoint). Draw dots and beads on an iPad, run them with synchronised flow control, with layered
 > safety (hardware e-stop, software watchdogs, PIN). Hardware drivers have simulators, so the whole stack (≈ 980 tests) runs without any hardware.
-> The UI and messages are in English; code comments and docs are in French.*
+> The UI, messages, code comments and documentation are all in English.*
 
-![Atelier (Workshop) : dessin de cordons et de points, débit en couleur](docs/img/atelier-clair.jpg)
+![Workshop: drawing beads and dots, flow shown in colour](docs/img/atelier-clair.jpg)
 
 <p>
-<img src="docs/img/atelier-sombre.jpg" width="49%" alt="Thème sombre">
-<img src="docs/img/manuel.jpg" width="49%" alt="Pilotage manuel">
+<img src="docs/img/atelier-sombre.jpg" width="49%" alt="Dark theme">
+<img src="docs/img/manuel.jpg" width="49%" alt="Manual control">
 </p>
 
-## Ce que fait l'application
+## What the application does
 
-| Écran | Rôle |
+| Screen | Role |
 |---|---|
-| **Workshop** (Atelier) | Dessin au stylet / doigt / souris : points, cordons libres, formes (ligne, rectangle, cercle, spirale, sinusoïde). Profils de débit en graphique (constant, rampe, sinus, personnalisé), tracé **coloré selon le débit**. Exécution multi-éléments, essai à blanc, **mode démo salon** (plateau seul pour l'iPad). |
-| **Manual** (Manuel) | JOG clavier et pavé tactile, pas à pas, doseur (start / stop / maintenir / retrait), **suivi du stylet** (on attrape le point rouge et le robot suit), touches réglables. |
-| **Recipes** (Recettes) | Enregistrer un dessin, le rouvrir, le simuler ; statut « testé sur le vrai robot » posé automatiquement par le serveur. |
-| **Bench** (Banc) | Mise en route guidée (réseau, ping, connexion, mode du robot, armement, initialisation, doseur), calibration du plateau par 3 coins, zone de travail, hauteurs et vitesses, diagnostics. |
-| Barre du haut | États robot / doseur, position, **STOP** toujours visible (Échap), **Go home** (retour 0/0/0), thème clair / sombre. |
+| **Workshop** | Drawing with stylus / finger / mouse: dots, free-hand beads, shapes (line, rectangle, circle, spiral, sine wave). Flow profiles shown as a graph (constant, ramp, sine, custom), path **coloured by flow**. Multi-element execution, dry run, **trade-show demo mode** (table only, for the iPad). |
+| **Manual** | Keyboard JOG and touch pad, step-by-step moves, dispenser (start / stop / hold / suck-back), **stylus follow** (grab the red dot and the robot follows), configurable keys. |
+| **Recipes** | Save a drawing, reopen it, simulate it; the “tested on the real robot” status is set automatically by the server. |
+| **Bench** | Guided start-up (network, ping, connection, robot mode, arming, initialisation, dispenser), table calibration with 3 corners, working area, heights and speeds, diagnostics. |
+| Top bar | Robot / dispenser states, position, an always-visible **STOP** (Esc), **Go home** (return to 0/0/0), light / dark theme. |
 
-## Points techniques marquants
+## Key technical points
 
-- **Pilotage du robot implémenté à partir du manuel constructeur et validé sur le matériel** : trames Ethernet (longueur + `0x0303` + ASCII), positions en 0,0005 mm/compte, commandes R0/R1/R3/R4,
-  M1/M2/M3, **M7 (chemin continu sans arrêt)**, JOG M4/M5/M6. Chaque détail a été vérifié par un essai réel, jamais pris pour acquis d'une source tierce
-  (leçons : [`docs/08`](docs/08-lecons-pieges.md)).
-- **Pipeline de tracé** : ré-échantillonnage, lissage, segmentation lignes / arcs, tracé continu M7 découpé aux virages serrés, position **estimée** pendant le
-  déplacement (la liaison est occupée), dosage synchronisé et arrêté à l'arrivée estimée ([`docs/05`](docs/05-trace-cordon.md)).
-- **Sécurité en couches** : arrêt d'urgence matériel (jamais contourné), armement explicite, verrouillage dosage / retrait dans le pilote, dosage toujours en flash court,
-  chiens de garde (JOG, dosage, suivi), arrêt du tracé si le doseur ne répond plus (détection du signal de défaut du doseur **non validée** sur l'EC200 2.0, voir les points ouverts), PIN + protection inter-sites + anti force brute.
-- **Tout est simulable** : relais, module analogique et robot ont un simulateur au niveau du port série / du socket, qui décode les vraies trames. On développe et on teste
-  sans matériel, et la CI tourne sans matériel.
-- **Front en JavaScript natif, sans build** : modules ES testés avec `node --test`, logique pure séparée du DOM, accessible, tactile (cibles 44 px, stylet, pincement),
-  thèmes clair / sombre.
-- **Diagnostics lisibles** : un refus `FFFF` du robot s'accompagne de son état et de ses codes d'erreur, et le tracé refusé est enregistré pour être rejoué
-  (cas d'étude dans [`docs/12`](docs/12-journal-du-projet.md)).
+- **Robot control implemented from the manufacturer's manual and validated on the hardware**: Ethernet frames (length + `0x0303` + ASCII), positions in 0.0005 mm/count, commands R0/R1/R3/R4,
+  M1/M2/M3, **M7 (continuous path without stopping)**, JOG M4/M5/M6. Every detail was checked with a real test, never taken for granted from a third-party source
+  (lessons: [`docs/08`](docs/08-lecons-pieges.md)).
+- **Path pipeline**: resampling, smoothing, line / arc segmentation, continuous M7 path split at sharp corners, **estimated** position during the
+  move (the link is busy), dispensing synchronised with and stopped at the estimated arrival ([`docs/05`](docs/05-trace-cordon.md)).
+- **Layered safety**: hardware emergency stop (never bypassed), explicit arming, dispense / suck-back interlock in the driver, dispensing always in short flashes,
+  watchdogs (JOG, dispensing, follow), path stopped if the dispenser stops answering (detection of the dispenser fault signal **not validated** on the EC200 2.0, see the open points), PIN + cross-site protection + brute-force protection.
+- **Everything can be simulated**: relays, analogue module and robot have a simulator at the serial-port / socket level, which decodes the real frames. You develop and test
+  without hardware, and CI runs without hardware.
+- **Front end in plain JavaScript, no build step**: ES modules tested with `node --test`, pure logic separated from the DOM, accessible, touch-friendly (44 px targets, stylus, pinch),
+  light / dark themes.
+- **Readable diagnostics**: when the robot refuses with `FFFF`, the app shows its state and error codes, and the refused path is recorded so it can be replayed
+  (case study in [`docs/12`](docs/12-journal-du-projet.md)).
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  subgraph NAV["Navigateur / iPad"]
-    UI["Front JS natif<br/>Workshop · Manual · Recipes · Bench"]
+  subgraph NAV["Browser / iPad"]
+    UI["Plain-JS front end<br/>Workshop · Manual · Recipes · Bench"]
   end
-  subgraph PC["PC Windows : FastAPI"]
-    API["api/ : HTTP · SSE · WebSocket (PIN)"]
-    SRV["services/ : robot · doseur · trajectoire · manuel · recettes"]
-    DRV["banc-dosage/ : pilotes + simulateurs"]
+  subgraph PC["Windows PC: FastAPI"]
+    API["api/: HTTP · SSE · WebSocket (PIN)"]
+    SRV["services/: robot · dispenser · trajectory · manual · recipes"]
+    DRV["banc-dosage/: drivers + simulators"]
   end
   UI <--> API --> SRV --> DRV
-  DRV -- "TCP 10031" --> ROBOT["Robot Janome JR3303N-BC"]
+  DRV -- "TCP 10031" --> ROBOT["Janome JR3303N-BC robot"]
   DRV -- "RS485 Modbus RTU" --> MOD["Relay (D) + AO 8CH (B)"]
-  MOD --> DOS["Contrôleur EC200 2.0 + eco-PEN"]
+  MOD --> DOS["EC200 2.0 controller + eco-PEN"]
 ```
 
-- `banc-dosage/` : pilotes matériel indépendants de la webapp (Modbus RTU, relais, module analogique, robot RS232 et Ethernet) + simulateurs + consoles.
-- `webapp/` : API FastAPI (`api/`), logique métier (`services/`), front (`front/`).
-- `docs/` : documentation technique, journal du projet, plans, spécifications, liste d'essais.
+- `banc-dosage/`: hardware drivers independent of the web app (Modbus RTU, relays, analogue module, RS232 and Ethernet robot) + simulators + consoles.
+- `webapp/`: FastAPI API (`api/`), business logic (`services/`), front end (`front/`).
+- `docs/`: technical documentation, project journal, plans, specifications, list of trials.
 
-## Démarrer
+## Getting started
 
-**Sans matériel (simulation)** — Python 3.10+ :
+**Without hardware (simulation)** — Python 3.10+:
 ```bash
 pip install -r webapp/requirements.txt -r banc-dosage/requirements.txt
 cd webapp
-python -m uvicorn main:app --port 8000      # le PIN d'accès s'affiche dans la console
+python -m uvicorn main:app --port 8000      # the access PIN is printed in the console
 ```
-Ouvrir `http://localhost:8000`, saisir le PIN, puis **Bench › Start-up** : cocher « Simulation » et dérouler la check-list.
+Open `http://localhost:8000`, enter the PIN, then **Bench › Start-up**: tick “Simulation” and go through the checklist.
 
-Sur macOS, double-clic sur `Lancer-VFR-Robot.command`.
+On macOS, double-click `Lancer-VFR-Robot.command`.
 
-**Sur le banc (Windows)** : double-clic sur `Lancer-VFR-Robot.bat` (met à jour le code, démarre le serveur, ouvre le navigateur et affiche l'adresse à taper sur l'iPad).
-Séquence complète, réseau et dépannage : [`docs/07`](docs/07-demarrage-exploitation.md).
+**On the bench (Windows)**: double-click `Lancer-VFR-Robot.bat` (updates the code, starts the server, opens the browser and shows the address to type on the iPad).
+Full sequence, network and troubleshooting: [`docs/07`](docs/07-demarrage-exploitation.md).
 
 ## Tests
 
 ```bash
-cd banc-dosage && python -m pytest -q        #  92 tests : pilotes et simulateurs
-cd webapp      && python -m pytest -q        # 464 tests : API, services, trajectoires, sécurité
-cd webapp      && node --test "front/tests/*.test.mjs"   # 430 tests : logique du front (Node ≥ 22)
+cd banc-dosage && python -m pytest -q        #  92 tests: drivers and simulators
+cd webapp      && python -m pytest -q        # 464 tests: API, services, trajectories, safety
+cd webapp      && node --test "front/tests/*.test.mjs"   # 430 tests: front-end logic (Node ≥ 22)
 ```
 
-## Où en est le projet (état honnête)
+## Where the project stands (honest status)
 
-- ✅ **Validé sur le matériel réel** : relais, module analogique, doseur et modulation du débit, robot par Ethernet (lecture, R0/R1/R3/R4, M1/M2/M3, **M7**, JOG),
-  calibration du plateau, webapp historique de bout en bout (tracé continu, arrêt d'urgence, dosage synchronisé).
-- ✅ **Nouveau front essayé sur le robot réel (décembre 2026)**, validation qualitative à 30 mm/s : mise en route, calibration, JOG, suivi du stylet, essai à blanc multi-éléments, dosages (points, lignes, carré, spirale), profils de débit et débit peint, arrêt en plein dosage, Z variable, retour au départ, recettes, mode démo, accès iPad.
-- 🔶 **Pas encore essayé sur le robot** : dessin sur pièce STL importée, animation de l'aiguille, détection d'un défaut réel du doseur, volumes à la balance, vitesses élevées (100 mm/s a bloqué le robot).
-  La liste des essais à dérouler avec le robot réel est dans [`docs/superpowers/BANC-A-TESTER.md`](docs/superpowers/BANC-A-TESTER.md).
-- 🔶 **Dessin sur pièce STL (simulation seulement)** : pièce en relief sur le plateau et en 3D, hauteur de la pointe calculée en tout point, refus des pentes et collisions, essai à blanc obligatoire avant de doser.
-- ❓ **Points ouverts** : comportement du M7 aux virages serrés et à haute vitesse, détection de défaut propre à l'EC200 2.0 (niveau fixe ou clignotement ?),
-  étalonnage débit / tension. Voir [`docs/10`](docs/10-points-ouverts.md).
+- ✅ **Validated on the real hardware**: relays, analogue module, dispenser and flow modulation, robot over Ethernet (read, R0/R1/R3/R4, M1/M2/M3, **M7**, JOG),
+  table calibration, the original web app end to end (continuous path, emergency stop, synchronised dispensing).
+- ✅ **New front end tried on the real robot (December 2026)**, qualitative validation at 30 mm/s: start-up, calibration, JOG, stylus follow, multi-element dry run, dispensing (dots, lines, square, spiral), flow profiles and painted flow, stop in the middle of dispensing, variable Z, return to start, recipes, demo mode, iPad access.
+- 🔶 **Not yet tried on the robot**: drawing on an imported STL part, needle animation, detection of a real dispenser fault, volumes on a scale, high speeds (100 mm/s locked up the robot).
+  The list of trials to run with the real robot is in [`docs/superpowers/BANC-A-TESTER.md`](docs/superpowers/BANC-A-TESTER.md).
+- 🔶 **Drawing on an STL part (simulation only)**: part shown in relief on the table and in 3D, tip height computed at every point, steep slopes and collisions refused, dry run mandatory before dispensing.
+- ❓ **Open points**: M7 behaviour at sharp corners and high speed, fault detection specific to the EC200 2.0 (fixed level or blinking?),
+  flow / voltage calibration. See [`docs/10`](docs/10-points-ouverts.md).
 
 ## Documentation
 
-| Pour… | Lire |
+| To… | Read |
 |---|---|
-| Comprendre le projet et son histoire (étapes, décisions, cas d'étude) | [`docs/12-journal-du-projet.md`](docs/12-journal-du-projet.md) |
-| Index de la documentation technique | [`docs/README.md`](docs/README.md) |
-| Reprendre le développement | [`docs/superpowers/REPRISE.md`](docs/superpowers/REPRISE.md) |
-| Câbler le banc | [`docs/11-branchements.md`](docs/11-branchements.md) |
+| Understand the project and its history (stages, decisions, case studies) | [`docs/12-journal-du-projet.md`](docs/12-journal-du-projet.md) |
+| Index of the technical documentation | [`docs/README.md`](docs/README.md) |
+| Resume development | [`docs/superpowers/REPRISE.md`](docs/superpowers/REPRISE.md) |
+| Wire the bench | [`docs/11-branchements.md`](docs/11-branchements.md) |
 
-## Méthode de travail
+## Way of working
 
-Développement en binôme avec un assistant de code (Claude Code) : l'humain fixe les besoins, fait **tous les essais sur le matériel** et tranche les choix de sécurité ;
-l'assistant écrit et teste le code, dans une boucle design → plan → tests d'abord → vérification dans le navigateur → revue → correction. Les preuves de ce qui a été
-vérifié (et de ce qui ne l'a pas été) sont consignées dans `docs/superpowers/conformite/`.
+Developed in pairs with a coding assistant (Claude Code): the human sets the requirements, does **all the trials on the hardware** and makes the safety decisions;
+the assistant writes and tests the code, in a loop of design → plan → tests first → check in the browser → review → fix. The evidence of what was
+verified (and of what was not) is recorded in `docs/superpowers/conformite/`.
 
-## Avertissements
+## Disclaimers
 
-- **Projet indépendant** : non affilié à Janome, ViscoTec ni aux autres marques citées (Janome, ViscoTec, preeflow, plug'n'dose, Waveshare…), qui ne sont nommées que pour identifier le matériel piloté.
-- **Source du protocole robot** : la documentation constructeur « External Control » du robot Janome, complétée par des essais sur le matériel réel. Aucun logiciel ni firmware n'a été décompilé et le manuel n'est pas redistribué ; `docs/02-janome-protocole.md` est une description rédigée par nos soins.
-- **Sécurité** : ce logiciel commande un robot et un doseur. Il ne remplace ni l'arrêt d'urgence matériel ni l'analyse de risques de votre installation. Utilisez-le à vos risques, zone dégagée, main sur l'arrêt d'urgence.
+- **Independent project**: not affiliated with Janome, ViscoTec or the other brands mentioned (Janome, ViscoTec, preeflow, plug'n'dose, Waveshare…), which are named only to identify the hardware being driven.
+- **Source of the robot protocol**: the manufacturer's “External Control” documentation for the Janome robot, completed by trials on the real hardware. No software or firmware was decompiled and the manual is not redistributed; `docs/02-janome-protocole.md` is a description written by us.
+- **Safety**: this software commands a robot and a dispenser. It replaces neither the hardware emergency stop nor the risk analysis of your installation. Use it at your own risk, with the area clear and a hand on the emergency stop.
 
 ## Licence
 
-Code **consultable mais non libre** (« source-available ») : lecture et essai en simulation autorisés, tout usage sur matériel réel, commercial, ou toute copie / modification / redistribution exigent l'accord écrit de l'auteur. Voir [`LICENSE`](LICENSE) ; marques, logo et polices : [`NOTICE.md`](NOTICE.md). Licences commerciales sur demande.
+**Source-available, not open source**: reading and trying it in simulation are allowed; any use on real hardware, any commercial use, and any copy / modification / redistribution require the author's written permission. See [`LICENSE`](LICENSE); trademarks, logo and fonts: [`NOTICE.md`](NOTICE.md). Commercial licences on request.

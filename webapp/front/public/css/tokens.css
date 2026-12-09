@@ -1,6 +1,6 @@
-/* Tokens du design system ViscoTec. Les rôles basculent entre thème clair et sombre (attribut data-theme sur <html>).
-   Valeurs issues du design system « ViscoTec Design System » ; les teintes ok/warn/err du thème sombre sont des
-   teintes translucides (non définies par le design system) choisies pour garder un contraste de texte ≥ 4,5:1. */
+/* ViscoTec design system tokens. The roles switch between light and dark themes (data-theme attribute on <html>).
+   Values come from the “ViscoTec Design System”; the ok/warn/err shades of the dark theme are translucent
+   shades (not defined by the design system) chosen to keep a text contrast of at least 4.5:1. */
 :root {
   --blue-50: #E7F6FE; --blue-100: #CEEDFD; --blue-300: #63C6F8; --blue-400: #33B4F5; --blue-500: #0B9DE7;
   --blue-600: #047DBB; --blue-700: #035C89; --blue-800: #023A57; --blue-900: #01202F;

@@ -25,8 +25,8 @@
 .recettes .vide { grid-column: 1 / -1; padding: 32px 0; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; }
 @media (pointer: coarse) { .recettes .ca .btn.sm, .recettes .lien { min-height: 44px; } .recettes .lien { padding: 0 4px; } }
 
-/* Atelier : enregistrement dans la barre du bas */
+/* Workshop: recording in the bottom bar */
 .atelier .enreg { display: flex; align-items: center; gap: 8px; }
 .atelier .enreg .val { width: 220px; height: 32px; }
-/* Pendant l'enregistrement, le reste de la barre s'efface (écran étroit) */
+/* While recording, the rest of the bar fades out (narrow screen) */
 .atelier .barre-action.enregistrement > :is(.securite, .btn, .badge, .progression) { display: none; }

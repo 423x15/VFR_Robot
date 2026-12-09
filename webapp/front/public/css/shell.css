@@ -1,4 +1,4 @@
-/* Coquille : barre du haut (bleu ViscoTec foncé dans les deux thèmes) + zone de page */
+/* Shell: top bar (dark ViscoTec blue in both themes) + page area */
 body.coquille { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 56px auto 1fr; overflow: hidden; }
 header.barre { display: flex; align-items: center; gap: 20px; padding: 0 16px; background: var(--ch-bg); color: var(--ch-tx);
   border-bottom: 1px solid var(--ch-line); }
@@ -30,13 +30,13 @@ header.barre .badge.b-ok { background: rgba(48, 166, 113, .22); color: #7FDDB0; 
 #bandeau-erreur { display: none; padding: 8px 16px; background: var(--err-bg); color: var(--err-tx); font-weight: 500; }
 #bandeau-erreur.visible { display: block; }
 #bandeau-erreur.info { background: var(--ok-bg); color: var(--ok-tx); }
-/* Rangées explicites : le bandeau d'erreur est souvent masqué (display: none), et la page glissait alors dans la rangée « auto ». */
+/* Explicit rows: the error banner is often hidden (display: none), and the page would then slide into the “auto” row. */
 header.barre { grid-row: 1; }
 #bandeau-erreur { grid-row: 2; }
 main#page { grid-row: 3; min-height: 0; overflow: auto; }
 .bientot { max-width: 520px; margin: 64px auto; padding: 32px; text-align: center; }
 
-/* ARRÊT reste TOUJOURS visible : il ne rétrécit jamais, c'est le reste de la barre qui se compacte. */
+/* STOP is ALWAYS visible: it never shrinks, the rest of the bar compacts instead. */
 .arret, header.barre .logo { flex-shrink: 0; }
 header.barre { min-width: 0; }
 nav.principale { min-width: 0; overflow: hidden; }
@@ -52,5 +52,5 @@ nav.principale { min-width: 0; overflow: hidden; }
 }
 @media (max-width: 860px) { header.barre .badge::before { display: none; } .logo { display: none; } }
 
-/* Mode démo : seuls le logo et ARRÊT restent dans la barre du haut. */
+/* Demo mode: only the logo and STOP stay in the top bar. */
 body[data-demo] header.barre > :not(.logo):not(.espace):not(.arret) { display: none; }

@@ -1,11 +1,11 @@
-/* Écran Atelier (cf. maquette #atelier) */
+/* Workshop screen (see mock-up #atelier) */
 .atelier { --col-g: 176px; --col-d: 340px; display: grid; grid-template-columns: var(--col-g) minmax(0, 1fr) var(--col-d);
   grid-template-rows: minmax(0, 1fr) 56px; height: 100%; overflow: hidden; }
-/* Outils (gauche) et panneau (droite) repliables : le plateau récupère la place */
+/* Tools (left) and panel (right) are collapsible: the table gets the space back */
 .atelier.sans-outils { --col-g: 0px; }
 .atelier.sans-panneau { --col-d: 0px; }
 .atelier.sans-outils .outils, .atelier.sans-panneau .panneau { display: none; }
-/* Places explicites : sinon, un bloc masqué décale les autres dans la grille */
+/* Explicit grid placement: otherwise a hidden block shifts the others in the grid */
 .atelier .outils { grid-column: 1; }
 .atelier .zone { grid-column: 2; grid-row: 1; }
 .atelier .panneau { grid-column: 3; grid-row: 1; }
@@ -19,7 +19,7 @@
 @media (pointer: coarse) { .atelier .languette { width: 34px; height: 96px; } }
 .atelier h4 { font: 600 12px/16px var(--sans); letter-spacing: .06em; text-transform: uppercase; }
 
-/* Colonne d'outils */
+/* Tools column */
 .atelier .outils { grid-row: 1 / 3; background: var(--ch-bg2); color: var(--ch-tx); padding: 12px; display: flex;
   flex-direction: column; gap: 4px; overflow: auto; }
 .atelier .outils h4 { color: var(--ch-mut); margin: 14px 4px 4px; }
@@ -32,12 +32,12 @@
 .atelier kbd { font: 500 11px var(--mono); border: 1px solid var(--ch-line); border-radius: var(--r-sm); padding: 0 5px; color: var(--ch-mut); }
 .atelier .outil.on kbd { border-color: rgba(255, 255, 255, .4); color: #fff; }
 
-/* Zone de dessin */
+/* Drawing area */
 .atelier .zone { position: relative; background: var(--zone); display: flex; align-items: center; justify-content: center;
-  padding: 16px 34px; min-width: 0; min-height: 0; overflow: hidden; }   /* 34 px de chaque côté : place des languettes */
+  padding: 16px 34px; min-width: 0; min-height: 0; overflow: hidden; }   /* 34 px on each side: room for the tabs */
 .atelier.demo .zone { padding: 16px; }
 .atelier .cadre { height: 100%; width: 100%; display: flex; align-items: center; justify-content: center; min-height: 0; container-type: size; }
-/* Le plateau garde ses proportions et prend le plus grand format qui tient dans le cadre (largeur ET hauteur). */
+/* The table keeps its proportions and takes the largest size that fits the frame (width AND height). */
 .atelier .plateau { width: min(100cqw, calc(100cqh * var(--ratio, 1))); height: auto; background: var(--surface); border: 1px solid var(--border-strong);
   box-shadow: var(--sh); touch-action: none; -webkit-user-select: none; user-select: none; }
 .atelier .plateau svg { display: block; width: 100%; height: 100%; touch-action: none; }
@@ -64,7 +64,7 @@
 .atelier svg .touche-zone { stroke: transparent; fill: none; stroke-width: 18px; vector-effect: non-scaling-stroke; pointer-events: stroke; }
 .atelier svg .rob { stroke: #D4373F; fill: none; stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .atelier svg .robt { fill: #D4373F; font-family: var(--mono); }
-/* La zone est une grille : barre des modes en haut, plateau au milieu, infos et zoom en bas. Rien ne recouvre le plateau. */
+/* The area is a grid: mode bar on top, table in the middle, info and zoom at the bottom. Nothing covers the table. */
 .atelier .zone { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto;
   align-items: center; gap: 8px 16px; }
 .atelier .zone .cadre { grid-column: 1 / 3; grid-row: 2; }
@@ -75,7 +75,7 @@
 .atelier .zone .info { grid-column: 1; grid-row: 3; display: flex; flex-wrap: wrap; gap: 8px; }
 .atelier .zoom { grid-column: 2; grid-row: 3; display: flex; border: 1px solid var(--border-strong);
   border-radius: var(--r-sm); background: var(--surface); overflow: hidden; }
-/* Disposition « sur les côtés » (choisie par le JS quand l'écran est large) : modes à gauche ; infos et zoom à droite ; plateau pleine hauteur */
+/* “Side” layout (chosen by the JS on wide screens): modes on the left; info and zoom on the right; full-height table */
 .atelier:not(.demo) .zone.lateral { grid-template-columns: 190px minmax(0, 1fr) 190px; grid-template-rows: minmax(0, 1fr); align-items: start; }
 .atelier:not(.demo) .zone.lateral .cadre { grid-column: 2; grid-row: 1; align-self: stretch; }
 .atelier:not(.demo) .zone.lateral .modes { grid-column: 1; grid-row: 1; justify-self: stretch; flex-direction: column; align-items: stretch; }
@@ -86,7 +86,7 @@
 .atelier .zoom button + button { border-left: 1px solid var(--border); }
 .atelier .alerte-zone { position: absolute; left: 50%; top: 72px; transform: translateX(-50%); max-width: 80%; }
 
-/* Panneau de droite */
+/* Right panel */
 .atelier .panneau { background: var(--surface); border-left: 1px solid var(--border); overflow: auto; }
 .atelier .bloc { padding: 16px; border-bottom: 1px solid var(--border); }
 .atelier .bloc h4 { color: var(--text-2); margin-bottom: 8px; }
@@ -99,14 +99,14 @@
 .atelier .num { width: 22px; height: 22px; border-radius: 50%; background: var(--blue-800); color: #fff;
   font: 500 11px/22px var(--mono); text-align: center; touch-action: none; cursor: grab; }
 [data-theme=dark] .atelier .num { background: var(--n600); }
-/* pièce 3D et image : même ligne qu'un élément, pastille carrée (ce n'est pas un numéro d'ordre) */
+/* 3D part and image: same row as an element, square badge (it is not an order number) */
 .atelier .el-piece .num, .atelier .el-image .num { border-radius: 6px; width: auto; min-width: 22px; padding: 0 4px; font-size: 10px; }
 .atelier .el.on .num { background: var(--accent); }
 .atelier .el small { display: block; color: var(--text-2); font-size: 12px; }
 .atelier .heritage { display: inline-block; font-size: 11px; color: var(--text-2); background: var(--surface-alt);
   border: 1px solid var(--border); border-radius: var(--r-full); padding: 0 8px; margin-left: 6px; }
 
-/* Barre du bas */
+/* Bottom bar */
 .atelier .barre-action { grid-column: 2 / 4; display: flex; align-items: center; gap: 16px; padding: 0 16px;
   background: var(--surface); border-top: 1px solid var(--border); }
 .atelier .kv { display: flex; flex-direction: column; line-height: 16px; }
@@ -129,7 +129,7 @@
   .atelier .val { height: 44px; }
 }
 
-/* Tablette en portrait (≈ 768 px) : colonnes plus étroites, barre du bas compacte */
+/* Tablet in portrait (≈ 768 px): narrower columns, compact bottom bar */
 @media (max-width: 900px) {
   .atelier { --col-g: 140px; --col-d: 280px; }
   .atelier.sans-outils { --col-g: 0px; }
@@ -144,7 +144,7 @@
   .atelier .kv span { font-size: 10px; }
 }
 
-/* Graphique du débit (V) selon le parcours (mm) */
+/* Flow chart (V) along the path (mm) */
 .atelier .graphe-zone { margin: 4px 0 12px; }
 .atelier .graphe { display: block; width: 100%; height: auto; touch-action: none; -webkit-user-select: none; user-select: none;
   background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--r-sm); }
@@ -156,7 +156,7 @@
 .atelier .graphe .gn.sel { fill: var(--accent); }
 .atelier .graphe-rang { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
 
-/* Tracé coloré selon le débit, et repères des nœuds du profil sur le cordon sélectionné */
+/* Path coloured by flow, and profile node markers on the selected bead */
 .atelier svg .tr-rempl { fill: none; stroke-width: 2.5px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; opacity: .85; }
 .atelier svg .tr-contour-seul { fill: none; stroke: var(--text-2); stroke-width: 1px; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; pointer-events: none; }
 .atelier svg .tr-col { fill: none; stroke-width: 4px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
@@ -169,7 +169,7 @@
 .atelier .legende-debit { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .atelier .legende-debit .degrade { width: 64px; height: 8px; border-radius: 4px; }
 
-/* Exécution : barre d'action, progression, verrou du plateau */
+/* Execution: action bar, progress, table lock */
 .atelier .securite-barre { min-height: 40px; gap: 8px; font-weight: 400; }
 .atelier .securite-barre input { width: 24px; height: 24px; }
 .atelier .securite-barre span { display: flex; flex-direction: column; line-height: 15px; }
@@ -177,7 +177,7 @@
 .atelier .progression { display: flex; flex-direction: column; gap: 4px; min-width: 150px; max-width: 280px; font-size: 13px; font-weight: 500; }
 .atelier .progression.ok { color: var(--ok-tx); }
 .atelier .progression.err { color: var(--err-tx); }
-/* Erreur : bandeau pleine largeur AU-DESSUS de la barre, texte complet et lisible (avant : coincé dans la barre, tronqué) */
+/* Error: full-width banner ABOVE the bar, full readable text (before: squeezed into the bar, truncated) */
 .atelier .barre-action { position: relative; }
 .atelier .progression.err { position: absolute; left: 0; right: 0; bottom: 100%; z-index: 5; max-width: none; flex-direction: row;
   align-items: center; gap: 12px; padding: 12px 16px; font-size: 15px; line-height: 20px; font-weight: 600;
@@ -196,7 +196,7 @@
   .atelier .kv span { font-size: 10px; }
 }
 
-/* Mode démo : le plateau seul, pour donner l'iPad au prospect */
+/* Demo mode: the table alone, to hand the iPad to the prospect */
 .atelier .outil-demo { margin-top: 4px; justify-content: center; border-color: var(--ch-line); }
 .atelier.demo { grid-template-columns: minmax(0, 1fr); }
 .atelier.demo .outils, .atelier.demo .panneau, .atelier.demo .modes, .atelier.demo .zone .info, .atelier.demo .zoom { display: none; }
@@ -230,11 +230,11 @@
 .atelier .champ .robot-z { margin-left: 6px; padding: 0 8px; flex: none; white-space: nowrap; }
 .atelier .champ input.val { min-width: 64px; }
 
-/* Barre de gauche réduite (2026-12-01) : « Shape ▸ » déplie les formes sous lui, en retrait. */
+/* Reduced left bar (2026-12-01): “Shape ▸” unfolds the shapes below it, indented. */
 .atelier .sous-formes { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 4px 12px; padding-left: 6px; border-left: 2px solid var(--ch-line); }
 .atelier .sous-formes[hidden] { display: none; }
 
-/* Panneau de droite en deux vues (2026-12-01) : liste ↔ élément, sections Flow / Height / Shape, réglages repliés. */
+/* Right panel in two views (2026-12-01): list ↔ element, Flow / Height / Shape sections, settings folded. */
 .atelier .entete-el { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
 .atelier .entete-el h4 { margin: 0; color: var(--text); font-size: 15px; }
 .atelier .section-el { padding: 12px 0; border-top: 1px solid var(--border); }
@@ -263,7 +263,7 @@
   .atelier .rangee .profil-choix, .atelier .repli { min-height: 44px; }
 }
 
-/* Assistant « Check with robot » (remplace le panneau) et arrêts sur le plateau */
+/* “Check with robot” assistant (replaces the panel) and stops on the table */
 .atelier .assistant h4 { flex: 1; }
 .atelier .assistant h5 { margin: 14px 0 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); }
 .atelier .assistant .nav-assistant .btn { flex: 1; }
@@ -275,19 +275,19 @@
 .atelier svg .arret-courant { fill: none; stroke: #ffb400; stroke-width: 3px; vector-effect: non-scaling-stroke; pointer-events: none; }
 .atelier svg .arret-centre { fill: #ffb400; pointer-events: none; }
 .atelier svg .arret { fill: none; stroke: var(--text-2); stroke-width: 1.5px; vector-effect: non-scaling-stroke; pointer-events: none; }
-/* Curseur du pinceau : disque plein jusqu'à la dureté, fondu jusqu'au bord (couleur via currentColor). */
+/* Brush cursor: solid disc up to the hardness, fading to the edge (colour via currentColor). */
 .atelier svg .curseur-pinceau { color: #ffb400; pointer-events: none; }
 .atelier svg .curseur-pinceau .anneau-pinceau { fill: none; }
 .atelier svg .anneau-durete { fill: none; stroke: var(--accent); stroke-width: 1px; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
 
-/* Import d'une pièce : la vue 3D recouvre la zone du plateau */
+/* Part import: the 3D view covers the table area */
 .atelier .vue-piece { position: absolute; inset: 0; z-index: 2; background: var(--zone); display: flex; align-items: center; justify-content: center; }
 .atelier .vue-piece[hidden] { display: none; }
 .atelier .vue-piece canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .atelier .vue-piece p { color: var(--text-2); padding: 24px; text-align: center; }
 .atelier .faces-piece { display: flex; flex-direction: column; gap: 4px; }
 .atelier .faces-piece .btn { justify-content: flex-start; text-align: left; height: auto; min-height: 36px; }
-/* champ avec « Robot Z » : la colonne de droite prend la place du bouton (sinon il sort du panneau) */
+/* field with “Robot Z”: the right column takes the button's place (otherwise it overflows the panel) */
 .atelier .panneau .champ:has(.robot-z) { grid-template-columns: minmax(0, 1fr) auto; }
 .atelier .panneau .champ:has(.robot-z) .val { width: 76px; flex: none; }
 .atelier svg .relief { pointer-events: none; image-rendering: pixelated; opacity: .8; }
@@ -299,7 +299,7 @@
 .atelier .vue-piece .actions-face { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); padding: 8px; }
 .atelier .vue-piece .actions-face[hidden], .atelier .vue-piece .actions-face [hidden] { display: none; }
 
-/* lecteur du trajet sous la vue 3D */
+/* path player below the 3D view */
 .atelier .vue-piece .lecteur { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); padding: 8px 10px; }
 .atelier .vue-piece .lecteur .commandes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .atelier .vue-piece .lecteur .commandes .btn { width: auto; min-height: 44px; min-width: 52px; }
@@ -316,19 +316,19 @@
 .atelier svg .forme-image { fill: none; stroke: var(--text-2); stroke-width: 1px; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
 .atelier svg .forme-image.choisie { stroke: var(--accent); stroke-width: 2px; stroke-dasharray: none; }
 
-/* Objet saisissable (image importée, pièce en édition) : cadre, poignées d'angle, poignée ronde de rotation */
+/* Grabbable object (imported image, part being edited): frame, corner handles, round rotation handle */
 .atelier svg .cadre-manip { fill: none; stroke: var(--accent); stroke-width: 1px; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; pointer-events: none; }
 .atelier svg .poignee-manip { fill: var(--surface); stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .atelier svg .poignee-manip.rotation { fill: var(--accent); }
 .reglages-fins { margin-top: 10px; }
 .reglages-fins > summary { cursor: pointer; color: var(--text-2); font-size: 13px; margin-bottom: 6px; }
 
-/* Banc › Calibration : consigne du zéro et animation de l'aiguille aux trois coins */
+/* Bench › Calibration: zero instruction and needle animation at the three corners */
 .consigne-zero { font-weight: 600; margin: 8px 0; }
 .animation-zero { height: 200px; border-radius: 8px; overflow: hidden; margin: 8px 0 12px; position: relative; }
 .animation-zero canvas { display: block; width: 100%; height: 100%; }
 
-/* Panneau de droite (2026-12-07) : fil d'Ariane, hauteurs, onglets de l'élément, cartes pièce / image, vérification */
+/* Right panel (2026-12-07): breadcrumb, heights, element tabs, part / image cards, check */
 .atelier .ariane { padding: 12px 16px 10px; border-bottom: 1px solid var(--border); }
 .atelier .ariane .chemin { font-size: 12px; color: var(--text-2); }
 .atelier .ariane .chemin .lien { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font-size: 12px; }
@@ -350,18 +350,18 @@
 .atelier .etapes-verif .etape.fait b { background: var(--ok-tx); color: #fff; }
 .atelier .etapes-verif .etape small { display: block; color: var(--text-2); font-size: 12px; }
 
-/* En-tête du panneau : « ‹ Back » et titre sur une ligne ; bouton « Robot height » sous son champ, aligné à droite */
+/* Panel header: “‹ Back” and title on one line; “Robot height” button below its field, right-aligned */
 .atelier .ariane { display: flex; align-items: center; gap: 10px; }
 .atelier .ariane .chemin { flex: none; }
 .atelier .ariane h3 { margin: 0; }
 .atelier .lire-z { display: flex; justify-content: flex-end; margin: -4px 0 8px; }
 .atelier .section-el { margin-bottom: 8px; }
 .atelier .rangee { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-/* Outil Text : message et hauteur des lettres, sous son bouton (barre sombre : texte des champs lisible). */
+/* Text tool: message and letter height, below its button (dark bar: field text stays readable). */
 .atelier .texte-outil { margin: 4px 0 8px; display: flex; flex-direction: column; gap: 2px; }
 .atelier .texte-outil .val, .atelier .texte-outil textarea { color: var(--text); background: var(--surface); }
 .atelier .texte-outil textarea.val { height: auto; padding: 6px 8px; font: 400 14px var(--sans); }
 .atelier .texte-outil .hint { color: var(--ch-mut); }
-/* Raison d'un Run impossible, visible dans la barre du bas (calibration, zéro, mise en route…). */
+/* Reason a Run is impossible, shown in the bottom bar (calibration, zero, start-up…). */
 .atelier .pourquoi-lancer { display: flex; align-items: center; gap: 10px; padding: 6px 10px; margin: 0; font-size: 14px; font-weight: 600; }
 .atelier .pourquoi-lancer a { text-decoration: none; }

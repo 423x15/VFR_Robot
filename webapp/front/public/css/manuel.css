@@ -13,7 +13,7 @@
 .manuel .plateau .calib { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; opacity: .7; }
 .manuel .plateau .rob circle { fill: none; stroke: #D4373F; stroke-width: 2; }
 .manuel .plateau .rob path { stroke: #D4373F; stroke-width: 2; fill: none; }
-/* Grille : plateau au milieu, infos et position en dessous. Rien ne recouvre le plateau. */
+/* Grid: table in the middle, info and position below. Nothing covers the table. */
 .manuel .zone { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; }
 .manuel .zone .cadre { grid-column: 1 / 3; grid-row: 1; }
 .manuel .zone .info { grid-column: 1; grid-row: 2; display: flex; flex-wrap: wrap; gap: 8px; }
@@ -68,7 +68,7 @@
 .manuel th { font: 600 11px var(--sans); letter-spacing: .06em; color: var(--text-2); text-transform: uppercase; text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--border); }
 .manuel th:last-child { text-align: right; }
 
-/* Suivi du stylet : le point rouge devient une poignée saisissable ; le plateau ne défile plus sous le doigt */
+/* Stylus follow: the red dot becomes a grabbable handle; the table no longer scrolls under the finger */
 .manuel .plateau.suivi { touch-action: none; -webkit-user-select: none; user-select: none; cursor: grab; }
 .manuel .plateau.suivi.saisi { cursor: grabbing; }
 .manuel .plateau .rob .poignee { fill: rgba(211, 55, 63, .16); stroke: #D4373F; stroke-width: 1.5; stroke-dasharray: 3 2; }
