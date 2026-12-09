@@ -69,3 +69,23 @@ def test_garde_fou_de_debit():
 
 def test_pas_de_derive_de_la_vitesse_maximale():
     assert verification.VITESSE_MAX_MM_S == service_robot.VITESSE_MAX_MM_S
+
+
+def test_estimation_avec_la_vitesse_du_banc_pas_celle_de_la_recette():
+    """L'Atelier fait tourner tout cordon à la vitesse du Bench : une vitesse lente dans la recette ne rend rien faisable."""
+    cfg = {**CFG, "vitesse_avance_mm_s": 50.0, "doseur": {"debit_max_ml_min": 0.35, "debit_min_ml_min": None}}
+    r = verification.verifier(recette([cordon(vitesse_mm_s=1.5)], diametre_cordon_mm=2), cfg)
+    assert any("maximum" in a for a in r["avertissements"])
+    assert any("Bench speed" in a for a in r["avertissements"])
+
+
+def test_pas_d_avertissement_de_vitesse_quand_elle_est_celle_du_banc():
+    cfg = {**CFG, "vitesse_avance_mm_s": 10.0}
+    assert not any("Bench speed" in a for a in verification.verifier(recette([cordon()]), cfg)["avertissements"])
+
+
+def test_duree_de_point_minimale_comme_le_runtime():
+    from services import trajectoire
+    assert (verification.DUREE_POINT_MIN_S, verification.DUREE_POINT_MAX_S) == (trajectoire.DUREE_POINT_MIN_S, trajectoire.DUREE_POINT_MAX_S)
+    point = {"id": "e1", "type": "point", "x": 5, "y": 5, "duree_s": 0.05, "debit_v": 4}
+    assert verification.verifier(recette([point]), CFG)["ok"] is False

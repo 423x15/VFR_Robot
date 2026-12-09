@@ -4,7 +4,7 @@ Permet à Claude (Claude Desktop ou Claude Code) de **créer des recettes de dos
 Conception : [`superpowers/specs/2026-12-09-mcp-recettes-design.md`](superpowers/specs/2026-12-09-mcp-recettes-design.md). Statut : 🔶 simulation / tests ; aucun essai au robot réel (il n'y a rien à essayer : voir ci-dessous).
 
 ## Ce que le MCP ne peut pas faire
-Aucun outil ne lance, n'arme, ne connecte ni ne déplace le robot ou le doseur. Le paquet `webapp/serveur_mcp/` n'importe ni `services.robot`, `services.doseur`, `services.trajectoire`, ni l'API HTTP, ni le réseau ; un test (`tests/test_mcp_imports.py`) le vérifie, y compris par import dynamique. Il lit et écrit seulement les fichiers de `webapp/data/recettes/`. Pas de suppression de recette non plus (à faire dans l'interface). Tout est local : aucune donnée ne sort du PC.
+Aucun outil ne lance, n'arme, ne connecte ni ne déplace le robot ou le doseur. Le paquet `webapp/serveur_mcp/` n'importe ni `services.robot`, `services.doseur`, `services.trajectoire`, ni l'API HTTP, ni les modules réseau ; un test (`tests/test_mcp_imports.py`) le vérifie : analyse statique des imports du paquet, et import réel du paquet dans un sous-processus qui contrôle qu'aucun module robot/doseur/API n'est chargé (le réseau n'est vérifié que statiquement : le SDK MCP lui-même en charge). Il lit et écrit seulement les fichiers de `webapp/data/recettes/`. Pas de suppression de recette non plus (à faire dans l'interface). Tout est local : aucune donnée ne sort du PC.
 
 ## Installation (sur le poste qui lance Claude)
 ```bash
@@ -31,6 +31,8 @@ claude mcp add vfr-recettes --scope user -- python3 -m serveur_mcp
 - **Deux vidéos possibles par recette** : `publique` (essai générique sur pièce imprimée en 3D, YouTube) et `client` (sur la vraie pièce, envoi en privé). La recherche ne renvoie que les URL publiques ; pour les vidéos `client` elle n'indique que leur nombre, avec la mention de ne pas les envoyer.
 - **Recherche** : seules les recettes qui ont une `description` sont indexées. Le seuil de similarité (`SEUIL_DEFAUT` = 0,6, `serveur_mcp/index.py`) a été calibré le 2026-12-09 sur un petit échantillon ; Claude juge ensuite les 2-3 candidats. L'index (`webapp/data/index-recettes/vecteurs.json`, non versionné) est dérivé et se reconstruit seul ; une recette saisie à la main dans l'interface est donc trouvée aussi.
 - **Estimation de tension** : approximative (modèle linéaire, non vérifié par une pesée). Elle exige `doseur.debit_max_ml_min` dans `webapp/config.json` (débit du stylo à 10 V, en ml/min ; `debit_min_ml_min` facultatif) ; sans lui, aucun chiffre n'est donné. Exemple : cordon de 2 mm à 10 mm/s = 31,4 µl/s, soit 5,4 × le maximum de l'eco-PEN XS 180 (0,35 ml/min) : `verifier_recette` le signale.
+- **Vitesse** : l'Atelier fait tourner tous les cordons à la vitesse du Bench (« Heights and speeds »), quelle que soit celle écrite dans la recette ou l'élément ; `verifier_recette` estime le débit avec la vitesse du Bench et signale l'écart.
+- **Lecture** : `lire_recette` masque l'URL des vidéos `client` (elle reste dans le fichier et visible dans l'interface).
 - Modifier une recette efface son statut « testé en réel » (comportement habituel, la version change).
 
 ## Exemples de demandes

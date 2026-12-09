@@ -47,9 +47,16 @@ def lister_recettes(ctx: Contexte) -> dict:
                           "modifie": r["modifie"]} for r in recettes.lister(ctx.dossier)]}
 
 
-def lire_recette(ctx: Contexte, id_: str) -> dict:
+def _lire_brut(ctx: Contexte, id_: str) -> dict:
     with _erreurs():
         return recettes.lire(id_, ctx.dossier)
+
+
+def lire_recette(ctx: Contexte, id_: str) -> dict:
+    """Recette complète, SAUF l'URL des vidéos « client » (masquée : elle ne doit jamais arriver jusqu'à une réponse à un autre client)."""
+    r = _lire_brut(ctx, id_)
+    r["videos"] = [{**v, "url": None} if v.get("visibilite") == "client" else v for v in r.get("videos", [])]
+    return r
 
 
 def creer_recette(ctx: Contexte, nom: str, materiau: str = "", reglages: dict | None = None, description: str = "",
@@ -156,7 +163,7 @@ def ajouter_video(ctx: Contexte, id_: str, url: str, visibilite: str, note: str 
 
 
 def verifier_recette(ctx: Contexte, id_: str) -> dict:
-    return verification.verifier(lire_recette(ctx, id_), ctx.lire_config())
+    return verification.verifier(_lire_brut(ctx, id_), ctx.lire_config())
 
 
 def estimer_tension(ctx: Contexte, diametre_mm: float, vitesse_mm_s: float) -> dict:
@@ -197,13 +204,14 @@ def decrire_format_recette() -> dict:
             "spirale": {"centre": "[u, v]", "rayon_mm": "0-500", "tours": "0-20"},
             "sinusoide": {"debut": "[u, v]", "fin": "[u, v]", "amplitude_mm": "0-100", "periodes": "whole number 1-50"},
             "polyligne": {"points": "[[u, v], ...] at least 2 points (freehand bead)"},
-            "point": {"x": "mm", "y": "mm", "duree_s": "0.05-60 (optional)", "debit_v": "0-10 (optional)"},
+            "point": {"x": "mm", "y": "mm", "duree_s": "0.1-60 (optional)", "debit_v": "0-10 (optional)"},
         },
         "profils_de_debit": {
             "constant": {"debit_v": "0-10"}, "rampe": {"debut_v": "0-10", "fin_v": "0-10"},
             "sinus": {"min_v": "0-10", "max_v": "0-10", "periode_mm": "1-1000 (spatial period along the bead)"},
             "perso": {"noeuds": "[[fraction 0-1, volts 0-10], ...] increasing fractions, at least 2"},
         },
-        "reglages_d_element": {"vitesse_mm_s": "1-100", "hauteur_mm": "0.2-100 (dispense height above the surface)"},
+        "reglages_d_element": {"vitesse_mm_s": "1-100 (stored, but the Workshop runs every bead at the Bench speed)",
+                               "hauteur_mm": "0.2-100 (dispense height above the surface)"},
         "limites": "A recipe holds at most 500 elements. Flow is a voltage between 0 and 10 V.",
     }

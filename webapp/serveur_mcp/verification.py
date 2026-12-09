@@ -12,7 +12,7 @@ from services import recettes
 
 VITESSE_MAX_MM_S = 100.0              # = services.robot.VITESSE_MAX_MM_S (un test détecte toute dérive)
 VITESSE_MIN_MM_S = 1.0
-DUREE_POINT_MIN_S, DUREE_POINT_MAX_S = 0.05, 60.0
+DUREE_POINT_MIN_S, DUREE_POINT_MAX_S = 0.1, 60.0     # = services.trajectoire (un test détecte toute dérive)
 
 
 def _fini(v) -> bool:
@@ -67,11 +67,18 @@ def verifier(recette: dict, cfg: dict) -> dict:
             if isinstance(p, dict) and _hors_bornes(_tensions_du_profil(p)):
                 erreurs.append(pre + "flow profile out of limits (0 to 10 V).")
             v = e.get("vitesse_mm_s") if e.get("vitesse_mm_s") is not None else reglages.get("vitesse_mm_s")
+            reelle = None                      # vitesse à laquelle le cordon tournera vraiment
             if not (_fini(v) and VITESSE_MIN_MM_S <= v <= VITESSE_MAX_MM_S):
                 erreurs.append(pre + f"speed out of limits ({VITESSE_MIN_MM_S:g} to {VITESSE_MAX_MM_S:g} mm/s).")
-            elif _fini(diametre) and doseur.get("debit_max_ml_min") is not None:
+            else:
+                # L'Atelier fait tourner tout cordon à la vitesse du Bench, quelle que soit celle de la recette ou de l'élément.
+                banc = cfg.get("vitesse_avance_mm_s")
+                reelle = banc if _fini(banc) and banc > 0 else v
+                if reelle != v:
+                    avertissements.append(pre + f"the Workshop runs every bead at the Bench speed ({reelle:g} mm/s), not at {v:g} mm/s.")
+            if reelle is not None and _fini(diametre) and doseur.get("debit_max_ml_min") is not None:
                 try:
-                    est = debit.estimer_tension(diametre, v, doseur)
+                    est = debit.estimer_tension(diametre, reelle, doseur)
                     avertissements += [pre + "(estimate) " + a for a in est["avertissements"]]
                 except ErreurMCP as exc:
                     avertissements.append(pre + str(exc))

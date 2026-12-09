@@ -139,3 +139,11 @@ def test_reglage_hors_bornes_refuse():
         formes.construire_element("ligne", PARAMS["ligne"], "e1", vitesse_mm_s=500)
     with pytest.raises(ErreurMCP):
         formes.construire_element("ligne", PARAMS["ligne"], "e1", hauteur_mm=0)
+
+
+def test_duree_de_point_comme_le_runtime():
+    from services import trajectoire
+    assert (formes.DUREE_POINT_MIN_S, formes.DUREE_POINT_MAX_S) == (trajectoire.DUREE_POINT_MIN_S, trajectoire.DUREE_POINT_MAX_S)
+    with pytest.raises(ErreurMCP):
+        formes.construire_element("point", {"x": 1, "y": 1, "duree_s": 0.05, "debit_v": 4}, "e1")
+    formes.construire_element("point", {"x": 1, "y": 1, "duree_s": 0.1, "debit_v": 4}, "e1")

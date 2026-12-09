@@ -19,7 +19,7 @@ PERIODES_MAX = 50
 AMPLITUDE_MAX_MM = 100.0
 VITESSE_MIN_MM_S, VITESSE_MAX_MM_S = 1.0, 100.0
 HAUTEUR_MIN_MM, HAUTEUR_MAX_MM = 0.2, 100.0
-DUREE_POINT_MIN_S, DUREE_POINT_MAX_S = 0.05, 60.0
+DUREE_POINT_MIN_S, DUREE_POINT_MAX_S = 0.1, 60.0     # = services.trajectoire (le relais travaille au dixième de seconde)
 PERIODE_MIN_MM, PERIODE_MAX_MM = 1.0, 1000.0
 FORMES = ("ligne", "rectangle", "cercle", "spirale", "sinusoide", "polyligne", "point")
 _EPS = 1e-9

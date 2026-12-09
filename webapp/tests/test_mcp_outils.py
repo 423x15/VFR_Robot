@@ -149,3 +149,22 @@ def test_erreur_de_validation_en_erreur_mcp(ctx):
         outils.creer_recette(ctx, "   ")
     with pytest.raises(ErreurMCP):
         outils.creer_recette(ctx, "X", diametre_cordon_mm=99)
+
+
+def test_lire_recette_masque_les_urls_client(ctx):
+    r = outils.creer_recette(ctx, "Priv")
+    outils.ajouter_video(ctx, r["id"], "https://youtu.be/PRIVATE-789", "client", "customer part")
+    outils.ajouter_video(ctx, r["id"], "https://youtu.be/PUBLIC-000", "publique")
+    lue = outils.lire_recette(ctx, r["id"])
+    assert "PRIVATE-789" not in json.dumps(lue)
+    assert lue["videos"][0] == {"url": None, "visibilite": "client", "note": "customer part"}
+    assert lue["videos"][1]["url"] == "https://youtu.be/PUBLIC-000"
+    assert "PRIVATE-789" in (ctx.dossier / f"{r['id']}.json").read_text(encoding="utf-8")      # le fichier, lui, la garde
+    assert outils.verifier_recette(ctx, r["id"])["ok"] is True                                    # la vérification lit le brut
+
+
+def test_modifier_recette_ne_perd_pas_les_urls_client(ctx):
+    r = outils.creer_recette(ctx, "Priv")
+    outils.ajouter_video(ctx, r["id"], "https://youtu.be/PRIVATE-789", "client")
+    outils.modifier_recette(ctx, r["id"], {"nom": "Renamed"})
+    assert "PRIVATE-789" in (ctx.dossier / f"{r['id']}.json").read_text(encoding="utf-8")
