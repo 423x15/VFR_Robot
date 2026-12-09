@@ -4,6 +4,9 @@ import { centreMaillage, plateauVers3d } from "../atelier/piece.js";
 import { cheminsLive, cordonsLive } from "./live-modele.js";
 
 const ETAPE_MS = 700;
+const REESSAI_MS = 3000;
+// refus qui passera : robot en train de tracer (409), serveur injoignable
+const passager = (e) => e?.statut === 409 || e?.code === "reseau";
 
 export function monterLive3d(conteneur, { appeler, getPlateau, onEchec }) {
   let vue = null, cle = null, recette = null, idNouveau = null, centre = null, enConstruction = false;
@@ -24,15 +27,15 @@ export function monterLive3d(conteneur, { appeler, getPlateau, onEchec }) {
       const r = await appeler(`/api/piece/${recette.piece.id}/apercu`, { methode: "POST",
         corps: { pose: recette.piece.pose, chemins: chemins.map((c) => c.chemin), hauteur_mm: 0 } });
       if (!demonte && g === ouverture && n === demande) vue.cordons(cordonsLive(chemins, r.chemins, idNouveau, poser));
-    } catch { cle = null; }                        // refusé (tracé en cours sur le robot…) : on réessaiera au prochain changement
+    } catch { /* refusé (tracé en cours sur le robot…) : la vue reste, le prochain changement redemande les cordons */ }
   }
 
-  function construire(etapes) {
+  function construire(id, etapes) {
     enConstruction = true;
     let k = 0;
     const suivante = () => {
       if (k < etapes.length - 1) { vue.etape(etapes[k].sommets, etapes[k].triangles); k++; minuteur = setTimeout(suivante, ETAPE_MS); return; }
-      vue.etape(null); enConstruction = false; cordons();
+      vue.etape(null); enConstruction = false; rejouees.add(id); cordons();
     };
     suivante();
   }
@@ -49,8 +52,12 @@ export function monterLive3d(conteneur, { appeler, getPlateau, onEchec }) {
       vue = module.monterVuePiece(conteneur, { sommets: maillage.sommets, triangles: maillage.triangles,
         plateau: { largeur, profondeur, vers3d: poser } });
       if (rejouees.has(id) || etapes.length < 2) cordons();
-      else { rejouees.add(id); construire(etapes); }
-    } catch { if (!demonte && g === ouverture) onEchec(); }
+      else construire(id, etapes);
+    } catch (e) {
+      if (demonte || g !== ouverture) return;
+      if (passager(e)) minuteur = setTimeout(ouvrir, REESSAI_MS);
+      else onEchec();
+    }
   }
 
   return {

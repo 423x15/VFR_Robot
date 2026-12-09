@@ -127,10 +127,10 @@ export function age(modifie, maintenant) {
   return { texte, direct: s < DIRECT_S };
 }
 
-export const cleRecette = (r) => `${r.id}|${r.version}|${r.modifie}`;
-// À l'ouverture de la page, la dernière recette n'est montrée que si elle est en train d'être construite : sinon sa clé est
-// retenue et la page attend. Elle réapparaît dès qu'elle change.
-export const aIgnorer = (lue, maintenant) => (lue && !age(lue.modifie, maintenant).direct ? cleRecette(lue) : null);
+// À l'ouverture de la page, la dernière recette n'est montrée que si elle est en train d'être construite : sinon sa date est
+// retenue et la page attend une recette modifiée après (les dates ISO du serveur se comparent comme du texte).
+export const aIgnorer = (lue, maintenant) => (lue && !age(lue.modifie, maintenant).direct ? String(lue.modifie) : null);
+export const dejaLa = (lue, repere) => repere !== null && String(lue.modifie) <= repere;
 
 // Lit, rend, attend, recommence : jamais deux lectures en même temps ; une erreur est rendue et la boucle continue.
 export function sonder(lire, rendre, delaiMs) {

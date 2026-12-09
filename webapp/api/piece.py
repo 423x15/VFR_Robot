@@ -1,14 +1,13 @@
 """Routes des pièces STL : import (corps brut = le fichier) et trajectoire d'une face. Géométrie : services/piece.py.
 
 Les fichiers restent dans webapp/data/pieces (hors git : ils peuvent appartenir à un client)."""
-import json
 import re
 import secrets
 from collections import OrderedDict
 from pathlib import Path
 from typing import Annotated, Literal, Union
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, model_validator, Field
 
@@ -212,10 +211,11 @@ def etapes(identifiant: str):
     """Étapes de construction d'une pièce créée par Claude (vue Live) ; liste vide pour une pièce importée."""
     if not _ID.fullmatch(identifiant):
         raise HTTPException(422, "invalid part identifier")
-    try:
-        return json.loads((DOSSIER / f"{identifiant}.etapes.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    try:                              # tel quel, sans décoder : rien qui occupe le processeur pendant un tracé du robot
+        donnees = (DOSSIER / f"{identifiant}.etapes.json").read_bytes()
+    except OSError:
         return {"etapes": []}
+    return Response(donnees, media_type="application/json")
 
 
 @router.get("/piece/{identifiant}")

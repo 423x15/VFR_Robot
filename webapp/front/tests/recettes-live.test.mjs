@@ -102,16 +102,18 @@ test("texte à copier, Windows : environnement séparé de celui de l'applicatio
   assert.ok(!t.includes("--install\n"));
 });
 
-import { cleRecette, aIgnorer } from "../js/pages/recettes/live-modele.js";
+import { aIgnorer, dejaLa } from "../js/pages/recettes/live-modele.js";
 
 test("à l'ouverture, une recette qui n'est pas en cours de construction n'est pas affichée", () => {
   const maintenant = Date.parse("2026-12-09T10:00:00Z");
-  const vieille = { id: "a", version: 3, modifie: "2026-12-09T09:00:00+00:00" };
-  const enCours = { id: "b", version: 1, modifie: "2026-12-09T09:59:40+00:00" };
-  assert.equal(aIgnorer(vieille, maintenant), cleRecette(vieille));
-  assert.equal(aIgnorer(enCours, maintenant), null);
-  assert.equal(aIgnorer(null, maintenant), null);
-  assert.notEqual(cleRecette({ ...vieille, version: 4 }), cleRecette(vieille));        // dès qu'elle change, elle s'affiche
+  const vieille = { id: "a", version: 3, modifie: "2026-12-09T09:00:00.000000+00:00" };
+  const enCours = { id: "b", version: 1, modifie: "2026-12-09T09:59:40.000000+00:00" };
+  const repere = aIgnorer(vieille, maintenant);
+  assert.equal(dejaLa(vieille, repere), true);
+  assert.equal(dejaLa({ ...vieille, version: 4, modifie: "2026-12-09T10:00:05.000000+00:00" }, repere), false);   // modifiée depuis
+  assert.equal(dejaLa({ id: "z", modifie: "2026-12-08T08:00:00.000000+00:00" }, repere), true);   // plus ancienne (la dernière a été supprimée)
+  assert.equal(dejaLa(enCours, aIgnorer(enCours, maintenant)), false);
+  assert.equal(dejaLa(enCours, aIgnorer(null, maintenant)), false);
 });
 
 import { cheminsLive, cordonsLive } from "../js/pages/recettes/live-modele.js";

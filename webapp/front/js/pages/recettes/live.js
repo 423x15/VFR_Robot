@@ -4,7 +4,7 @@ import { el } from "../../dom.js";
 import { hashPour } from "../../router.js";
 import { plateauDepuisConfig } from "../atelier/plateau.js";
 import { resumeElement, dureeTotale } from "../atelier/modele.js";
-import { elementChange, dessinSvg, courbeSvg, age, sonder, cleRecette, aIgnorer, GUIDE, texteInstallation } from "./live-modele.js";
+import { elementChange, dessinSvg, courbeSvg, age, sonder, aIgnorer, dejaLa, GUIDE, texteInstallation } from "./live-modele.js";
 import { meta } from "./modele.js";
 import { monterLive3d } from "./live-3d.js";
 
@@ -138,7 +138,7 @@ export function monterLive(racine, { appeler, getConfig, info, boutonOuvrir }) {
     if (erreur) { badge.textContent = "Connection lost, retrying…"; badge.className = "badge b-warn"; return; }
     lueEnDernier = lue;
     if (ignoree === undefined) ignoree = aIgnorer(lue, Date.now());
-    if (!lue || cleRecette(lue) === ignoree) {
+    if (!lue || dejaLa(lue, ignoree)) {
       if (recette || !lue) aideDemandee = false;
       recette = null; empreinte = ""; vue3d.fermer();
       badge.textContent = "Waiting for a recipe"; badge.className = "badge b-idle";
@@ -146,6 +146,7 @@ export function monterLive(racine, { appeler, getConfig, info, boutonOuvrir }) {
       disposer();
       return;
     }
+    if (!recette) aideDemandee = false;             // la recette arrive : elle passe devant le guide
     const nouvelleEmpreinte = `${lue.id}|${lue.version}|${lue.modifie}|${getConfig() ? 1 : 0}`;
     if (nouvelleEmpreinte !== empreinte) {
       if (lue.id !== recette?.id) { const neuf = creerBoutonOuvrir(lue.id); ouvrir.replaceWith(neuf); ouvrir = neuf; }
