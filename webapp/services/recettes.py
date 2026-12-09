@@ -26,6 +26,8 @@ _ID = re.compile(r"[a-z0-9-]{1,60}")
 _REGLAGES = ("vitesse_mm_s", "debit_v", "duree_point_s")
 # hauteurs : en mm au-dessus de la surface (depuis le 2026-12-07), ou Z absolus des recettes anciennes (converties à l'ouverture)
 _HAUTEURS = (("hauteur_mm", "hauteur_deplacement_mm"), ("z_depot_mm", "z_deplacement_mm"))
+CHAMPS_META = ("description", "application", "produit", "diametre_cordon_mm", "tags", "videos")
+_VISIBILITES = ("publique", "client")          # vidéo publique (générique, YouTube) ou privée (sur la pièce du client)
 _REGLAGES_FACULTATIFS = ("pre_dosage_s", "epaisseur_mm")   # absents des recettes anciennes
 _BORNES_FACULTATIFS = {"pre_dosage_s": (0, 2), "epaisseur_mm": (0, 100)}
 
@@ -101,6 +103,49 @@ def _valider_piece(p) -> None:
     _verifier_nombres(p, "piece")
 
 
+def _texte(valeur, nom: str, maxi: int) -> str:
+    if not isinstance(valeur, str) or len(valeur) > maxi:
+        raise ErreurRecette(f"“{nom}” must be text of at most {maxi} characters.")
+    return valeur.strip()
+
+
+def _valider_video(v) -> dict:
+    if not isinstance(v, dict):
+        raise ErreurRecette("Malformed video entry.")
+    url = v.get("url")
+    if not (isinstance(url, str) and 0 < len(url) <= 500 and re.match(r"https?://\S+$", url)):
+        raise ErreurRecette("Video URL must start with http:// or https:// (500 characters at most).")
+    if v.get("visibilite") not in _VISIBILITES:
+        raise ErreurRecette("Video visibility must be “publique” or “client”.")
+    return {"url": url, "visibilite": v["visibilite"], "note": _texte(v.get("note", ""), "note", 200)}
+
+
+def _valider_meta(corps: dict) -> dict:
+    """Champs facultatifs : seuls ceux présents dans le corps sont renvoyés (donc écrits)."""
+    sortie = {}
+    if "description" in corps:
+        sortie["description"] = _texte(corps["description"], "description", 500)
+    for cle in ("application", "produit"):
+        if cle in corps:
+            sortie[cle] = _texte(corps[cle], cle, 80)
+    if "diametre_cordon_mm" in corps:
+        d = corps["diametre_cordon_mm"]
+        if d is not None and not (_fini(d) and 0.1 <= d <= 20):
+            raise ErreurRecette("The bead diameter must be a number between 0.1 and 20 mm.")
+        sortie["diametre_cordon_mm"] = d
+    if "tags" in corps:
+        t = corps["tags"]
+        if not (isinstance(t, list) and len(t) <= 10 and all(isinstance(x, str) and 0 < len(x.strip()) <= 30 for x in t)):
+            raise ErreurRecette("Tags must be a list of at most 10 short texts (30 characters each).")
+        sortie["tags"] = [x.strip() for x in t]
+    if "videos" in corps:
+        v = corps["videos"]
+        if not (isinstance(v, list) and len(v) <= 10):
+            raise ErreurRecette("Videos must be a list of at most 10 entries.")
+        sortie["videos"] = [_valider_video(x) for x in v]
+    return sortie
+
+
 def _valider(corps) -> dict:
     if not isinstance(corps, dict):
         raise ErreurRecette("Malformed recipe.")
@@ -139,7 +184,7 @@ def _valider(corps) -> dict:
         _valider_piece(piece)
     return {"nom": nom.strip(), "materiau": materiau.strip(), "piece": piece,
             "reglages": {k: reglages[k] for k in _REGLAGES + hauteurs + tuple(c for c in _REGLAGES_FACULTATIFS if c in reglages)},
-            "elements": elements}
+            "elements": elements, **_valider_meta(corps)}
 
 
 def _ecrire(chemin: Path, recette: dict) -> None:
@@ -188,6 +233,16 @@ def enregistrer(id_: str, corps: dict, dossier: Path | None = None) -> dict:
                    "teste_reel": False, "teste_version": None}
         _ecrire(chemin, recette)
     return recette
+
+
+def mettre_a_jour(id_: str, transformation, dossier: Path | None = None) -> dict:
+    """Lit la recette, applique `transformation(corps_editable) -> corps` et l'enregistre, le tout sous le verrou
+    (version +1, statut « testé en réel » effacé comme pour tout enregistrement)."""
+    chemin = _chemin(id_, dossier)
+    with _VERROU:
+        courante = _charger(chemin)
+        corps = {k: courante[k] for k in ("nom", "materiau", "reglages", "elements", "piece", *CHAMPS_META) if k in courante}
+        return enregistrer(id_, transformation(corps), dossier)
 
 
 def supprimer(id_: str, dossier: Path | None = None) -> None:
@@ -243,6 +298,9 @@ def resume(recette: dict) -> dict:
         "statut": "teste_reel" if teste else "simulation",
         "categorie": "cordons" if any(e.get("type") == "cordon" for e in recette["elements"]) else "potting",
         "modifie": str(recette.get("modifie", "")), "elements": recette["elements"],
+        "description": recette.get("description", ""), "application": recette.get("application", ""),
+        "produit": recette.get("produit", ""), "diametre_cordon_mm": recette.get("diametre_cordon_mm"),
+        "tags": recette.get("tags", []), "videos": recette.get("videos", []),
     }
 
 
