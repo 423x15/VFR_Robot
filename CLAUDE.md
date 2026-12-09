@@ -9,7 +9,7 @@ Python software that drives, from a Windows PC:
 - a **Janome JR3303N-BC table-top robot** (trajectories), over Ethernet.
 
 Use: ViscoTec France customer demos and dispensing trials (dots, beads, shape following).
-Language of the project: **English everywhere** — user interface, messages, code comments, docstrings, documentation, commit messages, PR descriptions (since 2026-12-09, decision by Alexis, extending the 2026-11-30 decision that covered the UI; before that, comments and docs were in French). Alexis talks to Claude in French; that only concerns the conversation. Domain identifiers in Python stay in French where they are business vocabulary (`allumer`, `entrees`, `debit`), in English for the rest where clearer. Glossary used in the UI: Atelier=Workshop, Banc=Bench, Cordon=Bead, Plateau=Table, Doseur=Dispenser, Retrait=Suck-back, Essai à blanc=Dry run. The old `*_console.py` consoles were translated too (commands such as `arm`, `status`, `goto`). Historical documents under `docs/` may still be in French until they are translated; file names (e.g. `docs/08-lecons-pieges.md`) were not renamed.
+Language of the project: **everything the user sees is in English** — user interface, messages, API texts, diagnostics, launcher, README, console tools. **Code comments, docstrings, documentation under `docs/`, test names and commit messages may be in French or English** (decision by Alexis, 2026-12-09: translating all of them was judged not worth the effort); keep one language within a given file. Alexis talks to Claude in French. Domain identifiers in Python stay in French where they are business vocabulary (`allumer`, `entrees`, `debit`), in English for the rest where clearer. Glossary used in the UI: Atelier=Workshop, Banc=Bench, Cordon=Bead, Plateau=Table, Doseur=Dispenser, Retrait=Suck-back, Essai à blanc=Dry run. The old `*_console.py` consoles are in English (commands such as `arm`, `status`, `goto`); older documents under `docs/` still name the former French commands (`armer`, `--lister`…). File names (e.g. `docs/08-lecons-pieges.md`) are French and stay.
 
 ## Way of working (validated by Alexis on 2026-12-04)
 Alexis works alone on the repository; this process applies to every feature or code fix.
@@ -26,16 +26,14 @@ Alexis works alone on the repository; this process applies to every feature or c
 **Exception**: a documentation fix or a typo goes straight to `master`, with no branch or PR.
 This process counts as approval for commits on the working branch; **merging always waits for Alexis's yes**.
 
-## Permanent rule: everything is written in ENGLISH
-The product targets an **English-speaking, international audience** (trade-show demos, ViscoTec customers), and the repository is meant to be readable by anyone. For every new feature or change, without waiting to be asked, **everything written in the repository is in English**:
-- UI labels, buttons, titles, tooltips (`title`, `aria-label`, `placeholder`), error / warning / confirmation messages, help texts, API messages (`detail`, `msg`), diagnostics, `Lancer-VFR-Robot.bat`, example recipe names, README screenshot text;
-- code comments, docstrings, documentation under `docs/`, `CLAUDE.md` files, commit messages, PR descriptions;
-- test names and the texts that tests assert.
+## Permanent rule: everything the user sees is in ENGLISH
+The product targets an **English-speaking, international audience** (trade-show demos, ViscoTec customers). Alexis talks to Claude in French, but **everything that an end user will read is written in English, for every new feature or change**, without waiting to be asked:
+- UI labels, buttons, titles, tooltips (`title`, `aria-label`, `placeholder`), error / warning / confirmation messages, help texts, API messages (`detail`, `msg`), diagnostics, `Lancer-VFR-Robot.bat`, example recipe names, README screenshot text.
+- **Free choice (French or English)**: code comments, docstrings, `docs/`, `CLAUDE.md` files, test names, commit messages. Do not translate existing ones.
 - Use the glossary above (Workshop, Bench, Bead…) to stay consistent.
 - **Pitfall**: some messages are used as a condition in the code (e.g. “robot error”): change the text AND the test / condition together.
-- **Before finishing a task**: re-read the diff looking for French strings or comments (accents, “le/la/pas/avec/hors…”). Tests that assert a text must be updated with it.
-- Translation of the existing repository (started 2026-12-09): README, CSS comments, consoles and probes in `banc-dosage/`, mock-ups and `CLAUDE.md` files are done; `docs/` and the code comments / tests are being translated. Until then, a French comment found in code is a leftover to translate, not a convention.
-- Last check of the user-visible strings (2026-12-09): none found in `webapp/front/`, `webapp/api/`, `webapp/services/` (analysis of the code, not a read of every screen: dynamic or browser-rendered text can slip through).
+- **Before finishing a task**: re-read the diff looking for French strings visible to the user (accents, “le/la/pas/avec/hors…” inside quoted strings, outside comments and docstrings). Tests that assert a text must be updated with it.
+- Last check (2026-12-09): no user-visible French string found in `webapp/front/`, `webapp/api/`, `webapp/services/` (analysis of the code, not a read of every screen: dynamic or browser-rendered text can slip through). README, CSS comments, `banc-dosage` consoles, mock-ups and the `CLAUDE.md` files were translated (PR 21).
 
 ## Detailed documentation
 **Project presentation: [`README.md`](README.md); journal and case studies: [`docs/12-journal-du-projet.md`](docs/12-journal-du-projet.md). See [`docs/README.md`](docs/README.md)** (architecture, Janome protocol incl. M7, observed behaviours, dispenser, path pipeline, API, start-up,
