@@ -27,6 +27,12 @@ class Contexte:
     dossier: Path
     lire_config: Callable[[], dict]
     index: Index
+    dossier_pieces: Path | None = None           # STL gardés par l'app ; défaut : voisin des recettes
+    dossier_impression: Path | None = None       # copie à envoyer à l'imprimante 3D
+
+    def __post_init__(self):
+        self.dossier_pieces = self.dossier_pieces or self.dossier.parent / "pieces"
+        self.dossier_impression = self.dossier_impression or self.dossier.parent / "a-imprimer"
 
 
 @contextmanager
