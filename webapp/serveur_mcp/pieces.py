@@ -13,7 +13,7 @@ import secrets
 import unicodedata
 from pathlib import Path
 
-from serveur_mcp import formes, outils
+from serveur_mcp import formes, outils, verification
 from serveur_mcp.erreurs import ErreurMCP
 from services import piece, recettes, stl
 from services.recettes import ErreurRecette
@@ -41,8 +41,8 @@ def _manifold():
     return manifold3d
 
 
-def _nombre(forme: dict, cle: str, bas: float, haut: float, defaut: float | None = None) -> float:
-    v = forme.get(cle, defaut)
+def _nombre(forme: dict, cle: str, bas: float, haut: float) -> float:
+    v = forme.get(cle)
     if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or not (bas <= v <= haut):
         raise ErreurMCP(f"“{cle}” must be a number between {bas:g} and {haut:g}.")
     return float(v)
@@ -93,7 +93,8 @@ def _contours(forme: dict) -> tuple[list, list | None, float | None]:
             paroi = _nombre(forme, "paroi_mm", 0.1, r - 0.1)
         return _cercle(u, v, r), _cercle(u, v, r - paroi) if paroi else None, paroi
     largeur, profondeur = _nombre(forme, "largeur_mm", 0.2, DIMENSION_MAX_MM), _nombre(forme, "profondeur_mm", 0.2, DIMENSION_MAX_MM)
-    rayon = _nombre(forme, "rayon_coin_mm", 0, min(largeur, profondeur) / 2 - 0.01, defaut=0)
+    rayon = (_nombre(forme, "rayon_coin_mm", 0, min(largeur, profondeur) / 2 - 0.01)
+             if forme.get("rayon_coin_mm") is not None else 0.0)
     if forme.get("paroi_mm") is not None:
         paroi = _nombre(forme, "paroi_mm", 0.1, min(largeur, profondeur) / 2 - 0.1)
     trou = _rectangle(u, v, largeur - 2 * paroi, profondeur - 2 * paroi, max(0.0, rayon - paroi)) if paroi else None
@@ -136,6 +137,8 @@ def assembler(formes: list[dict], plateau: tuple[float, float] | None) -> tuple[
             if inconnus:
                 raise ErreurMCP(f"Unknown field(s): {', '.join(inconnus)}. A {forme['type']} takes: {', '.join(admis)}.")
             solide, paroi = _solide(m, forme)
+            if solide.is_empty():
+                raise ErreurMCP("this shape has no area: check its points and sizes.")
             if total is None:
                 if operation == "retirer":
                     raise ErreurMCP("The first shape must be added, not cut.")
@@ -260,21 +263,66 @@ def _sur_le_plateau(analyse: dict, relief: Relief) -> list[dict]:
     return sortie
 
 
+def _suivre(element: dict, avant: dict, apres: dict) -> dict:
+    """Élément posé sur la pièce quand sa pose change (même règle que `suivrePiece` de l'Atelier)."""
+    a, b = math.radians(avant["angle_deg"]), math.radians(apres["angle_deg"])
+
+    def bouger(u, v):
+        du, dv = u - avant["u"], v - avant["v"]
+        x, y = du * math.cos(a) + dv * math.sin(a), -du * math.sin(a) + dv * math.cos(a)
+        return [apres["u"] + x * math.cos(b) - y * math.sin(b), apres["v"] + x * math.sin(b) + y * math.cos(b)]
+
+    if element["type"] == "point":
+        x, y = bouger(element["x"], element["y"])
+        return {**element, "x": x, "y": y}
+    sortie = {**element, "chemin": [bouger(*p) for p in element["chemin"]]}
+    params = dict(element.get("params") or {})
+    if "centre" in params:
+        params["centre"] = bouger(*params["centre"])
+    if "points_cles" in params:
+        params["points_cles"] = [{**k, **dict(zip(("u", "v"), bouger(k["u"], k["v"])))} for k in params["points_cles"]]
+    delta = apres["angle_deg"] - avant["angle_deg"]
+    if delta:
+        params.pop("modele", None)                       # un rectangle tourné redevient une courbe ordinaire
+        if element.get("forme") == "spirale":            # son orientation n'est pas un paramètre
+            sortie["forme"], params = "libre", {}
+        if element.get("remplissage"):
+            r = element["remplissage"]
+            sortie["remplissage"] = {**r, "angle_deg": (r.get("angle_deg", 0) + delta) % 180}
+    sortie["params"] = params
+    return sortie
+
+
 def placer_piece(ctx, id_recette: str, id_piece: str, u: float | None = None, v: float | None = None,
                  angle_deg: float = 0.0) -> dict:
     nom, triangles, analyse = _charger(ctx, id_piece)
+    if piece.aretes_ouvertes(analyse):
+        raise ErreurMCP("This part's mesh is not closed: the app cannot use it. Repair it or create it again.")
     plateau = plateau_de(ctx.lire_config())
     if (u is None or v is None) and plateau is None:
         raise ErreurMCP("The table is not calibrated: give u and v.")
     pose = {"u": u if u is not None else plateau[0] / 2, "v": v if v is not None else plateau[1] / 2, "angle_deg": angle_deg}
     pose = {k: _nombre(pose, k, -2000, 2000) for k in pose}
+    pose["angle_deg"] = math.fmod(pose["angle_deg"], 360)             # l'app refuse au-delà de ±360
     relief = Relief(triangles, pose)
     if plateau and any(not (-1e-6 <= a <= plateau[0] + 1e-6 and -1e-6 <= b <= plateau[1] + 1e-6) for a, b in relief.empreinte):
         raise ErreurMCP(f"The part would be outside the table ({plateau[0]:g} × {plateau[1]:g} mm): move it inward.")
     champ = {"id": id_piece, "nom": nom, "pose": pose, "z0": None, "marge": MARGE_DEFAUT_MM,
              "hauteur_max": relief.hauteur_max, "empreinte": relief.empreinte_locale, "point_haut": relief.point_haut_local}
+
+    def transformer(corps: dict) -> dict:
+        ancienne, elements = corps.get("piece"), corps["elements"]
+        if ancienne:
+            try:
+                dessus = [verification.sur_la_piece(e, ancienne) for e in elements]
+            except (KeyError, TypeError, ValueError):        # pièce d'une ancienne forme : on ne déplace rien
+                dessus = [False] * len(elements)
+            if ancienne.get("id") != id_piece and any(dessus):
+                raise ErreurMCP(f"{sum(dessus)} element(s) lie on the recipe's current part: create a new recipe for another part.")
+            elements = [_suivre(e, ancienne["pose"], pose) if d else e for e, d in zip(elements, dessus)]
+        return {**corps, "piece": champ, "elements": elements}
     try:
-        r = recettes.mettre_a_jour(id_recette, lambda corps: {**corps, "piece": champ}, ctx.dossier)
+        r = recettes.mettre_a_jour(id_recette, transformer, ctx.dossier)
     except ErreurRecette as e:
         raise ErreurMCP(str(e)) from None
     return {"id": r["id"], "version": r["version"], "pose": pose, "faces": _sur_le_plateau(analyse, relief)}

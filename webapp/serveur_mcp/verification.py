@@ -36,25 +36,22 @@ def _hors_bornes(valeurs) -> bool:
     return any(not (_fini(v) and 0 <= v <= 10) for v in valeurs)
 
 
+def sur_la_piece(element: dict, posee: dict) -> bool:
+    """L'élément est-il tout entier dans l'empreinte de la pièce posée (à 0,5 mm près) ?"""
+    pose, coins = posee["pose"], posee["empreinte"]
+    demi_l, demi_p = max(abs(c[0]) for c in coins) + 0.5, max(abs(c[1]) for c in coins) + 0.5
+    a = math.radians(pose["angle_deg"])
+    cos, sin = math.cos(a), math.sin(a)
+    pts = [[element["x"], element["y"]]] if element.get("type") == "point" else element.get("chemin") or []
+    return bool(pts) and all(abs((u - pose["u"]) * cos + (v - pose["v"]) * sin) <= demi_l
+                             and abs(-(u - pose["u"]) * sin + (v - pose["v"]) * cos) <= demi_p for u, v in pts)
+
+
 def _hors_de_la_piece(recette: dict) -> list[str]:
     """Éléments qui sortent de l'empreinte de la pièce posée (avertissement : on peut vouloir doser à côté)."""
-    p = recette.get("piece")
     try:
-        pose, coins = p["pose"], p["empreinte"]
-        demi_l, demi_p = max(abs(c[0]) for c in coins), max(abs(c[1]) for c in coins)
-        a = math.radians(pose["angle_deg"])
-        cos, sin = math.cos(a), math.sin(a)
-
-        def dedans(q) -> bool:
-            du, dv = q[0] - pose["u"], q[1] - pose["v"]
-            return abs(du * cos + dv * sin) <= demi_l + 0.5 and abs(-du * sin + dv * cos) <= demi_p + 0.5
-
-        sortie = []
-        for k, e in enumerate(recette.get("elements") or [], start=1):
-            pts = [[e["x"], e["y"]]] if e.get("type") == "point" else e.get("chemin") or []
-            if not all(dedans(q) for q in pts):
-                sortie.append(f"element {k}: goes outside the part.")
-        return sortie
+        return [f"element {k}: goes outside the part." for k, e in enumerate(recette.get("elements") or [], start=1)
+                if not sur_la_piece(e, recette["piece"])]
     except (KeyError, TypeError, ValueError, IndexError):          # pas de pièce, ou pièce d'une ancienne forme
         return []
 

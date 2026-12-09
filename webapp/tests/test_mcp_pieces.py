@@ -183,3 +183,50 @@ def test_verifier_signale_un_element_hors_de_la_piece(ctx):
     a = outils.verifier_recette(ctx, id_)["avertissements"]
     assert not [x for x in a if x.startswith("element 1:") and "part" in x]
     assert [x for x in a if x.startswith("element 2:") and "outside the part" in x]
+
+
+# ------------------------------------------------------------------ défauts trouvés à la relecture
+
+def test_reposer_la_meme_piece_emporte_les_elements_poses_dessus(ctx):
+    id_, p, placee = recette_avec(ctx, BOITIER, u=100, v=100)
+    gorge = next(f for f in placee["faces"] if f["nature"] == "ring" and f["hauteur_mm"] == pytest.approx(18))
+    pieces.ajouter_cordon_sur_piece(ctx, id_, gorge["face"], "centerline")
+    outils.ajouter_element(ctx, id_, "cercle", {"centre": [120, 100], "rayon_mm": 4})
+    outils.ajouter_element(ctx, id_, "point", {"x": 20, "y": 20})                        # à côté de la pièce
+    pieces.placer_piece(ctx, id_, p["id_piece"], u=200, v=150, angle_deg=90)
+    cordon, cercle, point = recettes.lire(id_, ctx.dossier)["elements"]
+    assert bornes(cordon["chemin"]) == pytest.approx([180.5, 219.5, 115.5, 184.5], abs=0.1)
+    assert cercle["params"]["centre"] == pytest.approx([200, 170])                       # +u local → vers l'avant
+    assert (point["x"], point["y"]) == (20, 20)
+
+
+def test_changer_de_piece_refuse_si_des_elements_sont_dessus(ctx):
+    id_, _, _ = recette_avec(ctx, BOITIER)
+    autre = pieces.creer_piece(ctx, "Other", [boite(h=3)])
+    pieces.placer_piece(ctx, id_, autre["id_piece"])                                     # rien dessus : permis
+    outils.ajouter_element(ctx, id_, "point", {"x": 160, "y": 150})
+    encore = pieces.creer_piece(ctx, "Third", [boite(h=4)])
+    with pytest.raises(ErreurMCP, match="new recipe"):
+        pieces.placer_piece(ctx, id_, encore["id_piece"])
+
+
+@pytest.mark.parametrize("demande, garde", [(450, 90), (-450, -90), (30, 30)])
+def test_angle_ramene_dans_les_bornes_de_l_app(ctx, demande, garde):
+    id_, _, placee = recette_avec(ctx, BOITIER, angle_deg=demande)
+    assert placee["pose"]["angle_deg"] == pytest.approx(garde)
+
+
+def test_piece_au_maillage_ouvert_refusee_a_la_pose(ctx):
+    ctx.dossier_pieces.mkdir(parents=True)
+    ouverte = [((0, 0, 0), (10, 0, 0), (0, 10, 0))]
+    (ctx.dossier_pieces / "0123456789abcdef.stl").write_bytes(stl.ecrire_stl(ouverte))
+    id_ = outils.creer_recette(ctx, "R")["id"]
+    with pytest.raises(ErreurMCP, match="not closed"):
+        pieces.placer_piece(ctx, id_, "0123456789abcdef")
+
+
+def test_rayon_de_coin_nul_accepte_et_forme_vide_refusee(ctx):
+    assert pieces.creer_piece(ctx, "N", [boite(rayon_coin_mm=None)])["id_piece"]
+    plate = {"type": "extrusion", "points": [[0, 0], [10, 0], [20, 0]], "z_bas_mm": 0, "hauteur_mm": 2}
+    with pytest.raises(ErreurMCP, match="Shape 2: this shape has no area"):
+        pieces.creer_piece(ctx, "E", [boite(), plate])

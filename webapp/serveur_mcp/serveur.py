@@ -80,7 +80,8 @@ def construire_serveur(ctx: outils.Contexte) -> FastMCP:
 
     @mcp.tool()
     def placer_piece(id_: str, id_piece: str, u: float | None = None, v: float | None = None, angle_deg: float = 0.0) -> dict:
-        """Put a part on the table of a recipe (centre of the table by default; angle clockwise in degrees). Returns the
+        """Put a part on the table of a recipe (centre of the table by default; angle clockwise in degrees). Calling it again moves the part, and the elements
+        lying on it move with it. Returns the
         faces with their centre in table coordinates, to be used by ajouter_cordon_sur_piece and ajouter_element."""
         return pieces.placer_piece(ctx, id_, id_piece, u, v, angle_deg)
 

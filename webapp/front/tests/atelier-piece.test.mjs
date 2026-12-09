@@ -325,3 +325,28 @@ test("un glisser en plusieurs pas n'emporte pas un élément rencontré en route
   proche(p.etat().elements[0].chemin, SUR.chemin);
   assert.equal(piece(p).pose.u, 160);
 });
+
+test("positions saisies une à une : un élément recouvert en route n'est pas emporté", () => {
+  const p = avecElements([SUR, { type: "point", x: 250, y: 150 }]);
+  p.reglerPose({ u: 240 }, plateau);          // saisie « U » : la pièce recouvre le point
+  p.marquerPieceVerifiee();                   // change l'objet pièce sans toucher au dessin
+  p.reglerPose({ u: 160 }, plateau);
+  const [sur, point] = p.etat().elements;
+  proche(sur.chemin, SUR.chemin);
+  proche([[point.x, point.y]], [[250, 150]]);
+});
+
+test("un élément dessiné après un déplacement suit aussi la pièce", () => {
+  const p = avecElements([SUR]);
+  p.reglerPose({ u: 170 }, plateau);
+  p.ajouter([{ type: "point", x: 170, y: 140 }]);
+  p.reglerPose({ u: 200 }, plateau);
+  proche([[p.etat().elements[1].x, p.etat().elements[1].y]], [[200, 140]]);
+});
+
+test("le sens du remplissage tourne avec la pièce", () => {
+  const p = avecElements([rond]);
+  p.modifierRemplissage(p.etat().elements[0].id, { angle_deg: 30 });
+  p.reglerPose({ angle_deg: 90 }, plateau);
+  assert.equal(p.etat().elements[0].remplissage.angle_deg, 120);
+});
