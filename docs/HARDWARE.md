@@ -15,7 +15,7 @@ What you need, and how it is connected, to run this software with a **real dispe
 |---|---|---|---|
 | 1 | **PC** running Windows (Python 3.10+) | Runs the web app; serves the browser / iPad | — |
 | 2 | **Janome JR3303N-BC** table-top robot, with its pendant (teach box) | Moves the dispensing needle | Ethernet (TCP port 10031) |
-| 3 | **ViscoTec preeflow eco-PEN** dispenser with its **EC200 2.0** controller | Dispenses; flow set by a 0-10 V input | Wires to items 4 and 5 |
+| 3 | **ViscoTec preeflow eco-PEN** dispenser with its **EC200 2.0** controller | Dispenses; flow set by a 0-10 V input | Terminals / wires to items 4 and 5 |
 | 4 | **Waveshare Modbus RTU Relay (D)** — 8 relays (10 A) + 8 inputs (5-36 V) | Start dispensing, suck-back, read the fault signal | RS485 (Modbus address **1**) |
 | 5 | **Waveshare Modbus RTU Analog Output 8CH (B)** — 8 × 0-10 V, 12 bit | Flow setpoint (channel **AO5**) | RS485, same bus (Modbus address **2**) |
 | 6 | **USB → RS485 adapter** (Waveshare USB TO RS485, CH343 chip) | Bridges the PC to the Modbus bus | USB |
@@ -58,7 +58,7 @@ One 24 V supply with a **common 0 V** powers the dispenser side; the robot has i
 |---|---|---|
 | Relay (D) | `V+` | `V−` (GND) |
 | Analog Output 8CH (B) | `7-36 V` terminal | `GND` (a single GND terminal, shared with the RS485 bus) |
-| Dispenser controller | its +24 V wire (see §6) | its 0 V wire (see §6) |
+| Dispenser controller | its +24 V terminal / wire (see §6) | its 0 V terminal / wire (see §6) |
 | Relay contacts CH1 and CH2 | +24 V **through the emergency stop** to `COM1` and `COM2` | — |
 | Relay inputs (DI) | — | input `COM` tied to 0 V (PNP signals) |
 
@@ -92,41 +92,62 @@ On Windows the adapter appears as a COM port (Device Manager › Ports); the num
 
 ## 6. Dispenser controller wiring
 
-The controller has a small number of wires, each with one function. **The wire colours depend on the controller model:** the EC200 2.0 uses different colours from the older plug'n'dose, and the same colour can mean a different function. Do not mix the two tables, and check the colours against the manual delivered with your controller before powering anything. The manual says that unused (“reserved”) wires must stay unconnected, or the controller can be damaged.
+Two different controllers exist and they are wired differently. **Do not mix the two sections below.**
 
-### Functions and where they connect
+- **EC200 2.0** (the controller on the author's bench since 2026-11-30): connected through screw terminal blocks **X1** (system I/O) and **X3** (remote-mode input).
+- **Older plug'n'dose** (and the plug'n'dose 2.0): connected through a colour-coded cable.
 
-| Function | Connects to |
-|---|---|
-| +24 V supply | 24 V supply `+` |
-| 0 V | 24 V supply `−` **and** `AGND` of the analogue module |
-| Dispense (start) | Relay `NO1` (CH1) |
-| Suck-back | Relay `NO2` (CH2) |
-| Fault output | Relay input `DI2` |
-| Flow setpoint, 0-10 V | Analogue module `AO5` |
+> **Status of the EC200 2.0 table (§6.1): not yet verified.** It was provided to the project as a summary of the controller's manual, not read from the manual itself, and it contains points that must be checked against the manual before wiring (see “To verify”). It has not been tested on the bench as a whole. Check every pin against the manual delivered with your controller before powering anything.
 
-### Wire colours by model
+### 6.1 EC200 2.0 — terminal blocks X1 and X3
 
-| Function | Older plug'n'dose | EC200 2.0 (per its manual) |
-|---|---|---|
-| +24 V | yellow | white/red |
-| 0 V | grey | white/green |
-| Dispense | white | yellow |
-| Suck-back | brown | grey |
-| Flow setpoint 0-10 V | green | black |
-| Fault | pink (output, **blinks** every 0.5 s on a fault) | blue (output, **high level** = error) |
-| Error reset | not used | red |
-| Reserved — do not connect | none (all six used) | white, violet, brown, green |
+Signals needed to drive it from this bench (0-10 V flow + external start):
 
-Warning: on the 2.0 the **yellow** wire is the *dispense* input, whereas on the older model yellow is the **+24 V**. A mistake here is serious.
+| Function | Terminal | Type | Connects to (this bench) |
+|---|---|---|---|
+| Flow setpoint 0-10 V (+) | **X1.19** | analogue input | Analogue module `AO5` |
+| Analogue ground | **X1.20** (or X1.10) | GND | Analogue module `AGND` |
+| External start (dispense) | **X1.16** | digital input | Relay `NO1` (CH1) |
+| Supply for the digital I/O | **X1.11** (or X1.1) = +24 V; **X1.10** / **X1.20** = GND | power | 24 V supply `+` / `−` |
+| Remote (external) mode | **X3.11** | digital input | +24 V, to switch the controller into automatic remote mode — *how it is driven on the bench (fixed link or a relay channel) is to be completed* |
+| Dispensing confirmation | **X1.12** | digital output | optional: a relay input (24 V high while dispensing) |
+| Ready | **X1.13** | digital output | optional: a relay input (high when ready to dispense) |
+| Fault / error active | **X1.3** | digital output | Relay input `DI2` — **polarity to verify**, see below |
 
-### Controller settings
+Other X1 pins exist (external stop, level sensors, error acknowledgement, 4-20 mA speed input, alarms…). They are not used by this project: see the controller manual for the full 20-pin map, and leave unused pins unconnected.
 
-- **Set the controller to the “Analog input Voltage” mode**, otherwise the 0-10 V setpoint has no effect.
-- The controller performs its own suck-back at the end of each dose (about 250 ms). A new dispense must not start during it; the software enforces a delay (setting `suckback_t_r_s`).
-- The external start signal on the EC200 2.0 must be wider than about 20 ms (90 ms if its confirmation output is not read).
+**Controller setting (touch screen).** After wiring, enable the 0-10 V input: `SETTINGS → External control → Analog input → Voltage 0-10 V`. A **V** symbol then appears in the screen header. The dispensed flow is then proportional to the voltage (0 V = no flow, 10 V = the configured maximum). Without this setting the setpoint has no effect.
+
+**Suck-back.** The EC200 does its own suck-back at the end of every dose, so the relay channel CH2 is **not needed** on this controller. The software still waits for the suck-back to finish before starting a new dose (setting `suckback_t_r_s`).
+
+**To verify against the manual before relying on this table**
+1. **Fault polarity.** The summary says the fault output (X1.3) goes **low (0 V) when an error is active**, which is the usual fail-safe convention. An earlier project note says the EC200 2.0 fault output is a **high level = error**. These contradict each other. The software's fault detection was written for a *blinking* output on the older model, does **not** treat a steady level as a fault, and has never been tried on real hardware: **do not rely on it as a safety** on the EC200 until the polarity is established and the detection adapted.
+2. Pin 4 of the full map was garbled in the source (“warning … purge”): read it in the manual.
+3. The summary mentions a “X12” connector name once and “X1” elsewhere: confirm the connector designation.
+4. External-start pulse width: the controller needs a start signal wider than about 20 ms (about 90 ms if the confirmation output is not read). The relay works in steps of 100 ms, so its shortest pulse (0.1 s) is wide enough.
+
+### 6.2 Older plug'n'dose — wire colours
+
+Six wires, all used. This is the model the first bench validation was done with (dispense, suck-back, flow modulation).
+
+| Function | Wire colour (older model) | Wire colour (plug'n'dose 2.0, manual INST-019973/A) | Connects to |
+|---|---|---|---|
+| +24 V | yellow | white/red | 24 V supply `+` |
+| 0 V | grey | white/green | 24 V supply `−` and `AGND` |
+| Dispense | white | yellow | Relay `NO1` |
+| Suck-back | brown | grey | Relay `NO2` |
+| Flow setpoint 0-10 V | green | black | Analogue module `AO5` |
+| Fault | pink (output that **blinks** every 0.5 s on a fault) | blue (output, high level = error) | Relay input `DI2` |
+| Error reset | not used | red | — |
+| Reserved — do not connect | none | white, violet, brown, green | — |
+
+Warning: on the plug'n'dose 2.0 the **yellow** wire is the *dispense* input, whereas on the older model yellow is the **+24 V**. A mistake here is serious. The 2.0 manual says reserved wires must stay unconnected, or the controller can be damaged.
+
+### 6.3 Both controllers
+
+- Connect and disconnect the dispenser cable only with the power off, using the original cable, without extending it.
+- Never dispense dry: the stator would be destroyed. Suck-back must always be shorter than the dose.
 - The relay works in steps of 100 ms: the shortest timed dose is 0.1 s.
-- The fault output of the **EC200 2.0 is a level, not a blink**, and the software's fault detection (written for the blinking old model) is **not validated** for it: do not rely on it as a safety.
 - The voltage-to-flow relation is not calibrated in this project: calibrate it with a scale for your material.
 
 ## 7. Relay (D) terminal map
@@ -136,12 +157,12 @@ Warning: on the 2.0 the **yellow** wire is the *dispense* input, whereas on the 
 | `V+`, `V−` | 24 V supply | module power |
 | `A`, `B` | RS485 bus | PC link |
 | `COM1` | +24 V via emergency stop | feeds contact 1 |
-| `NO1` | controller, dispense wire | CH1: dispense order |
+| `NO1` | controller external-start input (X1.16 on the EC200 2.0; dispense wire on the older model) | CH1: dispense order |
 | `COM2` | +24 V via emergency stop | feeds contact 2 |
-| `NO2` | controller, suck-back wire | CH2: suck-back order |
+| `NO2` | older controller, suck-back wire (**not needed on the EC200 2.0**, which sucks back by itself) | CH2: suck-back order |
 | `NO4` | robot input (DB37) | CH4: “dispensing finished” *(optional)* |
 | CH5-CH8 | free | lamp, light column… |
-| `DI2` | controller, fault wire | fault reading |
+| `DI2` | controller fault output (X1.3 on the EC200 2.0; pink wire on the older model) | fault reading — see the polarity warning in §6.1 |
 | `DI3` | robot output (DB37) | “in position, dispense” *(optional)* |
 | input `COM` | 0 V | reference of PNP inputs |
 
@@ -154,8 +175,8 @@ When the PC closes CH1, the contact sends +24 V to the dispense wire and the dis
 | `7-36 V` | 24 V `+` | module power |
 | `GND` (single) | 24 V `−` | power and RS485 reference |
 | `A`, `B` | RS485 bus | PC link |
-| `AO5` | controller, setpoint wire | flow setpoint, 0-10 V |
-| `AGND` | controller 0 V | setpoint reference |
+| `AO5` | controller 0-10 V setpoint input (X1.19 on the EC200 2.0; green wire on the older model) | flow setpoint, 0-10 V |
+| `AGND` | controller analogue ground (X1.20 on the EC200 2.0) | setpoint reference |
 | other channels | free | future use |
 
 Tie `AGND` and the controller's 0 V to the same 0 V point of the supply: the motor current flows through the supply, not through the thin AO wire.
@@ -186,10 +207,9 @@ Only **one** TCP connection at a time is accepted on port 10031: close any other
 - [ ] 24 V polarity checked with a multimeter before connecting the modules
 - [ ] 0 V common: relay, analogue module (`GND` and `AGND`), controller 0 V
 - [ ] `COM1` and `COM2` receive +24 V **through the emergency stop**
-- [ ] Dispense wire on `NO1`, suck-back wire on `NO2`, not swapped
-- [ ] Fault wire on `DI2`, setpoint wire on `AO5`; reserved wires not connected
+- [ ] Controller wiring checked pin by pin against **its** manual (§6): start on `NO1`, fault on `DI2`, setpoint on `AO5`; unused pins / reserved wires left unconnected
 - [ ] `A` and `B` connected on both modules; addresses 1 and 2
-- [ ] Controller set to “Analog input Voltage”
+- [ ] Controller set to the 0-10 V analogue input (EC200 2.0: Settings → External control → Analog input → Voltage 0-10 V) and in remote mode
 - [ ] Dispenser filled with material (**never dispense dry**: the stator would be destroyed)
 - [ ] Robot: area clear, emergency stop within reach, pendant in External Run Mode
 
@@ -201,7 +221,7 @@ Only **one** TCP connection at a time is accepted on port 10031: close any other
 | The relay does not answer | no 24 V, `A`/`B` swapped, wrong COM port or address | module power, swap `A`/`B`, test with `banc-dosage/relay_console.py` |
 | The relay switches but the dispenser does not run | no +24 V on `COM1`/`COM2` (emergency stop open), dispense wire not on `NO1` | multimeter between `COM1` and 0 V |
 | No voltage on `AO5` | module not reachable at address 2, value outside 0-10000 mV, `AGND` not connected | write 5000 mV and measure between `AO5` and `AGND` |
-| The flow does not change | setpoint wire not on `AO5`, switch on “Manual”, controller not in “Analog input Voltage” mode | the switch, the wire, the controller mode |
+| The flow does not change | setpoint not on `AO5`, switch on “Manual”, controller not in 0-10 V analogue mode or not in remote mode | the switch, the wiring, the controller settings |
 | Permanent fault on `DI2` | the controller reports an error | stop dispensing; check the material and the motor cable |
 | The robot does not answer | wrong IP, PC not in the same subnet, cable, pendant mode | cable on the LAN port, RJ45 lights, `ping` the robot IP, External Run Mode + Start Channel Ethernet |
 
