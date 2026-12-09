@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import math
 
-from serveur_mcp import debit
+from serveur_mcp import debit, formes
 from serveur_mcp.erreurs import ErreurMCP
 from services import recettes
 
@@ -103,6 +103,12 @@ def verifier(recette: dict, cfg: dict) -> dict:
                 except ErreurMCP as exc:
                     avertissements.append(pre + str(exc))
         if e.get("remplissage"):
+            try:
+                raison = formes.raison_non_remplissable(e, e["remplissage"])
+            except (KeyError, TypeError, ValueError):
+                raison = "unreadable fill settings."
+            if raison:
+                erreurs.append(pre + raison + " Only the outline would be dosed.")
             avertissements.append(pre + "the estimated duration does not include the fill lines: check the fill in the Workshop.")
         if largeur is not None:
             hors = [i + 1 for i, q in enumerate(pts)

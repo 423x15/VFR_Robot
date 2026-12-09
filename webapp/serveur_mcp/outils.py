@@ -187,7 +187,10 @@ def remplir_forme(ctx: Contexte, id_: str, element_id: str, actif: bool = True, 
         e = elements[k]
         if not formes.est_fermee(e):
             raise ErreurMCP("Only a closed shape can be filled: cercle, rectangle, or a polyligne whose last point is the first one.")
-        elements[k] = {**e, "remplissage": formes.remplissage(e.get("remplissage"), ecart_mm, angle_deg, contour) if actif else None}
+        reglages = formes.remplissage(e.get("remplissage"), ecart_mm, angle_deg, contour) if actif else None
+        if reglages and (raison := formes.raison_non_remplissable(e, reglages)):
+            raise ErreurMCP(raison)
+        elements[k] = {**e, "remplissage": reglages}
         corps["elements"] = elements
         return corps
     with _erreurs():

@@ -199,6 +199,40 @@ def remplissage(actuel: dict | None, ecart_mm=None, angle_deg=None, contour=None
             "contour": bool(r.get("contour", True) if contour is None else contour)}
 
 
+def _se_croise(poly) -> bool:
+    def cote(a, b, c):
+        o = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+        return 1 if o > 1e-12 else -1 if o < -1e-12 else 0
+    n = len(poly)
+    for i in range(n):
+        a, b = poly[i], poly[(i + 1) % n]
+        for j in range(i + 2, n - 1 if i == 0 else n):
+            c, d = poly[j], poly[(j + 1) % n]
+            if cote(a, b, c) * cote(a, b, d) < 0 and cote(c, d, a) * cote(c, d, b) < 0:
+                return True
+    return False
+
+
+def raison_non_remplissable(e: dict, r: dict) -> str | None:
+    """Pourquoi l'Atelier ne saurait pas remplir cette forme (il ne doserait alors que le contour), ou None.
+    Reprend les refus de remplissage.js ; la taille est une condition nécessaire, pas le calcul complet des passes."""
+    poly: list = []
+    for q in e["chemin"]:
+        if not poly or math.dist(q, poly[-1]) > 1e-9:
+            poly.append(q)
+    while len(poly) > 2 and math.dist(poly[0], poly[-1]) <= FERMETURE_MM:
+        poly.pop()
+    if len(poly) >= 3 and _se_croise(poly):
+        return "This shape crosses itself: it cannot be filled."
+    a = math.radians(r.get("angle_deg", 0))
+    xs = [u * math.cos(a) + v * math.sin(a) for u, v in poly]
+    ys = [-u * math.sin(a) + v * math.cos(a) for u, v in poly]
+    marge = r.get("ecart_mm", ECART_DEFAUT_MM) * (1 if r.get("contour", True) else 0.5)
+    if len(poly) < 3 or max(ys) - min(ys) < 2 * marge - 1e-9 or max(xs) - min(xs) < 2 * marge + 0.5:
+        return "Too small to fill at this spacing: use a smaller ecart_mm or a bigger shape."
+    return None
+
+
 # ---- éléments ------------------------------------------------------------------------------------------------------
 
 def valider_reglages_cordon(profil_, vitesse_mm_s, hauteur_mm) -> tuple:

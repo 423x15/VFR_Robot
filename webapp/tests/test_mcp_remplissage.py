@@ -96,3 +96,24 @@ def test_retirer_une_forme_inconnue_ne_change_rien(ctx):
     with pytest.raises(ErreurMCP, match="not found"):
         outils.retirer_element(ctx, id_, "e9")
     assert outils.lire_recette(ctx, id_)["version"] == avant
+
+
+def test_refuse_une_forme_qui_se_croise(ctx):
+    id_, e = _recette(ctx, "polyligne", {"points": [[10, 10], [40, 30], [40, 10], [10, 30], [10, 10]]})
+    with pytest.raises(ErreurMCP, match="crosses itself"):
+        outils.remplir_forme(ctx, id_, e)
+
+
+@pytest.mark.parametrize("reglage", [{"ecart_mm": 15, "contour": False}, {"ecart_mm": 8}])
+def test_refuse_une_forme_trop_petite_pour_l_ecartement(ctx, reglage):
+    id_, e = _recette(ctx, "rectangle", {"coin": [10, 10], "largeur_mm": 10, "profondeur_mm": 10})
+    with pytest.raises(ErreurMCP, match="Too small to fill"):
+        outils.remplir_forme(ctx, id_, e, **reglage)
+
+
+def test_verification_en_erreur_si_la_forme_devient_trop_petite(ctx):
+    id_, e = _recette(ctx)
+    outils.remplir_forme(ctx, id_, e, ecart_mm=5)
+    outils.modifier_element(ctx, id_, e, {"params": {"centre": [50, 50], "rayon_mm": 2}})
+    r = outils.verifier_recette(ctx, id_)
+    assert not r["ok"] and any("Too small to fill" in x for x in r["erreurs"])

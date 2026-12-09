@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hauteurSurface, cordonsVignette, creerVignettes } from "../js/pages/recettes/vignette3d.js";
+import { indexerSurface, cordonsVignette, creerVignettes } from "../js/pages/recettes/vignette3d.js";
 
 // plaque 20 × 20 à z = 5, centrée sur l'origine du STL, et un dessous à z = 0
 const maillage = {
@@ -10,8 +10,22 @@ const maillage = {
 const pose = { u: 100, v: 100, angle_deg: 0 };
 
 test("hauteurSurface : le dessus le plus haut sous le point, null hors de la pièce", () => {
-  assert.equal(hauteurSurface(maillage, 3, 4), 5);
-  assert.equal(hauteurSurface(maillage, 30, 0), null);
+  const hauteur = indexerSurface(maillage);
+  assert.equal(hauteur(3, 4), 5);
+  assert.equal(hauteur(10, 10), 5);
+  assert.equal(hauteur(30, 0), null);
+});
+
+test("indexerSurface : un gros maillage reste rapide", () => {
+  const sommets = [], triangles = [], n = 320;                       // environ 200 000 triangles sur 100 × 100 mm
+  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) sommets.push([(i * 100) / n, (j * 100) / n, 3]);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const a = j * (n + 1) + i;
+    triangles.push([a, a + 1, a + n + 2], [a, a + n + 2, a + n + 1]);
+  }
+  const debut = performance.now(), hauteur = indexerSurface({ sommets, triangles });
+  for (let k = 0; k < 4000; k++) assert.ok(Math.abs(hauteur((k * 7.31) % 99, (k * 3.17) % 99) - 3) < 1e-9);
+  assert.ok(performance.now() - debut < 1500);
 });
 
 test("cordonsVignette : le cordon suit le dessus de la pièce, et le plateau en dehors", () => {
@@ -54,4 +68,21 @@ test("creerVignettes : les photos se prennent une à la fois ; un échec rend nu
   assert.equal(maxi, 1);
   echec = false;
   assert.equal(await image({ ...recette, id: "b" }), "b");
+});
+
+test("creerVignettes : une photo plus voulue (page quittée) n'est pas prise, et sera prise au retour", async () => {
+  const prises = [];
+  const image = creerVignettes(async (r) => { prises.push(r.id); return r.id; });
+  let ici = true;
+  const a = image(recette, () => ici), b = image({ ...recette, id: "b" }, () => ici);
+  ici = false;
+  assert.deepEqual(await Promise.all([a, b]), [null, null]);
+  assert.deepEqual(prises, []);
+  assert.equal(await image(recette, () => true), "a");
+});
+
+test("creerVignettes : revenu sur la page pendant l'attente, la photo est prise", async () => {
+  const image = creerVignettes(async (r) => r.id);
+  const avant = image(recette, () => false), retour = image(recette, () => true);
+  assert.deepEqual(await Promise.all([avant, retour]), ["a", "a"]);
 });
