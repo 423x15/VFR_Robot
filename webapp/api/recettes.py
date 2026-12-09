@@ -26,6 +26,11 @@ def creer(corps: dict):
         raise _erreur(e)
 
 
+@router.get("/recettes/derniere")        # avant /{id_} : un identifiant généré a toujours un suffixe, pas de collision
+def derniere():
+    return recettes.derniere()
+
+
 @router.get("/recettes/{id_}")
 def lire(id_: str):
     try:

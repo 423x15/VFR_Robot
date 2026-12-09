@@ -304,6 +304,25 @@ def resume(recette: dict) -> dict:
     }
 
 
+def derniere(dossier: Path | None = None) -> dict | None:
+    """Recette écrite le plus récemment (vue Live, sondée chaque seconde : un seul fichier est lu). Illisibles ignorés."""
+    d = _dossier(dossier)
+    if not d.is_dir():
+        return None
+    dates = []
+    for f in d.glob("*.json"):
+        try:
+            dates.append((f.stat().st_mtime_ns, f))
+        except OSError:                   # supprimé entre-temps
+            continue
+    for _, f in sorted(dates, reverse=True):
+        try:
+            return _charger(f)
+        except ErreurRecette:
+            continue
+    return None
+
+
 def lister(dossier: Path | None = None) -> list[dict]:
     d = _dossier(dossier)
     if not d.is_dir():
