@@ -1,4 +1,5 @@
 """Pièces à imprimer créées par le MCP : formes assemblées, STL, pose dans la recette, cordons dessus."""
+import json
 import sys
 from pathlib import Path
 
@@ -230,3 +231,36 @@ def test_rayon_de_coin_nul_accepte_et_forme_vide_refusee(ctx):
     plate = {"type": "extrusion", "points": [[0, 0], [10, 0], [20, 0]], "z_bas_mm": 0, "hauteur_mm": 2}
     with pytest.raises(ErreurMCP, match="Shape 2: this shape has no area"):
         pieces.creer_piece(ctx, "E", [boite(), plate])
+
+
+# ------------------------------------------------------------------ étapes de construction (rejouées par la vue Live)
+
+def test_une_etape_par_forme(ctx):
+    r = pieces.creer_piece(ctx, "Steps", [boite(h=4), cylindre(0, 0, 6, 4, 2), cylindre(0, 0, 3, 4, 2, operation="retirer")])
+    etapes = json.loads((ctx.dossier_pieces / f"{r['id_piece']}.etapes.json").read_text(encoding="utf-8"))["etapes"]
+    assert [e["retire"] for e in etapes] == [False, False, True]
+    hauteurs = [max(s[2] for s in e["sommets"]) for e in etapes]
+    assert hauteurs == pytest.approx([4, 6, 6])
+    assert all(max(i for t in e["triangles"] for i in t) < len(e["sommets"]) for e in etapes)
+
+
+def test_beaucoup_de_formes_les_etapes_restent_legeres(ctx):
+    formes_ = [boite(largeur=200, h=2)] + [cylindre(-90 + 3 * k, 0, 1, 2, 1) for k in range(60)]
+    r = pieces.creer_piece(ctx, "Many", formes_)
+    etapes = json.loads((ctx.dossier_pieces / f"{r['id_piece']}.etapes.json").read_text(encoding="utf-8"))["etapes"]
+    assert 2 <= len(etapes) <= pieces.ETAPES_MAX
+    assert max(s[2] for s in etapes[-1]["sommets"]) == pytest.approx(3)       # la dernière est la pièce finie
+
+
+def test_l_app_sert_les_etapes(ctx, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from api import piece as api_piece
+    r = pieces.creer_piece(ctx, "Steps", BOITIER)
+    monkeypatch.setattr(api_piece, "DOSSIER", ctx.dossier_pieces)
+    app = FastAPI()
+    app.include_router(api_piece.router, prefix="/api")
+    client = TestClient(app)
+    assert len(client.get(f"/api/piece/{r['id_piece']}/etapes").json()["etapes"]) == 2
+    assert client.get("/api/piece/0123456789abcdef/etapes").json() == {"etapes": []}      # pièce importée : pas d'étapes
+    assert client.get("/api/piece/nimporte/etapes").status_code == 422

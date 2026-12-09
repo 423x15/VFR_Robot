@@ -101,3 +101,32 @@ test("texte à copier, Windows : environnement séparé de celui de l'applicatio
   assert.ok(t.includes('"command":"C:\\\\VFR_Robot\\\\.venv-mcp\\\\Scripts\\\\python.exe"'));
   assert.ok(!t.includes("--install\n"));
 });
+
+import { cleRecette, aIgnorer } from "../js/pages/recettes/live-modele.js";
+
+test("à l'ouverture, une recette qui n'est pas en cours de construction n'est pas affichée", () => {
+  const maintenant = Date.parse("2026-12-09T10:00:00Z");
+  const vieille = { id: "a", version: 3, modifie: "2026-12-09T09:00:00+00:00" };
+  const enCours = { id: "b", version: 1, modifie: "2026-12-09T09:59:40+00:00" };
+  assert.equal(aIgnorer(vieille, maintenant), cleRecette(vieille));
+  assert.equal(aIgnorer(enCours, maintenant), null);
+  assert.equal(aIgnorer(null, maintenant), null);
+  assert.notEqual(cleRecette({ ...vieille, version: 4 }), cleRecette(vieille));        // dès qu'elle change, elle s'affiche
+});
+
+import { cheminsLive, cordonsLive } from "../js/pages/recettes/live-modele.js";
+
+test("3D : un chemin par cordon ou point, les éléments abîmés sont ignorés", () => {
+  const c = cheminsLive([carre, point, null, { id: "x", type: "cordon" }]);
+  assert.deepEqual(c, [{ id: "e1", chemin: carre.chemin }, { id: "e3", chemin: [[20, 30]] }]);
+});
+test("3D : les cordons posés sur la pièce, le dernier en orange", () => {
+  const chemins = [{ id: "e1", chemin: [[0, 0], [1, 0]] }, { id: "e3", chemin: [[2, 2]] }];
+  const reponses = [{ points: [[0, 0, 4], [1, 0, 4]] }, { points: [[2, 2, 6]] }];
+  const [a, b] = cordonsLive(chemins, reponses, "e3", (u, v, h) => [u, -v, h]);
+  assert.deepEqual(a.points, [[0, -0, 4], [1, -0, 4]]);
+  assert.equal(a.type, "dose");
+  assert.equal(b.type, "dwell");
+  assert.notEqual(a.couleurs[0], b.couleurs[0]);
+  assert.equal(b.couleurs[0], "#E8890C");
+});

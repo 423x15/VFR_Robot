@@ -142,11 +142,30 @@ export function monterVuePiece(conteneur, { sommets = [], triangles = [], faces 
   const vide = new THREE.Group(); scene.add(vide);
   const viderVide = () => { for (const o of [...vide.children]) { o.geometry.dispose(); vide.remove(o); } };
 
+  // pièce en cours de construction (vue Live) : un maillage provisoire à la place de la pièce finie
+  const provisoire = new THREE.Group(); scene.add(provisoire);
+  const matiereProvisoire = new THREE.MeshLambertMaterial({ color: base, side: THREE.DoubleSide });
+  const viderProvisoire = () => { for (const o of [...provisoire.children]) { o.geometry.dispose(); if (o.isLineSegments) o.material.dispose(); provisoire.remove(o); } };
+
   const observateur = new ResizeObserver(redimensionner); observateur.observe(conteneur);
   redimensionner(); colorer();
 
   return {
     choisir(id) { choisie = id; colorer(); },
+    // `etape(sommets, triangles)` montre une pièce en cours de construction ; `etape(null)` revient à la pièce finie.
+    etape(s, t) {
+      viderProvisoire();
+      maillage.visible = aretes.visible = !s;
+      if (s) {
+        const p = new Float32Array(t.length * 9);
+        t.forEach((tri, i) => tri.forEach((k, j) => p.set(s[k], i * 9 + j * 3)));
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.BufferAttribute(p, 3));
+        g.computeVertexNormals();
+        provisoire.add(new THREE.Mesh(g, matiereProvisoire), new THREE.LineSegments(new THREE.EdgesGeometry(g, 20), new THREE.LineBasicMaterial({ color: 0x333a45 })));
+      }
+      dessiner();
+    },
     // liste de cordonsDuTrajet (points déjà en repère de la scène)
     cordons(liste) {
       viderCordons();
@@ -200,7 +219,7 @@ export function monterVuePiece(conteneur, { sommets = [], triangles = [], faces 
       dessiner();
     },
     demonter() {
-      observateur.disconnect(); vider(); viderVide(); viderCordons(); matiereCordon.dispose();
+      observateur.disconnect(); viderProvisoire(); matiereProvisoire.dispose(); vider(); viderVide(); viderCordons(); matiereCordon.dispose();
       for (const o of sol.children) { o.geometry.dispose(); o.material.dispose(); } aiguille.geometry.dispose(); matiereAiguille.dispose(); matiereVide.dispose(); orbite.dispose(); geometrie.dispose(); aretes.geometry.dispose(); trace.geometry.dispose();
       rendu.dispose(); rendu.forceContextLoss(); conteneur.replaceChildren();
     },

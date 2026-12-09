@@ -26,6 +26,8 @@ PAROI_FINE_MM = 0.8
 SEGMENTS_CERCLE = 96
 SEGMENTS_COIN = 12
 FACES_MAX = 30
+ETAPES_MAX = 24                      # étapes de construction rejouées par la vue Live
+ETAPES_TRIANGLES_MAX = 100_000       # au total : au-delà on ne garde que la pièce finie
 TYPES = ("boite", "cylindre", "extrusion")
 OPERATIONS = ("ajouter", "retirer")
 _CHAMPS = {"boite": ("centre", "largeur_mm", "profondeur_mm", "rayon_coin_mm", "paroi_mm"),
@@ -117,14 +119,35 @@ def _solide(m, forme: dict):
     return (solide - prisme(trou) if trou else solide), paroi
 
 
-def assembler(formes: list[dict], plateau: tuple[float, float] | None) -> tuple[list[stl.Triangle], list[str]]:
-    """(triangles du STL, avertissements). Refuse toute pièce qu'on ne pourrait pas imprimer ou poser."""
+def _maillage(solide) -> tuple[list, list]:
+    """(sommets, triangles par indices) d'un solide manifold."""
+    m = solide.to_mesh()
+    return ([tuple(float(c) for c in s[:3]) for s in m.vert_properties], [[int(i) for i in t] for t in m.tri_verts])
+
+
+def _etapes(construction: list) -> list[dict]:
+    """La pièce après chaque forme, réparties sur `ETAPES_MAX` au plus (la dernière est toujours la pièce finie)."""
+    n = len(construction)
+    gardees = sorted({round(k * (n - 1) / max(1, min(n, ETAPES_MAX) - 1)) for k in range(min(n, ETAPES_MAX))} | {n - 1})
+    sortie, total = [], 0
+    for k in reversed(gardees):
+        solide, retire = construction[k]
+        sommets, triangles = _maillage(solide)
+        total += len(triangles)
+        if sortie and total > ETAPES_TRIANGLES_MAX:
+            break
+        sortie.append({"retire": retire, "sommets": [[round(c, 3) for c in s] for s in sommets], "triangles": triangles})
+    return sortie[::-1]
+
+
+def assembler(formes: list[dict], plateau: tuple[float, float] | None) -> tuple[list[stl.Triangle], list[str], list[dict]]:
+    """(triangles du STL, avertissements, étapes). Refuse toute pièce qu'on ne pourrait pas imprimer ou poser."""
     m = _manifold()
     if not isinstance(formes, list) or not formes:
         raise ErreurMCP("A part needs at least one shape.")
     if len(formes) > FORMES_MAX:
         raise ErreurMCP(f"Too many shapes (maximum {FORMES_MAX}).")
-    total, avertissements = None, []
+    total, avertissements, construction = None, [], []
     for k, forme in enumerate(formes, start=1):
         try:
             if not isinstance(forme, dict) or forme.get("type") not in TYPES:
@@ -147,6 +170,8 @@ def assembler(formes: list[dict], plateau: tuple[float, float] | None) -> tuple[
                 total = total + solide if operation == "ajouter" else total - solide
         except ErreurMCP as e:
             raise ErreurMCP(f"Shape {k}: {e}") from None
+        if not total.is_empty():
+            construction.append((total, operation == "retirer"))
         if paroi is not None and paroi < PAROI_FINE_MM and operation == "ajouter":
             avertissements.append(f"Shape {k}: a {paroi:g} mm wall is hard to print (use at least {PAROI_FINE_MM:g} mm).")
     if total.is_empty():
@@ -159,9 +184,8 @@ def assembler(formes: list[dict], plateau: tuple[float, float] | None) -> tuple[
         raise ErreurMCP("Nothing rests on the table: the lowest shape must start at z = 0 (z_bas_mm: 0).")
     if plateau and (xmax - xmin > plateau[0] or ymax - ymin > plateau[1]):
         raise ErreurMCP(f"The part ({xmax - xmin:g} × {ymax - ymin:g} mm) is larger than the table ({plateau[0]:g} × {plateau[1]:g} mm).")
-    maillage = total.to_mesh()
-    sommets = [tuple(float(c) for c in s[:3]) for s in maillage.vert_properties]
-    return [tuple(sommets[int(i)] for i in t) for t in maillage.tri_verts], avertissements
+    sommets, triangles = _maillage(total)
+    return [tuple(sommets[i] for i in t) for t in triangles], avertissements, _etapes(construction)
 
 
 def plateau_de(cfg: dict) -> tuple[float, float] | None:
@@ -200,7 +224,7 @@ def decrire_faces(analyse: dict) -> list[dict]:
 def creer_piece(ctx, nom: str, formes: list[dict]) -> dict:
     if not isinstance(nom, str) or not nom.strip():
         raise ErreurMCP("The part name is required.")
-    triangles, avertissements = assembler(formes, plateau_de(ctx.lire_config()))
+    triangles, avertissements, etapes = assembler(formes, plateau_de(ctx.lire_config()))
     try:
         donnees = stl.ecrire_stl(triangles)
         analyse = piece.analyser(stl.lire_stl(donnees))
@@ -214,6 +238,7 @@ def creer_piece(ctx, nom: str, formes: list[dict]) -> dict:
     ctx.dossier_pieces.mkdir(parents=True, exist_ok=True)
     (ctx.dossier_pieces / f"{identifiant}.stl").write_bytes(donnees)
     (ctx.dossier_pieces / f"{identifiant}.json").write_text(json.dumps({"nom": nom_fichier}), encoding="utf-8")
+    (ctx.dossier_pieces / f"{identifiant}.etapes.json").write_text(json.dumps({"etapes": etapes}), encoding="utf-8")
     try:
         ctx.dossier_impression.mkdir(parents=True, exist_ok=True)
         a_imprimer = ctx.dossier_impression / nom_fichier

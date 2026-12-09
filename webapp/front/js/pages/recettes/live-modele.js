@@ -88,6 +88,26 @@ export function dessinSvg(recette, plateau, idNouveau) {
   return `<svg viewBox="0 0 ${arrondi(largeur)} ${arrondi(profondeur)}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Recipe on the table">${corps.join("")}</svg>`;
 }
 
+// Chemins dosés de la recette, un par cordon (ou par passe de remplissage) et par point : [{id, chemin}].
+export function cheminsLive(elements) {
+  const tous = (elements || []).filter(Boolean), sortie = [];
+  for (const e of tous) {
+    if (e.type === "point" && fini(e.x) && fini(e.y)) sortie.push({ id: e.id, chemin: [[e.x, e.y]] });
+    else if (e.type === "cordon" && Array.isArray(e.chemin)) {
+      for (const chemin of chemins(e, tous)) { const pts = points(chemin); if (pts.length > 1) sortie.push({ id: e.id, chemin: pts }); }
+    }
+  }
+  return sortie;
+}
+
+// Les mêmes, posés sur la pièce (`reponses` = hauteurs rendues par le serveur) au format de la vue 3D ; le dernier en orange.
+export function cordonsLive(liste, reponses, idNouveau, poser) {
+  return liste.map((c, i) => {
+    const pts = (reponses[i]?.points || []).map(([u, v, h]) => poser(u, v, h));
+    return { troncon: i, type: pts.length < 2 ? "dwell" : "dose", points: pts, couleurs: pts.map(() => (c.id === idNouveau ? "#E8890C" : "#14a06f")) };
+  }).filter((c) => c.points.length);
+}
+
 // Débit le long d'un cordon qui a un profil (0 à 10 V) ; null s'il n'y a rien à tracer.
 export function courbeSvg(element) {
   if (element?.type !== "cordon" || !element.profil) return null;
@@ -106,6 +126,11 @@ export function age(modifie, maintenant) {
     : s < 86400 ? `updated ${Math.floor(s / 3600)} h ago` : `updated ${Math.floor(s / 86400)} d ago`;
   return { texte, direct: s < DIRECT_S };
 }
+
+export const cleRecette = (r) => `${r.id}|${r.version}|${r.modifie}`;
+// À l'ouverture de la page, la dernière recette n'est montrée que si elle est en train d'être construite : sinon sa clé est
+// retenue et la page attend. Elle réapparaît dès qu'elle change.
+export const aIgnorer = (lue, maintenant) => (lue && !age(lue.modifie, maintenant).direct ? cleRecette(lue) : null);
 
 // Lit, rend, attend, recommence : jamais deux lectures en même temps ; une erreur est rendue et la boucle continue.
 export function sonder(lire, rendre, delaiMs) {
