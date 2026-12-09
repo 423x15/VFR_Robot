@@ -24,7 +24,6 @@ Cette documentation décrit ce qui est établi (testé sur le matériel), ce qui
 | [10-points-ouverts.md](10-points-ouverts.md) | Questions techniques ouvertes (robot, doseur) |
 | [11-branchements.md](11-branchements.md) | Guide de câblage |
 | [12-journal-du-projet.md](12-journal-du-projet.md) | **Journal du projet** : chronologie, décisions, cas d'étude, limites, comment présenter (support portfolio) |
-| [13-guide-de-lecture.md](13-guide-de-lecture.md) | **Guide de lecture du code** : ordre de lecture, choix à justifier, faiblesses connues |
 
 ### Suivi et conception (`superpowers/`)
 | Fichier | Contenu |

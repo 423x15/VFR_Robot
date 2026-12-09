@@ -1,6 +1,6 @@
 # Plan : vérifier au robot, refactorer, nettoyer, puis défendre l'architecture
 
-> **À lire au début de la prochaine session : ce fichier fixe la prochaine étape.** Créé le 2026-12-03 après l'audit de publication (voir `docs/13-guide-de-lecture.md` pour les constats détaillés).
+> **À lire au début de la prochaine session : ce fichier fixe la prochaine étape.** Créé le 2026-12-03 après l'audit de publication (le guide de lecture `docs/13-guide-de-lecture.md` a été retiré du dépôt avant la publication).
 > **But final** : un dépôt **propre, sans partie non vérifiée, avec des fonctions claires**, dont Alexis sait justifier chaque choix devant un recruteur.
 > Le dépôt reste **privé** et tous les « dossiers de travail » (`docs/superpowers/`, `CLAUDE.md`) sont **gardés** tant qu'Alexis n'a pas décidé autrement.
 
@@ -32,7 +32,7 @@ Simulation de l'aiguille et sécurité autour de la pointe (demande du 2026-12-0
 **Fini quand** : plus aucune case `[ ]` dans `BANC-A-TESTER.md` (sauf « ~~retiré~~ »), et `docs/10-points-ouverts.md` ne liste plus que des idées, plus de « non vérifié ».
 
 ## Phase B : refactoring pour la lisibilité
-Détail des constats : `docs/13-guide-de-lecture.md`. Chaque tâche garde les **mêmes noms exportés** (ré-exports) pour que les tests existants ne changent pas.
+Chaque tâche garde les **mêmes noms exportés** (ré-exports) pour que les tests existants ne changent pas.
 
 - [ ] **B1. Découper `executer_cordon`** (205 lignes, `webapp/services/trajectoire.py`) en phases nommées : préparer le repère et les Z · interpoler les tensions · approche sans dosage · tracé avec dosage · retrait et retour. Chaque phase ≤ 40 lignes, un docstring d'une phrase. Écrire d'abord un test de caractérisation si la couverture est faible.
 - [ ] **B2. Éclater `trajectoire.py`** (820 lignes) en `geometrie.py` (pur : simplification, arcs, segmentation, formes), `cordon.py` (`executer_cordon`, `executer_point`), `projet.py` (`valider_projet`, `executer_projet`). `trajectoire.py` ré-exporte pendant la transition.
@@ -60,7 +60,7 @@ Détail des constats : `docs/13-guide-de-lecture.md`. Chaque tâche garde les **
 
 ## Phase E : défendre l'architecture
 Quand A à D sont faits :
-- [ ] **E1.** Mettre à jour `docs/13-guide-de-lecture.md` : plus de section « faiblesses » obsolète, ordre de lecture et tailles à jour.
+- [x] **E1.** Guide de lecture `docs/13-guide-de-lecture.md` retiré du dépôt (décision d'Alexis, 2026-12-09, avant le passage en public).
 - [ ] **E2.** Un schéma d'architecture d'une page (couches, threads, propriétaires de connexion) et un **pitch de 5 minutes**.
 - [ ] **E3.** Entraînement aux questions (voir `qui-suis-je`, commande « system design » et « value talk ») : pourquoi ces choix, quelles alternatives, ce qu'on referait, ce qui est prouvé et ce qui ne l'est pas.
 - [ ] **E4.** Pour chaque décision importante, une note de 5 lignes : contexte, choix, alternatives rejetées, conséquence (format ADR), dans `docs/decisions/`.
