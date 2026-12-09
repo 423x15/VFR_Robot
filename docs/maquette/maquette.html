@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="fr" data-theme="light">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
-<title>Maquette v2 — Banc de dosage ViscoTec</title>
+<title>Mock-up v2 — ViscoTec dispensing bench</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-/* Tokens : design system ViscoTec. Les rôles basculent entre clair et sombre. */
+/* Tokens: ViscoTec design system. Roles switch between light and dark. */
 :root{
   --blue-50:#E7F6FE;--blue-100:#CEEDFD;--blue-300:#63C6F8;--blue-400:#33B4F5;--blue-500:#0B9DE7;--blue-600:#047DBB;--blue-700:#035C89;--blue-800:#023A57;--blue-900:#01202F;
   --n25:#FBFBFC;--n50:#F6F8F8;--n100:#EEF0F2;--n200:#DDE2E4;--n300:#C0C9CE;--n400:#98A7AE;--n500:#70858F;--n600:#55656D;--n700:#3F4A50;--n800:#283033;--n900:#191D1F;--n950:#0D1011;
@@ -30,7 +30,7 @@
   --ok-bg:rgba(48,166,113,.18);--ok-tx:#5CC796;--warn-bg:rgba(198,131,16,.2);--warn-tx:#E3A53A;--err-bg:rgba(171,43,49,.25);--err-tx:#F08A8F;
   --sh:0 1px 2px rgba(0,0,0,.3);
 }
-/* Chrome : barre du haut et outils, bleu ViscoTec foncé dans les deux thèmes */
+/* Chrome: top bar and tools, dark ViscoTec blue in both themes */
 :root{--ch-bg:var(--blue-900);--ch-bg2:var(--blue-800);--ch-tx:#EAF6FD;--ch-mut:#8FB9D1;--ch-line:#0E3550;--ch-hover:rgba(255,255,255,.07)}
 [data-theme=dark]{--ch-bg:#021824;--ch-bg2:#032A3F;--ch-line:#0A3048}
 
@@ -111,7 +111,7 @@ svg{display:block;width:100%;height:100%}
 .btn.sm{height:32px;padding:0 12px;font-size:13px}
 [data-theme=dark] .btn.pri{color:#021824}
 
-/* SVG themé */
+/* Themed SVG */
 .g1{stroke:var(--grid1)}.g2{stroke:var(--grid2)}
 .ax{fill:var(--axis);font:10px var(--mono)}
 .tr{stroke:var(--accent);fill:none}.tr-sel{stroke:var(--blue-400);fill:none}
@@ -171,7 +171,7 @@ td:last-child{text-align:right}
 .deux{display:grid;grid-template-columns:1fr 1fr;gap:24px}
 .mini{aspect-ratio:320/300;max-height:200px;background:var(--surface);border:1px solid var(--border-strong);justify-self:center}
 
-/* Mode démo : zone de dessin seule */
+/* Demo mode: drawing area only */
 body.demo{grid-template-rows:1fr}body.demo>header{display:none}
 #demo{grid-template-rows:1fr;position:relative}
 #demo .zone{padding:24px}
@@ -192,19 +192,19 @@ body.demo{grid-template-rows:1fr}body.demo>header{display:none}
     <button data-p="atelier" class="on">Atelier</button><button data-p="manuel">Manuel</button><button data-p="recettes">Recettes</button><button data-p="banc">Banc</button>
   </nav>
   <div class="spacer"></div>
-  <span class="badge b-ok">Robot armé</span>
-  <span class="badge b-ok">Doseur prêt</span>
+  <span class="badge b-ok">Robot armed</span>
+  <span class="badge b-ok">Dispenser ready</span>
   <span class="pos">X 124,5 &nbsp;Y 88,0 &nbsp;Z 56,6</span>
-  <button class="theme" id="entrer-demo">Mode démo</button>
-  <button class="theme" id="theme">Thème sombre</button>
+  <button class="theme" id="entrer-demo">Demo mode</button>
+  <button class="theme" id="theme">Dark theme</button>
   <button class="arret">ARRÊT</button>
 </header>
 
 <!-- ============ ATELIER ============ -->
 <section class="page on" id="atelier">
   <aside class="outils">
-    <h4>Sélection</h4>
-    <button class="outil on">Sélectionner <kbd>V</kbd></button>
+    <h4>Selection</h4>
+    <button class="outil on">Select <kbd>V</kbd></button>
     <h4>Dosage</h4>
     <button class="outil">Point <kbd>P</kbd></button>
     <button class="outil">Cordon libre <kbd>C</kbd></button>
@@ -223,7 +223,7 @@ body.demo{grid-template-rows:1fr}body.demo>header{display:none}
     <div class="modes">
       <div class="seg" style="margin:0"><button>Naviguer</button><button class="on">Dessiner</button></div>
       <span class="chip" style="border-radius:var(--r-md);padding:6px 12px;font-family:var(--sans)">Cordon libre en cours · 14 points</span>
-      <button class="btn sm">Annuler</button><button class="btn sm pri" style="padding:0 16px">Valider le tracé</button>
+      <button class="btn sm">Cancel</button><button class="btn sm pri" style="padding:0 16px">Confirm the path</button>
     </div>
     <div class="info"><span class="chip">Plateau 320 × 300 mm</span><span class="chip">Curseur 212,0 · 154,5</span></div>
     <div class="zoom"><button>−</button><button class="mono" style="width:56px;font-size:12px">100 %</button><button>+</button></div>
@@ -231,7 +231,7 @@ body.demo{grid-template-rows:1fr}body.demo>header{display:none}
 
   <aside class="panneau">
     <div class="bloc">
-      <h4>Éléments · 7</h4>
+      <h4>Elements · 7</h4>
       <div class="liste">
         <div class="el"><span class="num">1</span><div>Cordon<small>Ligne · 100 mm · 3,0 V</small></div><span class="hint mono">3,3 s</span></div>
         <div class="el on"><span class="num">2</span><div>Cordon<small>Ligne · 102 mm · rampe 2→6 V</small></div><span class="hint mono">3,4 s</span></div>
@@ -241,31 +241,31 @@ body.demo{grid-template-rows:1fr}body.demo>header{display:none}
         <div class="el"><span class="num">6</span><div>Point<small>0,30 s · 3,0 V</small></div><span class="hint mono">0,3 s</span></div>
         <div class="el"><span class="num">7</span><div>Cordon<small>Cercle · Ø 80 mm · 3,0 V</small></div><span class="hint mono">8,4 s</span></div>
       </div>
-      <p class="hint" style="margin-top:8px">Ordre d'exécution = ordre de dessin. Glisser pour réordonner.</p>
+      <p class="hint" style="margin-top:8px">Execution order = drawing order. Drag to reorder.</p>
     </div>
     <div class="bloc">
-      <h4>Élément 2 · Cordon</h4>
-      <div class="hint" style="margin-bottom:6px">Débit</div>
+      <h4>Element 2 · Bead</h4>
+      <div class="hint" style="margin-bottom:6px">Flow</div>
       <div class="seg"><button>Constant</button><button class="on">Rampe</button><button>Sinus</button><button>Perso</button></div>
-      <div class="champ"><label>Début</label><div class="val">2,0<span>V</span></div></div>
+      <div class="champ"><label>Start</label><div class="val">2,0<span>V</span></div></div>
       <div class="champ"><label>Fin</label><div class="val">6,0<span>V</span></div></div>
       <div class="champ"><label>Vitesse<span class="heritage">recette</span></label><div class="val">30<span>mm/s</span></div></div>
-      <div class="champ"><label>Z dépôt<span class="heritage">recette</span></label><div class="val">56,6<span>mm</span></div></div>
+      <div class="champ"><label>Dispense Z<span class="heritage">recipe</span></label><div class="val">56,6<span>mm</span></div></div>
     </div>
     <div class="bloc" style="border-bottom:0">
       <h4>Recette</h4>
-      <div class="champ"><label>Matériau</label><div class="val" style="font-family:var(--sans)">Silicone A<span>▾</span></div></div>
-      <div class="champ"><label>Z déplacement</label><div class="val">46,6<span>mm</span></div></div>
-      <p class="hint">Les valeurs « recette » s'appliquent à tout élément sans réglage propre.</p>
+      <div class="champ"><label>Material</label><div class="val" style="font-family:var(--sans)">Silicone A<span>▾</span></div></div>
+      <div class="champ"><label>Travel Z</label><div class="val">46,6<span>mm</span></div></div>
+      <p class="hint">“Recipe” values apply to any element without its own setting.</p>
     </div>
   </aside>
 
   <div class="barre">
-    <div class="kv"><b>7</b><span>éléments</span></div>
-    <div class="kv"><b>≈ 21 s</b><span>durée estimée</span></div>
+    <div class="kv"><b>7</b><span>elements</span></div>
+    <div class="kv"><b>≈ 21 s</b><span>estimated duration</span></div>
     <div class="spacer"></div>
     <button class="btn">Enregistrer dans Recettes</button>
-    <button class="btn">Essai à blanc</button>
+    <button class="btn">Dry run</button>
     <button class="btn pri">Lancer</button>
   </div>
 </section>
@@ -279,7 +279,7 @@ body.demo{grid-template-rows:1fr}body.demo>header{display:none}
   </div>
   <aside class="panneau">
     <div class="bloc">
-      <h4>Déplacement</h4>
+      <h4>Movement</h4>
       <div class="pad">
         <div></div><div class="key on">↑<small>Y+</small></div><div></div>
         <div class="key">←<small>X−</small></div><div class="key">↓<small>Y−</small></div><div class="key">→<small>X+</small></div>
@@ -290,13 +290,13 @@ body.demo{grid-template-rows:1fr}body.demo>header{display:none}
       <div class="hint" style="margin-bottom:6px">Vitesse</div>
       <div class="seg"><button>Lente · 5 mm/s</button><button class="on">Moyenne · 7</button><button>Rapide · 47</button></div>
       <div class="hint" style="margin-bottom:6px">Mode</div>
-      <div class="seg" style="margin-bottom:0"><button class="on">Continu</button><button>Pas à pas · 1 mm</button></div>
+      <div class="seg" style="margin-bottom:0"><button class="on">Continuous</button><button>Step by step · 1 mm</button></div>
     </div>
     <div class="bloc">
       <h4>Doseur</h4>
-      <div class="debit"><button>−</button><div class="big">3,0<small>V · débit</small></div><button>+</button></div>
+      <div class="debit"><button>−</button><div class="big">3,0<small>V · flow</small></div><button>+</button></div>
       <div class="dos"><button class="btn go">Start dosage <kbd style="color:inherit;border-color:rgba(255,255,255,.5)">S</kbd></button><button class="btn">Stop <kbd style="color:var(--text-2);border-color:var(--border-strong)">T</kbd></button></div>
-      <div class="alert ok" style="margin-top:12px"><span class="badge b-ok" style="padding:0;background:none"></span>Aucun défaut doseur</div>
+      <div class="alert ok" style="margin-top:12px"><span class="badge b-ok" style="padding:0;background:none"></span>No dispenser fault</div>
     </div>
     <div class="bloc" style="border-bottom:0">
       <h4>Touches</h4>
@@ -304,7 +304,7 @@ body.demo{grid-template-rows:1fr}body.demo>header{display:none}
         <tr><th>Action</th><th>Touche</th></tr>
         <tr><td>Start dosage</td><td><kbd>S</kbd></td></tr>
         <tr><td>Stop dosage</td><td><kbd>T</kbd></td></tr>
-        <tr><td>Débit + / −</td><td><kbd>+</kbd> <kbd>−</kbd></td></tr>
+        <tr><td>Flow + / −</td><td><kbd>+</kbd> <kbd>−</kbd></td></tr>
         <tr><td>Retrait</td><td><kbd>R</kbd></td></tr>
       </table>
       <button class="btn sm" style="margin-top:12px;width:100%">Modifier les touches</button>
@@ -316,7 +316,7 @@ body.demo{grid-template-rows:1fr}body.demo>header{display:none}
 <section class="page" id="recettes">
   <div class="rbar">
     <div class="val"><span style="margin:0;color:var(--text-muted)">Rechercher une recette…</span></div>
-    <div class="seg" style="margin:0;width:340px"><button class="on">Toutes</button><button>Cordons</button><button>Potting</button><button>Importées</button></div>
+    <div class="seg" style="margin:0;width:340px"><button class="on">All</button><button>Beads</button><button>Potting</button><button>Imported</button></div>
     <div class="spacer"></div>
     <button class="btn pri" style="height:36px;padding:0 20px">Nouvelle recette</button>
   </div>
@@ -330,64 +330,64 @@ body.demo{grid-template-rows:1fr}body.demo>header{display:none}
     <a href="#"><i>2</i>Calibration</a>
     <a href="#"><i>3</i>Zone de travail</a>
     <a href="#"><i>4</i>Hauteurs Z</a>
-    <a href="#"><i>5</i>Réseau et câblage</a>
-    <a href="#"><i>6</i>Accès</a>
+    <a href="#"><i>5</i>Network and wiring</a>
+    <a href="#"><i>6</i>Access</a>
   </aside>
   <div class="contenu">
     <div class="carte pad24">
       <h3>Mise en route</h3>
-      <div class="step ok"><span class="n">1</span><div>Réseau du PC<small>192.168.200.250 · même sous-réseau que le robot</small></div><span class="badge b-ok">OK</span><button class="btn sm">Revérifier</button></div>
-      <div class="step ok"><span class="n">2</span><div>Ping du robot<small>4 réponses sur 4</small></div><span class="badge b-ok">OK</span><button class="btn sm">Relancer</button></div>
-      <div class="step ok"><span class="n">3</span><div>Connexion robot<small>192.168.200.180 : 10031</small></div><span class="badge b-ok">Connecté</span><button class="btn sm">Reconnecter</button></div>
+      <div class="step ok"><span class="n">1</span><div>PC network<small>192.168.200.250 · same subnet as the robot</small></div><span class="badge b-ok">OK</span><button class="btn sm">Check again</button></div>
+      <div class="step ok"><span class="n">2</span><div>Robot ping<small>4 replies out of 4</small></div><span class="badge b-ok">OK</span><button class="btn sm">Retry</button></div>
+      <div class="step ok"><span class="n">3</span><div>Robot connection<small>192.168.200.180 : 10031</small></div><span class="badge b-ok">Connected</span><button class="btn sm">Reconnect</button></div>
       <div class="step ok"><span class="n">4</span><div>Mode External Run, canal Ethernet<small>Lu sur le robot</small></div><span class="badge b-ok">OK</span><button class="btn sm">Relire</button></div>
-      <div class="step ok"><span class="n">5</span><div>Armement<small>Opérateur présent, zone dégagée, main sur l'arrêt d'urgence</small></div><span class="badge b-ok">Armé</span><button class="btn sm">Désarmer</button></div>
+      <div class="step ok"><span class="n">5</span><div>Arming<small>Operator present, area clear, hand on the emergency stop</small></div><span class="badge b-ok">Armed</span><button class="btn sm">Disarmer</button></div>
       <div class="step"><span class="n">6</span><div>Initialisation (R0)<small>Le robot va bouger</small></div><span class="badge b-warn">À faire</span><button class="btn sm pri" style="padding:0 16px">Initialiser</button></div>
-      <div class="step ok"><span class="n">7</span><div>Doseur<small>COM5 · Relay et sortie analogique</small></div><span class="badge b-ok">Connecté</span><button class="btn sm">Reconnecter</button></div>
+      <div class="step ok"><span class="n">7</span><div>Dispenser<small>COM5 · Relay and analogue output</small></div><span class="badge b-ok">Connected</span><button class="btn sm">Reconnect</button></div>
     </div>
     <div class="carte pad24">
       <h3>Zone de travail</h3>
       <div class="deux">
         <div>
-          <div class="alert ok" style="margin-bottom:12px">Plateau calibré · 320 × 300 mm</div>
+          <div class="alert ok" style="margin-bottom:12px">Table calibrated · 320 × 300 mm</div>
           <div class="champ"><label>X min / max</label><div class="val">0 – 320<span>mm</span></div></div>
           <div class="champ"><label>Y min / max</label><div class="val">0 – 300<span>mm</span></div></div>
-          <p class="hint">Réduire la zone limite le dessin et les tracés, par exemple pour un plateau plus petit. La calibration reste la référence.</p>
+          <p class="hint">Reducing the area limits drawing and paths, for example for a smaller table. Calibration remains the reference.</p>
         </div>
         <div class="plateau mini" data-svg="mini"></div>
       </div>
     </div>
     <div class="carte pad24">
-      <h3>Accès</h3>
+      <h3>Access</h3>
       <div class="deux">
         <div>
           <div class="champ"><label>Code PIN</label><div class="val">••••••<span>modifier</span></div></div>
-          <p class="hint">Chaque appareil saisit le PIN une fois. Au-delà de quelques essais ratés, l'accès est bloqué un moment.</p>
+          <p class="hint">Each device enters the PIN once. After a few failed attempts, access is blocked for a while.</p>
         </div>
-        <div><div class="hint" style="margin-bottom:6px">Appareils connectés</div>
+        <div><div class="hint" style="margin-bottom:6px">Connected devices</div>
           <table><tr><td>PC du banc</td><td><span class="badge b-ok">Ce poste</span></td></tr>
-          <tr><td>iPad · Safari</td><td><span class="badge b-ok">Connecté</span> <button class="btn sm" style="margin-left:6px">Déconnecter</button></td></tr></table></div>
+          <tr><td>iPad · Safari</td><td><span class="badge b-ok">Connected</span> <button class="btn sm" style="margin-left:6px">Disconnect</button></td></tr></table></div>
       </div>
     </div>
     <div class="carte pad24">
       <h3>Hauteurs Z</h3>
       <div class="deux">
         <div>
-          <div class="champ"><label>Z dépôt</label><div class="val">56,6<span>mm</span></div></div>
-          <div class="champ"><label>Z déplacement</label><div class="val">46,6<span>mm</span></div></div>
+          <div class="champ"><label>Dispense Z</label><div class="val">56,6<span>mm</span></div></div>
+          <div class="champ"><label>Travel Z</label><div class="val">46,6<span>mm</span></div></div>
           <button class="btn sm">Lire Z sur le robot</button>
         </div>
         <div><div class="hint" style="margin-bottom:6px">Profil de hauteur</div>
           <div class="seg" style="margin-bottom:8px"><button class="on">Plan unique</button><button disabled>Selon l'objet</button><button disabled>Variable</button></div>
-          <p class="hint">Aujourd'hui, un seul plan de dépose. Les profils suivants viendront avec les pièces 3D.</p></div>
+          <p class="hint">Today, a single dispensing plane. Further profiles will come with 3D parts.</p></div>
       </div>
     </div>
   </div>
 </section>
 
-<!-- ============ MODE DEMO (plein écran) ============ -->
+<!-- ============ DEMO MODE (full screen) ============ -->
 <section class="page" id="demo">
   <div class="zone"><div class="plateau" data-svg="plateau-demo"></div></div>
-  <div class="flot haut"><button class="btn quitter" id="quitter-demo">Quitter le mode démo</button></div>
+  <div class="flot haut"><button class="btn quitter" id="quitter-demo">Exit demo mode</button></div>
   <div class="flot droite"><button class="arret">ARRÊT</button></div>
   <div class="flot bas"><button class="btn">Effacer</button><button class="btn pri">Lancer</button></div>
 </section>
@@ -441,27 +441,27 @@ body.demo{grid-template-rows:1fr}body.demo>header{display:none}
 
 <script>
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
-// navigation entre les écrans
+// navigation between screens
 $$('#nav button').forEach(b=>b.onclick=()=>{
   $$('#nav button').forEach(x=>x.classList.toggle('on',x===b));
   $$('section.page').forEach(s=>s.classList.toggle('on',s.id===b.dataset.p));
 });
-// thème
-$('#theme').onclick=()=>{const h=document.documentElement;const d=h.dataset.theme==='dark';h.dataset.theme=d?'light':'dark';$('#theme').textContent=d?'Thème sombre':'Thème clair'};
+// theme
+$('#theme').onclick=()=>{const h=document.documentElement;const d=h.dataset.theme==='dark';h.dataset.theme=d?'light':'dark';$('#theme').textContent=d?'Dark theme':'Light theme'};
 // canvas : on clone les gabarits SVG
 $$('[data-svg]').forEach(el=>el.appendChild($('#'+el.dataset.svg).content.cloneNode(true)));
 // recettes
 const R=[
- ['Barres et points de test','7 éléments · 21 s','Silicone A','Testé en réel',[[1,'l'],[2,'l'],[3,'p'],[4,'p'],[5,'p'],[6,'c']]],
- ['Potting 4 points','4 points · 6 s','Colle epoxy B','Testé en réel',[[3,'p'],[4,'p'],[5,'p'],[6,'p']]],
- ['Cercle Ø 80','1 cordon · 8 s','Silicone A','Testé en réel',[[7,'c']]],
- ['Spirale démo salon','1 cordon · 14 s','Silicone A','Simulation seulement',[[8,'s']]],
- ['Contour pièce (SVG)','3 cordons · 32 s','Joint pâteux','Importée · non testée',[[1,'l'],[2,'l'],[7,'c']]],
- ['Sinusoïde débit variable','1 cordon · 11 s','Silicone A','Simulation seulement',[[9,'n']]]];
+ ['Bars and test points','7 elements · 21 s','Silicone A','Tested on the real robot',[[1,'l'],[2,'l'],[3,'p'],[4,'p'],[5,'p'],[6,'c']]],
+ ['Potting 4 points','4 points · 6 s','Epoxy glue B','Tested on the real robot',[[3,'p'],[4,'p'],[5,'p'],[6,'p']]],
+ ['Circle Ø 80','1 bead · 8 s','Silicone A','Tested on the real robot',[[7,'c']]],
+ ['Trade-show demo spiral','1 bead · 14 s','Silicone A','Simulation only',[[8,'s']]],
+ ['Part outline (SVG)','3 beads · 32 s','Paste gasket','Imported · not tested',[[1,'l'],[2,'l'],[7,'c']]],
+ ['Sine wave, variable flow','1 bead · 11 s','Silicone A','Simulation only',[[9,'n']]]];
 const shapes={l:'<path class="tr" d="M60 120H280" stroke-width="8"/>',p:'<circle class="pt" cx="160" cy="150" r="14"/>',c:'<circle class="tr" cx="160" cy="150" r="80" stroke-width="8"/>',s:'<path class="tr" stroke-width="7" d="M160 150m0 0a8 8 0 0 1 16 0a20 20 0 0 1 -40 0a34 34 0 0 1 68 0a48 48 0 0 1 -96 0a62 62 0 0 1 124 0"/>',n:'<path class="tr" stroke-width="7" d="M30 150q32 -90 64 0t64 0t64 0t64 0"/>'};
 $('#grille').innerHTML=R.map(([n,m,mat,st,els],i)=>{
   const g=(i==1)?'<g class="pt"><circle cx="90" cy="90" r="12"/><circle cx="230" cy="90" r="12"/><circle cx="90" cy="210" r="12"/><circle cx="230" cy="210" r="12"/></g>':(i==0?'<path class="tr" d="M60 70V210" stroke-width="8"/><path class="tr" d="M60 230H200" stroke-width="8"/><g class="pt"><circle cx="240" cy="70" r="11"/><circle cx="280" cy="70" r="11"/></g>':(i==4?'<path class="tr" d="M50 60H270V240H50Z" stroke-width="7"/><circle class="tr" cx="160" cy="150" r="40" stroke-width="7"/>':els.map(e=>shapes[e[1]]).join('')));
-  const b=st.startsWith('Testé')?'b-ok':(st.startsWith('Simu')?'b-warn':'b-idle');
+  const b=st.startsWith('Tested')?'b-ok':(st.startsWith('Simu')?'b-warn':'b-idle');
   return `<div class="carte"><div class="vig"><svg viewBox="0 0 320 300">${g}</svg></div><div class="cb"><h3>${n}</h3><div class="meta">${m} · ${mat}</div><span class="badge ${b}">${st}</span></div><div class="ca"><button class="btn sm">Ouvrir</button><button class="btn sm">Simuler</button><button class="btn sm pri" style="padding:0 12px">Lancer</button></div></div>`}).join('');
 
 $('#entrer-demo').onclick=()=>{document.body.classList.add('demo');$$('section.page').forEach(s=>s.classList.toggle('on',s.id==='demo'))};
