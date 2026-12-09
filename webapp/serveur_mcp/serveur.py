@@ -2,10 +2,11 @@
 # Pas de « from __future__ import annotations » ici : FastMCP inspecte les annotations des outils et exige de vraies classes.
 import logging
 import sys
+from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
 
-from serveur_mcp import index, outils
+from serveur_mcp import index, outils, pieces
 from serveur_mcp.erreurs import ErreurMCP
 from services import config, recettes
 
@@ -13,7 +14,9 @@ INSTRUCTIONS = (
     "Tools to build and search dispensing recipes (simulation only: nothing here can move the robot or run the dispenser; "
     "the operator opens the recipe in the web app and runs it). Build a recipe step by step: creer_recette, then "
     "ajouter_element for each shape, then verifier_recette. Call decrire_format_recette first if unsure about shapes and "
-    "flow profiles. Always write descriptions WITHOUT any customer name. To answer 'have we already done something like "
+    "flow profiles. When the request is about a real object (a phone, a housing, a lid), also make the part to 3D print: "
+    "creer_piece, creer_recette, placer_piece, then ajouter_cordon_sur_piece (or ajouter_element for free paths), then "
+    "verifier_recette; give the user the path of the STL file to print. A simple recognisable mock-up is enough. Always write descriptions WITHOUT any customer name. To answer 'have we already done something like "
     "this?', use chercher_recettes_proches and only offer the public videos it returns."
 )
 
@@ -22,7 +25,8 @@ def contexte_par_defaut() -> outils.Contexte:
     dossier = recettes.DOSSIER
     fichier = dossier.parent / "index-recettes" / "vecteurs.json"
     embedder = index.EmbedderParesseux(index.MODELE_DEFAUT, index.embedder_fastembed)
-    return outils.Contexte(dossier=dossier, lire_config=config.read_config, index=index.Index(dossier, fichier, embedder))
+    return outils.Contexte(dossier=dossier, lire_config=config.read_config, index=index.Index(dossier, fichier, embedder),
+                           dossier_pieces=dossier.parent / "pieces", dossier_impression=Path.home() / "Downloads" / "VFR parts")
 
 
 def construire_serveur(ctx: outils.Contexte) -> FastMCP:
@@ -63,6 +67,29 @@ def construire_serveur(ctx: outils.Contexte) -> FastMCP:
     def modifier_element(id_: str, element_id: str, champs: dict) -> dict:
         """Change an element: profil, vitesse_mm_s, hauteur_mm, or new params (the path is regenerated)."""
         return outils.modifier_element(ctx, id_, element_id, champs)
+
+    @mcp.tool()
+    def creer_piece(nom: str, formes: list[dict]) -> dict:
+        """Create a part to 3D print (STL) by adding and cutting simple shapes, applied in order. Each shape:
+        {"type": "boite"|"cylindre"|"extrusion", "operation": "ajouter" (add, default)|"retirer" (cut), "z_bas_mm", "hauteur_mm"};
+        boite: "centre" [u, v], "largeur_mm", "profondeur_mm", optional "rayon_coin_mm"; cylindre: "centre", "rayon_mm";
+        extrusion: "points" [[u, v], ...]. Optional "paroi_mm" on boite/cylindre makes a ring (a groove when cut, a collar
+        when added). u right, v toward the operator, z up, the part rests on z = 0. `nom` becomes the file name: never a
+        customer name. Returns the part id, the STL file to print and its usable faces."""
+        return pieces.creer_piece(ctx, nom, formes)
+
+    @mcp.tool()
+    def placer_piece(id_: str, id_piece: str, u: float | None = None, v: float | None = None, angle_deg: float = 0.0) -> dict:
+        """Put a part on the table of a recipe (centre of the table by default; angle clockwise in degrees). Returns the
+        faces with their centre in table coordinates, to be used by ajouter_cordon_sur_piece and ajouter_element."""
+        return pieces.placer_piece(ctx, id_, id_piece, u, v, angle_deg)
+
+    @mcp.tool()
+    def ajouter_cordon_sur_piece(id_: str, face: int, operation: str = "outline", retrait_mm: float = 0.0,
+                                 profil: dict | None = None) -> dict:
+        """Add a bead on a face of the recipe's part: operation "outline" follows the edge of the face, `retrait_mm` inward;
+        "centerline" follows the middle of a groove or rim (ring face). The height follows the part automatically."""
+        return pieces.ajouter_cordon_sur_piece(ctx, id_, face, operation, retrait_mm, profil)
 
     @mcp.tool()
     def ajouter_video(id_: str, url: str, visibilite: str, note: str = "") -> dict:

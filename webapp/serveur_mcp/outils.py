@@ -219,5 +219,17 @@ def decrire_format_recette() -> dict:
         },
         "reglages_d_element": {"vitesse_mm_s": "1-100 (stored, but the Workshop runs every bead at the Bench speed)",
                                "hauteur_mm": "0.2-100 (dispense height above the surface)"},
+        "pieces": {
+            "ordre": "creer_piece, creer_recette, placer_piece, ajouter_cordon_sur_piece, verifier_recette",
+            "formes": {
+                "boite": "centre [u, v], largeur_mm, profondeur_mm, rayon_coin_mm (optional), paroi_mm (optional: ring)",
+                "cylindre": "centre [u, v], rayon_mm, paroi_mm (optional: ring)",
+                "extrusion": "points [[u, v], ...] around the outline",
+            },
+            "communs": "z_bas_mm (>= 0), hauteur_mm, operation ajouter (default) or retirer",
+            "conseils": ("Overlap shapes that must stick together. A groove = a cut boite or cylindre with paroi_mm, "
+                         "starting below the top surface. Walls of at least 0.8 mm print well. A face with two or more "
+                         "holes or bosses cannot be followed: bead the faces of the bosses instead."),
+        },
         "limites": "A recipe holds at most 500 elements. Flow is a voltage between 0 and 10 V.",
     }

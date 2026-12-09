@@ -23,7 +23,17 @@ Le PC du banc n'en a pas besoin (`requirements.txt` est inchangé). Après le pr
 Dans l'app : **Recipes › Live** (`#/recettes/live`). La page affiche la dernière recette modifiée, relue chaque seconde (`GET /api/recettes/derniere`), avec la dernière forme ajoutée en orange et sa courbe de débit. Lecture seule ; « Open in Workshop » charge la recette comme depuis la liste. Sans aucune recette, la page explique comment connecter Claude (aussi via « How to connect Claude » ; texte dans `front/js/pages/recettes/live-modele.js`). Après une mise à jour du code, relancer l'app (`Lancer-VFR-Robot.command`) pour que la route existe.
 
 ## Outils
-`lister_recettes`, `lire_recette`, `creer_recette`, `modifier_recette`, `ajouter_element` (une forme à la fois : le tracé se construit par étapes), `modifier_element`, `ajouter_video`, `verifier_recette`, `estimer_tension`, `chercher_recettes_proches`, `decrire_format_recette`. Formes : ligne, rectangle, cercle, spirale, sinusoïde, polyligne, point ; profils de débit : constant, rampe, sinus (« débit sinusoïdal »), perso.
+`lister_recettes`, `lire_recette`, `creer_recette`, `modifier_recette`, `ajouter_element` (une forme à la fois : le tracé se construit par étapes), `modifier_element`, `ajouter_video`, `verifier_recette`, `estimer_tension`, `chercher_recettes_proches`, `decrire_format_recette`, `creer_piece`, `placer_piece`, `ajouter_cordon_sur_piece`. Formes : ligne, rectangle, cercle, spirale, sinusoïde, polyligne, point ; profils de débit : constant, rampe, sinus (« débit sinusoïdal »), perso.
+
+## Pièces à imprimer
+À partir d'une demande sur un objet réel (« un cordon autour des caméras d'un téléphone »), Claude peut fabriquer la maquette :
+1. `creer_piece` assemble des boîtes, cylindres et contours extrudés, ajoutés ou creusés, et écrit le STL dans **`Téléchargements/VFR parts/`** (l'app garde l'original dans `webapp/data/pieces/`) ;
+2. `placer_piece` la pose sur le plateau de la recette ;
+3. `ajouter_cordon_sur_piece` trace le cordon sur une face (contour en retrait, ou milieu d'une gorge).
+
+On imprime le STL, on pose la pièce, on ouvre la recette. Si la pièce n'est pas exactement à l'endroit prévu, la déplacer dans l'Atelier (les cordons la suivent), puis « Check position with robot ».
+Limites : formes simples seulement (pas de congés 3D ni de surfaces courbes) ; une face percée de plusieurs trous ne peut pas être suivie ; la collision de l'aiguille se voit dans l'Atelier, le MCP ne la contrôle pas. La bibliothèque 3D (`manifold3d`) est dans `requirements-mcp.txt` : relancer `Lancer-MCP-VFR.command --install` après une mise à jour.
+Conception : [`superpowers/specs/2026-12-09-mcp-pieces-stl-design.md`](superpowers/specs/2026-12-09-mcp-pieces-stl-design.md).
 
 ## Règles à connaître
 - **Anonymiser.** La `description` d'une recette dit ce que l'essai montre, jamais pour qui ; pas de nom de client non plus dans `nom`. Le nom n'entre jamais dans l'embedding, mais la description oui.
