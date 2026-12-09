@@ -175,11 +175,17 @@ def _profil_depuis_dict(p: dict) -> dict:
 
 # ---- éléments ------------------------------------------------------------------------------------------------------
 
+def valider_reglages_cordon(profil_, vitesse_mm_s, hauteur_mm) -> tuple:
+    """(profil, vitesse, hauteur) validés ; `None` = hérité de la recette."""
+    return (_profil_depuis_dict(profil_) if profil_ is not None else None,
+            _borne(vitesse_mm_s, "vitesse_mm_s", VITESSE_MIN_MM_S, VITESSE_MAX_MM_S) if vitesse_mm_s is not None else None,
+            _borne(hauteur_mm, "hauteur_mm", HAUTEUR_MIN_MM, HAUTEUR_MAX_MM) if hauteur_mm is not None else None)
+
+
 def _cordon(id_, forme, chemin, params, profil_, vitesse_mm_s, hauteur_mm) -> dict:
+    p, v, h = valider_reglages_cordon(profil_, vitesse_mm_s, hauteur_mm)
     return {"id": id_, "type": "cordon", "forme": forme, "params": params, "chemin": chemin,
-            "profil": _profil_depuis_dict(profil_) if profil_ is not None else None,
-            "vitesse_mm_s": _borne(vitesse_mm_s, "vitesse_mm_s", VITESSE_MIN_MM_S, VITESSE_MAX_MM_S) if vitesse_mm_s is not None else None,
-            "hauteur_mm": _borne(hauteur_mm, "hauteur_mm", HAUTEUR_MIN_MM, HAUTEUR_MAX_MM) if hauteur_mm is not None else None}
+            "profil": p, "vitesse_mm_s": v, "hauteur_mm": h}
 
 
 def _exiger(params, *cles) -> None:

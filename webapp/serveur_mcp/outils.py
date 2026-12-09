@@ -1,0 +1,209 @@
+"""Outils du MCP : logique pure, sans dépendance au SDK. Chaque fonction prend un `Contexte` et renvoie un dict JSON.
+
+Aucun outil ne lance, n'arme, ne connecte ni ne déplace quoi que ce soit : ils lisent et écrivent des recettes
+(`services/recettes.py`) et ne touchent jamais au matériel. Les erreurs sont des `ErreurMCP` (message en anglais).
+"""
+from __future__ import annotations
+
+import re
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable
+
+from serveur_mcp import debit, formes, verification
+from serveur_mcp.erreurs import ErreurMCP
+from serveur_mcp.index import Index
+from services import recettes
+from services.recettes import ErreurRecette
+
+CHAMPS_MODIFIABLES = ("nom", "materiau", "reglages", "description", "application", "produit", "diametre_cordon_mm", "tags")
+CHAMPS_ELEMENT = ("profil", "vitesse_mm_s", "hauteur_mm", "params")
+_ID_ELEMENT = re.compile(r"e(\d+)$")
+
+
+@dataclass
+class Contexte:
+    dossier: Path
+    lire_config: Callable[[], dict]
+    index: Index
+
+
+@contextmanager
+def _erreurs():
+    try:
+        yield
+    except ErreurRecette as e:                       # inclut RecetteIntrouvable
+        raise ErreurMCP(str(e)) from None
+
+
+def _sortie(r: dict, **extra) -> dict:
+    return {"id": r["id"], "version": r["version"], **extra}
+
+
+def lister_recettes(ctx: Contexte) -> dict:
+    return {"recettes": [{"id": r["id"], "nom": r["nom"], "application": r["application"], "produit": r["produit"],
+                          "statut": r["statut"], "nb_elements": r["nb_elements"], "nb_videos": len(r["videos"]),
+                          "modifie": r["modifie"]} for r in recettes.lister(ctx.dossier)]}
+
+
+def lire_recette(ctx: Contexte, id_: str) -> dict:
+    with _erreurs():
+        return recettes.lire(id_, ctx.dossier)
+
+
+def creer_recette(ctx: Contexte, nom: str, materiau: str = "", reglages: dict | None = None, description: str = "",
+                  application: str = "", produit: str = "", diametre_cordon_mm: float | None = None,
+                  tags: list[str] | None = None) -> dict:
+    """Crée une recette vide (les éléments s'ajoutent ensuite). Réglages par défaut tirés de la configuration du banc."""
+    cfg = ctx.lire_config()
+    defaut = {"vitesse_mm_s": cfg["vitesse_avance_mm_s"], "debit_v": cfg["materiau"]["tension_debit_V"],
+              "duree_point_s": 0.5, "hauteur_mm": cfg["hauteur_depot_mm"],
+              "hauteur_deplacement_mm": cfg["hauteur_deplacement_mm"]}
+    corps = {"nom": nom, "materiau": materiau, "reglages": {**defaut, **(reglages or {})}, "elements": []}
+    for cle, v in (("description", description), ("application", application), ("produit", produit),
+                   ("diametre_cordon_mm", diametre_cordon_mm), ("tags", tags)):
+        if v not in ("", None):
+            corps[cle] = v
+    with _erreurs():
+        return _sortie(recettes.creer(corps, ctx.dossier))
+
+
+def modifier_recette(ctx: Contexte, id_: str, champs: dict) -> dict:
+    inconnus = [c for c in champs if c not in CHAMPS_MODIFIABLES]
+    if inconnus:
+        raise ErreurMCP(f"Field(s) not editable here: {', '.join(inconnus)}. Editable: {', '.join(CHAMPS_MODIFIABLES)}.")
+
+    def transformer(corps: dict) -> dict:
+        for c, v in champs.items():
+            corps[c] = {**corps.get("reglages", {}), **v} if c == "reglages" and isinstance(v, dict) else v
+        return corps
+    with _erreurs():
+        return _sortie(recettes.mettre_a_jour(id_, transformer, ctx.dossier))
+
+
+def _prochain_id(elements: list[dict]) -> str:
+    numeros = [int(m.group(1)) for e in elements if (m := _ID_ELEMENT.match(str(e.get("id", ""))))]
+    return f"e{max(numeros, default=0) + 1}"
+
+
+def ajouter_element(ctx: Contexte, id_: str, forme: str, params: dict, profil: dict | None = None,
+                    vitesse_mm_s: float | None = None, hauteur_mm: float | None = None) -> dict:
+    nouvel = {}
+
+    def transformer(corps: dict) -> dict:
+        nouvel["id"] = _prochain_id(corps["elements"])
+        corps["elements"] = [*corps["elements"], formes.construire_element(
+            forme, params, nouvel["id"], profil_=profil, vitesse_mm_s=vitesse_mm_s, hauteur_mm=hauteur_mm)]
+        return corps
+    with _erreurs():
+        r = recettes.mettre_a_jour(id_, transformer, ctx.dossier)
+    return _sortie(r, element_id=nouvel["id"], nb_elements=len(r["elements"]))
+
+
+def _forme_outil(e: dict) -> str:
+    """Nom de la forme côté outils pour un élément stocké (l'inverse de `construire_element`)."""
+    if e.get("type") == "point":
+        return "point"
+    f = e.get("forme")
+    if f == "courbe" and (e.get("params") or {}).get("modele") == "rectangle":
+        return "rectangle"
+    if f == "libre":
+        return "polyligne"
+    if f in ("ligne", "cercle", "spirale", "sinusoide"):
+        return f
+    raise ErreurMCP("This element's shape cannot be changed by parameters here: edit it in the Workshop.")
+
+
+def modifier_element(ctx: Contexte, id_: str, element_id: str, champs: dict) -> dict:
+    inconnus = [c for c in champs if c not in CHAMPS_ELEMENT]
+    if inconnus:
+        raise ErreurMCP(f"Field(s) not editable: {', '.join(inconnus)}. Editable: {', '.join(CHAMPS_ELEMENT)}.")
+
+    def transformer(corps: dict) -> dict:
+        elements = list(corps["elements"])
+        k = next((i for i, e in enumerate(elements) if e.get("id") == element_id), None)
+        if k is None:
+            raise ErreurMCP(f"Element “{element_id}” not found in this recipe.")
+        e = elements[k]
+        if e["type"] == "point":
+            if set(champs) - {"params"}:
+                raise ErreurMCP("A dot only takes new “params” (x, y, duree_s, debit_v).")
+            if "params" in champs:
+                e = formes.construire_element("point", champs["params"], e["id"])
+        else:
+            if "params" in champs:
+                e = {**formes.construire_element(_forme_outil(e), champs["params"], e["id"]),
+                     "profil": e.get("profil"), "vitesse_mm_s": e.get("vitesse_mm_s"), "hauteur_mm": e.get("hauteur_mm")}
+            reglages = {c: champs[c] for c in ("profil", "vitesse_mm_s", "hauteur_mm") if c in champs}
+            if reglages:
+                p, v, h = formes.valider_reglages_cordon(reglages.get("profil"), reglages.get("vitesse_mm_s"), reglages.get("hauteur_mm"))
+                valides = {"profil": p, "vitesse_mm_s": v, "hauteur_mm": h}
+                e = {**e, **{c: valides[c] for c in reglages}}
+        elements[k] = e
+        corps["elements"] = elements
+        return corps
+    with _erreurs():
+        return _sortie(recettes.mettre_a_jour(id_, transformer, ctx.dossier))
+
+
+def ajouter_video(ctx: Contexte, id_: str, url: str, visibilite: str, note: str = "") -> dict:
+    def transformer(corps: dict) -> dict:
+        corps["videos"] = [*corps.get("videos", []), {"url": url, "visibilite": visibilite, "note": note}]
+        return corps
+    with _erreurs():
+        return _sortie(recettes.mettre_a_jour(id_, transformer, ctx.dossier))
+
+
+def verifier_recette(ctx: Contexte, id_: str) -> dict:
+    return verification.verifier(lire_recette(ctx, id_), ctx.lire_config())
+
+
+def estimer_tension(ctx: Contexte, diametre_mm: float, vitesse_mm_s: float) -> dict:
+    return debit.estimer_tension(diametre_mm, vitesse_mm_s, ctx.lire_config().get("doseur") or {})
+
+
+def chercher_recettes_proches(ctx: Contexte, demande: str, n: int = 3) -> dict:
+    """Les `n` recettes les plus proches de la demande (décrite SANS nom de client). Les URL de vidéos « client »
+    ne sont jamais renvoyées, seulement leur nombre."""
+    resultats = []
+    for trouve in ctx.index.chercher(demande, n=n):
+        try:
+            r = recettes.lire(trouve["id"], ctx.dossier)
+        except ErreurRecette:
+            continue
+        videos = r.get("videos", [])
+        resultats.append({
+            "id": r["id"], "nom": r["nom"], "score": round(trouve["score"], 3), "application": r.get("application", ""),
+            "produit": r.get("produit", ""), "diametre_cordon_mm": r.get("diametre_cordon_mm"),
+            "statut": recettes.resume(r)["statut"],
+            "videos_a_envoyer": [v["url"] for v in videos if v.get("visibilite") == "publique"],
+            "videos_privees": sum(1 for v in videos if v.get("visibilite") == "client")})
+    message = ("Closest recipes first. Customer videos exist for some recipes: do not send them."
+               if any(r["videos_privees"] for r in resultats) else "Closest recipes first.") if resultats \
+        else "No similar recipe found."
+    return {"resultats": resultats, "message": message}
+
+
+def decrire_format_recette() -> dict:
+    return {
+        "rappel": ("Write `description` WITHOUT any customer name or identifying detail (anonymize it): it is what the search "
+                   "compares, and the public video is shown to other customers. Do not put a customer name in `nom` either."),
+        "repere": "Table frame in mm: u to the right, v toward the operator, origin = rear-left corner of the table.",
+        "formes": {
+            "ligne": {"debut": "[u, v]", "fin": "[u, v]"},
+            "rectangle": {"coin": "[u, v] (corner)", "largeur_mm": ">0 (along u)", "profondeur_mm": ">0 (along v)"},
+            "cercle": {"centre": "[u, v]", "rayon_mm": "0-500"},
+            "spirale": {"centre": "[u, v]", "rayon_mm": "0-500", "tours": "0-20"},
+            "sinusoide": {"debut": "[u, v]", "fin": "[u, v]", "amplitude_mm": "0-100", "periodes": "whole number 1-50"},
+            "polyligne": {"points": "[[u, v], ...] at least 2 points (freehand bead)"},
+            "point": {"x": "mm", "y": "mm", "duree_s": "0.05-60 (optional)", "debit_v": "0-10 (optional)"},
+        },
+        "profils_de_debit": {
+            "constant": {"debit_v": "0-10"}, "rampe": {"debut_v": "0-10", "fin_v": "0-10"},
+            "sinus": {"min_v": "0-10", "max_v": "0-10", "periode_mm": "1-1000 (spatial period along the bead)"},
+            "perso": {"noeuds": "[[fraction 0-1, volts 0-10], ...] increasing fractions, at least 2"},
+        },
+        "reglages_d_element": {"vitesse_mm_s": "1-100", "hauteur_mm": "0.2-100 (dispense height above the surface)"},
+        "limites": "A recipe holds at most 500 elements. Flow is a voltage between 0 and 10 V.",
+    }
