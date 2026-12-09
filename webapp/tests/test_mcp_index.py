@@ -143,3 +143,16 @@ def test_vrai_modele():
     except Exception as e:                                   # noqa: BLE001 — modèle non téléchargé / hors ligne
         pytest.skip(f"embedding model unavailable: {e}")
     assert index.cosinus(v[0], v[1]) > index.cosinus(v[1], v[2])
+
+
+def test_embedder_paresseux_ne_charge_le_modele_qu_a_la_premiere_utilisation():
+    crees = []
+
+    def fabrique():
+        crees.append(1)
+        return FauxEmbedder()
+    e = index.EmbedderParesseux("faux", fabrique)
+    assert e.nom == "faux" and crees == []
+    assert e.embarquer(["epoxy"]) == [[1.0, 0, 0, 0, 0, 0, 0]]
+    e.embarquer(["bead"])
+    assert crees == [1]

@@ -1,0 +1,100 @@
+"""Serveur MCP (stdio) : enveloppe FastMCP mince au-dessus de `outils.py`. Aucun outil ne touche au matériel."""
+# Pas de « from __future__ import annotations » ici : FastMCP inspecte les annotations des outils et exige de vraies classes.
+import logging
+import sys
+
+from mcp.server.fastmcp import FastMCP
+
+from serveur_mcp import index, outils
+from serveur_mcp.erreurs import ErreurMCP
+from services import config, recettes
+
+INSTRUCTIONS = (
+    "Tools to build and search dispensing recipes (simulation only: nothing here can move the robot or run the dispenser; "
+    "the operator opens the recipe in the web app and runs it). Build a recipe step by step: creer_recette, then "
+    "ajouter_element for each shape, then verifier_recette. Call decrire_format_recette first if unsure about shapes and "
+    "flow profiles. Always write descriptions WITHOUT any customer name. To answer 'have we already done something like "
+    "this?', use chercher_recettes_proches and only offer the public videos it returns."
+)
+
+
+def contexte_par_defaut() -> outils.Contexte:
+    dossier = recettes.DOSSIER
+    fichier = dossier.parent / "index-recettes" / "vecteurs.json"
+    embedder = index.EmbedderParesseux(index.MODELE_DEFAUT, index.embedder_fastembed)
+    return outils.Contexte(dossier=dossier, lire_config=config.read_config, index=index.Index(dossier, fichier, embedder))
+
+
+def construire_serveur(ctx: outils.Contexte) -> FastMCP:
+    mcp = FastMCP("vfr-recettes", instructions=INSTRUCTIONS)
+
+    @mcp.tool()
+    def lister_recettes() -> dict:
+        """List the saved recipes (id, name, application, product, status, number of elements and videos)."""
+        return outils.lister_recettes(ctx)
+
+    @mcp.tool()
+    def lire_recette(id_: str) -> dict:
+        """Read a full recipe by id."""
+        return outils.lire_recette(ctx, id_)
+
+    @mcp.tool()
+    def creer_recette(nom: str, materiau: str = "", reglages: dict | None = None, description: str = "",
+                      application: str = "", produit: str = "", diametre_cordon_mm: float | None = None,
+                      tags: list[str] | None = None) -> dict:
+        """Create an empty recipe (add shapes with ajouter_element). `description` must be anonymized: say what the test
+        shows, never for whom (no customer name, also not in `nom`). Settings default to the bench configuration."""
+        return outils.creer_recette(ctx, nom, materiau, reglages, description, application, produit, diametre_cordon_mm, tags)
+
+    @mcp.tool()
+    def modifier_recette(id_: str, champs: dict) -> dict:
+        """Change recipe fields (nom, materiau, reglages (merged), description, application, produit, diametre_cordon_mm,
+        tags). Saving clears the 'tested on the real robot' status."""
+        return outils.modifier_recette(ctx, id_, champs)
+
+    @mcp.tool()
+    def ajouter_element(id_: str, forme: str, params: dict, profil: dict | None = None,
+                        vitesse_mm_s: float | None = None, hauteur_mm: float | None = None) -> dict:
+        """Add one shape to a recipe: forme is ligne, rectangle, cercle, spirale, sinusoide, polyligne or point (see
+        decrire_format_recette for params). Optional flow `profil`, e.g. {"type":"sinus","min_v":2,"max_v":6,"periode_mm":10}."""
+        return outils.ajouter_element(ctx, id_, forme, params, profil, vitesse_mm_s, hauteur_mm)
+
+    @mcp.tool()
+    def modifier_element(id_: str, element_id: str, champs: dict) -> dict:
+        """Change an element: profil, vitesse_mm_s, hauteur_mm, or new params (the path is regenerated)."""
+        return outils.modifier_element(ctx, id_, element_id, champs)
+
+    @mcp.tool()
+    def ajouter_video(id_: str, url: str, visibilite: str, note: str = "") -> dict:
+        """Attach a video link. visibilite 'publique' = generic public video (may be sent to other customers); 'client' =
+        recorded on a customer's own part (private, never to be sent to anyone else)."""
+        return outils.ajouter_video(ctx, id_, url, visibilite, note)
+
+    @mcp.tool()
+    def verifier_recette(id_: str) -> dict:
+        """Check a recipe without running anything: table limits, 0-10 V flows, speeds, estimated duration, flow feasibility."""
+        return outils.verifier_recette(ctx, id_)
+
+    @mcp.tool()
+    def estimer_tension(diametre_mm: float, vitesse_mm_s: float) -> dict:
+        """APPROXIMATE flow voltage for a round bead (linear model, to be tuned on the bench). Needs the dispenser's
+        maximum flow in the configuration."""
+        return outils.estimer_tension(ctx, diametre_mm, vitesse_mm_s)
+
+    @mcp.tool()
+    def chercher_recettes_proches(demande: str, n: int = 3) -> dict:
+        """Find the closest saved recipes to an ANONYMIZED description of a customer request. Returns public videos that
+        can be sent, and only the count of private customer videos (never send those)."""
+        return outils.chercher_recettes_proches(ctx, demande, n)
+
+    @mcp.tool()
+    def decrire_format_recette() -> dict:
+        """Describe the shapes, parameters, flow profiles and limits accepted by the recipe tools."""
+        return outils.decrire_format_recette()
+
+    return mcp
+
+
+def main() -> None:
+    logging.basicConfig(stream=sys.stderr, level=logging.WARNING)        # stdout est réservé au protocole MCP
+    construire_serveur(contexte_par_defaut()).run(transport="stdio")

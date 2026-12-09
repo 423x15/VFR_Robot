@@ -132,3 +132,17 @@ def embedder_fastembed(nom_modele: str = MODELE_DEFAUT) -> Embedder:
             return [[float(x) for x in v] for v in modele.embed(textes)]
 
     return _Fastembed()
+
+
+class EmbedderParesseux:
+    """Ne charge le modèle (lourd) qu'à la première utilisation : le serveur démarre vite, une recherche paie le chargement."""
+
+    def __init__(self, nom: str, fabrique):
+        self.nom = nom
+        self._fabrique = fabrique
+        self._reel = None
+
+    def embarquer(self, textes: list[str]) -> list[list[float]]:
+        if self._reel is None:
+            self._reel = self._fabrique()
+        return self._reel.embarquer(textes)
