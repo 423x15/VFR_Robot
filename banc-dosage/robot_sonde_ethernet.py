@@ -1,14 +1,14 @@
-"""Sonde de diagnostic de la liaison Ethernet (LAN) du robot Janome (lecture seule : envoie $B0).
+"""Diagnostic probe for the Janome robot Ethernet (LAN) link (read-only: sends $B0).
 
-Même protocole que le COM1 ($CMD SCMD donnees SUM CR), transporté sur un socket TCP au lieu
-du port série : on ne sait pas encore si le robot écoute du TCP brut sur son port LAN, ni sur
-quel port ni avec quelle IP. Rien côté commande n'est inventé — on réutilise `construire_trame`
-et `analyser_trame` de banc/janome.py, déjà validés sur le protocole COM1 du manuel JR2000N.
+Same protocol as COM1 ($CMD SCMD data SUM CR), carried over a TCP socket instead of the
+serial port: we do not yet know whether the robot listens to raw TCP on its LAN port, nor on
+which port or with which IP. Nothing is invented on the command side — we reuse `construire_trame`
+and `analyser_trame` from banc/janome.py, already validated on the COM1 protocol of the JR2000N manual.
 
-    python robot_sonde_ethernet.py --ip 192.168.250.1                 essaie les ports courants
-    python robot_sonde_ethernet.py --ip 192.168.250.1 --port 10000    un port précis
-    python robot_sonde_ethernet.py --decouvrir                        ping-scan du sous-réseau du PC
-    python robot_sonde_ethernet.py --sim                              essai sans matériel
+    python robot_sonde_ethernet.py --ip 192.168.250.1                 tries the usual ports
+    python robot_sonde_ethernet.py --ip 192.168.250.1 --port 10000    one given port
+    python robot_sonde_ethernet.py --discover                        ping-scan of the PC's subnet
+    python robot_sonde_ethernet.py --sim                              trial without hardware
 """
 from __future__ import annotations
 
@@ -21,25 +21,25 @@ import time
 
 from banc.janome import analyser_trame, construire_trame
 
-# Ports TCP les plus souvent utilisés par les options "Ethernet / LAN I/F" des automates
-# et robots industriels pour un protocole série transporté brut. Rien de confirmé pour le
-# JR3303N-BC : simple liste de candidats à éliminer un par un.
+# TCP ports most often used by the "Ethernet / LAN I/F" options of PLCs
+# and industrial robots for a serial protocol carried raw. Nothing confirmed for the
+# JR3303N-BC: just a list of candidates to eliminate one by one.
 PORTS_CANDIDATS = [10000, 9004, 9999, 5000, 23, 502, 8000, 8080,
-                    1003, 10003, 10013, 10034]  # hypothèses non confirmées, à éliminer
+                    1003, 10003, 10013, 10034]  # unconfirmed guesses, to be eliminated
 
 TIMEOUT_CONNEXION = 1.0
 TIMEOUT_LECTURE = 1.5
 
 
 def decouvrir_hotes(sous_reseau: str, timeout_ms: int = 300) -> list[str]:
-    """Ping-scan séquentiel d'un /24 (ou plus petit) ; renvoie les IP qui répondent.
+    """Sequential ping-scan of a /24 (or smaller); returns the IPs that answer.
 
-    Lecture seule, ICMP uniquement. Un robot peut ne pas répondre au ping même s'il
-    écoute en TCP : ça ne prouve rien dans un sens comme dans l'autre, c'est juste une aide.
+    Read-only, ICMP only. A robot may ignore ping even if it
+    listens on TCP: it proves nothing either way, it is only a hint.
     """
     reseau = ipaddress.ip_network(sous_reseau, strict=False)
     trouves = []
-    print(f"Ping-scan de {reseau} (ICMP, {timeout_ms} ms de délai)…")
+    print(f"Ping-scan of {reseau} (ICMP, {timeout_ms} ms timeout)…")
     for ip in reseau.hosts():
         ip_s = str(ip)
         r = subprocess.run(
@@ -47,15 +47,15 @@ def decouvrir_hotes(sous_reseau: str, timeout_ms: int = 300) -> list[str]:
             capture_output=True, text=True,
         )
         if "TTL=" in r.stdout or "ttl=" in r.stdout.lower():
-            print(f"  {ip_s} répond au ping")
+            print(f"  {ip_s} answers ping")
             trouves.append(ip_s)
     if not trouves:
-        print("  aucun hôte n'a répondu au ping (normal si le robot l'ignore).")
+        print("  no host answered ping (normal if the robot ignores it).")
     return trouves
 
 
 def essayer_port(ip: str, port: int) -> tuple[bool, str]:
-    """Ouvre un socket TCP, envoie $B0, lit la réponse. Renvoie (succès, message)."""
+    """Opens a TCP socket, sends $B0, reads the reply. Returns (success, message)."""
     trame = construire_trame("B", "0")
     try:
         with socket.create_connection((ip, port), timeout=TIMEOUT_CONNEXION) as s:
@@ -66,15 +66,15 @@ def essayer_port(ip: str, port: int) -> tuple[bool, str]:
             except socket.timeout:
                 recu = b""
     except (ConnectionRefusedError, OSError) as e:
-        return False, f"pas de service TCP sur ce port ({e})"
+        return False, f"no TCP service on this port ({e})"
 
     if not recu:
-        return False, "connecté, mais silence après $B0 (TCP ouvert sans doute pour autre chose)"
+        return False, "connected, but silence after $B0 (TCP probably open for something else)"
     try:
         rep = analyser_trame(recu)
-        return True, f"RÉPONSE VALIDE {rep.cmd}{rep.sous_cmd} {rep.donnees}"
+        return True, f"VALID REPLY {rep.cmd}{rep.sous_cmd} {rep.donnees}"
     except Exception:
-        return False, f"connecté, octets reçus mais illisibles comme trame robot : {recu!r}"
+        return False, f"connected, bytes received but unreadable as a robot frame: {recu!r}"
 
 
 def sonder_tcp(ip: str, ports: list[int]) -> list[tuple[int, str]]:
@@ -89,7 +89,7 @@ def sonder_tcp(ip: str, ports: list[int]) -> list[tuple[int, str]]:
 
 
 class _FauxSocketJanome:
-    """Bouchon minimal pour --sim : simule un robot qui répond $B0 en TCP."""
+    """Minimal stub for --sim: simulates a robot answering $B0 over TCP."""
 
     def __init__(self):
         from banc.simulation import FauxJanome
@@ -124,49 +124,49 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
-    p = argparse.ArgumentParser(description="Sonde de la liaison Ethernet (LAN) du robot Janome")
-    p.add_argument("--ip", help="adresse IP du robot (trouvée sur le pendant, Administration > LAN Setting)")
-    p.add_argument("--port", type=int, help="port TCP précis à tester (sinon on essaie la liste de candidats)")
-    p.add_argument("--decouvrir", metavar="CIDR", nargs="?", const="auto",
-                   help="ping-scan du sous-réseau (ex. 192.168.250.0/24) ; sans valeur, déduit du PC")
-    p.add_argument("--sim", action="store_true", help="essai sans matériel (bouchon local)")
+    p = argparse.ArgumentParser(description="Probe for the Janome robot Ethernet (LAN) link")
+    p.add_argument("--ip", help="robot IP address (found on the pendant, Administration > LAN Setting)")
+    p.add_argument("--port", type=int, help="specific TCP port to test (otherwise the candidate list is tried)")
+    p.add_argument("--discover", metavar="CIDR", nargs="?", const="auto",
+                   help="ping-scan of the subnet (e.g. 192.168.250.0/24); without a value, deduced from the PC")
+    p.add_argument("--sim", action="store_true", help="trial without hardware (bouchon local)")
     a = p.parse_args()
 
-    if a.decouvrir:
-        sous_reseau = a.decouvrir
+    if a.discover:
+        sous_reseau = a.discover
         if sous_reseau == "auto":
-            p.error("--decouvrir a besoin d'un CIDR explicite, ex. --decouvrir 192.168.250.0/24 "
-                     "(déduire automatiquement le sous-réseau du robot n'est pas fiable : "
-                     "vérifiez l'adresse réelle du PC avec ipconfig et donnez le /24 correspondant)")
+            p.error("--discover needs an explicit CIDR, e.g. --discover 192.168.250.0/24 "
+                     "(deducing the robot subnet automatically is unreliable: "
+                     "check the PC's real address with ipconfig and give the matching /24)")
         decouvrir_hotes(sous_reseau)
         return 0
 
     if a.sim:
-        print("Mode SIMULATION (bouchon local, pas de vrai socket).")
+        print("SIMULATION mode (local stub, no real socket).")
         trame = construire_trame("B", "0")
         with _FauxSocketJanome() as s:
             s.sendall(trame)
             recu = s.recv(256)
         try:
             rep = analyser_trame(recu)
-            print(f"  RÉPONSE VALIDE {rep.cmd}{rep.sous_cmd} {rep.donnees}")
+            print(f"  VALID REPLY {rep.cmd}{rep.sous_cmd} {rep.donnees}")
             return 0
         except Exception as e:
-            print(f"  échec simulation : {e}")
+            print(f"  simulation failed: {e}")
             return 1
 
     if not a.ip:
-        p.error("indiquez --ip (trouvée sur le robot), --decouvrir CIDR, ou --sim")
+        p.error("give --ip (found on the robot), --discover CIDR, or --sim")
 
     ports = [a.port] if a.port else PORTS_CANDIDATS
-    print(f"Envoi de $B0 (lecture des infos robot) sur {a.ip}, port(s) {ports}…")
+    print(f"Sending $B0 (read robot info) to {a.ip}, port(s) {ports}…")
     trouves = sonder_tcp(a.ip, ports)
     if trouves:
-        print(f"\nÀ retenir : port {trouves[0][0]} répond au protocole robot.")
+        print(f"\nKeep: port {trouves[0][0]} answers the robot protocol.")
         return 0
-    print("\nAucune réponse exploitable. Vérifiez l'IP/port réels sur le pendant "
-          "(Administration > réglage LAN), et que le robot est bien en mode qui autorise "
-          "le contrôle externe par ce canal (comme pour COM1).")
+    print("\nNo usable reply. Check the real IP / port on the pendant "
+          "(Administration > LAN setting), and that the robot is in a mode that allows "
+          "external control through this channel (as for COM1).")
     return 1
 
 

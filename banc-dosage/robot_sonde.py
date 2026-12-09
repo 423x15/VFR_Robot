@@ -1,9 +1,9 @@
-"""Sonde de diagnostic de la liaison COM1 du robot Janome (lecture seule : envoie seulement $B0).
+"""Diagnostic probe for the Janome robot COM1 link (read-only: only sends $B0).
 
-    python robot_sonde.py --port COM3 --boucle   1) test de l'adaptateur seul (TX relié à RX)
-    python robot_sonde.py --port COM3            2) robot branché : teste vitesses x contrôle de flux
-    python robot_sonde.py --port COM3 --large    idem + formats 7E1, 8E1, 8O1, 2 stops
-    python robot_sonde.py --sim                  essai sans matériel
+    python robot_sonde.py --port COM3 --loop   1) adapter-only test (TX wired to RX)
+    python robot_sonde.py --port COM3            2) robot connected: tests baud rates x flow control
+    python robot_sonde.py --port COM3 --wide     same + formats 7E1, 8E1, 8O1, 2 stop bits
+    python robot_sonde.py --sim                  trial without hardware
 """
 from __future__ import annotations
 
@@ -25,17 +25,17 @@ def ouvrir_reel(port, vitesse, fmt, rtscts):
 
 
 def sonder(ouvrir, vitesses, formats, attente=0.6):
-    """Renvoie la liste des combinaisons qui ont donné quelque chose."""
+    """Returns the list of combinations that produced something."""
     trame = construire_trame("B", "0")
     trouves = []
     for fmt in formats:
         for v in vitesses:
             for flux in (False, True):
-                etiquette = f"{v} bauds {fmt[0]}{fmt[1]}{fmt[2]}  {'RTS/CTS' if flux else 'sans flux'}"
+                etiquette = f"{v} baud {fmt[0]}{fmt[1]}{fmt[2]}  {'RTS/CTS' if flux else 'no flow ctl'}"
                 try:
                     ser = ouvrir(v, fmt, flux)
-                except Exception as e:                      # port occupé, introuvable…
-                    print(f"  {etiquette:<42} port inutilisable : {e}")
+                except Exception as e:                      # port busy, not found…
+                    print(f"  {etiquette:<42} port unusable: {e}")
                     return trouves
                 try:
                     ser.reset_input_buffer()
@@ -49,25 +49,25 @@ def sonder(ouvrir, vitesses, formats, attente=0.6):
                     continue
                 try:
                     rep = analyser_trame(recu)
-                    verdict = f"RÉPONSE VALIDE {rep.cmd}{rep.sous_cmd} {rep.donnees}"
+                    verdict = f"VALID REPLY {rep.cmd}{rep.sous_cmd} {rep.donnees}"
                 except Exception:
-                    verdict = f"octets reçus mais illisibles : {recu!r}  (câblage OK, mauvais format ?)"
+                    verdict = f"bytes received but unreadable: {recu!r}  (wiring OK, wrong format?)"
                 print(f"  {etiquette:<42} {verdict}")
                 trouves.append((etiquette, verdict))
     return trouves
 
 
-def boucle(port: str) -> int:
+def loop(port: str) -> int:
     import serial
     with serial.Serial(port, 9600, timeout=0.5) as s:
         s.reset_input_buffer()
         s.write(b"TEST123")
         recu = s.read(16)
     if recu == b"TEST123":
-        print("Bouclage OK : l'adaptateur et le pilote fonctionnent. Le problème est côté câble/robot.")
+        print("Loopback OK: the adapter and the driver work. The problem is on the cable / robot side.")
         return 0
-    print(f"Bouclage échoué (reçu {recu!r}). Reliez bien broche 2 et 3 du D-sub de l'adaptateur, "
-          "vérifiez le port COM choisi et le pilote FTDI.")
+    print(f"Loopback failed (received {recu!r}). Make sure pins 2 and 3 of the adapter's D-sub are linked, "
+          "check the chosen COM port and the FTDI driver.")
     return 1
 
 
@@ -75,31 +75,31 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
-    p = argparse.ArgumentParser(description="Sonde de la liaison COM1 du robot Janome")
+    p = argparse.ArgumentParser(description="Probe for the Janome robot COM1 link")
     p.add_argument("--port")
     p.add_argument("--sim", action="store_true")
-    p.add_argument("--boucle", action="store_true", help="test adaptateur seul (broches 2 et 3 reliées)")
-    p.add_argument("--large", action="store_true", help="teste aussi les parités / stops / 7 bits")
+    p.add_argument("--loop", action="store_true", help="adapter-only test (pins 2 and 3 linked)")
+    p.add_argument("--wide", action="store_true", help="also tests parities / stop bits / 7 bits")
     a = p.parse_args()
-    if a.boucle:
+    if a.loop:
         if not a.port:
-            p.error("--boucle demande --port")
-        return boucle(a.port)
-    formats = FORMATS_LARGE if a.large else FORMATS_COURANT
+            p.error("--loop requires --port")
+        return loop(a.port)
+    formats = FORMATS_LARGE if a.wide else FORMATS_COURANT
     if a.sim:
         from banc.simulation import FauxJanome
         ouvrir = lambda v, f, flux: FauxJanome()
     elif a.port:
         ouvrir = lambda v, f, flux: ouvrir_reel(a.port, v, f, flux)
     else:
-        p.error("indiquez --port COMx ou --sim")
-    print("Envoi de $B0 (lecture des infos robot) sur chaque combinaison…")
+        p.error("give --port COMx or --sim")
+    print("Sending $B0 (read robot info) on each combination…")
     trouves = sonder(ouvrir, VITESSES, formats)
     if trouves:
-        print("\nÀ retenir :", trouves[0][0], "-> utilisez --vitesse (et --rtscts) correspondants.")
+        print("\nKeep:", trouves[0][0], "-> use the matching --baudrate (and --rtscts).")
         return 0
-    print("\nAucune réponse. Causes probables : TxD/RxD à inverser (câble droit <-> null-modem), "
-          "COM1 pas configuré/activé dans le robot, mauvais port COM.")
+    print("\nNo reply. Likely causes: TxD/RxD to swap (straight cable <-> null-modem), "
+          "COM1 not configured / enabled in the robot, wrong COM port.")
     return 1
 
 

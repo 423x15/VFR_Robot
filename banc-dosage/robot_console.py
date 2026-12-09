@@ -1,13 +1,13 @@
-"""Console interactive du robot Janome JR3303N-BC.
+"""Interactive console for the Janome JR3303N-BC robot.
 
-    python robot_console.py --lister
+    python robot_console.py --list
     python robot_console.py --port COM3 --debug
-    python robot_console.py --ip 192.168.200.180 --debug   (robot sur Ethernet, port 10031)
+    python robot_console.py --ip 192.168.200.180 --debug   (robot on Ethernet, port 10031)
     python robot_console.py --sim
 
-Toutes les commandes de lecture sont toujours disponibles.
-Les commandes d'action (servos, programme, home, demarrer, aller) exigent
-d'avoir tapé « armer » au préalable.
+Read commands are always available.
+Action commands (servos, program, home, start, goto, jog) require typing
+"arm" first.
 """
 from __future__ import annotations
 
@@ -20,30 +20,30 @@ from banc.janome import Janome, JanomeError
 from banc.janome_ethernet import JanomeEthernet, PORT_CONTROLE
 
 AIDE = """
-Lecture (toujours disponible) :
-  info              infos matériel et version logiciel (B0)
-  statut            mode, programme en cours, code d'état (B1)
-  position          position courante X Y Z R en mm (N0)
-  entree T N        E/S de type T numéro N (K1, T: 0=sysIn 3=sysOut…)
-  es T              toutes les E/S de type T (K0)
-  erreur sys        dernière erreur système (F1)
-  erreur cycle      dernière erreur de cycle (F2)
-  brut CMD          commande brute (liste blanche : B0 B1 N0 K0 K1 F1 F2)
+Read (always available):
+  info              hardware info and software version (B0)
+  status            mode, current program, state code (B1)
+  position          current position X Y Z R in mm (N0)
+  input T N         I/O of type T number N (K1, T: 0=sysIn 3=sysOut…)
+  io T              all I/O of type T (K0)
+  error sys         last system error (F1)
+  error cycle       last cycle error (F2)
+  raw CMD           raw command (whitelist: B0 B1 N0 K0 K1 F1 F2)
 
-Actions (exigent « armer » d'abord) :
-  armer             autorise les actions — robot dégagé, main sur l'AU !
-  servos            R0 : initialisation mécanique (prise d'origine)
-  programme N       R1 : sélectionner le programme N
-  home              R2 : retour position de travail de référence
-  demarrer          R3 : lancer le programme en cours
-  aller X Y Z       M1 : mouvement PTP vers X Y Z en mm (r=0)
-  aller X Y Z R     M1 : idem avec rotation R en degrés
-  jog X+ [niv] [s]  JOG (Ethernet seulement) : axe X/Y/Z et sens +/-, niveau 0 basse (défaut) à 2 haute,
-                    durée en secondes (défaut 1, max 3). M4, M5 toutes les 100 ms, M6
+Actions (require "arm" first):
+  arm               allows actions — robot clear, hand on the e-stop!
+  servos            R0: mechanical initialisation (origin search)
+  program N         R1: select program N
+  home              R2: return to the reference work position
+  start             R3: start the current program
+  goto X Y Z        M1: PTP move to X Y Z in mm (r=0)
+  goto X Y Z R      M1: same with rotation R in degrees
+  jog X+ [lvl] [s]  JOG (Ethernet only): axis X/Y/Z and direction +/-, level 0 low (default) to 2 high,
+                    duration in seconds (default 1, max 3). M4, M5 every 100 ms, M6
 
-Toujours disponible :
-  stop              R4 : arrêt temporaire
-  aide / quitter
+Always available:
+  stop              R4: temporary stop
+  help / quit
 """
 
 TYPES_ES = {
@@ -53,12 +53,12 @@ TYPES_ES = {
 
 
 def afficher_statut(s: dict) -> None:
-    print(f"  Mode         : {s.get('mode_nom', '?')} ({s.get('mode', '?')})")
-    print(f"  Canal départ : {s.get('canal_nom', '?')} ({s.get('canal', '?')})")
-    print(f"  Programme    : {s.get('programme', '?')}")
-    print(f"  État         : {s.get('etat_nom', '?')} ({s.get('code_etat', '?')})")
+    print(f"  Mode          : {s.get('mode_nom', '?')} ({s.get('mode', '?')})")
+    print(f"  Start channel: {s.get('canal_nom', '?')} ({s.get('canal', '?')})")
+    print(f"  Program       : {s.get('programme', '?')}")
+    print(f"  State         : {s.get('etat_nom', '?')} ({s.get('code_etat', '?')})")
     if "raw" in s:
-        print(f"  Brut B1      : {s['raw']}")
+        print(f"  Raw B1        : {s['raw']}")
 
 
 def afficher_position(p: dict) -> None:
@@ -66,131 +66,131 @@ def afficher_position(p: dict) -> None:
         print(f"  X={p['x_mm']:9.4f} mm  Y={p['y_mm']:9.4f} mm  "
               f"Z={p['z_mm']:9.4f} mm  R={p['r_deg']:9.4f}°")
     else:
-        print(f"  Brut : {p.get('raw', '?')}")
+        print(f"  Raw: {p.get('raw', '?')}")
 
 
 def executer(robot: Janome, mots: list[str]) -> bool:
     cmd, args = mots[0].lower(), mots[1:]
 
-    if cmd in ("quitter", "q", "exit"):
+    if cmd in ("quit", "q", "exit"):
         return False
-    if cmd in ("aide", "?", "help"):
+    if cmd in ("help", "?"):
         print(AIDE)
 
     elif cmd == "info":
         r = robot.info()
-        print(f"  Infos robot (B0) : {r.get('raw', '?')}")
+        print(f"  Robot info (B0) : {r.get('raw', '?')}")
 
-    elif cmd == "statut":
+    elif cmd == "status":
         afficher_statut(robot.statut())
 
     elif cmd == "position":
         afficher_position(robot.position())
 
-    elif cmd == "entree":
+    elif cmd == "input":
         if len(args) < 2:
-            raise ValueError("usage : entree TYPE NUMERO")
+            raise ValueError("usage: input TYPE NUMBER")
         t, n = int(args[0]), int(args[1])
         etat = robot.lire_entree(t, n)
         print(f"  K1 type={t} num={n} → {'ON' if etat else 'OFF'}")
 
-    elif cmd == "es":
+    elif cmd == "io":
         if not args:
-            raise ValueError("usage : es TYPE  (0=sysIn, 3=sysOut…)")
+            raise ValueError("usage: io TYPE  (0=sysIn, 3=sysOut…)")
         t = int(args[0])
         nom = TYPES_ES.get(args[0], str(t))
         print(f"  K0 type={t} ({nom}) → {robot.lire_es(t)}")
 
-    elif cmd == "erreur":
+    elif cmd == "error":
         if not args:
-            raise ValueError("usage : erreur sys   ou   erreur cycle")
+            raise ValueError("usage: error sys   or   error cycle")
         if args[0] == "sys":
-            print(f"  F1 erreur système : {robot.lire_erreur_systeme()}")
+            print(f"  F1 system error  : {robot.lire_erreur_systeme()}")
         elif args[0] == "cycle":
-            print(f"  F2 erreur cycle   : {robot.lire_erreur_cycle()}")
+            print(f"  F2 cycle error   : {robot.lire_erreur_cycle()}")
         else:
-            raise ValueError("usage : erreur sys  ou  erreur cycle")
+            raise ValueError("usage: error sys  or  error cycle")
 
-    elif cmd == "brut":
+    elif cmd == "raw":
         if not args:
-            raise ValueError("usage : brut CMD  (ex. brut B0)")
+            raise ValueError("usage: raw CMD  (e.g. raw B0)")
         print(f"  → {robot.brut(args[0])}")
 
-    elif cmd == "armer":
-        print("  *** ARMEMENT ***")
-        print("  Robot dégagé ? Zone libre ? Main sur l'arrêt d'urgence ?")
-        rep = input("  Confirmer (oui / non) : ").strip().lower()
-        if rep in ("oui", "o", "yes", "y"):
+    elif cmd == "arm":
+        print("  *** ARMING ***")
+        print("  Robot clear? Area free? Hand on the emergency stop?")
+        rep = input("  Confirm (yes / no): ").strip().lower()
+        if rep in ("yes", "y"):
             robot.mouvements_autorises = True
-            print("  Mouvements autorisés.")
+            print("  Movements allowed.")
         else:
-            print("  Armement annulé.")
+            print("  Arming cancelled.")
 
     elif cmd == "servos":
-        print("  R0 : init mécanique en cours…")
+        print("  R0: mechanical initialisation in progress…")
         robot.servos_on()
-        print("  Init terminée.")
+        print("  Initialisation done.")
         afficher_statut(robot.statut())
 
-    elif cmd == "programme":
+    elif cmd == "program":
         if not args:
-            raise ValueError("usage : programme N")
+            raise ValueError("usage: program N")
         n = int(args[0])
         robot.changer_programme(n)
-        print(f"  Programme {n} sélectionné.")
+        print(f"  Program {n} selected.")
         afficher_statut(robot.statut())
 
     elif cmd == "home":
-        print("  R2 : retour home en cours…")
+        print("  R2: returning home…")
         robot.retour_home()
-        print("  Home atteint.")
+        print("  Home reached.")
         afficher_position(robot.position())
 
-    elif cmd == "demarrer":
+    elif cmd == "start":
         s = robot.statut()
-        print(f"  Lancement programme {s.get('programme', '?')}…")
+        print(f"  Starting program {s.get('programme', '?')}…")
         if hasattr(robot, "_action_en_cours"):
-            # Ethernet : R3 tourne dans un thread, « stop » (R4) reste utilisable pendant ce temps.
+            # Ethernet: R3 runs in a thread, "stop" (R4) stays usable meanwhile.
             def _lancer() -> None:
                 try:
                     robot.demarrer()
-                    fin = " (interrompu par R4)" if robot.derniere_action_interrompue else ""
+                    fin = " (interrupted by R4)" if robot.derniere_action_interrompue else ""
                     print()
-                    print(f"  Programme terminé{fin}.  R4 : {robot.reponses_r4 or 'aucune réponse'}")
+                    print(f"  Program finished{fin}.  R4: {robot.reponses_r4 or 'no reply'}")
                 except JanomeError as e:
                     print()
-                    print(f"  Erreur robot pendant le programme : {e}")
+                    print(f"  Robot error during the program: {e}")
             threading.Thread(target=_lancer, daemon=True).start()
-            print("  Programme lancé. Tapez « stop » pour R4 ; les autres commandes attendent la fin.")
+            print("  Program started. Type 'stop' for R4; other commands wait until it ends.")
         else:
             robot.demarrer()
-            print("  Programme terminé.")
+            print("  Program finished.")
             afficher_statut(robot.statut())
 
     elif cmd == "stop":
         robot.arret_temporaire()
-        print("  Arrêt temporaire envoyé.")
+        print("  Temporary stop sent.")
         if not getattr(robot, "_action_en_cours", False):
             afficher_statut(robot.statut())
 
-    elif cmd == "aller":
+    elif cmd == "goto":
         if len(args) < 3:
-            raise ValueError("usage : aller X Y Z [R]")
+            raise ValueError("usage: goto X Y Z [R]")
         x, y, z = float(args[0]), float(args[1]), float(args[2])
         r = float(args[3]) if len(args) >= 4 else 0.0
-        print(f"  M1 : déplacement vers X={x} Y={y} Z={z} R={r}…")
+        print(f"  M1: moving to X={x} Y={y} Z={z} R={r}…")
         robot.aller_a(x, y, z, r)
-        print("  Position atteinte.")
+        print("  Position reached.")
         afficher_position(robot.position())
 
     elif cmd == "jog":
         if not hasattr(robot, "jog_demarrer"):
-            raise ValueError("JOG : Ethernet seulement (--ip ou --sim-eth)")
+            raise ValueError("JOG: Ethernet only (--ip or --sim-eth)")
         axe, sens = args[0][0].upper(), {"+": 1, "-": -1}[args[0][1]]
         niveau = int(args[1]) if len(args) >= 2 else 0
         duree = min(float(args[2]) if len(args) >= 3 else 1.0, 3.0)
         afficher_position(robot.position())
-        print(f"  M4 : JOG {axe}{'+' if sens > 0 else '-'} niveau {niveau} pendant {duree} s…")
+        print(f"  M4: JOG {axe}{'+' if sens > 0 else '-'} level {niveau} for {duree} s…")
         robot.jog_demarrer(axe, sens, niveau)
         try:
             fin = time.monotonic() + duree
@@ -199,11 +199,11 @@ def executer(robot: Janome, mots: list[str]) -> bool:
                 time.sleep(0.1)
         finally:
             confirme = robot.jog_arreter()
-            print(f"  M6 envoyé ({'confirmé' if confirme else 'réponse FFFF : pas de JOG actif'}).")
+            print(f"  M6 sent ({'confirmed' if confirme else 'FFFF reply: no active JOG'}).")
         afficher_position(robot.position())
 
     else:
-        print("  Commande inconnue. Tapez « aide ».")
+        print("  Unknown command. Type 'help'.")
     return True
 
 
@@ -211,49 +211,49 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
-    p = argparse.ArgumentParser(description="Console robot Janome JR3303N-BC")
-    p.add_argument("--port", help="port série RS232, ex. COM3 ou /dev/ttyUSB1")
-    p.add_argument("--vitesse", type=int, default=9600)
+    p = argparse.ArgumentParser(description="Janome JR3303N-BC robot console")
+    p.add_argument("--port", help="RS232 serial port, e.g. COM3 or /dev/ttyUSB1")
+    p.add_argument("--baudrate", type=int, default=9600)
     p.add_argument("--rtscts", action="store_true",
-                   help="activer contrôle de flux RTS/CTS (essayer si pas de réponse)")
-    p.add_argument("--ip", help="IP du robot sur Ethernet (Start Channel doit être réglé "
-                                "sur Ethernet, mode External Run)")
+                   help="enable RTS/CTS flow control (try if there is no reply)")
+    p.add_argument("--ip", help="robot IP on Ethernet (Start Channel must be set "
+                                "to Ethernet, External Run mode)")
     p.add_argument("--port-tcp", type=int, default=PORT_CONTROLE,
-                   help=f"port TCP de contrôle (défaut {PORT_CONTROLE} ; jamais 10030, "
-                        "réservé au logiciel officiel Janome)")
-    p.add_argument("--sim", action="store_true", help="simulation sans matériel (liaison COM1)")
-    p.add_argument("--sim-eth", action="store_true", help="simulation sans matériel (liaison Ethernet, avec JOG)")
-    p.add_argument("--debug", action="store_true", help="affiche les trames")
-    p.add_argument("--lister", action="store_true", help="liste les ports série disponibles")
+                   help=f"TCP control port (default {PORT_CONTROLE}; never 10030, "
+                        "reserved for the official Janome software)")
+    p.add_argument("--sim", action="store_true", help="simulation without hardware (COM1 link)")
+    p.add_argument("--sim-eth", action="store_true", help="simulation without hardware (Ethernet link, with JOG)")
+    p.add_argument("--debug", action="store_true", help="print the frames")
+    p.add_argument("--list", action="store_true", help="list the available serial ports")
     a = p.parse_args()
 
-    if a.lister:
+    if a.list:
         from serial.tools import list_ports
         for port in list_ports.comports():
             print(f"  {port.device:<12} {port.description}")
         return 0
 
     if not a.sim and not a.sim_eth and not a.port and not a.ip:
-        p.error("indiquez --port (COM1), --ip (Ethernet), ou --sim pour la simulation")
+        p.error("give --port (COM1), --ip (Ethernet), or --sim for simulation")
 
     if a.sim:
         from banc.simulation import FauxJanome
         robot = Janome(ser=FauxJanome(), verbose=a.debug)
-        print("Mode SIMULATION.")
+        print("SIMULATION mode.")
     elif a.sim_eth:
         from banc.simulation import FauxJanomeEthernet
         robot = JanomeEthernet(sock=FauxJanomeEthernet(), verbose=a.debug)
-        print("Mode SIMULATION (Ethernet).")
+        print("SIMULATION mode (Ethernet).")
     elif a.ip:
         robot = JanomeEthernet(ip=a.ip, port=a.port_tcp, verbose=a.debug)
-        print(f"Connecté en Ethernet à {a.ip}:{a.port_tcp}.")
+        print(f"Connected over Ethernet to {a.ip}:{a.port_tcp}.")
     else:
-        robot = Janome(port=a.port, vitesse=a.vitesse,
+        robot = Janome(port=a.port, vitesse=a.baudrate,
                        rtscts=a.rtscts, verbose=a.debug)
 
     try:
-        print("Lecture seule tant que vous n'avez pas tapé « armer ».")
-        print("Tapez « aide » pour la liste des commandes.\n")
+        print("Read-only until you type 'arm'.")
+        print("Type 'help' for the list of commands.\n")
 
         while True:
             try:
@@ -266,12 +266,12 @@ def main() -> int:
                 if not executer(robot, saisie.split()):
                     break
             except (IndexError, ValueError) as e:
-                print(f"  Paramètre invalide : {e}")
+                print(f"  Invalid parameter: {e}")
             except JanomeError as e:
-                print(f"  Erreur robot : {e}")
+                print(f"  Robot error: {e}")
 
     except JanomeError as e:
-        print(f"Robot ne répond pas : {e}")
+        print(f"Robot is not answering: {e}")
         return 1
     except KeyboardInterrupt:
         print()
@@ -279,9 +279,9 @@ def main() -> int:
         try:
             if robot.mouvements_autorises:
                 robot.arret_temporaire()
-                print("Arrêt temporaire envoyé. Au revoir.")
+                print("Temporary stop sent. Goodbye.")
         except JanomeError:
-            print("ATTENTION : impossible d'envoyer l'arrêt temporaire.")
+            print("WARNING: could not send the temporary stop.")
         robot.close()
     return 0
 

@@ -1,361 +1,360 @@
-> **Prochaine étape et plan : `docs/superpowers/PLAN-REFONTE-ET-VERIFICATION.md`** (essais robot → refactoring → anglais → nettoyage → architecture).
-> **Contexte pour reprendre (acquis, décisions, pièges) : `docs/superpowers/REPRISE.md`.**
+> **Next step and plan: `docs/superpowers/PLAN-REFONTE-ET-VERIFICATION.md`** (robot trials → refactoring → English → clean-up → architecture).
+> **Context for resuming (findings, decisions, pitfalls): `docs/superpowers/REPRISE.md`.**
 
-# Banc de dosage plug'n'dose — contexte pour Claude Code
+# plug'n'dose dispensing bench — context for Claude Code
 
-## Projet
-Logiciel Python qui pilote depuis un PC Windows :
-- un doseur **preeflow eco-PEN** via son contrôleur **plug'n'dose (ancien modèle)** : dosage, retrait, débit 0-10 V ;
-- un **robot de table Janome JR3303N-BC** (trajectoires), par Ethernet.
+## Project
+Python software that drives, from a Windows PC:
+- a **preeflow eco-PEN** dispenser through its **plug'n'dose (old model)** controller: dispensing, suck-back, 0-10 V flow;
+- a **Janome JR3303N-BC table-top robot** (trajectories), over Ethernet.
 
-Usage : démos clients ViscoTec France et essais de dosage (points, cordons, suivi de forme).
-Langue du projet : **français** (commentaires, documentation, noms métier) ; **l'interface et les messages affichés à l'utilisateur sont en anglais** (depuis le 2026-11-30, décision d'Alexis : app webapp, erreurs serveur, diagnostics, `Lancer-VFR-Robot.bat`). Les anciennes pages `webapp/static/` et les consoles `*_console.py` restent en français (legacy). Glossaire : Atelier=Workshop, Banc=Bench, Cordon=Bead, Plateau=Table, Doseur=Dispenser, Retrait=Suck-back, Essai à blanc=Dry run. Identifiants Python en français quand c'est du vocabulaire métier (`allumer`, `entrees`, `debit`), en anglais pour le reste si plus clair.
+Use: ViscoTec France customer demos and dispensing trials (dots, beads, shape following).
+Language of the project: **English everywhere** — user interface, messages, code comments, docstrings, documentation, commit messages, PR descriptions (since 2026-12-09, decision by Alexis, extending the 2026-11-30 decision that covered the UI; before that, comments and docs were in French). Alexis talks to Claude in French; that only concerns the conversation. Domain identifiers in Python stay in French where they are business vocabulary (`allumer`, `entrees`, `debit`), in English for the rest where clearer. Glossary used in the UI: Atelier=Workshop, Banc=Bench, Cordon=Bead, Plateau=Table, Doseur=Dispenser, Retrait=Suck-back, Essai à blanc=Dry run. The old `*_console.py` consoles were translated too (commands such as `arm`, `status`, `goto`). Historical documents under `docs/` may still be in French until they are translated; file names (e.g. `docs/08-lecons-pieges.md`) were not renamed.
 
-## Process de travail (validé par Alexis le 2026-12-04)
-Alexis travaille seul sur le dépôt ; ce process s'applique à chaque fonctionnalité ou correction de code.
+## Way of working (validated by Alexis on 2026-12-04)
+Alexis works alone on the repository; this process applies to every feature or code fix.
 
-1. **Branche** depuis un `master` à jour.
-2. **Cadrage** : court pour un petit changement ; conception et plan pour une vraie fonctionnalité.
-3. **Travail** : test d'abord, un commit par tâche.
-4. **Essai** par Alexis en simulation.
-5. **Relecture du diff** par un sous-agent pour tout changement de code qui touche le robot, le doseur ou plusieurs fichiers, puis **une seule passe** de corrections. Petit changement sans risque : relecture par Claude lui-même.
-6. **PR** (gardée même en solo : la CI y tourne avant que le code n'atteigne `master`, que le lanceur télécharge sur le PC du banc), avec ce qui est vérifié et ce qui ne l'est pas.
-7. **Fusion** quand la CI est verte **et qu'Alexis a dit oui**.
-8. **Nettoyage** : branche supprimée sur GitHub et en local, `master` mis à jour.
+1. **Branch** from an up-to-date `master`.
+2. **Scoping**: short for a small change; design and plan for a real feature.
+3. **Work**: test first, one commit per task.
+4. **Trial** by Alexis in simulation.
+5. **Diff review** by a subagent for any code change that touches the robot, the dispenser or several files, followed by **a single pass** of fixes. Small, safe change: Claude reviews it itself.
+6. **PR** (kept even when solo: CI runs there before the code reaches `master`, which the launcher downloads onto the bench PC), stating what was verified and what was not.
+7. **Merge** once CI is green **and Alexis has said yes**.
+8. **Clean-up**: branch deleted on GitHub and locally, `master` updated.
 
-**Exception** : une correction de documentation ou une faute de frappe va directement sur `master`, sans branche ni PR.
-Ce process vaut accord pour les commits sur la branche de travail ; **la fusion attend toujours le oui d'Alexis**.
+**Exception**: a documentation fix or a typo goes straight to `master`, with no branch or PR.
+This process counts as approval for commits on the working branch; **merging always waits for Alexis's yes**.
 
-## Règle permanente : tout texte visible par l'utilisateur est en ANGLAIS
-Le produit s'adresse à un public **anglophone et international** (démos de salon, clients ViscoTec). Alexis échange en français avec Claude, mais **tout ce qui sera lu par un utilisateur final s'écrit en anglais, pour chaque nouvelle fonctionnalité ou modification**, sans attendre une demande :
-- **Anglais** : libellés, boutons, titres, infobulles (`title`, `aria-label`, `placeholder`), messages d'erreur / d'avertissement / de confirmation, textes d'aide, messages renvoyés par l'API (`detail`, `msg`), diagnostics, `Lancer-VFR-Robot.bat`, noms de recettes d'exemple, texte des captures du README.
-- **Français** (inchangé) : commentaires, docstrings, documentation `docs/`, messages de commit, identifiants métier.
-- Utiliser le glossaire ci-dessus (Atelier=Workshop, Banc=Bench, Cordon=Bead…) pour rester cohérent.
-- **Piège** : certains messages servent de condition dans le code (ex. « erreur robot ») : changer le texte ET le test/la condition ensemble.
-- **Avant de conclure une tâche** : relire le diff à la recherche de chaînes françaises visibles par l'utilisateur (accents, « le/la/pas/avec/hors… » dans des chaînes entre guillemets, hors commentaires et docstrings). Les tests qui assertent un texte sont à mettre à jour avec lui.
-- Reste en français (legacy, à retirer plutôt qu'à traduire) : consoles `*_console.py` (`webapp/static/` retiré le 2026-12-02).
-- Dernier reste corrigé le 2026-12-01 : messages de `services/trajectoire.py` (« Z+ fait descendre… ») et `services/robot.py` (vitesse hors limite). À la date, aucune autre chaîne française visible repérée dans `webapp/front/`, `webapp/api/`, `webapp/services/` (contrôle par analyse du code, pas par lecture de chaque écran : un texte dynamique ou rendu côté navigateur peut y échapper).
+## Permanent rule: everything is written in ENGLISH
+The product targets an **English-speaking, international audience** (trade-show demos, ViscoTec customers), and the repository is meant to be readable by anyone. For every new feature or change, without waiting to be asked, **everything written in the repository is in English**:
+- UI labels, buttons, titles, tooltips (`title`, `aria-label`, `placeholder`), error / warning / confirmation messages, help texts, API messages (`detail`, `msg`), diagnostics, `Lancer-VFR-Robot.bat`, example recipe names, README screenshot text;
+- code comments, docstrings, documentation under `docs/`, `CLAUDE.md` files, commit messages, PR descriptions;
+- test names and the texts that tests assert.
+- Use the glossary above (Workshop, Bench, Bead…) to stay consistent.
+- **Pitfall**: some messages are used as a condition in the code (e.g. “robot error”): change the text AND the test / condition together.
+- **Before finishing a task**: re-read the diff looking for French strings or comments (accents, “le/la/pas/avec/hors…”). Tests that assert a text must be updated with it.
+- Translation of the existing repository (started 2026-12-09): README, CSS comments, consoles and probes in `banc-dosage/`, mock-ups and `CLAUDE.md` files are done; `docs/` and the code comments / tests are being translated. Until then, a French comment found in code is a leftover to translate, not a convention.
+- Last check of the user-visible strings (2026-12-09): none found in `webapp/front/`, `webapp/api/`, `webapp/services/` (analysis of the code, not a read of every screen: dynamic or browser-rendered text can slip through).
 
-## Documentation détaillée
-**Présentation du projet : [`README.md`](README.md) ; journal et cas d'étude : [`docs/12-journal-du-projet.md`](docs/12-journal-du-projet.md). Voir [`docs/README.md`](docs/README.md)** (architecture, protocole Janome incl. M7, comportements constatés, doseur, pipeline de tracé, API, démarrage,
-leçons, recommandations de refonte, points ouverts). Ce fichier garde l'historique chronologique des essais robot.
-**Refonte du front : avancement, feuille de route, comment reprendre → [`docs/superpowers/REPRISE.md`](docs/superpowers/REPRISE.md) ; essais à faire avec le robot réel → [`docs/superpowers/BANC-A-TESTER.md`](docs/superpowers/BANC-A-TESTER.md).**
+## Detailed documentation
+**Project presentation: [`README.md`](README.md); journal and case studies: [`docs/12-journal-du-projet.md`](docs/12-journal-du-projet.md). See [`docs/README.md`](docs/README.md)** (architecture, Janome protocol incl. M7, observed behaviours, dispenser, path pipeline, API, start-up,
+lessons, refactoring recommendations, open points). This file keeps the chronological history of the robot trials.
+**Front-end rebuild: progress, roadmap, how to resume → [`docs/superpowers/REPRISE.md`](docs/superpowers/REPRISE.md); trials to run with the real robot → [`docs/superpowers/BANC-A-TESTER.md`](docs/superpowers/BANC-A-TESTER.md).**
 
-## État d'avancement
-- ✅ **30 nov 2026 — usage réel et finitions (simulation ; essais robot partiels)** : lanceur `.bat` + accès iPad ; mise en page sans recouvrement et panneaux repliables ; erreurs lisibles ; **Go home** ; vitesse de déplacement dans le Banc ; Z calibré repris par l'Atelier ; **suivi du stylet** (Manuel) ; **M7 coupé aux virages > 110°** après un refus `FFFF` (cause principale constatée : vitesse trop haute) ; **interface et messages en anglais** ; dépôt assaini (README, CI, `config.json` hors suivi). Détails et cas d'étude : `docs/12-journal-du-projet.md` ; reprise : `docs/superpowers/REPRISE.md`.
-- ✅ **Mode démo salon (plan 6) livré en simulation (2026-11-27)** : l'Atelier en plateau seul (trait = cordon, appui bref = point, Lancer en deux temps, « Zone dégagée » cochée à l'entrée, sortie par appui long). Reste : finitions iPad ; idée suivante : débit selon la pression du stylet. Essais réels : `docs/superpowers/BANC-A-TESTER.md`.
-- ✅ **Recettes (plan 5) livrées en simulation (2026-11-27)** : stockage JSON, page Recettes (cartes, Ouvrir/Simuler/Lancer via l'Atelier), enregistrement depuis l'Atelier, statut « testé en réel » automatique. Reste : Mode démo salon, finitions iPad.
-- ✅ **Nouveau front (plans 0 à 4) livré en simulation (2026-11-26)** : Banc, Manuel, Atelier (dessin, profils de débit en graphique, tracé coloré), **exécution multi-éléments** (Lancer / Essai à blanc). Reste : **Mode démo salon**, finitions iPad. **Aucun essai avec le robot réel pour ce front** → `docs/superpowers/BANC-A-TESTER.md`.
-- ✅ **Webapp complète validée au banc (2026-11-18)** : tracé continu **M7** fluide, approche/retour 0/0/0 lents, arrêt d'urgence + retour 0/0/0, dosage synchronisé
-  (flashs courts, arrêt à l'arrivée estimée), Y inversé (`inverser_y`), page de démarrage. Détails : `docs/`.
-- ✅ **Validé sur le matériel réel** : Relay (D) (adresse 1), AO 8CH (B) (adresse 2), plug'n'dose + eco-PEN : dosage, retrait, modulation du débit 0-10 V.
-- ✅ **Robot Janome JR3303N-BC par Ethernet** : lecture (B0/B1/N0/N1/F1/F2/I0/K0/K1) et action R0
-  (initialisation mécanique) confirmées sur le robot réel. Voir section Ethernet plus bas.
-- 🔶 **COM1 (RS232) laissé en pause** : l'adaptateur USB-RS232 n'était pas détecté par Windows
-  (aucun pilote FTDI/CH340/CP210/Prolific visible). On est passés par Ethernet à la place, qui
-  fonctionne. À reprendre seulement si besoin du COM1 spécifiquement.
+## Progress
+- ✅ **2026-11-30 — real use and finishing touches (simulation; partial robot trials)**: `.bat` launcher + iPad access; layout without overlaps and collapsible panels; readable errors; **Go home**; travel speed in the Bench; calibrated Z taken over by the Workshop; **stylus follow** (Manual); **M7 cut at corners > 110°** after an `FFFF` refusal (main cause found: speed too high); **interface and messages in English**; cleaned-up repository (README, CI, `config.json` untracked). Details and case studies: `docs/12-journal-du-projet.md`; resuming: `docs/superpowers/REPRISE.md`.
+- ✅ **Trade-show demo mode (plan 6) delivered in simulation (2026-11-27)**: the Workshop with the table only (stroke = bead, short press = dot, two-step Run, “Area clear” ticked on entry, exit by long press). Left: iPad finishing touches; next idea: flow from stylus pressure. Real trials: `docs/superpowers/BANC-A-TESTER.md`.
+- ✅ **Recipes (plan 5) delivered in simulation (2026-11-27)**: JSON storage, Recipes page (cards, Open/Simulate/Run through the Workshop), saving from the Workshop, automatic “tested on the real robot” status. Left: trade-show demo mode, iPad finishing touches.
+- ✅ **New front end (plans 0 to 4) delivered in simulation (2026-11-26)**: Bench, Manual, Workshop (drawing, flow profiles as graphs, coloured path), **multi-element execution** (Run / Dry run). Left: **trade-show demo mode**, iPad finishing touches. **No trial with the real robot for this front end at the time** → `docs/superpowers/BANC-A-TESTER.md`.
+- ✅ **Complete web app validated on the bench (2026-11-18)**: smooth **M7** continuous path, slow 0/0/0 approach / return, emergency stop + return to 0/0/0, synchronised dispensing
+  (short flashes, stop at the estimated arrival), inverted Y (`inverser_y`), start-up page. Details: `docs/`.
+- ✅ **Validated on the real hardware**: Relay (D) (address 1), AO 8CH (B) (address 2), plug'n'dose + eco-PEN: dispensing, suck-back, 0-10 V flow modulation.
+- ✅ **Janome JR3303N-BC robot over Ethernet**: reads (B0/B1/N0/N1/F1/F2/I0/K0/K1) and the R0 action
+  (mechanical initialisation) confirmed on the real robot. See the Ethernet section below.
+- 🔶 **COM1 (RS232) paused**: the USB-RS232 adapter was not detected by Windows
+  (no FTDI/CH340/CP210/Prolific driver visible). We went through Ethernet instead, which
+  works. To be resumed only if COM1 specifically is needed.
 
-## Robot Janome par COM1 (en pause, gardé pour référence)
+## Janome robot over COM1 (paused, kept for reference)
 
-> La liaison utilisée est **Ethernet** (section plus bas), où les déplacements M1/M2/M3/M7 et le JOG sont implémentés. Cette section ne concerne que le COM1.
+> The link in use is **Ethernet** (section further down), where the M1/M2/M3/M7 moves and JOG are implemented. This section only concerns COM1.
 
-### Source et niveau de confiance
-Protocole tiré du manuel **« JR2000N External Control II (COM) »** (famille JR, même principe que la JR3000N). **Pas encore confirmé pour le JR3303N-BC.** Si une commande répond `e2` (commande inconnue), c'est probablement une différence de modèle : demander à Alexis le manuel JR3000N « External Control II (COM) » et ne rien deviner. L'annexe A (format de position 24 octets), les annexes B et C, les réponses N0/N1/N2, F1/F2, M6/M7 ne sont **pas connus** : les déplacements `M*` ne sont donc **pas implémentés**.
+### Source and level of confidence
+Protocol taken from the **“JR2000N External Control II (COM)”** manual (JR family, same principle as the JR3000N). **Not yet confirmed for the JR3303N-BC.** If a command answers `e2` (unknown command), it is probably a model difference: ask Alexis for the JR3000N “External Control II (COM)” manual and guess nothing. Annex A (24-byte position format), annexes B and C, the N0/N1/N2, F1/F2, M6/M7 replies are **not known**: the `M*` moves are therefore **not implemented** over COM1.
 
-### Liaison série
-- Réglages d'usine du COM1 : **9600 bauds, 8 bits, 1 stop, sans parité**. Réglables dans le robot : Mode Administration > [COM Setting] > [COM 1 Communication Setting] (9600/19200/38400/57600/115200).
-- Le manuel parle de câble droit avec RTS/CTS (broches 7/8) ; notre COM1 n'a que 3 fils (2, 3, 5). **Si « Pas de réponse »** : essayer d'abord d'inverser TxD/RxD (câble droit vs null-modem), puis `--rtscts`, puis une autre vitesse. Ne rien modifier sur le robot sans l'accord d'Alexis.
-- Terminateur **CR (0x0D)**. Plus de **2 s** entre deux caractères = erreur de réception côté robot.
+### Serial link
+- Factory COM1 settings: **9600 baud, 8 bits, 1 stop, no parity**. Adjustable in the robot: Administration mode > [COM Setting] > [COM 1 Communication Setting] (9600/19200/38400/57600/115200).
+- The manual speaks of a straight cable with RTS/CTS (pins 7/8); our COM1 only has 3 wires (2, 3, 5). **If “No reply”**: first try swapping TxD/RxD (straight vs null-modem cable), then `--rtscts`, then another speed. Change nothing on the robot without Alexis's agreement.
+- **CR (0x0D)** terminator. More than **2 s** between two characters = reception error on the robot side.
 
-### Trame
-`$` + commande + sous-commande + données (hexa ASCII **majuscules**, largeur fixe) + `SUM` (2 car.) + `CR`
-- `SUM` = octet de poids faible de la somme des codes ASCII, de la commande jusqu'à la fin des données.
-- Hôte → robot : lettres **majuscules**. Robot → hôte : **minuscules**.
-- Les commandes d'action (R0, R2, R3, R8, R9, M*) reçoivent d'abord une **réponse temporaire** (même lettre majuscule, sans données), puis la réponse finale `r…`/`m…` quand l'action est terminée.
-- Réponse `r` : 4 car. de résultat, `0000` = OK, `FFFF` = erreur (−1).
-- Réponse `e` : sous-code 0 erreur de liaison (parité, débordement…), 1 délai dépassé, 2 commande inconnue, 4 erreur de SUM.
-- Trames de référence (testées) : `$B072`+CR (infos robot), `$B173`+CR (statut), `$R1000C56`+CR (programme 12), `$R1004C5A`+CR (programme 76), `$R385`+CR (départ).
+### Frame
+`$` + command + sub-command + data (**uppercase** ASCII hex, fixed width) + `SUM` (2 chars) + `CR`
+- `SUM` = low-order byte of the sum of the ASCII codes, from the command to the end of the data.
+- Host → robot: **uppercase** letters. Robot → host: **lowercase**.
+- Action commands (R0, R2, R3, R8, R9, M*) first get a **temporary reply** (same uppercase letter, no data), then the final reply `r…`/`m…` when the action is finished.
+- `r` reply: 4 result chars, `0000` = OK, `FFFF` = error (−1).
+- `e` reply: sub-code 0 link error (parity, overrun…), 1 timeout, 2 unknown command, 4 SUM error.
+- Reference frames (tested): `$B072`+CR (robot info), `$B173`+CR (status), `$R1000C56`+CR (program 12), `$R1004C5A`+CR (program 76), `$R385`+CR (start).
 
-### Commandes connues (manuel JR2000N)
-| Cmd | Rôle | Données | Statut dans le code |
+### Known commands (JR2000N manual)
+| Cmd | Role | Data | Status in the code |
 |---|---|---|---|
-| B0 | Infos robot (matériel, version logiciel) | — | ✅ `info()` |
-| B1 | Statut : mode (2 car.: 0 Teaching, 2 Run, 4 Test Run, 5 Point Run, 6 Admin), sous-mode (2), **canal de départ** (2: 0 I/O-SYS, **1 COM1**, 2 utilisateur), extension (2), programme (4), code d'état (8), temps sous tension (8), temps de marche (8) | — | ✅ `statut()` |
-| code d'état B1 | 0004 apprentissage, 000A Run prêt, 0088 attente de départ, 0069 en marche, 00C8 arrêt temporaire, 05C8 arrêt sur erreur d'opération, 0908 arrêt sur erreur système, **110A arrêt d'urgence** | | |
-| K0 / K1 | Lire les E/S par type (0 sysIn, 1 genIn, 2 handIn, 3 sysOut, 4 genOut, 5 handOut, 6 mv, 7 mkv, 8 sysFlag…) ; K0 : **4 car. type** (confirmé sur matériel réel via Ethernet, 2 car. donne `e2`) ; K1 : 4 car. type + 8 car. numéro ; état 0 = ON, 1 = OFF | | ✅ lecture, largeurs confirmées |
-| K2…K9 | Mettre à 1/0 une sortie, avec délai/impulsion | | ❌ non implémenté |
-| R0 | Servos ON | — | ✅ (armé) |
-| R1 | Changer de programme | numéro 4 car. | ✅ (armé) |
-| R2 | Retour origine travail | — | ❌ |
-| R3 | **Démarrer** le programme | — | ✅ (armé) |
-| R4 | Arrêt temporaire | — | ✅ toujours permis |
-| R8 / R9 | Démarrer un programme désigné / point unique | | ❌ |
-| M1 / M2 / M3 | PTP / ligne CP (vitesse en 0,1 mm/s) / arc CP : position = 56 car. (Righty+XYZR+MT1+MT2, 0,0005 mm/compte) | | ✅ validés sur le robot réel via Ethernet (voir résultats), `aller_a`/`ligne_a`/`arc_par` |
-| M4 / M5 / M6 | JOG : M4 démarre (axe/sens/niveau sur 2 car.), M5 toutes les 100 ms, le robot annule le JOG sans M5 (~150 ms), M6 arrête | | ✅ validés sur le robot réel le 2026-11-25 (voir `docs/02`) |
-| N0-N2, I, Q, F, S, T | Positions, infos, niveaux de rapport, erreurs, données | | ❌ à documenter |
-Conditions pour **R2/R3/R8/R9 et M\*** : robot en mode **Run (externe)**, canal de départ = **COM1**, départ non inhibé, et sorties externes [Ready for Start] / [Robot Stopping] pilotées. Si le résultat est `FFFF`, vérifier d'abord ça avec `statut`.
+| B0 | Robot info (hardware, software version) | — | ✅ `info()` |
+| B1 | Status: mode (2 chars: 0 Teaching, 2 Run, 4 Test Run, 5 Point Run, 6 Admin), sub-mode (2), **start channel** (2: 0 I/O-SYS, **1 COM1**, 2 user), extension (2), program (4), state code (8), power-on time (8), run time (8) | — | ✅ `statut()` |
+| B1 state code | 0004 teaching, 000A Run ready, 0088 waiting for start, 0069 running, 00C8 temporary stop, 05C8 stop on operation error, 0908 stop on system error, **110A emergency stop** | | |
+| K0 / K1 | Read the I/O by type (0 sysIn, 1 genIn, 2 handIn, 3 sysOut, 4 genOut, 5 handOut, 6 mv, 7 mkv, 8 sysFlag…); K0: **4-char type** (confirmed on real hardware over Ethernet, 2 chars gives `e2`); K1: 4-char type + 8-char number; state 0 = ON, 1 = OFF | | ✅ reading, widths confirmed |
+| K2…K9 | Set an output to 1/0, with delay/pulse | | ❌ not implemented |
+| R0 | Servos ON | — | ✅ (armed) |
+| R1 | Change program | 4-char number | ✅ (armed) |
+| R2 | Return to work origin | — | ❌ |
+| R3 | **Start** the program | — | ✅ (armed) |
+| R4 | Temporary stop | — | ✅ always allowed |
+| R8 / R9 | Start a given program / single point | | ❌ |
+| M1 / M2 / M3 | PTP / CP line (speed in 0.1 mm/s) / CP arc: position = 56 chars (Righty+XYZR+MT1+MT2, 0.0005 mm/count) | | ✅ validated on the real robot over Ethernet (see results), `aller_a`/`ligne_a`/`arc_par` |
+| M4 / M5 / M6 | JOG: M4 starts (axis/direction/level on 2 chars), M5 every 100 ms, the robot cancels the JOG without M5 (~150 ms), M6 stops | | ✅ validated on the real robot on 2026-11-25 (see `docs/02`) |
+| N0-N2, I, Q, F, S, T | Positions, info, report levels, errors, data | | ❌ to be documented |
+Conditions for **R2/R3/R8/R9 and M\***: robot in **Run (external)** mode, start channel = **COM1**, start not inhibited, and the external outputs [Ready for Start] / [Robot Stopping] driven. If the result is `FFFF`, check this first with `statut`.
 
-### Code déjà écrit (étape robot)
-- `banc/janome.py` : `construire_trame`, `analyser_trame` (vérifie la SUM), classe `Janome` (`info`, `statut`, `lire_entree`, `lire_es`, `brut` en liste blanche lecture seule, `servos_on`, `changer_programme`, `demarrer`, `arret_temporaire`). **Les actions exigent `mouvements_autorises = True`** (commande « armer » dans la console) ; `arret_temporaire` est toujours permis.
-- `banc/simulation.py` : `FauxJanome` (B0, B1, K1, R0/R1/R3/R4, erreurs `e`), même principe que `FauxRelayD`.
-- `robot_console.py` : console (`info`, `statut`, `entree`, `es`, `brut`, `armer`, `servos`, `programme`, `demarrer`, `stop`), options `--port --vitesse --rtscts --ip --port-tcp --sim --debug --lister`. `--ip` utilise le transport Ethernet (`JanomeEthernet`) à la place du COM1.
-- `banc/janome_ethernet.py` : `construire_trame_eth`, `analyser_trame_eth`, classe `JanomeEthernet` — même interface publique que `Janome`, transport TCP (port 10031) au lieu du port série. Voir section Ethernet plus bas pour le détail du protocole.
-- `tests/test_janome.py`, `tests/test_janome_ethernet.py` : trames du manuel/matériel, SUM, simulateurs, refus sans armement.
+### Code already written (robot step)
+- `banc/janome.py`: `construire_trame`, `analyser_trame` (checks the SUM), `Janome` class (`info`, `statut`, `lire_entree`, `lire_es`, `brut` on a read-only whitelist, `servos_on`, `changer_programme`, `demarrer`, `arret_temporaire`). **Actions require `mouvements_autorises = True`** (“arm” command in the console); `arret_temporaire` is always allowed.
+- `banc/simulation.py`: `FauxJanome` (B0, B1, K1, R0/R1/R3/R4, `e` errors), same principle as `FauxRelayD`.
+- `robot_console.py`: console (`info`, `status`, `input`, `io`, `raw`, `arm`, `servos`, `program`, `start`, `stop`), options `--port --baudrate --rtscts --ip --port-tcp --sim --debug --list`. `--ip` uses the Ethernet transport (`JanomeEthernet`) instead of COM1.
+- `banc/janome_ethernet.py`: `construire_trame_eth`, `analyser_trame_eth`, `JanomeEthernet` class — same public interface as `Janome`, TCP transport (port 10031) instead of the serial port. See the Ethernet section below for the protocol details.
+- `tests/test_janome.py`, `tests/test_janome_ethernet.py`: manual/hardware frames, SUM, simulators, refusal without arming.
 
-### Plan prudent pour le robot réel
-1. `python robot_console.py --lister` puis `--port COMx --debug`. Taper `info` (`$B072`). **Rien d'autre tant que ça ne répond pas.**
-2. Si pas de réponse : câble (TxD/RxD), `--rtscts`, vitesse, réglages COM1 du robot, robot allumé en mode Run.
-3. `statut` : relever mode, canal de départ, état. Noter les valeurs réelles dans ce fichier (les largeurs des champs sont celles du JR2000N).
-4. `entree` / `es` en lecture sur les E/S génériques pour valider le décodage.
-5. Seulement ensuite, avec Alexis présent, robot dégagé et main sur l'arrêt d'urgence : `armer`, `programme N`, `demarrer` sur un **petit programme de test** enregistré au pendant (sans dosage, sans pointe).
-6. Mouvements pilotés par le PC (M1/M2/M3) : seulement après avoir obtenu le format de position (annexe A du manuel JR3000N). Stratégie par défaut : **le robot garde les trajectoires** (programmes sur son pendant), le PC choisit et lance les programmes ; la synchronisation fine des cordons passe par l'E/S DB37 (sortie robot → DI3 du Relay, CH4 → entrée robot).
+### Cautious plan for the real robot
+1. `python robot_console.py --list` then `--port COMx --debug`. Type `info` (`$B072`). **Nothing else until it answers.**
+2. If no reply: cable (TxD/RxD), `--rtscts`, speed, the robot's COM1 settings, robot powered on in Run mode.
+3. `status`: note mode, start channel, state. Write the real values in this file (field widths are those of the JR2000N).
+4. `input` / `io` read-only on the generic I/O to validate the decoding.
+5. Only then, with Alexis present, robot clear and hand on the emergency stop: `arm`, `program N`, `start` on a **small test program** saved on the pendant (no dispensing, no tip).
+6. PC-driven moves (M1/M2/M3): only after obtaining the position format (annex A of the JR3000N manual). Default strategy: **the robot keeps the trajectories** (programs on its pendant), the PC chooses and starts the programs; fine synchronisation of the beads goes through the DB37 I/O (robot output → Relay DI3, CH4 → robot input).
 
-### Règles de sécurité supplémentaires (robot)
-- Aucune commande d'action sans « armer » explicite ; jamais d'action au démarrage ; jamais de boucle qui renvoie R3 automatiquement.
-- Dosage et déplacement : le doseur n'est **jamais** lancé pendant un mouvement non maîtrisé ; en cas d'erreur de liaison, de réponse `FFFF` ou de code d'état d'arrêt (05C8, 0908, 110A) : relais ouverts + `arret_temporaire`.
-- Arrêt d'urgence du robot : on ne le contourne jamais depuis le logiciel.
-- Ne **jamais inventer** une commande ou un format absents du manuel ; `e2` = on s'arrête et on demande.
-- 0 V de l'alimentation 24 V relié à la masse E/S du robot (jamais le +24 V) pour le DB37.
+### Additional safety rules (robot)
+- No action command without an explicit “arm”; never an action at start-up; never a loop that resends R3 automatically.
+- Dispensing and moving: the dispenser is **never** started during an uncontrolled move; on a link error, an `FFFF` reply or a stop state code (05C8, 0908, 110A): relays open + `arret_temporaire`.
+- The robot's emergency stop is never bypassed from the software.
+- 0 V of the 24 V supply connected to the robot's I/O ground (never the +24 V) for the DB37.
 
-## Robot Janome par Ethernet (LAN) — ✅ fonctionne, confirmé sur matériel réel
-Utilisé parce que l'adaptateur USB-RS232 (COM1) n'était pas détecté par Windows (aucun périphérique
-FTDI/CH340/CP210/Prolific dans le Gestionnaire de périphériques). Robot relié directement au PC par
-câble Ethernet (port LAN du robot). Protocole confirmé en envoyant `R0` pour de vrai (initialisation
-mécanique observée sur le robot réel) — pas une déduction, un essai réussi.
+## Janome robot over Ethernet (LAN) — ✅ works, confirmed on real hardware
+Used because the USB-RS232 adapter (COM1) was not detected by Windows (no
+FTDI/CH340/CP210/Prolific device in Device Manager). Robot connected directly to the PC by
+Ethernet cable (robot LAN port). Protocol confirmed by sending `R0` for real (mechanical
+initialisation observed on the real robot) — not a deduction, a successful trial.
 
-### Configuration réseau (vérifiée)
-- IP du robot : **192.168.200.180**, masque **255.255.255.0** (lue sur le pendant).
-- PC en IP statique dans le même sous-réseau avant de parler au robot :
+### Network configuration (checked)
+- Robot IP: **192.168.200.180**, mask **255.255.255.0** (read on the pendant).
+- PC with a static IP in the same subnet before talking to the robot:
   `netsh interface ip set address name="Ethernet" static 192.168.200.250 255.255.255.0`
-  (invite **administrateur** ; revenir en DHCP avec `... dhcp` après usage).
-- Réglages obligatoires sur le pendant (sinon le robot ne répond à rien, même pas au ping) :
+  (**administrator** prompt; go back to DHCP with `... dhcp` afterwards).
+- Mandatory settings on the pendant (otherwise the robot answers nothing, not even ping):
   1. `MODE` → **External Run Mode**
   2. `MODE` → Administration → Administration Settings Mode → **Start Channel** → **Ethernet**
 
-### Trame Ethernet (différente du COM1, confirmée sur matériel)
-Pas de `$` / SUM / CR comme en RS232. À la place :
-`longueur (4 octets, big-endian, trame ENTIÈRE y compris ces 4 octets)` + `identifiant fixe 0x03 0x03`
-+ `données ASCII (cmd + sous_cmd + données, comme en COM1)`.
-Exemple vérifié : `R0` → requête `00 00 00 08 03 03 52 30` (= longueur 8, id, "R0") ; réponse tempo
-`...03 03 52 30` (écho "R0") puis réponse finale `...03 03 72 30 30 30 30 30` (= "r0" + "0000" = OK).
-Même jeu de commandes ASCII, mêmes codes d'erreur `e0/e1/e2/e4`, même principe tempo+finale pour les
-actions que le COM1 — seul l'encadrement change. Implémenté dans `banc/janome_ethernet.py`
-(`construire_trame_eth`, `analyser_trame_eth`, classe `JanomeEthernet`, même interface publique que
-`Janome`). Simulateur : `FauxJanomeEthernet` dans `banc/simulation.py`.
+### Ethernet frame (different from COM1, confirmed on hardware)
+No `$` / SUM / CR as in RS232. Instead:
+`length (4 bytes, big-endian, WHOLE frame including these 4 bytes)` + `fixed identifier 0x03 0x03`
++ `ASCII data (cmd + sub_cmd + data, as in COM1)`.
+Verified example: `R0` → request `00 00 00 08 03 03 52 30` (= length 8, id, “R0”); temporary reply
+`...03 03 52 30` (echo “R0”) then final reply `...03 03 72 30 30 30 30 30` (= “r0” + “0000” = OK).
+Same ASCII command set, same `e0/e1/e2/e4` error codes, same temporary+final reply principle for
+actions as COM1 — only the framing changes. Implemented in `banc/janome_ethernet.py`
+(`construire_trame_eth`, `analyser_trame_eth`, `JanomeEthernet` class, same public interface as
+`Janome`). Simulator: `FauxJanomeEthernet` in `banc/simulation.py`.
 
-### Ports TCP
-- **10031** : port de contrôle externe, à utiliser (`PORT_CONTROLE` dans `banc/janome_ethernet.py`).
-- **10030** : vu ouvert au scan mais **à ne jamais utiliser** — probablement réservé au logiciel
-  officiel Janome (JR C-Points II) d'après une source non vérifiée ; `JanomeEthernet` lève une
-  exception si on essaie de s'y connecter.
+### TCP ports
+- **10031**: external control port, to be used (`PORT_CONTROLE` in `banc/janome_ethernet.py`).
+- **10030**: seen open in a scan but **never to be used** — probably reserved for the official Janome software
+  (JR C-Points II) according to an unverified source; `JanomeEthernet` raises an
+  exception if you try to connect to it.
 
-### Commandes confirmées fonctionnelles via Ethernet (testées en lecture, + R0 en action)
-`B0`, `B1`, `N0`, `N1`, `F1`, `F2`, `I0`, `K0` (type sur **4 car. hex**, pas 2 — corrigé aussi dans
-le pilote COM1 puisque c'est le même protocole ASCII), `K1` (4 car. type + 8 car. numéro), `R0`.
-`R1` aussi (voir résultats 2026-11-14). `R4` renvoie `e2`.
-R3 et M1/M2/M3/M7 validés ensuite (voir résultats plus bas). Pas testée : R2 (mêmes garde-fous
-`mouvements_autorises` que COM1 ; Alexis présent, robot dégagé, main sur l'arrêt d'urgence).
+### Commands confirmed working over Ethernet (tested for reading, + R0 as an action)
+`B0`, `B1`, `N0`, `N1`, `F1`, `F2`, `I0`, `K0` (type on **4 hex chars**, not 2 — also fixed in
+the COM1 driver since it is the same ASCII protocol), `K1` (4-char type + 8-char number), `R0`.
+`R1` too (see the 2026-11-14 results). `R4` answers `e2`.
+R3 and M1/M2/M3/M7 validated afterwards (see the results below). Not tested: R2 (same
+`mouvements_autorises` guards as COM1; Alexis present, robot clear, hand on the emergency stop).
 
-### B1 : disposition confirmée (point ouvert « mode 04 » résolu)
-Données B1 : `mode(2) sous-mode(2) canal(2) extension(2) programme(4) état(8) …`. Observé :
-`02 00 04 00 0001 00000008` = mode **02 Run (externe)**, canal **04 = Ethernet**, programme **1**,
-état **00000008 = standby**. Avant `R0` : état `00000002` (attente init). Le « mode 04 » vu avant
-était en fait le canal (ancien décodage décalé, corrigé dans `decoder_b1`). Les autres codes d'état
-(00000028 arrêt temporaire, 00000029 en marche, 00001100 arrêt d'urgence…) viennent de la doc,
-pas encore vus sur le robot.
+### B1: confirmed layout (“mode 04” open point resolved)
+B1 data: `mode(2) sub-mode(2) channel(2) extension(2) program(4) state(8) …`. Observed:
+`02 00 04 00 0001 00000008` = mode **02 Run (external)**, channel **04 = Ethernet**, program **1**,
+state **00000008 = standby**. Before `R0`: state `00000002` (waiting for init). The “mode 04” seen before
+was actually the channel (old decoding shifted, fixed in `decoder_b1`). The other state codes (00000028 temporary stop,
+00000029 running, 00001100 emergency stop…) come from the documentation, not yet seen on the robot.
 
-### Résultats de la session du 2026-11-14 (matériel réel)
-- `R0` → `r00000` : OK, état 2 → 8.
-- **`R1`** : réponse **unique** `r1` + programme (4 hex), **sans réponse temporaire** (`R10001` → `r10001`).
-  `changer_programme` utilise donc `_requete`. `R10064` (programme 100 « 2 points ») : **aucune
-  réponse** (ni `r1` ni `e_`) ; programme 1 actuellement sélectionné. Cause non élucidée.
-- **R4 ✅ confirmé pendant un mouvement** (programme 12, envoyé 4,5 s après R3) : réponse unique
-  `r40000` (sans tempo), état `00000028` (arrêt temporaire), position figée à mi-trajectoire
-  (X 82,44 / Y 175,03 / Z 36,06). La réponse finale de R3 n'est **pas** envoyée pendant la pause
-  (pas de `FFFF` reçu en 30 s). À l'arrêt, R4 renvoie `e2` (normal : valide seulement en
-  mouvement). Géré dans `JanomeEthernet.arret_temporaire()` (envoi sans verrou pendant une action).
-- **Reprise par R3 après R4** : le robot répond **deux fois `r30000`** (pas d'écho `R3` majuscule
-  comme au départ à froid), l'état repasse à `00000008` en ~1 s et `N0` revient à 0.
-  Interprétation prudente : `demarrer()` accepte l'ensemble (le contrôle « tempo » ne regarde que
-  la lettre `R/r`). **Constaté visuellement : le robot n'a PAS repris sa trajectoire, il est
-  reparti directement à sa position initiale.** Donc après un R4, `R3` = abandon du cycle et
-  retour au départ (contrairement à ce que disait NotebookLM : « reprise là où interrompu »).
-  Pour la webapp : R4 = arrêt qui annule le cordon ; ne pas promettre de reprise.
-- **`N0` ✅ confirmé** : 0 partout juste après init, puis après un mouvement
-  `…00039062 0002F12A 0001 3E8E…` = X 116,785 / Y 96,405 / Z 40,775 mm, pendant : +117/+96/+41.
-  Échelle **0,0005 mm/compte** (signé 32 bits) validée pour X, Y, Z. R non vérifié (resté à 0).
-- **Une seule connexion TCP à la fois** sur le port 10031 : une 2e connexion est refusée
-  (WinError 10061). Pas de suivi B1/N0 depuis un 2e client pendant qu'un `R3` bloque la 1re.
-  Le suivi pendant un mouvement doit se faire sur la même connexion (thread + verrou, ou
-  R3 non bloquant).
-- **R1 est intermittent / lent** : `R10001` a répondu `r10001` immédiatement une fois, puis est resté
-  muet à d'autres essais (timeout 5 s et 15 s). `R10064` jamais de réponse, mais B1 a ensuite
-  affiché programme 100 (0064) : la sélection a peut-être été appliquée avec retard, ou faite au
-  pendant — non élucidé.
-- **R3 ✅ confirmé** sur le programme 12 (standby, programme sélectionné au pendant) : `R3` → écho
-  temporaire `R3`, puis `r30000` (OK) après **11,2 s** (= durée du programme) ; état revenu à
-  `00000008`. `N0` = 0 avant et après (le programme revient à son point de départ ; N0 était non
-  nul seulement pendant une pause à mi-trajectoire). Un essai précédent (programme 100) s'était
-  arrêté en `00000028` (arrêt temporaire), cause non élucidée.
+### Results of the 2026-11-14 session (real hardware)
+- `R0` → `r00000`: OK, state 2 → 8.
+- **`R1`**: **single** reply `r1` + program (4 hex), **no temporary reply** (`R10001` → `r10001`).
+  `changer_programme` therefore uses `_requete`. `R10064` (program 100 “2 points”): **no
+  reply** (neither `r1` nor `e_`); program 1 currently selected. Cause not elucidated.
+- **R4 ✅ confirmed during a move** (program 12, sent 4.5 s after R3): single reply
+  `r40000` (no temporary), state `00000028` (temporary stop), position frozen mid-path
+  (X 82.44 / Y 175.03 / Z 36.06). The final R3 reply is **not** sent during the pause
+  (no `FFFF` received in 30 s). At rest, R4 answers `e2` (normal: valid only
+  while moving). Handled in `JanomeEthernet.arret_temporaire()` (sent without a lock during an action).
+- **Resuming with R3 after R4**: the robot answers **`r30000` twice** (no uppercase `R3` echo
+  as on a cold start), the state goes back to `00000008` in ~1 s and `N0` returns to 0.
+  Cautious interpretation: `demarrer()` accepts the whole thing (the “temporary” check only looks at
+  the `R/r` letter). **Seen visually: the robot did NOT resume its path, it went straight back
+  to its initial position.** So after an R4, `R3` = abandon the cycle and
+  return to the start (contrary to what NotebookLM said: “resume where interrupted”).
+  For the web app: R4 = a stop that cancels the bead; do not promise a resume.
+- **`N0` ✅ confirmed**: 0 everywhere just after init, then after a move
+  `…00039062 0002F12A 0001 3E8E…` = X 116.785 / Y 96.405 / Z 40.775 mm, pendant: +117/+96/+41.
+  Scale **0.0005 mm/count** (signed 32 bits) validated for X, Y, Z. R not verified (stayed at 0).
+- **Only one TCP connection at a time** on port 10031: a 2nd connection is refused
+  (WinError 10061). No B1/N0 tracking from a 2nd client while an `R3` blocks the 1st.
+  Tracking during a move must be done on the same connection (thread + lock,
+  or non-blocking R3).
+- **R1 is intermittent / slow**: `R10001` answered `r10001` immediately once, then stayed
+  silent in other trials (timeout 5 s and 15 s). `R10064` never answered, but B1 then
+  showed program 100 (0064): the selection may have been applied late, or made at
+  the pendant — not elucidated.
+- **R3 ✅ confirmed** on program 12 (standby, program selected at the pendant): `R3` → temporary
+  echo `R3`, then `r30000` (OK) after **11.2 s** (= duration of the program); state back to
+  `00000008`. `N0` = 0 before and after (the program returns to its start point; N0 was non-zero
+  only during a pause mid-path). An earlier trial (program 100) had
+  stopped in `00000028` (temporary stop), cause not elucidated.
 
-- **Refus de R3 = `r3FFFF` immédiat** (sans accusé `R3`) quand les conditions ne sont pas remplies.
-  Constaté avec B1 mode `01` (au lieu de `02` jusque-là), standby, programme 12, canal Ethernet.
-  Le pilote traite maintenant ce cas tout de suite (avant : attente infinie). Cause du mode `01` à
-  élucider au pendant ; tant que B1 ne redonne pas mode `02`, R3 est refusé.
+- **R3 refusal = immediate `r3FFFF`** (without an `R3` acknowledgement) when the conditions are not met.
+  Seen with B1 mode `01` (instead of `02` until then), standby, program 12, Ethernet channel.
+  The driver now handles this case immediately (before: infinite wait). Cause of mode `01` to be
+  elucidated at the pendant; as long as B1 does not return mode `02`, R3 is refused.
 
-- **R4 : réponse tardive.** Sur R3 du programme 12, R4 envoyé à t=4,5 s → `r40000` reçu à t=10,4 s
-  (≈ 6 s plus tard) ; le robot reste ensuite en pause (`00000028`) et n'envoie PAS la réponse
-  finale de R3. Le pilote déclare l'action interrompue 2 s après le `r40000` (`DELAI_APRES_R4`).
-  Arrêt constaté visuellement (« il s'est arrêté ») ; à valider plus tard : R4 n'est peut-être pas
-  instantané (le robot pourrait finir un segment) → le doseur doit être coupé tout de suite côté PC,
-  sans attendre le robot. Sortie de pause : R3 → le robot retourne à son point de départ (~1 s).
-- **M1 ✅ validé** (2026-11-14, robot standby, mode 02, départ N0 = 0/0/0) : trame
-  `M1` + `00000001`(Righty) + X + Y + Z + R + MT1 + MT2, chaque coordonnée en 8 hex signés,
-  **0,0005 mm/compte** (ex. X=5 mm → `00002710`). Réponse : accusé `M1` puis `m10000` en ~0,3 s.
-  `N0` relu = position demandée : (5,0,0), (5,5,0), (5,5,5) et retour (0,0,0) exacts.
-  **R non confirmé** : R=5° demandé, `N0` renvoie R=0 (axe R inactif sur ce montage, ou champ/unité
-  différents) → ne pas s'appuyer sur R tant que ce n'est pas vérifié. Vitesse de M1 : non réglable
-  par cette trame (vitesse du robot). **M2/M3 : voir ci-dessous (validés le 2026-11-18).**
+- **R4: late reply.** On R3 of program 12, R4 sent at t=4.5 s → `r40000` received at t=10.4 s
+  (≈ 6 s later); the robot then stays paused (`00000028`) and does NOT send the final
+  R3 reply. The driver declares the action interrupted 2 s after the `r40000` (`DELAI_APRES_R4`).
+  Stop seen visually (“it stopped”); to be validated later: R4 is perhaps not
+  instantaneous (the robot might finish a segment) → the dispenser must be cut right away on the PC side,
+  without waiting for the robot. Leaving the pause: R3 → the robot returns to its start point (~1 s).
+- **M1 ✅ validated** (2026-11-14, robot in standby, mode 02, start N0 = 0/0/0): frame
+  `M1` + `00000001`(Righty) + X + Y + Z + R + MT1 + MT2, each coordinate in 8 signed hex,
+  **0.0005 mm/count** (e.g. X=5 mm → `00002710`). Reply: acknowledgement `M1` then `m10000` in ~0.3 s.
+  `N0` read back = requested position: (5,0,0), (5,5,0), (5,5,5) and return (0,0,0) exact.
+  **R not confirmed**: R=5° requested, `N0` returns R=0 (R axis inactive on this setup, or different
+  field/unit) → do not rely on R until verified. M1 speed: not adjustable
+  with this frame (robot speed). **M2/M3: see below (validated on 2026-11-18).**
 
-- **M2 ✅ et M3 ✅ validés** (2026-11-18, après redémarrage du robot + `R0`, standby, mode 02).
-  Format fourni par NotebookLM, vérifié (longueurs 66/126, SUM de ses exemples recalculées) puis testé :
-  - **M2** (ligne CP) : `M2` + vitesse(4 hex, pas de 0,1 mm/s : 10 mm/s = `0064`) + position(56 car.,
-    même encodage que M1, MT1=MT2=0). Réponse : accusé `M2` puis `m20000`.
-    (0,0,0)→(10,0,0) à 10 mm/s : **1,2 s**, position exacte ; retour idem.
-  - **M3** (arc CP) : `M3` + vitesse1(4) + position du point intermédiaire(56) + vitesse2(4) +
-    position d'arrivée(56). Point de départ = position courante. Réponse : accusé `M3` puis `m30000`.
-    Demi-cercle (0,0)→par (5,5)→(10,0) à 10 mm/s : **1,8 s** (≈ longueur d'arc 15,7 mm ; une ligne
-    de 10 mm aurait pris 1,0 s), arrivée exacte. Le point intermédiaire doit être vers le milieu de l'arc
-    (sinon erreur 22 « CP Speed Over » côté robot, non rencontrée).
-  - La vitesse est donc bien respectée (durées cohérentes). Mouvements testés seulement en petit,
-    dans le plan XY à Z=0, R=0. Pilote : `JanomeEthernet.ligne_a(x,y,z,vitesse_mm_s)` et
+- **M2 ✅ and M3 ✅ validated** (2026-11-18, after a robot restart + `R0`, standby, mode 02).
+  Format supplied by NotebookLM, verified (lengths 66/126, SUMs of its examples recomputed) then tested:
+  - **M2** (CP line): `M2` + speed(4 hex, 0.1 mm/s step: 10 mm/s = `0064`) + position(56 chars,
+    same encoding as M1, MT1=MT2=0). Reply: acknowledgement `M2` then `m20000`.
+    (0,0,0)→(10,0,0) at 10 mm/s: **1.2 s**, exact position; return likewise.
+  - **M3** (CP arc): `M3` + speed1(4) + intermediate point position(56) + speed2(4) +
+    end position(56). Start point = current position. Reply: acknowledgement `M3` then `m30000`.
+    Half circle (0,0)→via (5,5)→(10,0) at 10 mm/s: **1.8 s** (≈ arc length 15.7 mm; a 10 mm
+    line would have taken 1.0 s), exact arrival. The intermediate point must be near the middle of the arc
+    (otherwise error 22 “CP Speed Over” on the robot side, not encountered).
+  - The speed is therefore respected (consistent durations). Moves tested only small,
+    in the XY plane at Z=0, R=0. Driver: `JanomeEthernet.ligne_a(x,y,z,vitesse_mm_s)` and
     `arc_par(milieu, fin, vitesse_mm_s)`.
-  - Après un **redémarrage du robot** : le ping peut mettre un moment à revenir, B1 repasse en
-    `00000002` (attente init) ; refaire `R0` après avoir remis External Run Mode + Start Channel.
+  - After a **robot restart**: ping can take a while to come back, B1 goes back to
+    `00000002` (waiting for init); redo `R0` after putting External Run Mode + Start Channel back.
 
-### JOG M4/M5/M6 ✅ validé (2026-11-25, branche `feature/config-jog-calibration`)
-Trame M4 : `M4` + `00` + axe(2: 00 X, 01 Y, 02 Z) + sens(2: 00 +, 01 −) + niveau(2: 00/01/02) + 56 zéros ; réponse `m40000`. Un ancien format (axe sur 1 car.) marchait pour X seulement
-(Y/Z → `m4FFFE`). Chien de garde : arrêt 260-360 ms après le dernier M5 ; N0 lisible pendant le JOG ; M6 sans JOG répond `0000`. Niveaux 0/1/2 ≈ 5-6 / 7 / 47 mm/s.
-Sens : X+ = plateau recule, Y+ = droite, Z+ = descend. Détails : `docs/02`, `docs/03`.
+### JOG M4/M5/M6 ✅ validated (2026-11-25, branch `feature/config-jog-calibration`)
+M4 frame: `M4` + `00` + axis(2: 00 X, 01 Y, 02 Z) + direction(2: 00 +, 01 −) + level(2: 00/01/02) + 56 zeros; reply `m40000`. An old format (axis on 1 char) worked for X only
+(Y/Z → `m4FFFE`). Watchdog: stop 260-360 ms after the last M5; N0 readable during JOG; M6 without JOG answers `0000`. Levels 0/1/2 ≈ 5-6 / 7 / 47 mm/s.
+Directions: X+ = table moves back, Y+ = right, Z+ = down. Details: `docs/02`, `docs/03`.
 
-### Sources non fiables rencontrées pendant cette recherche (pour mémoire)
-Deux textes « trouvés en ligne » se sont révélés être des réponses d'IA généralistes (signes clairs :
-chiffres de citation collés en plein texte, puis une relance du type « voulez-vous un exemple de
-code ? ») et non des extraits de manuel — leurs affirmations sur le format de trame et les ports
-étaient fausses ou invérifiables, testées et rejetées avant d'avancer. Un troisième texte, cette
-fois issu de NotebookLM **interrogeant le vrai PDF du manuel**, s'est révélé exact une fois le détail
-de l'encodage de longueur corrigé (lui disait "longueur des données", en réalité longueur de la trame
-entière). Retenir : une réponse d'IA généraliste sur un protocole matériel n'est pas une source, un
-outil RAG sur le vrai document peut l'être mais ses détails numériques précis doivent quand même être
-vérifiés par un test réel avant d'être considérés acquis — exactement ce qui vient d'être fait ici.
+### Unreliable sources met during this research (for the record)
+Two texts “found online” turned out to be answers from general-purpose AIs (clear signs:
+citation numbers pasted in the middle of the text, then a follow-up such as “would you like a code
+example?”) and not manual excerpts — their claims about the frame format and the ports
+were false or unverifiable, tested and rejected before moving on. A third text,
+this time from NotebookLM **querying the real PDF of the manual**, turned out to be right once the detail
+of the length encoding was corrected (it said “data length”, actually length of the whole
+frame). Remember: a general-purpose AI answer about a hardware protocol is not a source, a RAG
+tool on the real document can be one but its precise numeric details must still be
+checked by a real test before being considered established — exactly what was just done here.
 
-### Commandes listées par Ethernet mais **non implémentées, non testées**
-Vu dans un des textes (origine : NotebookLM sur le manuel, donc probablement réel, mais pas encore
-vérifié un par un) : `R2/R5/R7/R8/R9`, `K2-K9`/`KA`/`KB` (piloter des
-sorties — pourrait inclure le doseur), `S*/SA-SE/S7/SH/SI` (édition de points/programmes), `J0-J4`,
-`F8` (**changer l'IP du robot** — ne jamais appeler sans certitude absolue, risque de perdre l'accès),
-`T3` (**redémarrage à distance** — idem, prudence). Ne pas implémenter sans vérifier chacune
-individuellement en lecture/effet minimal, avec Alexis présent pour les actions.
+### Commands listed over Ethernet but **not implemented, not tested**
+Seen in one of the texts (origin: NotebookLM on the manual, so probably real, but not yet
+verified one by one): `R2/R5/R7/R8/R9`, `K2-K9`/`KA`/`KB` (drive
+outputs — could include the dispenser), `S*/SA-SE/S7/SH/SI` (point/program editing), `J0-J4`,
+`F8` (**change the robot IP** — never call without absolute certainty, risk of losing access),
+`T3` (**remote restart** — same, caution). Do not implement without checking each
+individually in reading / minimal effect, with Alexis present for the actions.
 
-## Étape 1 (terminée) : Relay (D) seul + une lampe
-Câblage de référence : alim 24 V → Relay `V+/V−` ; +24 V via arrêt d'urgence → `COM1` ; `NO1` → récepteur ; bouton `DI1`↔`DGND` ; USB-RS485 `A/B/GND` → Relay `A/B/GND`.
+## Step 1 (finished): Relay (D) alone + a lamp
+Reference wiring: 24 V supply → Relay `V+/V−`; +24 V via emergency stop → `COM1`; `NO1` → receiver; button `DI1`↔`DGND`; USB-RS485 `A/B/GND` → Relay `A/B/GND`.
 
-### Lancer
+### Running
 ```bash
 pip install -r requirements.txt
-python relay_console.py --lister            # trouver le port COM de l'adaptateur RS485
-python relay_console.py --port COM5         # module réel
-python relay_console.py --sim               # sans matériel
-python robot_console.py --port COM3 --debug # robot réel (lecture seule tant qu'on n'arme pas)
-python robot_console.py --sim               # robot simulé
-python -m pytest -q                         # tests (sans matériel)
+python relay_console.py --list              # find the COM port of the RS485 adapter
+python relay_console.py --port COM5         # real module
+python relay_console.py --sim               # without hardware
+python robot_console.py --port COM3 --debug # real robot (read-only until armed)
+python robot_console.py --sim               # simulated robot
+python -m pytest -q                         # tests (no hardware)
 ```
 
-## Architecture du code
+## Code architecture
 ```
 banc/
-  modbus_rtu.py   client Modbus RTU maison sur pyserial (CRC, FC01/02/03/05/06, erreurs en anglais)
-  relay_d.py      pilote du Waveshare Relay (D) : relais, entrées, flash, modes
-  ao_b.py         pilote du Waveshare AO 8CH (B) : sorties 0-10 V
-  janome.py          client COM1 du robot Janome (trames $…SUM CR), lecture seule + actions armées
-  janome_ethernet.py client Ethernet du robot Janome (trame longueur+0x0303+ASCII, port 10031),
-                     même interface publique que janome.py, actions armées pareil
-  simulation.py      FauxRelayD, FauxJanome, FauxJanomeEthernet, FauxAoB : faux ports/sockets qui
-                     décodent les vraies trames
-relay_console.py  console interactive du Relay (état, surveiller, on/off, flash, lampe, modes)
-robot_console.py  console du robot Janome (info, statut, E/S, puis actions après « armer »),
-                  `--port` (COM1) ou `--ip` (Ethernet)
-tests/            pytest contre le simulateur
+  modbus_rtu.py   home-made Modbus RTU client on pyserial (CRC, FC01/02/03/05/06, errors in English)
+  relay_d.py      Waveshare Relay (D) driver: relays, inputs, flash, modes
+  ao_b.py         Waveshare AO 8CH (B) driver: 0-10 V outputs
+  janome.py          COM1 client of the Janome robot ($…SUM CR frames), read-only + armed actions
+  janome_ethernet.py Ethernet client of the Janome robot (length+0x0303+ASCII frame, port 10031),
+                     same public interface as janome.py, actions armed likewise
+  simulation.py      FauxRelayD, FauxJanome, FauxJanomeEthernet, FauxAoB: fake ports/sockets that
+                     decode the real frames
+relay_console.py  interactive Relay console (state, watch, on/off, flash, lamp, modes)
+robot_console.py  Janome robot console (info, status, I/O, then actions after “arm”),
+                  `--port` (COM1) or `--ip` (Ethernet)
+tests/            pytest against the simulator
 ```
-(Arborescence de `banc-dosage/` ; la webapp est décrite dans `webapp/CLAUDE.md`.)
-Principes :
-- **Un seul objet `ModbusRTU` par port**, partagé par tous les modules du bus (verrou interne).
-- **Tout pilote matériel a un simulateur** au niveau du port série, pour développer et tester sans matériel. Tout nouveau code doit tourner en `--sim`.
-- Pas de `minimalmodbus` : le Relay (D) utilise des valeurs FC05 non standard (0x5500, durées flash).
-- Dépendances minimales : `pyserial`, `pytest`. Demander avant d'en ajouter.
-- Python 3.10+, annotations de type, fonctions courtes, messages d'erreur qui disent quoi vérifier (câblage, adresse, vitesse).
+(Tree of `banc-dosage/`; the web app is described in `webapp/CLAUDE.md`.)
+Principles:
+- **A single `ModbusRTU` object per port**, shared by all modules on the bus (internal lock).
+- **Every hardware driver has a simulator**, at the serial-port level, to develop and test without hardware. All new code must run with `--sim`.
+- No `minimalmodbus`: the Relay (D) uses non-standard FC05 values (0x5500, flash durations).
+- Minimal dependencies: `pyserial`, `pytest`. Ask before adding any.
+- Python 3.10+, type annotations, short functions, error messages that say what to check (wiring, address, speed).
 
-## Matériel du système complet
-> Depuis le 2026-11-30 le contrôleur utilisé est l'**EC200 2.0** ; le câblage et la règle du défaut clignotant ci-dessous décrivent l'**ancien plug'n'dose** (voir `docs/04-doseur.md` et `docs/10-points-ouverts.md`).
+## Hardware of the complete system
+> Since 2026-11-30 the controller in use is the **EC200 2.0**; the wiring and the blinking-fault rule below describe the **old plug'n'dose** (see `docs/04-doseur.md` and `docs/10-points-ouverts.md`).
 
-| Élément | Liaison | Adresse / port |
+| Item | Link | Address / port |
 |---|---|---|
-| Waveshare **Modbus RTU Relay (D)** (8 relais 10 A + 8 entrées 5-36 V NPN/PNP) | RS485 | Modbus **1** |
-| Waveshare **Modbus RTU Analog Output 8CH (B)** (8 × 0-10 V, 12 bits) | RS485, même bus | Modbus **2** (à régler, sort d'usine à 1) |
-| Adaptateur USB → RS485 (FTDI) | Port COM « Modbus » | 9600 8N1 par défaut |
-| Adaptateur Waveshare USB to RS232/485 (FT232RNL), en RS232 | Port COM « robot » → COM1 du Janome | **En pause** : adaptateur non détecté par Windows ; liaison jamais établie |
-| Robot Janome JR3303N-BC | **Ethernet** (TCP 10031) ; E/S DB37 (I/O-SYS) optionnelles, non câblées | Alimentation secteur propre |
-| plug'n'dose ancien modèle + eco-PEN | Fils vers Relay et AO | Alimentation 24 V 3 A |
-| Potentiomètre + résistance série + inverseur PC/Manuel | Fil vert (consigne) | Mode démo manuel |
+| Waveshare **Modbus RTU Relay (D)** (8 × 10 A relays + 8 × 5-36 V NPN/PNP inputs) | RS485 | Modbus **1** |
+| Waveshare **Modbus RTU Analog Output 8CH (B)** (8 × 0-10 V, 12 bits) | RS485, same bus | Modbus **2** (to be set, ships as 1) |
+| USB → RS485 adapter (FTDI) | “Modbus” COM port | 9600 8N1 by default |
+| Waveshare USB to RS232/485 adapter (FT232RNL), in RS232 | “robot” COM port → COM1 of the Janome | **Paused**: adapter not detected by Windows; link never established |
+| Janome JR3303N-BC robot | **Ethernet** (TCP 10031); DB37 I/O (I/O-SYS) optional, not wired | Dedicated mains supply |
+| plug'n'dose old model + eco-PEN | Wires to Relay and AO | 24 V 3 A supply |
+| Potentiometer + series resistor + PC/Manual switch | Green wire (setpoint) | Manual demo mode |
 
-### Affectation cible des E/S
-| E/S | Branché sur | Fonction |
+### Target I/O assignment
+| I/O | Connected to | Function |
 |---|---|---|
-| CH1 (NO1) | plug'n'dose **blanc** | Démarrage dosage |
-| CH2 (NO2) | plug'n'dose **marron** | Retrait anti-goutte |
-| CH4 (NO4) | Entrée robot (DB37) | « Dosage terminé » |
-| CH5-8 | libres | Lampe, colonne lumineuse… |
-| DI2 | plug'n'dose **rose** | Défaut (**clignote à 0,5 s**) |
-| DI3 | Sortie robot (DB37) | « En position, dose » |
-| AO5 (module AO) | plug'n'dose **vert** | Débit 0-10 V (`AO_DEBIT = 5`) |
-| AGND | plug'n'dose **gris** | Référence consigne |
-Pendant l'étape 1, la lampe est sur CH1 (`LAMPE = 1` dans `relay_console.py`).
+| CH1 (NO1) | plug'n'dose **white** | Start dispensing |
+| CH2 (NO2) | plug'n'dose **brown** | Anti-drip suck-back |
+| CH4 (NO4) | Robot input (DB37) | “Dispensing finished” |
+| CH5-8 | free | Lamp, light column… |
+| DI2 | plug'n'dose **pink** | Fault (**blinks at 0.5 s**) |
+| DI3 | Robot output (DB37) | “In position, dispense” |
+| AO5 (AO module) | plug'n'dose **green** | 0-10 V flow (`AO_DEBIT = 5`) |
+| AGND | plug'n'dose **grey** | Setpoint reference |
+During step 1, the lamp is on CH1 (`LAMPE = 1` in `relay_console.py`).
 
-## Registres Modbus — Relay (D) (wiki Waveshare, protocole V2, vérifié)
-| Adresse | Contenu | Valeurs | FC |
+## Modbus registers — Relay (D) (Waveshare wiki, protocol V2, verified)
+| Address | Content | Values | FC |
 |---|---|---|---|
-| 0x0000-0x0007 | Relais CH1-CH8 | 0xFF00 ON, 0x0000 OFF, 0x5500 bascule | 01, 05, 0F |
-| 0x00FF | Tous les relais | idem | 05 |
-| 0x0200-0x0207 | Flash ON CH1-CH8 | durée = valeur × 100 ms (max 0x7FFF) | 05 |
-| 0x0400-0x0407 | Flash OFF CH1-CH8 | idem | 05 |
-| 0x0000-0x0007 | Entrées DI1-DI8 | bits | 02 |
-| 0x1000-0x1007 | Mode CH1-CH8 | 0 normal, 1 liaison, 2 bascule, 3 front | 03, 06, 10 |
-| 0x2000 | UART | octet haut parité, octet bas vitesse (0x01 = 9600, 0x05 = 115200) | 03, 06 |
-| 0x4000 | Adresse Modbus | 1-255 | 03, 06 |
-| 0x8000 | Version logicielle | valeur / 100 | 03 |
-Trames de référence : `01 05 00 00 FF 00 8C 3A` (CH1 ON), `01 01 00 00 00 08 3D CC` (lecture relais), `01 02 00 00 00 08 79 CC` (lecture entrées). Les tests vérifient ces CRC.
+| 0x0000-0x0007 | Relays CH1-CH8 | 0xFF00 ON, 0x0000 OFF, 0x5500 toggle | 01, 05, 0F |
+| 0x00FF | All relays | same | 05 |
+| 0x0200-0x0207 | Flash ON CH1-CH8 | duration = value × 100 ms (max 0x7FFF) | 05 |
+| 0x0400-0x0407 | Flash OFF CH1-CH8 | same | 05 |
+| 0x0000-0x0007 | Inputs DI1-DI8 | bits | 02 |
+| 0x1000-0x1007 | Mode CH1-CH8 | 0 normal, 1 link, 2 toggle, 3 edge | 03, 06, 10 |
+| 0x2000 | UART | high byte parity, low byte speed (0x01 = 9600, 0x05 = 115200) | 03, 06 |
+| 0x4000 | Modbus address | 1-255 | 03, 06 |
+| 0x8000 | Software version | value / 100 | 03 |
+Reference frames: `01 05 00 00 FF 00 8C 3A` (CH1 ON), `01 01 00 00 00 08 3D CC` (read relays), `01 02 00 00 00 08 79 CC` (read inputs). The tests check these CRCs.
 
-## Registres Modbus — Analog Output 8CH (B)
-Écriture d'une voie en FC06 à l'adresse 0x0000 + (voie − 1), valeur en **mV** (0-10000) : fonctionne sur le matériel réel. Adresse Modbus en 0x4000, adresse 2.
+## Modbus registers — Analog Output 8CH (B)
+A channel is written with FC06 at address 0x0000 + (channel − 1), value in **mV** (0-10000): works on the real hardware. Modbus address at 0x4000, address 2.
 
-## Règles de sécurité — non négociables dans le code
-1. **Au démarrage et à la sortie** (y compris exception, Ctrl+C) : tous les relais ouverts, consigne à 0 V.
-2. **Dosage (CH1) et retrait (CH2) jamais fermés en même temps** : verrouillage dans le pilote, pas seulement dans l'interface.
-3. **Dosage toujours en `flash_on`** (durée gérée par le module) : un plantage PC ne doit jamais laisser le doseur tourner.
-4. Pause minimale entre fin de dosage et retrait : 20 ms (eco-PEN XS 180), 30 ms (300/330/450), 70 ms (600/700).
-5. Retrait toujours **plus court** que le dosage (risque de marche à sec, stator détruit).
-6. **Défaut clignotant** (ancien plug'n'dose) : lire DI2 toutes les 100-200 ms ; plusieurs changements d'état en ~1,5 s = défaut → arrêt immédiat de tout.
-7. L'arrêt d'urgence matériel coupe le +24 V des COM des relais : le logiciel n'est jamais la seule sécurité.
-8. Ne jamais modifier l'adresse Modbus ou la vitesse d'un module sans demande explicite (risque de perdre la communication).
+## Safety rules — non-negotiable in the code
+1. **At start-up and on exit** (including exceptions, Ctrl+C): all relays open, setpoint at 0 V.
+2. **Dispensing (CH1) and suck-back (CH2) never closed at the same time**: interlock in the driver, not only in the interface.
+3. **Dispensing always in `flash_on`** (duration handled by the module): a PC crash must never leave the dispenser running.
+4. Minimum pause between the end of dispensing and suck-back: 20 ms (eco-PEN XS 180), 30 ms (300/330/450), 70 ms (600/700).
+5. Suck-back always **shorter** than dispensing (risk of running dry, stator destroyed).
+6. **Blinking fault** (old plug'n'dose): read DI2 every 100-200 ms; several state changes in ~1.5 s = fault → stop everything immediately.
+7. The hardware emergency stop cuts the +24 V of the relay COMs: the software is never the only safety.
+8. Never change the Modbus address or speed of a module without an explicit request (risk of losing communication).
 
-## Feuille de route
-1. ✅ Client Modbus + Relay (D) + simulateur + console + tests.
-2. ✅ Relay, AO 8CH, doseur et modulation du débit validés sur le matériel.
-3. ✅ Robot Janome par Ethernet : lecture, R0, R1, R3, R4, M1/M2/M3/M7, JOG validés.
-4. ✅ Webapp (tracé continu, arrêt, retour 0/0/0, dosage synchronisé) validée au banc le 2026-11-18. 🔶 Défaut DI2, suck-back et verrou CH1/CH2 : **simulation seulement**. Puis **refonte du front** : étapes et état dans `docs/superpowers/REPRISE.md`.
-5. À venir : voir `docs/superpowers/PLAN-REFONTE-ET-VERIFICATION.md` (essais au robot d'abord, liste dans `docs/superpowers/BANC-A-TESTER.md`).
+## Roadmap
+1. ✅ Modbus client + Relay (D) + simulator + console + tests.
+2. ✅ Relay, AO 8CH, dispenser and flow modulation validated on the hardware.
+3. ✅ Janome robot over Ethernet: read, R0, R1, R3, R4, M1/M2/M3/M7, JOG validated.
+4. ✅ Web app (continuous path, stop, return to 0/0/0, synchronised dispensing) validated on the bench on 2026-11-18. 🔶 DI2 fault, suck-back and the CH1/CH2 interlock: **simulation only**. Then the **front-end rebuild**: steps and state in `docs/superpowers/REPRISE.md`.
+5. Coming up: see `docs/superpowers/PLAN-REFONTE-ET-VERIFICATION.md` (robot trials first, list in `docs/superpowers/BANC-A-TESTER.md`).
 
-## Points ouverts
-- Robot (COM1, en pause) : le protocole vient du manuel JR2000N ; obtenir le manuel JR3000N « External Control II (COM) » (annexes A, B, C, formats N/M/F) et « External Control I (I/O-SYS) » (brochage DB37, NPN/PNP) si on reprend cette voie. Adaptateur USB-RS232 pas détecté par Windows pour l'instant.
-- Robot (Ethernet) : R1 intermittent (non élucidé) ; R2 jamais testé ; K2-K9/S*/F8/T3 listées par une source tierce mais jamais testées : ne pas les utiliser sans vérification individuelle. Liste à jour : `docs/10-points-ouverts.md`.
-- Fonctionnement du robot sans télécommande (boucle d'arrêt d'urgence).
+## Open points
+- Robot (COM1, paused): the protocol comes from the JR2000N manual; obtain the JR3000N “External Control II (COM)” manual (annexes A, B, C, N/M/F formats) and “External Control I (I/O-SYS)” (DB37 pinout, NPN/PNP) if this route is resumed. USB-RS232 adapter not detected by Windows for now.
+- Robot (Ethernet): R1 intermittent (not elucidated); R2 never tested; K2-K9/S*/F8/T3 listed by a third-party source but never tested: do not use them without individual verification. Up-to-date list: `docs/10-points-ouverts.md`.
+- Operation of the robot without the pendant (emergency-stop loop).
