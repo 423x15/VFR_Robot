@@ -6,6 +6,7 @@ const DIRECT_S = 60;                     // au-delà, plus personne n'est en tra
 const L = 160, H = 40;                   // taille de la courbe de débit
 
 const LANCEUR = "Lancer-MCP-VFR.command";
+const LANCEUR_WINDOWS = "Lancer-MCP-VFR.bat";
 // Guide affiché dans la vue Live à qui découvre l'application (aucune recette, ou sur demande).
 export const GUIDE = {
   lanceur: LANCEUR,
@@ -23,19 +24,13 @@ export const GUIDE = {
 };
 
 // Texte que l'utilisateur colle dans Claude (onglet Code) : Claude exécute l'installation à sa place.
-// Windows : environnement séparé (.venv-mcp), le lanceur de l'application utiliserait sinon un .venv sans ses dépendances.
+// Windows : le .bat crée un environnement séparé (.venv-mcp), celui de l'application n'est pas touché.
 export function texteInstallation({ dossier, windows }) {
-  const python = `${dossier}\\.venv-mcp\\Scripts\\python.exe`;
   const entree = windows
-    ? { command: python, args: ["-m", "serveur_mcp"], env: { PYTHONPATH: `${dossier}\\webapp` } }
+    ? { command: `${dossier}\\.venv-mcp\\Scripts\\python.exe`, args: ["-m", "serveur_mcp"], env: { PYTHONPATH: `${dossier}\\webapp` } }
     : { command: `${dossier}/${LANCEUR}` };
-  const etapes = windows ? [
-    "In that folder, create a separate Python environment: python -m venv .venv-mcp",
-    "Install the tools: .venv-mcp\\Scripts\\python.exe -m pip install -r webapp\\requirements-mcp.txt",
-    `If the "claude" command exists, run: claude mcp add vfr-recettes --scope user -e "PYTHONPATH=${dossier}\\webapp" -- "${python}" -m serveur_mcp`,
-  ] : [
-    `Run: "${dossier}/${LANCEUR}" --install\n   (the first time it downloads about 220 MB)`,
-  ];
+  const lanceur = windows ? `${dossier}\\${LANCEUR_WINDOWS}` : `${dossier}/${LANCEUR}`;
+  const etapes = [`Run: "${lanceur}" --install\n   (the first time it downloads about 220 MB)`];
   const config = windows ? "%APPDATA%\\Claude\\claude_desktop_config.json" : "~/Library/Application Support/Claude/claude_desktop_config.json";
   etapes.push(
     `Add the server to the Claude desktop app: in ${config}, under "mcpServers", add\n   "vfr-recettes": ${JSON.stringify(entree)}\n   Keep everything already in the file.`,

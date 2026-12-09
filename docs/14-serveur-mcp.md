@@ -7,11 +7,13 @@ Conception : [`superpowers/specs/2026-12-09-mcp-recettes-design.md`](superpowers
 Aucun outil ne lance, n'arme, ne connecte ni ne déplace le robot ou le doseur. Le paquet `webapp/serveur_mcp/` n'importe ni `services.robot`, `services.doseur`, `services.trajectoire`, ni l'API HTTP, ni les modules réseau ; un test (`tests/test_mcp_imports.py`) le vérifie : analyse statique des imports du paquet, et import réel du paquet dans un sous-processus qui contrôle qu'aucun module robot/doseur/API n'est chargé (le réseau n'est vérifié que statiquement : le SDK MCP lui-même en charge). Il lit et écrit seulement les fichiers de `webapp/data/recettes/`. Pas de suppression de recette non plus (à faire dans l'interface). Tout est local : aucune donnée ne sort du PC.
 
 ## Installation (sur le poste qui lance Claude)
-**Sans rien connaître : la page Recipes › Live with Claude** affiche un texte à copier dans l'onglet Code de l'app Claude ; Claude fait l'installation (Mac : `Lancer-MCP-VFR.command --install` ; Windows : environnement `.venv-mcp` et commandes explicites, **non essayé sur un PC Windows**).
+**Sans rien connaître : la page Recipes › Live with Claude** affiche un texte à copier dans l'onglet Code de l'app Claude ; Claude fait l'installation (Mac : `Lancer-MCP-VFR.command --install` ; Windows : `Lancer-MCP-VFR.bat --install`).
 
 **À la main (macOS) : double-cliquer sur [`Lancer-MCP-VFR.command`](../Lancer-MCP-VFR.command).** Il utilise le `.venv` du projet, y installe `webapp/requirements-mcp.txt` (SDK `mcp` **< 2** : la 2.x a renommé FastMCP et casse le serveur, + `fastembed`), télécharge le modèle d'embedding (~220 Mo, une fois, rangé dans `webapp/data/modeles/`), enregistre le serveur dans Claude Code (`claude mcp add … --scope user`) et affiche le bloc à coller pour Claude Desktop. Le même fichier sert ensuite de commande à Claude : lancé sans terminal, il démarre le serveur MCP sur stdio (rien n'est affiché, la sortie standard est réservée au protocole).
 
-Le PC du banc n'en a pas besoin (`requirements.txt` est inchangé). Après le premier téléchargement, tout tourne hors ligne.
+**À la main (Windows) : double-cliquer sur [`Lancer-MCP-VFR.bat`](../Lancer-MCP-VFR.bat)** (**non essayé sur un PC Windows**). Il crée un environnement séparé `.venv-mcp`, installe les mêmes dépendances, télécharge le modèle, enregistre le serveur dans Claude Code et affiche le bloc pour Claude Desktop. Contrairement au `.command`, il ne sert qu'à installer : Claude lance ensuite directement le Python de `.venv-mcp`. À relancer après une mise à jour qui ajoute une dépendance.
+
+L'app de pilotage n'a besoin de rien de tout cela (`requirements.txt` est inchangé). Après le premier téléchargement, tout tourne hors ligne.
 
 **Claude Desktop** (`claude_desktop_config.json`, menu Claude > Settings > Developer > Edit Config) :
 ```json

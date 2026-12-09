@@ -76,7 +76,7 @@ test("sondage : jamais deux lectures en même temps, rien rendu après l'arrêt"
   assert.equal(rendus, 0);
 });
 
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { GUIDE } from "../js/pages/recettes/live-modele.js";
 
 test("guide de connexion : trois étapes, et le lanceur qu'il nomme existe à la racine du dépôt", () => {
@@ -93,13 +93,17 @@ test("texte à copier, Mac : le lanceur avec --install et la config de l'app Cla
   assert.match(t, /claude_desktop_config\.json/);
   assert.match(t, /Keep everything already in the file/);
 });
-test("texte à copier, Windows : environnement séparé de celui de l'application, chemins échappés dans le JSON", () => {
+test("texte à copier, Windows : le lanceur .bat avec --install, chemins échappés dans le JSON", () => {
   const t = texteInstallation({ dossier: "C:\\VFR_Robot", windows: true });
-  assert.ok(t.includes("python -m venv .venv-mcp"));
-  assert.ok(t.includes(".venv-mcp\\Scripts\\python.exe -m pip install -r webapp\\requirements-mcp.txt"));
-  assert.ok(t.includes('-e "PYTHONPATH=C:\\VFR_Robot\\webapp"'));
+  assert.ok(t.includes('"C:\\VFR_Robot\\Lancer-MCP-VFR.bat" --install'));
   assert.ok(t.includes('"command":"C:\\\\VFR_Robot\\\\.venv-mcp\\\\Scripts\\\\python.exe"'));
-  assert.ok(!t.includes("--install\n"));
+  assert.ok(t.includes('"env":{"PYTHONPATH":"C:\\\\VFR_Robot\\\\webapp"}'));
+});
+test("lanceur Windows : présent, et fait ce que le texte annonce", () => {
+  const bat = readFileSync(new URL("../../../Lancer-MCP-VFR.bat", import.meta.url), "utf8");
+  for (const attendu of ["--install", ".venv-mcp", "webapp\\requirements-mcp.txt", "claude mcp add vfr-recettes", "serveur_mcp"]) {
+    assert.ok(bat.includes(attendu), attendu);
+  }
 });
 
 import { aIgnorer, dejaLa } from "../js/pages/recettes/live-modele.js";
