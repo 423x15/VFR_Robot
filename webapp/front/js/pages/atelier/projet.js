@@ -7,7 +7,7 @@ import { reglagesEffectifs, creerElementPoint, dureeDepuisPosition, creerElement
 import { borner } from "../manuel/debit.js";
 import { RAYON_MAX_MM, rayonDepuisPosition, normaliserPointsCles, rayonMaxPoint } from "./courbe.js";
 import { restaurer } from "./memoire.js";
-import { pieceValide } from "./piece.js";
+import { pieceValide, elementSurPiece, repositionner } from "./piece.js";
 import { estFerme, normaliserRemplissage, REMPLISSAGE_DEFAUT } from "./remplissage.js";
 import { normaliserProfil, borneVitesse, borneDuree, borneLatence, borneHauteur, borneHauteurDeplacement, borneEpaisseur } from "./profils.js";
 
@@ -71,6 +71,23 @@ function translater(el, dx, dy) {
   if (el.forme === "courbe") deplace.params = { ...el.params, points_cles: el.params.points_cles.map((k) => ({ ...k, u: k.u + dx, v: k.v + dy })) };
   if (el.params && Array.isArray(el.params.centre)) deplace.params = { ...el.params, centre: [el.params.centre[0] + dx, el.params.centre[1] + dy] };
   return deplace;
+}
+
+// Élément posé sur la pièce, quand sa pose change. Sans rotation : simple translation (la forme garde tous ses réglages).
+// Avec rotation : le tracé tourne ; une spirale (dont l'orientation n'est pas un paramètre) devient un tracé libre, un
+// rectangle devient une courbe ordinaire.
+function suivrePiece(el, avant, apres) {
+  if (avant.angle_deg === apres.angle_deg) return translater(el, apres.u - avant.u, apres.v - avant.v);
+  const tourner = (p) => repositionner(p, avant, apres);
+  if (el.type === "point") { const [x, y] = tourner([el.x, el.y]); return { ...el, x, y }; }
+  const chemin = el.chemin.map(tourner);
+  if (el.forme === "spirale") return { ...el, forme: "libre", params: {}, chemin };
+  if (estCourbe(el)) {
+    const sans = sansModele(el);
+    return { ...sans, chemin, params: { ...sans.params, points_cles: sans.params.points_cles.map((k) => { const [u, v] = tourner([k.u, k.v]); return { ...k, u, v }; }) } };
+  }
+  if (el.params && Array.isArray(el.params.centre)) return { ...el, chemin, params: { ...el.params, centre: tourner(el.params.centre) } };
+  return { ...el, chemin };
 }
 
 export function creerProjet(recette) {
@@ -341,7 +358,8 @@ export function creerProjet(recette) {
       remplacer(id, (el) => (el.type === "cordon" && (el.forme === "cercle" || el.forme === "spirale") && el.params && Array.isArray(el.params.centre)
         ? reglerCercleSpirale(el, reglages, plateau) : el));
     },
-    // ---- Pièce posée sur le plateau (une seule). Changer sa pose annule la hauteur enregistrée.
+    // ---- Pièce posée sur le plateau (une seule). Changer sa pose annule la hauteur enregistrée et emporte les éléments
+    // posés dessus ; pendant un glisser, la liste est figée au premier pas (on n'emporte pas ce qu'on rencontre en route).
     poserPiece(piece) { if (pieceValide(piece)) changer({ piece: structuredClone(piece) }); },
     retirerPiece() { if (etat.piece) changer({ piece: null }); },
     reglerPose({ u, v, angle_deg } = {}, plateau = null) {
@@ -350,7 +368,12 @@ export function creerProjet(recette) {
       if (Number.isFinite(u)) pose.u = plateau ? borne(u, 0, plateau.largeur) : u;
       if (Number.isFinite(v)) pose.v = plateau ? borne(v, 0, plateau.profondeur) : v;
       if (Number.isFinite(angle_deg)) pose.angle_deg = angle_deg % 360;
-      if (["u", "v", "angle_deg"].some((k) => pose[k] !== etat.piece.pose[k])) changer({ piece: { ...etat.piece, pose, z0: null, verifiee: false } });
+      if (!["u", "v", "angle_deg"].some((k) => pose[k] !== etat.piece.pose[k])) return;
+      const dessus = () => new Set(etat.elements.filter((e) => elementSurPiece(e, etat.piece)).map((e) => e.id));
+      const suiveurs = geste ? (geste.suiveurs ||= dessus()) : dessus();
+      const avant = etat.piece.pose;
+      changer({ piece: { ...etat.piece, pose, z0: null, verifiee: false },
+        ...(suiveurs.size ? { elements: etat.elements.map((e) => (suiveurs.has(e.id) ? suivrePiece(e, avant, pose) : e)) } : {}) });
     },
     // « Check position with robot » mené au bout : la pièce réelle est à la position du dessin (hors historique).
     marquerPieceVerifiee() { if (etat.piece) changer({ piece: { ...etat.piece, verifiee: true } }, { historique: false }); },
