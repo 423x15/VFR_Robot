@@ -163,6 +163,19 @@ def modifier_element(ctx: Contexte, id_: str, element_id: str, champs: dict) -> 
         return _sortie(recettes.mettre_a_jour(id_, transformer, ctx.dossier))
 
 
+def retirer_element(ctx: Contexte, id_: str, element_id: str) -> dict:
+    """Retire une forme d'une recette (jamais la recette elle-même)."""
+    def transformer(corps: dict) -> dict:
+        restants = [e for e in corps["elements"] if e.get("id") != element_id]
+        if len(restants) == len(corps["elements"]):
+            raise ErreurMCP(f"Element “{element_id}” not found in this recipe.")
+        corps["elements"] = restants
+        return corps
+    with _erreurs():
+        r = recettes.mettre_a_jour(id_, transformer, ctx.dossier)
+    return _sortie(r, nb_elements=len(r["elements"]))
+
+
 def remplir_forme(ctx: Contexte, id_: str, element_id: str, actif: bool = True, ecart_mm: float | None = None,
                   angle_deg: float | None = None, contour: bool | None = None) -> dict:
     """Remplit (ou vide, `actif=False`) une forme fermée, comme la case « Fill this shape » de l'Atelier."""

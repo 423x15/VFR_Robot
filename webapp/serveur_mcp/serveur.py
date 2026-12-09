@@ -70,6 +70,11 @@ def construire_serveur(ctx: outils.Contexte) -> FastMCP:
         return outils.modifier_element(ctx, id_, element_id, champs)
 
     @mcp.tool()
+    def retirer_element(id_: str, element_id: str) -> dict:
+        """Remove one shape or dot from a recipe (element ids are given by lire_recette). The recipe itself is kept."""
+        return outils.retirer_element(ctx, id_, element_id)
+
+    @mcp.tool()
     def remplir_forme(id_: str, element_id: str, actif: bool = True, ecart_mm: float | None = None,
                       angle_deg: float | None = None, contour: bool | None = None) -> dict:
         """Fill a closed shape with parallel lines (the Workshop's Fill option): use it for any area to be covered

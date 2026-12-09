@@ -80,3 +80,19 @@ def test_verification_dit_que_la_duree_ignore_le_remplissage(ctx):
     id_, e = _recette(ctx)
     outils.remplir_forme(ctx, id_, e)
     assert any("fill" in a for a in outils.verifier_recette(ctx, id_)["avertissements"])
+
+
+def test_retirer_une_forme_laisse_les_autres(ctx):
+    id_, e1 = _recette(ctx)
+    e2 = outils.ajouter_element(ctx, id_, "point", {"x": 10, "y": 10})["element_id"]
+    r = outils.retirer_element(ctx, id_, e1)
+    assert r["nb_elements"] == 1
+    assert [e["id"] for e in outils.lire_recette(ctx, id_)["elements"]] == [e2]
+
+
+def test_retirer_une_forme_inconnue_ne_change_rien(ctx):
+    id_, _ = _recette(ctx)
+    avant = outils.lire_recette(ctx, id_)["version"]
+    with pytest.raises(ErreurMCP, match="not found"):
+        outils.retirer_element(ctx, id_, "e9")
+    assert outils.lire_recette(ctx, id_)["version"] == avant
