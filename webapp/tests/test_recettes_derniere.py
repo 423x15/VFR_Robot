@@ -1,6 +1,8 @@
 """Dernière recette modifiée : ce que suit la vue Live."""
 import os
 
+import pytest
+
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -58,3 +60,21 @@ def test_le_sondage_est_absent_du_journal_d_acces():
     assert not filtre.filter(ligne("/api/recettes/derniere"))
     assert not filtre.filter(ligne("/api/etat"))
     assert filtre.filter(ligne("/api/recettes"))
+
+
+@pytest.mark.parametrize("abime", ['{"elements": [], "version": 1e999}', '{"elements": [], "x": NaN}',
+                                   '{"elements": [], "nom": "\\ud800"}', '{"elements": ' + "[" * 100000])
+def test_un_fichier_recent_impossible_a_envoyer_est_saute(tmp_path, abime):
+    a = recettes.creer(CORPS, tmp_path)
+    _dater(tmp_path, a["id"], 1000)
+    (tmp_path / "casse.json").write_text(abime, encoding="utf-8")
+    assert recettes.derniere(tmp_path)["id"] == a["id"]
+
+
+def test_marquer_teste_ne_change_pas_la_derniere_recette(tmp_path):
+    a = recettes.creer({**CORPS, "nom": "A"}, tmp_path)
+    b = recettes.creer({**CORPS, "nom": "B"}, tmp_path)
+    _dater(tmp_path, a["id"], 1000)
+    _dater(tmp_path, b["id"], 2000)
+    assert recettes.marquer_teste(a["id"], 1, tmp_path)
+    assert recettes.derniere(tmp_path)["id"] == b["id"]

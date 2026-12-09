@@ -27,8 +27,13 @@ export function monterLive(racine, { appeler, getConfig, info, boutonOuvrir }) {
   const blocCourbe = el("div", "bloc-courbe"), courbe = el("div", "courbe");
   blocCourbe.append(el("div", "hint", "Flow of the highlighted bead (0–10 V)"), courbe);
   const total = el("div", "hint");
-  const ouvrir = el("button", "btn pri", "Open in Workshop"); ouvrir.type = "button";
-  boutonOuvrir(ouvrir, () => recette?.id);
+  // Un bouton neuf par recette affichée : une confirmation en attente ne doit pas ouvrir la recette arrivée entre-temps.
+  const creerBoutonOuvrir = (id) => {
+    const b = el("button", "btn pri", "Open in Workshop"); b.type = "button";
+    boutonOuvrir(b, () => id);
+    return b;
+  };
+  let ouvrir = creerBoutonOuvrir(null);
   cote.append(description, liste, blocCourbe, total, ouvrir);
   corps.append(dessin, cote);
   racine.replaceChildren(barre, corps);
@@ -68,6 +73,7 @@ export function monterLive(racine, { appeler, getConfig, info, boutonOuvrir }) {
     }
     const nouvelleEmpreinte = `${lue.id}|${lue.version}|${lue.modifie}|${getConfig() ? 1 : 0}`;
     if (nouvelleEmpreinte !== empreinte) {
+      if (lue.id !== recette?.id) { const neuf = creerBoutonOuvrir(lue.id); ouvrir.replaceWith(neuf); ouvrir = neuf; }
       idNouveau = elementChange(recette, lue) ?? (lue.elements.some((e) => e?.id === idNouveau) ? idNouveau : null);
       recette = lue; empreinte = nouvelleEmpreinte; cote.hidden = false;
       dessiner();
