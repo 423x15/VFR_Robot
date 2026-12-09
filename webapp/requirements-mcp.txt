@@ -1,2 +1,2 @@
 mcp>=1.12
-fastembed
+fastembed==0.9.1

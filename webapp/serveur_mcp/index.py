@@ -18,8 +18,10 @@ from typing import Protocol
 from serveur_mcp.erreurs import ErreurMCP
 from services import recettes
 
-# Seuil provisoire : à calibrer avec le vrai modèle (voir docs/14-serveur-mcp.md).
-SEUIL_DEFAUT = 0.5
+# Seuil calibré le 2026-12-09 avec MODELE_DEFAUT sur 6 descriptions et 7 demandes (anglais/français) : vraies correspondances
+# 0,74 à 0,93 (0,58 à 0,80 d'une langue à l'autre), même application mais autre forme 0,43 à 0,66, sans rapport au plus 0,43.
+# 0,6 garde les bonnes pistes ; Claude juge ensuite. Petit échantillon : à réviser avec de vraies recettes.
+SEUIL_DEFAUT = 0.6
 # Modèle multilingue léger (français/anglais), sans préfixe de requête ; disponibilité à confirmer avec fastembed.
 MODELE_DEFAUT = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
