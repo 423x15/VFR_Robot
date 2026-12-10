@@ -5,6 +5,7 @@ import { decimale } from "../../format.js";
 import { rayonPoint, reglagesEffectifs, longueurChemin, poigneesElement, poigneePoint } from "./modele.js";
 import { couleurTension, pointSurChemin, segmentsColores } from "./debit-trace.js";
 import { poigneesProfil } from "./profils.js";
+import { zoneRecouvrement } from "./recouvrement.js";
 import { empreintePiece } from "./piece.js";
 import { poigneeSous, geste as calculerGeste, cadreManip } from "./manip.js";
 import { parcoursRemplissage } from "./remplissage.js";
@@ -101,6 +102,12 @@ export function monterCanvas(plateauEl, { getPause = () => false, getManip = () 
         if (passes.length && !e.remplissage.contour) {
           svg.append(noeud("path", { d, class: "tr-contour-seul" }));                              // contour non dosé : le bord de la zone
         } else {
+          // zone de recouvrement d'une forme fermée : bande sous le tracé, bornes marquées sur l'élément sélectionné
+          const zone = zoneRecouvrement(e);
+          if (zone) {
+            svg.append(noeud("path", { d: dChemin(zone), class: choisi ? "tr-recouvrement sel" : "tr-recouvrement" }));
+            if (choisi) for (const [u, v] of [zone[0], zone[zone.length - 1]]) svg.append(noeud("circle", { cx: u, cy: v, r: 4 * px, class: "borne-recouvrement" }));
+          }
           const profil = e.profil || { type: "constant", debit_v: reglagesEffectifs(e, recette).debit_v };
           for (const g of segmentsColores(e.chemin, profil, longueurChemin(e.chemin))) {
             svg.append(noeud("path", { d: dChemin(g.points), class: "tr-col", style: `stroke:${couleurTension(g.v)}` }));

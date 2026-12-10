@@ -13,6 +13,7 @@ import { estRectangle } from "./projet.js";
 import { courbeZ, alerteHauteur } from "./hauteur.js";
 import { arretsAssistant, dessinerProfilZ } from "./assistant-z.js";
 import { estFerme, parcoursRemplissage } from "./remplissage.js";
+import { recouvrementEffectif } from "./recouvrement.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const noeudSvg = (nom, attrs) => { const n = document.createElementNS(NS, nom); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; };
@@ -233,6 +234,7 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
       const sFlow = el("section", "section-el");
       rendreFlow(e, sFlow, courant, eff, maj, dans(sFlow));
       blocElement.append(sFlow);
+      if (estFerme(e)) blocElement.append(rendreRecouvrement(courant, maj, dans));
     } else {
       const s = el("section", "section-el");
       const surface = surfaceNommee(projet.etat());
@@ -270,6 +272,37 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
       majErreur(); actualisations.push(majErreur);
       s.append(erreur);
     }
+    return s;
+  }
+
+  // Recouvrement de jonction d'une forme fermée : longueur en mm (curseur et champ), la zone est surlignée sur le plateau.
+  function rendreRecouvrement(courant, maj, dans) {
+    const s = section("Seam overlap");
+    const tour = () => Math.floor(longueurChemin(courant().chemin));
+    const valeur = () => Math.round(recouvrementEffectif(courant()));
+    const curseur = el("input", "curseur-recouvrement"); curseur.type = "range"; curseur.min = "0"; curseur.step = "1";
+    curseur.setAttribute("aria-label", "Seam overlap length");
+    let enGeste = false;                                    // tout un glisser = une seule étape d'annulation
+    curseur.addEventListener("input", () => {
+      if (!enGeste) { enGeste = true; projet.debutGeste(); }
+      const v = Number(curseur.value);
+      maj({ recouvrement_mm: v >= tour() ? longueurChemin(courant().chemin) : v });
+    });
+    curseur.addEventListener("change", () => { if (enGeste) { enGeste = false; projet.finGeste(); } });
+    s.append(curseur);
+    dans(s)(champ("Length", { unite: "mm", pas: "1", lire: valeur, ecrire: (v) => maj({ recouvrement_mm: v }),
+      heritage: { herite: () => courant().recouvrement_mm === null || courant().recouvrement_mm === undefined, revenir: () => maj({ recouvrement_mm: null }) } }));
+    const pastille = s.lastChild.querySelector(".heritage"); pastille.textContent = "auto"; pastille.title = "30 mm, or a quarter of the loop on small shapes";
+    s.lastChild.querySelector(".lien").textContent = "Back to auto";
+    const aide = el("p", "hint"); s.append(aide);
+    const actualiser = () => {
+      curseur.max = String(tour());
+      if (document.activeElement !== curseur) curseur.value = String(valeur());
+      const L = recouvrementEffectif(courant());
+      aide.textContent = L <= 0 ? "Off: the flow starts and stops at full rate on the same spot."
+        : `The flow ramps up over ${valeur()} mm and ramps down over the same ${valeur()} mm (highlighted on the table). Maximum ${tour()} mm: two full turns.`;
+    };
+    actualiser(); actualisations.push(actualiser);
     return s;
   }
 

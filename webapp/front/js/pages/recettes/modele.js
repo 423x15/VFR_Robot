@@ -1,4 +1,5 @@
 // Page Recettes : fonctions pures (libellés, filtre, vignette). Aucun accès au DOM ni au réseau.
+import { zoneRecouvrement } from "../atelier/recouvrement.js";
 
 const STATUTS = {
   teste_reel: { texte: "Tested on the real robot", classe: "b-ok" },
@@ -39,7 +40,10 @@ export function vignetteSvg(elements, plateau) {
     } else if (e.type === "cordon" && Array.isArray(e.chemin)) {
       const pts = e.chemin.filter((p) => Array.isArray(p) && fini(p[0]) && fini(p[1]));
       if (pts.length < 2) continue;
-      corps.push(`<path class="tr" fill="none" stroke-width="7" d="${pts.map((p, i) => `${i ? "L" : "M"}${X(p[0])} ${Y(p[1])}`).join("")}"/>`);
+      const d = (liste) => liste.map((p, i) => `${i ? "L" : "M"}${X(p[0])} ${Y(p[1])}`).join("");
+      corps.push(`<path class="tr" fill="none" stroke-width="7" d="${d(pts)}"/>`);
+      const zone = pts.length === e.chemin.length ? zoneRecouvrement(e) : null;      // recouvrement de jonction (forme fermée)
+      if (zone) corps.push(`<path class="recouvrement" fill="none" stroke-width="13" d="${d(zone)}"/>`);
     }
   }
   return `<svg viewBox="0 0 ${L} ${H}" xmlns="http://www.w3.org/2000/svg">${corps.join("")}</svg>`;
