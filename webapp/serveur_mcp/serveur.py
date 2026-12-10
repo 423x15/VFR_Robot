@@ -59,14 +59,18 @@ def construire_serveur(ctx: outils.Contexte) -> FastMCP:
 
     @mcp.tool()
     def ajouter_element(id_: str, forme: str, params: dict, profil: dict | None = None,
-                        vitesse_mm_s: float | None = None, hauteur_mm: float | None = None) -> dict:
+                        vitesse_mm_s: float | None = None, hauteur_mm: float | None = None,
+                        recouvrement_mm: float | None = None) -> dict:
         """Add one shape to a recipe: forme is ligne, rectangle, cercle, spirale, sinusoide, polyligne or point (see
-        decrire_format_recette for params). Optional flow `profil`, e.g. {"type":"sinus","min_v":2,"max_v":6,"periode_mm":10}."""
-        return outils.ajouter_element(ctx, id_, forme, params, profil, vitesse_mm_s, hauteur_mm)
+        decrire_format_recette for params). Optional flow `profil`, e.g. {"type":"sinus","min_v":2,"max_v":6,"periode_mm":10}.
+        Closed shapes overlap their start automatically (flow ramps up then down); `recouvrement_mm` sets that length
+        (0 = off)."""
+        return outils.ajouter_element(ctx, id_, forme, params, profil, vitesse_mm_s, hauteur_mm, recouvrement_mm)
 
     @mcp.tool()
     def modifier_element(id_: str, element_id: str, champs: dict) -> dict:
-        """Change an element: profil, vitesse_mm_s, hauteur_mm, or new params (the path is regenerated)."""
+        """Change an element: profil, vitesse_mm_s, hauteur_mm, recouvrement_mm (seam overlap of a closed shape, null =
+        automatic), or new params (the path is regenerated)."""
         return outils.modifier_element(ctx, id_, element_id, champs)
 
     @mcp.tool()

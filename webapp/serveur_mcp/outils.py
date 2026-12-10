@@ -18,7 +18,7 @@ from services import recettes
 from services.recettes import ErreurRecette
 
 CHAMPS_MODIFIABLES = ("nom", "materiau", "reglages", "description", "application", "produit", "diametre_cordon_mm", "tags")
-CHAMPS_ELEMENT = ("profil", "vitesse_mm_s", "hauteur_mm", "params")
+CHAMPS_ELEMENT = ("profil", "vitesse_mm_s", "hauteur_mm", "recouvrement_mm", "params")
 _ID_ELEMENT = re.compile(r"e(\d+)$")
 
 
@@ -100,14 +100,29 @@ def prochain_id(elements: list[dict]) -> str:
     return f"e{max(numeros, default=0) + 1}"
 
 
+def _avec_recouvrement(e: dict, valeur) -> dict:
+    """Longueur de recouvrement à la jonction d'une forme fermée ; None = automatique."""
+    if valeur is None:
+        return {k: v for k, v in e.items() if k != "recouvrement_mm"}
+    if not formes.est_fermee(e):
+        raise ErreurMCP("A seam overlap only applies to a closed shape (circle, rectangle, closed path).")
+    if isinstance(valeur, bool) or not isinstance(valeur, (int, float)) or not 0 <= valeur <= 100000:
+        raise ErreurMCP("recouvrement_mm is a length in mm, 0 or more (0 = no overlap).")
+    return {**e, "recouvrement_mm": valeur}
+
+
 def ajouter_element(ctx: Contexte, id_: str, forme: str, params: dict, profil: dict | None = None,
-                    vitesse_mm_s: float | None = None, hauteur_mm: float | None = None) -> dict:
+                    vitesse_mm_s: float | None = None, hauteur_mm: float | None = None,
+                    recouvrement_mm: float | None = None) -> dict:
     nouvel = {}
 
     def transformer(corps: dict) -> dict:
         nouvel["id"] = prochain_id(corps["elements"])
-        corps["elements"] = [*corps["elements"], formes.construire_element(
-            forme, params, nouvel["id"], profil_=profil, vitesse_mm_s=vitesse_mm_s, hauteur_mm=hauteur_mm)]
+        element = formes.construire_element(forme, params, nouvel["id"], profil_=profil, vitesse_mm_s=vitesse_mm_s,
+                                            hauteur_mm=hauteur_mm)
+        if recouvrement_mm is not None:
+            element = _avec_recouvrement(element, recouvrement_mm)
+        corps["elements"] = [*corps["elements"], element]
         return corps
     with _erreurs():
         r = recettes.mettre_a_jour(id_, transformer, ctx.dossier)
@@ -158,6 +173,8 @@ def modifier_element(ctx: Contexte, id_: str, element_id: str, champs: dict) -> 
                 p, v, h = formes.valider_reglages_cordon(reglages.get("profil"), reglages.get("vitesse_mm_s"), reglages.get("hauteur_mm"))
                 valides = {"profil": p, "vitesse_mm_s": v, "hauteur_mm": h}
                 e = {**e, **{c: valides[c] for c in reglages}}
+            if "recouvrement_mm" in champs:
+                e = _avec_recouvrement(e, champs["recouvrement_mm"])
         elements[k] = e
         corps["elements"] = elements
         return corps
@@ -257,7 +274,10 @@ def decrire_format_recette() -> dict:
             "perso": {"noeuds": "[[fraction 0-1, volts 0-10], ...] increasing fractions, at least 2"},
         },
         "reglages_d_element": {"vitesse_mm_s": "1-100 (stored, but the Workshop runs every bead at the Bench speed)",
-                               "hauteur_mm": "0.2-100 (dispense height above the surface)"},
+                               "hauteur_mm": "0.2-100 (dispense height above the surface)",
+                               "recouvrement_mm": ("closed shapes only: length where the end of the bead overlaps its start, "
+                                                   "with the flow ramping up then down. Omit for automatic (set on the "
+                                                   "Bench), 0 = off, at most one full loop")},
         "remplissage": ("To cover an area (glue area, potting), draw its outline as a closed shape then call remplir_forme: "
                         "never fake a fill with a spiral or a zigzag polyline. ecart_mm 1-20 (line spacing, default 2), "
                         "angle_deg (line direction), contour (draw the outline first, default true). A closed shape lying "

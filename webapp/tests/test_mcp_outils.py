@@ -176,3 +176,24 @@ def test_modifier_la_forme_garde_le_recouvrement(ctx):
     recettes.mettre_a_jour(r["id"], lambda c: {**c, "elements": [{**c["elements"][0], "recouvrement_mm": 12}]}, ctx.dossier)
     outils.modifier_element(ctx, r["id"], "e1", {"params": {"centre": [50, 50], "rayon_mm": 20}})
     assert outils.lire_recette(ctx, r["id"])["elements"][0]["recouvrement_mm"] == 12
+
+
+def test_recouvrement_choisi_par_mcp(ctx):
+    r = outils.creer_recette(ctx, "Seam length")
+    outils.ajouter_element(ctx, r["id"], "cercle", {"centre": [50, 50], "rayon_mm": 20}, recouvrement_mm=25)
+    lire = lambda: outils.lire_recette(ctx, r["id"])["elements"][0]
+    assert lire()["recouvrement_mm"] == 25
+    outils.modifier_element(ctx, r["id"], "e1", {"recouvrement_mm": 0})
+    assert lire()["recouvrement_mm"] == 0
+    outils.modifier_element(ctx, r["id"], "e1", {"recouvrement_mm": None})        # retour à l'automatique
+    assert lire().get("recouvrement_mm") is None
+
+
+def test_recouvrement_mcp_refuse_forme_ouverte_et_valeur_negative(ctx):
+    r = outils.creer_recette(ctx, "Seam errors")
+    with pytest.raises(ErreurMCP, match="closed shape"):
+        outils.ajouter_element(ctx, r["id"], "ligne", {"debut": [0, 0], "fin": [10, 0]}, recouvrement_mm=5)
+    outils.ajouter_element(ctx, r["id"], "cercle", {"centre": [50, 50], "rayon_mm": 20})
+    with pytest.raises(ErreurMCP, match="0 or more"):
+        outils.modifier_element(ctx, r["id"], "e1", {"recouvrement_mm": -1})
+    assert len(outils.lire_recette(ctx, r["id"])["elements"]) == 1
