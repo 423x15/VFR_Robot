@@ -23,6 +23,11 @@ class MateriauParams(BaseModel):
     pre_dosage_s: float | None = Field(None, ge=0.0, le=2.0)   # avance du dosage sur le départ du robot, propre au produit
 
 
+class JonctionParams(BaseModel):
+    longueur_mm: float | None = Field(None, ge=5, le=100)
+    courbure: int | None = Field(None, ge=-4, le=4)
+
+
 class LimitesParams(BaseModel):
     x_min: float | None = None
     x_max: float | None = None
@@ -100,6 +105,7 @@ class ConfigParams(BaseModel):
     limites: LimitesParams | None = None
     simplification_tolerance_mm: float | None = None
     materiau: MateriauParams | None = None
+    jonction: JonctionParams | None = None
     touches: list[ToucheParams] | None = None
     limites_robot: dict[str, list[float]] | None = None
     suckback_t_r_s: float | None = Field(None, ge=0.0, le=10.0)
@@ -149,6 +155,8 @@ def put_config(params: ConfigParams) -> dict[str, Any]:
         cfg["limites"] = {**cfg.get("limites", {}), **update.pop("limites")}
     if "materiau" in update and isinstance(update["materiau"], dict):
         cfg["materiau"] = {**cfg.get("materiau", {}), **update.pop("materiau")}
+    if "jonction" in update:
+        cfg["jonction"] = {**cfg.get("jonction", {}), **update.pop("jonction")}
     ancienne = _aiguille_enregistree(cfg)
     cfg.update(update)
     _valider_coherence(cfg, update_brut)

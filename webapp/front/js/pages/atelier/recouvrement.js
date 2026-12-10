@@ -34,12 +34,20 @@ function pointDeBoucle({ p, s, tour }, x) {
 
 export const pointSurBoucle = (chemin, x) => pointDeBoucle(boucle(chemin), x);
 
-export function recouvrementEffectif(element) {
+// Forme de la montée (t de 0 à 1) réglée au Banc : droite à 0 ; courbure positive = bombée, donc plus de matière là où les
+// deux passages se recouvrent, négative = moins. La descente est son miroir.
+export function poidsRampe(t, courbure) {
+  const x = Math.max(0, Math.min(1, t));
+  return courbure ? x ** (2 ** (-courbure * 0.3)) : x;
+}
+
+// `reglage` : la recette (jonction_mm, jonction_courbure, repris du Banc).
+export function recouvrementEffectif(element, reglage) {
   if (!element || element.type !== "cordon" || !estFerme(element)) return 0;
   const { tour } = boucle(element.chemin);
   if (!(tour > 0)) return 0;
   const v = element.recouvrement_mm;
-  if (v === null || v === undefined || !Number.isFinite(v)) return Math.min(RECOUVREMENT_AUTO_MM, tour / 4);
+  if (v === null || v === undefined || !Number.isFinite(v)) return Math.min(reglage?.jonction_mm ?? RECOUVREMENT_AUTO_MM, tour / 4);
   return Math.min(tour, Math.max(0, v));
 }
 
@@ -89,8 +97,8 @@ function abscissesEntre(b, de, a, reperes = []) {
 
 // Trajet réellement parcouru, ou null (forme ouverte, recouvrement à 0) :
 // points [u, v], abscisses (fraction 0–1 de chaque point sur le tracé d'origine), poids (rampe 0–1 à appliquer au débit).
-export function trajetRecouvrement(element) {
-  const L = recouvrementEffectif(element);
+export function trajetRecouvrement(element, reglage) {
+  const L = recouvrementEffectif(element, reglage);
   if (!(L > 0)) return null;
   const b = boucle(element.chemin), jonction = positionJonction(element.chemin);
   const de = jonction - L / 2, total = b.tour + L;
@@ -98,14 +106,14 @@ export function trajetRecouvrement(element) {
   return {
     points: x.map((v) => pointDeBoucle(b, v)),
     abscisses: x.map((v) => modulo(v, b.tour) / b.tour),
-    poids: x.map((v) => Math.max(0, Math.min(1, (v - de) / L, (de + total - v) / L))),
+    poids: x.map((v) => poidsRampe(Math.min((v - de) / L, (de + total - v) / L), reglage?.jonction_courbure)),
     longueurMm: L, tourMm: b.tour, jonctionMm: jonction,
   };
 }
 
 // La zone de recouvrement sur la pièce (polyligne), pour la surligner ; null sans recouvrement.
-export function zoneRecouvrement(element) {
-  const L = recouvrementEffectif(element);
+export function zoneRecouvrement(element, reglage) {
+  const L = recouvrementEffectif(element, reglage);
   if (!(L > 0)) return null;
   const b = boucle(element.chemin), de = positionJonction(element.chemin) - L / 2;
   return abscissesEntre(b, de, de + L).map((v) => pointDeBoucle(b, v));

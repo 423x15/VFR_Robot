@@ -279,7 +279,8 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
   function rendreRecouvrement(courant, maj, dans) {
     const s = section("Seam overlap");
     const tour = () => Math.floor(longueurChemin(courant().chemin));
-    const valeur = () => Math.round(recouvrementEffectif(courant()));
+    const effectif = () => recouvrementEffectif(courant(), projet.etat().recette);
+    const valeur = () => Math.round(effectif());
     const curseur = el("input", "curseur-recouvrement"); curseur.type = "range"; curseur.min = "0"; curseur.step = "1";
     curseur.setAttribute("aria-label", "Seam overlap length");
     let enGeste = false;                                    // tout un glisser = une seule étape d'annulation
@@ -292,13 +293,14 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     s.append(curseur);
     dans(s)(champ("Length", { unite: "mm", pas: "1", lire: valeur, ecrire: (v) => maj({ recouvrement_mm: v }),
       heritage: { herite: () => courant().recouvrement_mm === null || courant().recouvrement_mm === undefined, revenir: () => maj({ recouvrement_mm: null }) } }));
-    const pastille = s.lastChild.querySelector(".heritage"); pastille.textContent = "auto"; pastille.title = "30 mm, or a quarter of the loop on small shapes";
+    const pastille = s.lastChild.querySelector(".heritage"); pastille.textContent = "auto";
     s.lastChild.querySelector(".lien").textContent = "Back to auto";
     const aide = el("p", "hint"); s.append(aide);
     const actualiser = () => {
       curseur.max = String(tour());
       if (document.activeElement !== curseur) curseur.value = String(valeur());
-      const L = recouvrementEffectif(courant());
+      const L = effectif();
+      pastille.title = `${projet.etat().recette.jonction_mm ?? 30} mm (Bench › Seam ramp), or a quarter of the loop on small shapes`;
       aide.textContent = L <= 0 ? "Off: the flow starts and stops at full rate on the same spot."
         : `The flow ramps up over ${valeur()} mm and ramps down over the same ${valeur()} mm (highlighted on the table). Maximum ${tour()} mm: two full turns.`;
     };

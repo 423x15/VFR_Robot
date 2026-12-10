@@ -248,3 +248,10 @@ test("durée d'un cordon fermé : le recouvrement s'ajoute au tour (pas pour un 
   const rempli = { ...e, remplissage: { motif: "zigzag", ecart_mm: 5, angle_deg: 0, contour: false } };
   assert.equal(dureeElement(rempli, recette, [rempli]), dureeElement({ ...rempli, recouvrement_mm: 0 }, recette, [rempli]));
 });
+
+test("rampe de jonction : réglée au Banc, reprise par la recette et réalignée quand le Banc change", () => {
+  const r = recetteInitiale({ jonction: { longueur_mm: 50, courbure: 2 } });
+  assert.equal(r.jonction_mm, 50); assert.equal(r.jonction_courbure, 2);
+  assert.equal(recetteInitiale({}).jonction_mm, 30); assert.equal(recetteInitiale({}).jonction_courbure, 0);
+  assert.deepEqual(ecartsAuBanc(r, { jonction: { longueur_mm: 40, courbure: 2 } }), { jonction_mm: 40 });
+});

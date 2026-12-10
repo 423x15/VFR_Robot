@@ -28,7 +28,7 @@ const fini = (v) => typeof v === "number" && Number.isFinite(v);
 const arrondi = (v) => Math.round(v * 10) / 10;
 
 // SVG du tracé (repère plateau → vignette 320 × 300). Classes `tr` (cordon) et `pt` (point) : couleurs du thème.
-export function vignetteSvg(elements, plateau) {
+export function vignetteSvg(elements, plateau, reglage) {
   const largeur = fini(plateau?.largeur) && plateau.largeur > 0 ? plateau.largeur : L;
   const profondeur = fini(plateau?.profondeur) && plateau.profondeur > 0 ? plateau.profondeur : H;
   const sx = L / largeur, sy = H / profondeur;
@@ -42,7 +42,7 @@ export function vignetteSvg(elements, plateau) {
       if (pts.length < 2) continue;
       const d = (liste) => liste.map((p, i) => `${i ? "L" : "M"}${X(p[0])} ${Y(p[1])}`).join("");
       corps.push(`<path class="tr" fill="none" stroke-width="7" d="${d(pts)}"/>`);
-      const zone = pts.length === e.chemin.length ? zoneRecouvrement(e) : null;      // recouvrement de jonction (forme fermée)
+      const zone = pts.length === e.chemin.length ? zoneRecouvrement(e, reglage) : null;      // recouvrement de jonction (forme fermée)
       if (zone) corps.push(`<path class="recouvrement" fill="none" stroke-width="13" d="${d(zone)}"/>`);
     }
   }

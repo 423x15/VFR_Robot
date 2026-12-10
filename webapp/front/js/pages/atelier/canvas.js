@@ -103,7 +103,7 @@ export function monterCanvas(plateauEl, { getPause = () => false, getManip = () 
           svg.append(noeud("path", { d, class: "tr-contour-seul" }));                              // contour non dosé : le bord de la zone
         } else {
           // zone de recouvrement d'une forme fermée : bande sous le tracé, bornes marquées sur l'élément sélectionné
-          const zone = zoneRecouvrement(e);
+          const zone = zoneRecouvrement(e, recette);
           if (zone) {
             svg.append(noeud("path", { d: dChemin(zone), class: choisi ? "tr-recouvrement sel" : "tr-recouvrement" }));
             if (choisi) for (const [u, v] of [zone[0], zone[zone.length - 1]]) svg.append(noeud("circle", { cx: u, cy: v, r: 4 * px, class: "borne-recouvrement" }));

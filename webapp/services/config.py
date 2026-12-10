@@ -51,6 +51,9 @@ _DEFAUTS: dict = {
     # Débit volumique du doseur (ml/min) : maximum à 10 V et minimum régulé de la fiche du stylo ; None = jamais réglé
     # (le serveur MCP n'estime alors aucune tension de débit). Se règle dans config.json pour l'instant.
     "doseur": {"debit_max_ml_min": None, "debit_min_ml_min": None},
+    # Rampe de débit à la jonction des formes fermées (Bench › Seam ramp) : longueur automatique du recouvrement et
+    # courbure (-4 à +4 ; positive = plus de matière).
+    "jonction": {"longueur_mm": 30, "courbure": 0},
     "materiau": {
         "nom": "materiau test",
         "viscosite_mPas": 1000,

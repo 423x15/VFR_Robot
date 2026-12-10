@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { recouvrementEffectif, positionJonction, trajetRecouvrement, pointSurBoucle, zoneRecouvrement } from "../js/pages/atelier/recouvrement.js";
+import { recouvrementEffectif, positionJonction, trajetRecouvrement, pointSurBoucle, zoneRecouvrement, poidsRampe } from "../js/pages/atelier/recouvrement.js";
 import { cheminCercle } from "../js/pages/atelier/formes.js";
 import { longueurChemin } from "../js/pages/atelier/modele.js";
 
@@ -99,4 +99,26 @@ test("zone à surligner : les L mm centrés sur la jonction, et un point de la b
   assert.deepEqual(z[z.length - 1].map(Math.round), [60, 0]);
   assert.equal(zoneRecouvrement(rectangle({ recouvrement_mm: 0 })), null);
   assert.deepEqual(pointSurBoucle(rectangle().chemin, 290).map(Math.round), [10, 0]);
+});
+
+// ---- Réglage du Banc (courbure et longueur)
+test("courbure : 0 = rampe droite ; positive = au-dessus (plus de matière), négative = en dessous", () => {
+  proche(poidsRampe(0.5, 0), 0.5);
+  assert.ok(poidsRampe(0.5, 2) > 0.5 && poidsRampe(0.5, -2) < 0.5);
+  for (const k of [-4, 0, 4]) { proche(poidsRampe(0, k), 0); proche(poidsRampe(1, k), 1); }
+  proche(poidsRampe(0.5, undefined), 0.5);
+});
+
+test("réglage du Banc : longueur automatique et forme de la rampe viennent de la recette", () => {
+  proche(recouvrementEffectif(cercle(50), { jonction_mm: 50 }), 50);
+  proche(recouvrementEffectif(cercle(50, { recouvrement_mm: 12 }), { jonction_mm: 50 }), 12);   // la forme garde le sien
+  const droit = trajetRecouvrement(rectangle(), { jonction_mm: 20 });
+  const bombe = trajetRecouvrement(rectangle(), { jonction_mm: 20, jonction_courbure: 3 });
+  proche(bombe.longueurMm, 20);
+  const i = droit.poids.findIndex((w) => w >= 0.5);
+  assert.ok(bombe.poids[i] > droit.poids[i] + 0.1);
+  // la descente est le miroir de la montée
+  const n = bombe.poids.length;
+  proche(bombe.poids[i], bombe.poids[n - 1 - i], 0.02);
+  proche(longueurChemin(zoneRecouvrement(rectangle(), { jonction_mm: 20 })), 20);
 });

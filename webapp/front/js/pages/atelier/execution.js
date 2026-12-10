@@ -20,7 +20,7 @@ function tensionsDuCordon(e, recette) {
 // Contour d'un cordon tel qu'il part au robot. Forme fermée : trajet déroulé (recouvrement de jonction) ; débit et hauteur
 // sont lus au même endroit du tracé d'origine, puis le débit est multiplié par la rampe.
 function contourEnvoye(e, recette) {
-  const t = trajetRecouvrement(e);
+  const t = trajetRecouvrement(e, recette);
   if (!t) return { points: e.chemin.map((p) => [...p]), tensions: tensionsDuCordon(e, recette), hauteurs: hauteursParPoint(e, recette) };
   const r = reglagesEffectifs(e, recette), total = longueurChemin(e.chemin), reperes = reperesZ(e);
   const profil = e.profil || { type: "constant", debit_v: r.debit_v };

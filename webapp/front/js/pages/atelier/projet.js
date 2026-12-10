@@ -9,7 +9,7 @@ import { RAYON_MAX_MM, rayonDepuisPosition, normaliserPointsCles, rayonMaxPoint 
 import { restaurer } from "./memoire.js";
 import { pieceValide, elementSurPiece, repositionner } from "./piece.js";
 import { estFerme, normaliserRemplissage, REMPLISSAGE_DEFAUT } from "./remplissage.js";
-import { normaliserProfil, borneVitesse, borneDuree, borneLatence, borneHauteur, borneHauteurDeplacement, borneEpaisseur } from "./profils.js";
+import { normaliserProfil, borneVitesse, borneDuree, borneLatence, borneHauteur, borneHauteurDeplacement, borneEpaisseur, borneJonction, borneCourbure } from "./profils.js";
 
 const pointsDe = (e) => (e.type === "point" ? [[e.x, e.y]] : e.chemin);
 const borne = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -40,7 +40,7 @@ const BORNES_ELEMENT = {
 };
 const BORNES_RECETTE = {
   debit_v: (v) => borner(v), vitesse_mm_s: borneVitesse, hauteur_mm: borneHauteur, hauteur_deplacement_mm: borneHauteurDeplacement, epaisseur_mm: borneEpaisseur,
-  duree_point_s: borneDuree, pre_dosage_s: borneLatence, materiau: String, nom: String,
+  duree_point_s: borneDuree, pre_dosage_s: borneLatence, jonction_mm: borneJonction, jonction_courbure: borneCourbure, materiau: String, nom: String,
 };
 
 function appliquer(table, patch, base) {

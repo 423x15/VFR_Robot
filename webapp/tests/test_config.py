@@ -211,3 +211,13 @@ def test_put_config_conserve_le_reglage_doseur(monkeypatch, tmp_path):
     config.write_config({"doseur": {"debit_max_ml_min": 0.35, "debit_min_ml_min": 0.0044}})
     assert TestClient(app).put("/api/config", json={"z_depot_mm": 6}).status_code == 200
     assert config.read_config()["doseur"]["debit_max_ml_min"] == 0.35
+
+
+def test_rampe_de_jonction_par_defaut_et_enregistrement(client_config):
+    assert client_config.get("/api/config").json()["jonction"] == {"longueur_mm": 30, "courbure": 0}
+    r = client_config.put("/api/config", json={"jonction": {"courbure": 2}})
+    assert r.status_code == 200 and r.json()["jonction"] == {"longueur_mm": 30, "courbure": 2}
+    r = client_config.put("/api/config", json={"jonction": {"longueur_mm": 50}})
+    assert r.json()["jonction"] == {"longueur_mm": 50, "courbure": 2}
+    for mauvais in ({"courbure": 5}, {"courbure": 1.5}, {"longueur_mm": 2}, {"longueur_mm": 500}):
+        assert client_config.put("/api/config", json={"jonction": mauvais}).status_code == 422
