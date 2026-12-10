@@ -422,6 +422,12 @@ RENOUVELLEMENT_FLASH_S = 0.25
 # le cordon a un trou ou un mauvais débit : mieux vaut arrêter et le dire que finir « réussi ».
 ECHECS_DOSAGE_MAX = 2
 ECHECS_DEBIT_MAX = 3
+# Suivi du débit : le point courant est cherché vers l'avant tant qu'on s'en rapproche, plus cette marge. Pas au-delà : un
+# tracé qui repasse sur lui-même (recouvrement de jonction) a deux points au même endroit.
+FENETRE_SUIVI_MM = 10.0
+# Cadence du suivi de position quand la tension est en train de changer (rampes) ; sinon celle du robot (10 Hz).
+PERIODE_RAMPE_S = 1 / 30
+ANTICIPATION_RAMPE_S = 0.2
 
 
 def _repere(cfg: dict, points_bruts: list[tuple[float, float]]):
@@ -501,6 +507,8 @@ def executer_cordon(
     # Débit variable : appliqué PENDANT le mouvement, d'après la position estimée du robot (les callbacks
     # par point n'arrivent qu'à la fin d'un tronçon M7, donc trop tard : le débit restait constant).
     suivi_debit = {"k": 0, "v": None, "echecs": 0}
+    # petite forme : la marge reste sous une demi-boucle, sinon elle atteint le second passage
+    fenetre_mm = min(FENETRE_SUIVI_MM, sum(math.dist(a, b) for a, b in zip(points, points[1:])) / 4)
     pannes: list[str] = []                          # première panne du doseur qui a fait abandonner le cordon
 
     def _abandonner(message: str) -> None:
@@ -529,19 +537,37 @@ def executer_cordon(
             return
         suivi_debit["v"], suivi_debit["echecs"] = v, 0
 
-    def _debit_a_la_position(x: float, y: float) -> None:
+    def _debit_a_la_position(x: float, y: float) -> float | None:
+        """Écrit la tension du point atteint ; renvoie la période de suivi voulue (None : la cadence normale)."""
         if tensions_interpolees is None:
-            return
-        k0 = suivi_debit["k"]
-        fin = min(len(points), k0 + 400)               # le chemin ne revient pas en arrière
-        k = min(range(k0, fin), key=lambda j: math.hypot(points[j][0] - x, points[j][1] - y))
+            return None
+        k = j = suivi_debit["k"]                       # le chemin ne revient pas en arrière
+        meilleur = math.hypot(points[k][0] - x, points[k][1] - y)
+        au_dela = 0.0                                  # longueur parcourue depuis le meilleur point trouvé
+        while j + 1 < len(points) and au_dela <= fenetre_mm:
+            au_dela += math.dist(points[j], points[j + 1])
+            j += 1
+            d = math.hypot(points[j][0] - x, points[j][1] - y)
+            if d < meilleur:
+                k, meilleur, au_dela = j, d, 0.0
         suivi_debit["k"] = k
         _regler_debit(tensions_interpolees[k])
+        return PERIODE_RAMPE_S if _debit_va_changer(k) else None
 
-    def _on_position(x: float, y: float) -> None:
-        _debit_a_la_position(x, y)
+    def _debit_va_changer(k: int) -> bool:
+        reste = vitesse * ANTICIPATION_RAMPE_S
+        while k + 1 < len(points) and reste > 0:
+            if abs(tensions_interpolees[k + 1] - tensions_interpolees[k]) >= 0.02:
+                return True
+            reste -= math.dist(points[k], points[k + 1])
+            k += 1
+        return False
+
+    def _on_position(x: float, y: float) -> float | None:
+        periode = _debit_a_la_position(x, y)
         if on_position is not None:
             on_position(*vers_canvas(x, y))
+        return periode
 
     def _on_point(i: int, x: float, y: float) -> None:
         on_point(i, *vers_canvas(x, y))

@@ -2,7 +2,8 @@
 // Un réglage à null sur un élément est hérité de la recette.
 import { decimale } from "../../format.js";
 import { parcoursRemplissage, ERREUR_RECOUPE } from "./remplissage.js";
-import { libelleProfil, borneDuree, borneVitesse, borneHauteur, borneHauteurDeplacement, borneLatence } from "./profils.js";
+import { recouvrementEffectif } from "./recouvrement.js";
+import { libelleProfil, borneDuree, borneVitesse, borneHauteur, borneHauteurDeplacement, borneLatence, borneJonction, borneCourbure } from "./profils.js";
 import { echantillonnerCourbe, positionPoigneeRayon } from "./courbe.js";
 import { cheminSinusoide, poigneesSinusoide, cheminCercle, cheminSpirale } from "./formes.js";
 
@@ -145,10 +146,17 @@ export function cheminsDoses(element, elements = []) {
   return element.remplissage.contour ? [element.chemin, ...passes] : passes;
 }
 
+// Longueur parcourue en plus sur le contour d'une forme fermée (recouvrement de jonction), s'il est dosé.
+function supplementRecouvrement(element, elements, recette) {
+  const sansContour = element.remplissage && !element.remplissage.contour && parcoursRemplissage(element, elements).passes.length;
+  return sansContour ? 0 : recouvrementEffectif(element, recette);
+}
+
 export function dureeElement(element, recette, elements = []) {
   const r = reglagesEffectifs(element, recette);
   if (element.type === "point") return r.duree_s;
-  return cheminsDoses(element, elements).reduce((s, c) => s + longueurChemin(c), 0) / r.vitesse_mm_s;
+  const longueur = cheminsDoses(element, elements).reduce((s, c) => s + longueurChemin(c), 0);
+  return (longueur + supplementRecouvrement(element, elements, recette)) / r.vitesse_mm_s;
 }
 
 export function dureeTotale(elements, recette) {
@@ -176,6 +184,7 @@ export function dureeEstimee(elements, recette, vApproche, zDeplacement = 0) {
       total += e.type === "point" ? Math.max(1, Math.round(r.duree_s * 10)) / 10 + SUPPLEMENT_POINT_S : longueurChemin(c) / r.vitesse_mm_s;
       fin = c[c.length - 1];
     }
+    if (e.type !== "point") total += supplementRecouvrement(e, elements, recette) / r.vitesse_mm_s;
   }
   return total + (elements.length ? zDep / v : 0);         // retour : Z de déplacement -> 0
 }
@@ -201,6 +210,9 @@ export function recetteInitiale(config) {
     epaisseur_mm: 0,
     debit_v: 3,
     duree_point_s: 0.3,
+    // rampe de jonction des formes fermées (Bench › Seam ramp)
+    jonction_mm: nb(c.jonction && c.jonction.longueur_mm, 30),
+    jonction_courbure: nb(c.jonction && c.jonction.courbure, 0),
     // latence du dosage : celle réglée dans le Banc pour le matériau, sinon 0,2 s
     pre_dosage_s: nb(c.materiau && c.materiau.pre_dosage_s, nb(c.pre_dosage_s, 0.2)),
   };
@@ -212,9 +224,11 @@ export function recetteInitiale(config) {
 export function ecartsAuBanc(recette, config) {
   const c = config || {}, fini = (v) => typeof v === "number" && Number.isFinite(v);
   const latence = c.materiau && fini(c.materiau.pre_dosage_s) ? c.materiau.pre_dosage_s : c.pre_dosage_s;
-  const banc = { vitesse_mm_s: c.vitesse_avance_mm_s, hauteur_mm: c.hauteur_depot_mm, hauteur_deplacement_mm: c.hauteur_deplacement_mm, pre_dosage_s: latence };
+  const banc = { vitesse_mm_s: c.vitesse_avance_mm_s, hauteur_mm: c.hauteur_depot_mm, hauteur_deplacement_mm: c.hauteur_deplacement_mm, pre_dosage_s: latence,
+    jonction_mm: c.jonction && c.jonction.longueur_mm, jonction_courbure: c.jonction && c.jonction.courbure };
   // comparées BORNÉES comme la recette les garde : une valeur du Banc hors bornes ne serait sinon jamais « égale »
-  const bornes = { vitesse_mm_s: borneVitesse, hauteur_mm: borneHauteur, hauteur_deplacement_mm: borneHauteurDeplacement, pre_dosage_s: borneLatence };
+  const bornes = { vitesse_mm_s: borneVitesse, hauteur_mm: borneHauteur, hauteur_deplacement_mm: borneHauteurDeplacement, pre_dosage_s: borneLatence,
+    jonction_mm: borneJonction, jonction_courbure: borneCourbure };
   const ecarts = Object.fromEntries(Object.entries(banc).filter(([, v]) => fini(v)).map(([k, v]) => [k, bornes[k](v)]).filter(([k, v]) => recette[k] !== v));
   return Object.keys(ecarts).length ? ecarts : null;
 }

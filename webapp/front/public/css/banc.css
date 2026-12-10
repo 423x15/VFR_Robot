@@ -32,3 +32,12 @@
 .aiguille-deux { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
 .aiguille-deux .bloc-reglages { flex: 1 1 280px; }
 .profil-aiguille { width: 180px; height: 320px; margin-top: 12px; fill: var(--accent); }
+
+/* Seam ramp assistant */
+.banc .rangee-jonction { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.banc .courbe-jonction { display: block; width: 100%; max-width: 420px; height: auto; margin-top: 8px; }
+.banc .courbe-jonction polyline { fill: none; }
+.banc .courbe-jonction .axe { stroke: var(--border-strong); }
+.banc .courbe-jonction .droite { stroke: var(--text-muted); stroke-dasharray: 4 4; }
+.banc .courbe-jonction .rampe { stroke: #8B5CF6; stroke-width: 2.5px; }
+.banc .pourquoi-jonction { color: var(--warn-tx); }

@@ -366,3 +366,11 @@
 /* Reason a Run is impossible, shown in the bottom bar (calibration, zero, start-up…). */
 .atelier .pourquoi-lancer { display: flex; align-items: center; gap: 10px; padding: 6px 10px; margin: 0; font-size: 14px; font-weight: 600; }
 .atelier .pourquoi-lancer a { text-decoration: none; }
+
+/* Seam overlap of a closed shape: band under the path, where the ramp-up and ramp-down cover each other. */
+.atelier svg .tr-recouvrement { fill: none; stroke: #8B5CF6; stroke-width: 12px; stroke-linejoin: round; opacity: .35; vector-effect: non-scaling-stroke; pointer-events: none; }
+.atelier svg .tr-recouvrement.sel { stroke-width: 16px; opacity: .65; }
+.atelier svg .borne-recouvrement { fill: #8B5CF6; pointer-events: none; }
+.atelier .curseur-recouvrement { width: 100%; accent-color: #8B5CF6; }
+.atelier .graphe .gaile { fill: var(--surface-alt); pointer-events: none; }
+.atelier .graphe .grampe { fill: none; stroke: var(--text-muted); stroke-width: 2px; stroke-dasharray: 5 4; pointer-events: none; }

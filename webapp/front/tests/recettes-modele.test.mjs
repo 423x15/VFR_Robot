@@ -50,3 +50,10 @@ test("vignetteSvg : liste vide ou plateau invalide → SVG valide", () => {
   assert.match(vignetteSvg([], plateau), /^<svg[^>]*><\/svg>$/);
   assert.ok(!vignetteSvg([{ type: "point", x: 1, y: 1 }], { largeur: 0, profondeur: 0 }).includes("NaN"));
 });
+
+test("vignette : la zone de recouvrement d'une forme fermée est dessinée, pas celle d'un tracé ouvert", () => {
+  const ferme = { type: "cordon", forme: "libre", chemin: [[0, 0], [100, 0], [100, 40], [0, 40], [0, 0]] };
+  assert.match(vignetteSvg([ferme], null), /class="recouvrement"/);
+  assert.doesNotMatch(vignetteSvg([{ ...ferme, recouvrement_mm: 0 }], null), /class="recouvrement"/);
+  assert.doesNotMatch(vignetteSvg([{ ...ferme, chemin: ferme.chemin.slice(0, 3) }], null), /class="recouvrement"/);
+});

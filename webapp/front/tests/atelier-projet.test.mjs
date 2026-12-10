@@ -785,3 +785,19 @@ test("groupe qui dépasse des deux côtés : un glisser nul ne déplace rien", (
   p.deplacer("e1", 0, 0, plateau);
   assert.deepEqual(positions(p), [[-10, 10], [400, 10]]);
 });
+
+test("recouvrement : réglable, borné à 0, annulable, et gardé quand la recette est rechargée", () => {
+  const p = creerProjet(recetteInitiale({}));
+  p.ajouter([{ type: "cordon", forme: "libre", params: {}, chemin: [[0, 0], [100, 0], [100, 40], [0, 40], [0, 0]] }]);
+  p.modifierElement("e1", { recouvrement_mm: 45 });
+  const { recette, elements } = p.etat();
+  const q = creerProjet(recetteInitiale({}));
+  q.charger({ id: "r", recette, elements });
+  assert.equal(q.etat().elements[0].recouvrement_mm, 45);
+  q.modifierElement("e1", { recouvrement_mm: -3 });
+  assert.equal(q.etat().elements[0].recouvrement_mm, 0);
+  q.modifierElement("e1", { recouvrement_mm: null });
+  assert.equal(q.etat().elements[0].recouvrement_mm, null);
+  q.annuler();
+  assert.equal(q.etat().elements[0].recouvrement_mm, 0);
+});

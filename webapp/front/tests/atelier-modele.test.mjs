@@ -239,3 +239,19 @@ test("nom d'un trait de texte : sa lettre", async () => {
   assert.equal(nomElement({ type: "cordon", forme: "libre", params: { texte: { message: "HI", lettre: "H" } } }), "Text “H”");
   assert.equal(nomElement({ type: "cordon", forme: "libre", params: {} }), "Freehand bead");
 });
+
+test("durée d'un cordon fermé : le recouvrement s'ajoute au tour (pas pour un remplissage sans contour)", () => {
+  const recette = recetteInitiale({ vitesse_avance_mm_s: 10 });
+  const e = { type: "cordon", forme: "libre", params: {}, chemin: [[0, 0], [100, 0], [100, 40], [0, 40], [0, 0]] };
+  assert.ok(Math.abs(dureeElement(e, recette) - 31) < 1e-9);                 // (280 + 30) / 10
+  assert.ok(Math.abs(dureeElement({ ...e, recouvrement_mm: 0 }, recette) - 28) < 1e-9);
+  const rempli = { ...e, remplissage: { motif: "zigzag", ecart_mm: 5, angle_deg: 0, contour: false } };
+  assert.equal(dureeElement(rempli, recette, [rempli]), dureeElement({ ...rempli, recouvrement_mm: 0 }, recette, [rempli]));
+});
+
+test("rampe de jonction : réglée au Banc, reprise par la recette et réalignée quand le Banc change", () => {
+  const r = recetteInitiale({ jonction: { longueur_mm: 50, courbure: 2 } });
+  assert.equal(r.jonction_mm, 50); assert.equal(r.jonction_courbure, 2);
+  assert.equal(recetteInitiale({}).jonction_mm, 30); assert.equal(recetteInitiale({}).jonction_courbure, 0);
+  assert.deepEqual(ecartsAuBanc(r, { jonction: { longueur_mm: 40, courbure: 2 } }), { jonction_mm: 40 });
+});

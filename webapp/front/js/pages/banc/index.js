@@ -4,7 +4,7 @@ import { monterBientot } from "../bientot.js";
 
 const LIBELLES = {
   miseenroute: "Start-up", calibration: "Calibration",
-  hauteurs: "Heights and speeds", aiguille: "Needle", reseau: "Network and wiring", acces: "Access",
+  hauteurs: "Heights and speeds", aiguille: "Needle", jonction: "Seam ramp", reseau: "Network and wiring", acces: "Access",
 };
 // Sous-pages ; une sous-page absente de cette liste affiche le gabarit « bientôt ».
 const MODULES = {
@@ -12,6 +12,7 @@ const MODULES = {
   calibration: () => import("./calibration.js"),
   hauteurs: () => import("./hauteurs.js"),
   aiguille: () => import("./aiguille.js"),
+  jonction: () => import("./jonction.js"),
   reseau: () => import("./reseau.js"),
   acces: () => import("./acces.js"),
 };

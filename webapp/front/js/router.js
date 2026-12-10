@@ -1,7 +1,7 @@
 // Routeur par hash : « #/page » ou « #/page/sous-page ». Logique pure, sans accès au navigateur.
 export const PAGES = ["atelier", "manuel", "recettes", "banc"];
 export const SOUS_PAGES = {
-  banc: ["miseenroute", "calibration", "hauteurs", "aiguille", "reseau", "acces"],
+  banc: ["miseenroute", "calibration", "hauteurs", "aiguille", "jonction", "reseau", "acces"],
   recettes: ["live"],
 };
 

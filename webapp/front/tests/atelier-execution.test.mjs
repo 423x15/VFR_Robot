@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { construireRequete, etatBoutons, libelleProgression } from "../js/pages/atelier/execution.js";
 import { creerProjet } from "../js/pages/atelier/projet.js";
-import { recetteInitiale } from "../js/pages/atelier/modele.js";
+import { recetteInitiale, longueurChemin } from "../js/pages/atelier/modele.js";
 
 const proche = (a, b, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol, `${a} ≠ ${b}`);
 const nouveau = () => creerProjet({ ...recetteInitiale({ vitesse_avance_mm_s: 40, hauteur_depot_mm: 5.5, hauteur_deplacement_mm: 25 }), debit_v: 3 });
@@ -138,7 +138,8 @@ test("forme remplie, contour coché : contour d'abord, puis passes exactes, tout
   const els = construireRequete(p.etat(), { sansDosage: false }).elements;
   assert.ok(els.length >= 3);
   assert.equal(els[0].chemin_exact, undefined);
-  assert.deepEqual(els[0].points, p.etat().elements[0].chemin);
+  assert.ok(els[0].points.length > p.etat().elements[0].chemin.length);          // contour fermé : trajet avec recouvrement
+  assert.equal(els[0].tensions[0], 0);
   for (const e of els.slice(1, -1)) { assert.equal(e.chemin_exact, true); assert.equal(e.numero, 1); assert.equal(e.type, "cordon"); }
   assert.equal(els[0].numero, 1);
   assert.deepEqual(els.at(-1).numero, 2);
@@ -192,4 +193,41 @@ test("raison visible : calibration et zéro manquants mènent à Bench › Calib
   assert.equal(alerteLancer("Robot not armed (Bench screen, Start-up)").lien, "#/banc/miseenroute");
   assert.equal(alerteLancer("Run a successful dry run first").lien, null);
   for (const r of ["", "Nothing to run", "Run in progress", "Tick “area clear, hand on the emergency stop”"]) assert.equal(alerteLancer(r), null);
+});
+
+const carre = [[0, 0], [100, 0], [100, 40], [0, 40], [0, 0]];
+
+test("cordon fermé : trajet déroulé avec recouvrement, débit en rampe de 0 au débit de la forme puis retour à 0", () => {
+  const p = nouveau(); p.ajouter([cordon(carre)]);
+  const c = construireRequete(p.etat(), { sansDosage: false }).elements[0];
+  assert.equal(c.points.length, c.tensions.length);
+  proche(c.tensions[0], 0); proche(c.tensions[c.tensions.length - 1], 0); proche(Math.max(...c.tensions), 3);
+  proche(longueurChemin(c.points), 280 + 30, 1e-6);
+  assert.deepEqual(c.points[0].map(Math.round), [35, 0]);          // 15 mm avant le milieu du grand côté
+});
+
+test("recouvrement à 0 : le tracé part tel quel, débit plein", () => {
+  const p = nouveau(); p.ajouter([cordon(carre)]);
+  p.modifierElement("e1", { recouvrement_mm: 0 });
+  const c = construireRequete(p.etat(), { sansDosage: false }).elements[0];
+  assert.deepEqual(c.points, carre); assert.deepEqual(c.tensions, [3, 3, 3, 3, 3]);
+});
+
+test("profil et hauteurs restent au même endroit de la pièce quand le trajet est déroulé", () => {
+  const cles = [[0, 0, 4], [100, 0], [100, 40, 8], [0, 40]].map(([u, v, h]) => ({ u, v, rayon_mm: 0, ...(h ? { h_mm: h } : {}) }));
+  const p = nouveau(); p.ajouter([{ type: "cordon", forme: "courbe", chemin: carre, params: { ferme: true, points_cles: cles } }]);
+  p.modifierElement("e1", { profil: { type: "perso", noeuds: [[0, 2], [0.5, 8], [1, 2]] } });
+  const c = construireRequete(p.etat(), { sansDosage: false }).elements[0];
+  assert.equal(c.hauteurs_mm.length, c.points.length);
+  const i = c.points.findIndex(([u, v]) => Math.hypot(u - 100, v - 40) < 1e-9);       // fraction 0,5 du tracé d'origine
+  proche(c.tensions[i], 8, 1e-6); proche(c.hauteurs_mm[i], 8, 1e-6);
+});
+
+test("contour presque fermé (0,4 mm d'écart) avec hauteurs : pas de saut de hauteur à la jointure", () => {
+  const chemin = Array.from({ length: 80 }, (_, i) => { const a = (i / 79) * (2 * Math.PI - 0.4 / 30); return [100 + 30 * Math.cos(a), 100 + 30 * Math.sin(a)]; });
+  const p = nouveau(); p.ajouter([cordon(chemin)]);
+  const { recette, elements } = p.etat();
+  const q = nouveau(); q.charger({ recette, elements: [{ ...elements[0], profil_h: { reperes: [[0, 1], [1, 6]] } }] });
+  const c = construireRequete(q.etat(), { sansDosage: false }).elements[0];
+  for (let i = 1; i < c.hauteurs_mm.length; i++) assert.ok(Math.abs(c.hauteurs_mm[i] - c.hauteurs_mm[i - 1]) < 3, `saut au point ${i}`);
 });

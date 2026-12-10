@@ -92,6 +92,9 @@ def _valider_element(e) -> None:
     if (not isinstance(chemin, list) or len(chemin) < 2
             or not all(isinstance(p, list) and len(p) == 2 and _coord(p[0]) and _coord(p[1]) for p in chemin)):
         raise ErreurRecette("Malformed bead: the path must have at least 2 reasonable points [u, v] (mm).")
+    r = e.get("recouvrement_mm")                            # recouvrement de jonction ; absent ou null = automatique
+    if r is not None and not (_fini(r) and 0 <= r <= 100000):
+        raise ErreurRecette("Malformed bead: the seam overlap must be a length in mm, 0 or more.")
 
 
 def _valider_piece(p) -> None:

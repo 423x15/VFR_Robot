@@ -68,3 +68,6 @@
 .atelier .enreg .val { width: 220px; height: 32px; }
 /* While recording, the rest of the bar fades out (narrow screen) */
 .atelier .barre-action.enregistrement > :is(.securite, .btn, .badge, .progression) { display: none; }
+
+/* Seam overlap of a closed shape on the card thumbnail. */
+.vig svg .recouvrement { stroke: #8B5CF6; opacity: .65; }
