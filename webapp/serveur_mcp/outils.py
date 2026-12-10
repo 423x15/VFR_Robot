@@ -150,6 +150,8 @@ def modifier_element(ctx: Contexte, id_: str, element_id: str, champs: dict) -> 
                            "profil": e.get("profil"), "vitesse_mm_s": e.get("vitesse_mm_s"), "hauteur_mm": e.get("hauteur_mm")}
                 if e.get("remplissage") and formes.est_fermee(nouveau):
                     nouveau["remplissage"] = e["remplissage"]
+                if "recouvrement_mm" in e:
+                    nouveau["recouvrement_mm"] = e["recouvrement_mm"]
                 e = nouveau
             reglages = {c: champs[c] for c in ("profil", "vitesse_mm_s", "hauteur_mm") if c in champs}
             if reglages:

@@ -228,3 +228,8 @@ Conception : [`specs/2026-12-07-zero-plateau-vue-3d-design.md`](specs/2026-12-07
 - [ ] Dosage réel à 30 mm puis 15 mm : lisibilité (les « O », « S », « 8 » se referment-ils proprement ? les coins de « M », « W », « N » ?). Noter la plus petite hauteur lisible avec la colle du jour.
 - [ ] Points de « . », « ! », « ? », « : » : la durée de point de la recette donne-t-elle un point de la bonne taille ?
 - [ ] Durée réelle d'un message de 10 lettres contre la durée estimée.
+
+## Recouvrement de jonction (2026-12-10)
+- Cercle puis rectangle avec « Seam overlap » automatique : la jonction est-elle lisse ? Bourrelet ou manque ?
+- La pompe débite-t-elle à bas voltage (zone morte) ? Le débit est-il proportionnel à la tension ?
+- Cadence réellement atteinte pendant les rampes (bus Modbus à 9600 bauds), sans erreur « dispensing could not be renewed ».

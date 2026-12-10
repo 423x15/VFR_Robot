@@ -168,3 +168,11 @@ def test_modifier_recette_ne_perd_pas_les_urls_client(ctx):
     outils.ajouter_video(ctx, r["id"], "https://youtu.be/PRIVATE-789", "client")
     outils.modifier_recette(ctx, r["id"], {"nom": "Renamed"})
     assert "PRIVATE-789" in (ctx.dossier / f"{r['id']}.json").read_text(encoding="utf-8")
+
+
+def test_modifier_la_forme_garde_le_recouvrement(ctx):
+    r = outils.creer_recette(ctx, "Seam")
+    outils.ajouter_element(ctx, r["id"], "cercle", {"centre": [50, 50], "rayon_mm": 10})
+    recettes.mettre_a_jour(r["id"], lambda c: {**c, "elements": [{**c["elements"][0], "recouvrement_mm": 12}]}, ctx.dossier)
+    outils.modifier_element(ctx, r["id"], "e1", {"params": {"centre": [50, 50], "rayon_mm": 20}})
+    assert outils.lire_recette(ctx, r["id"])["elements"][0]["recouvrement_mm"] == 12

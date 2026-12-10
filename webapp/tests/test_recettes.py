@@ -332,3 +332,12 @@ def test_resume_donne_la_piece_posee_pour_la_vignette():
     piece = {"id": "0123456789abcdef", "pose": {"u": 100, "v": 100, "angle_deg": 0}}
     assert R.resume({"elements": [], "piece": piece})["piece"] == piece
     assert R.resume({"elements": []})["piece"] is None
+
+
+def test_recouvrement_de_jonction_enregistre_et_valide(dossier):
+    for valeur in (None, 0, 31.5):
+        r = R.creer(corps(elements=[{**CORDON, "recouvrement_mm": valeur}]), dossier)
+        assert R.lire(r["id"], dossier)["elements"][0]["recouvrement_mm"] == valeur
+    for valeur in (-1, "30", True):
+        with pytest.raises(R.ErreurRecette, match="seam overlap"):
+            R.creer(corps(elements=[{**CORDON, "recouvrement_mm": valeur}]), dossier)

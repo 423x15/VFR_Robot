@@ -82,3 +82,11 @@ La recette de l'Atelier est mémorisée dans le navigateur (`vfr.atelier.projet`
 - Trajet (`services/trajet.py`) : `travel` · `descend` · `dose` / `dwell` · `lift` par élément, hauteurs au-dessus du plateau, calculé par les mêmes fonctions que l'exécution (`test_trajet_egal_aux_mouvements_du_robot`). Le trajet depuis et vers 0/0/0 n'y figure pas.
 - Vue 3D (`atelier/lecteur.js`) : lecture ×1 / ×4 / ×16, curseur, refus touchables ; durées indicatives. Le navigateur ne calcule aucune collision.
 - Coût mesuré (1 m de dessin, corps de 40 mm) : ≤ 0,15 s pour des pièces de 9 000 triangles, 4,5 s pour une pièce de 188 000 triangles (au-dessus de la cible de 2 s).
+
+## Recouvrement de jonction des formes fermées (2026-12-10, simulation seulement)
+Calculé côté front (`atelier/recouvrement.js`, appliqué par `execution.js`) : le robot part L/2 avant la jonction, fait
+le tour et s'arrête L/2 après ; le débit monte de 0 au profil sur les L premiers mm et redescend sur les L derniers.
+`recouvrement_mm` par élément (absent = 30 mm, au plus le quart du tour ; 0 = désactivé ; maximum = un tour).
+Jonction au milieu du plus long côté droit, sinon au départ du tracé (cercle).
+Serveur : le point courant n'est cherché que vers l'avant et à proximité (`FENETRE_SUIVI_MM`), et la position est
+estimée à ~30 Hz quand la tension change (`PERIODE_RAMPE_S`).
