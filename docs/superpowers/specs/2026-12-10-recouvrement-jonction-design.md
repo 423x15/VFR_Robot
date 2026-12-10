@@ -30,3 +30,16 @@ pas montrer le trajet réel sans refaire le même calcul en JavaScript.
 - Proportionnalité débit / tension (et zone morte à bas voltage) : non étalonnée, à corriger après essais.
 - Fréquence réellement atteinte sur le bus Modbus à 9600 bauds.
 - Latence du doseur et accélération du robot aux extrémités.
+
+## Suite validée le 2026-12-10 : rampe réglable et assistant
+
+- Réglage global au Banc, `config.jonction = {longueur_mm: 30, courbure: 0}`. `longueur_mm` (5 à 100) est la longueur
+  automatique (toujours plafonnée au quart du tour). `courbure` (entier -4 à +4) déforme la rampe :
+  poids = t^(2^(-courbure × 0,3)) ; positif = bombée, plus de matière à la jonction ; 0 = droite. La descente est le miroir.
+  Comme les hauteurs et vitesses, la recette ouverte est réalignée sur le Banc (`jonction_mm`, `jonction_courbure`).
+- Atelier, onglet Flow : rampes grisées et non modifiables de part et d'autre du graphe.
+- Banc › Seam ramp : lancer un cercle d'essai (essai à blanc ou dosage, case « Area clear », confirmation), chaque
+  essai à côté du précédent ; puis dire ce qu'on voit : manque (courbure +1), bourrelet (courbure -1), transition
+  visible (longueur +10 mm), propre (rien à changer). Chaque réponse est enregistrée aussitôt.
+- MCP : `recouvrement_mm` sur `ajouter_element` et `modifier_element`.
+- Hors périmètre : compensation d'un retard dû à la viscosité (à voir au banc).
