@@ -6,6 +6,7 @@
 // repère le cordon garde la hauteur de dépôt de la recette.
 import { longueurChemin, reglagesEffectifs } from "./modele.js";
 import { projeterSurChemin } from "./peinture.js";
+import { estFerme } from "./remplissage.js";   // même règle que le recouvrement : un contour presque fermé a un Z cyclique
 
 const ECART_FUSION = 1e-6;
 
@@ -30,11 +31,6 @@ export function reperesZ(element) {
 }
 
 // Chemin fermé (rectangle, courbe fermée, cercle…) : le dernier point rejoint le premier.
-function estFerme(element) {
-  if (element.forme === "courbe") return !!element.params.ferme;
-  const c = element.chemin, a = c[0], b = c[c.length - 1];
-  return c.length > 2 && Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6;
-}
 // Sur un chemin fermé le Z est CYCLIQUE : du dernier repère il revient vers le premier en passant la jonction (f = 1 ≡ 0),
 // au lieu de rester constant puis de sauter au départ.
 function boucler(reperes) {

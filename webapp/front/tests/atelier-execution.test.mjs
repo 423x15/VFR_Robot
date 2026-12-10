@@ -222,3 +222,12 @@ test("profil et hauteurs restent au même endroit de la pièce quand le trajet e
   const i = c.points.findIndex(([u, v]) => Math.hypot(u - 100, v - 40) < 1e-9);       // fraction 0,5 du tracé d'origine
   proche(c.tensions[i], 8, 1e-6); proche(c.hauteurs_mm[i], 8, 1e-6);
 });
+
+test("contour presque fermé (0,4 mm d'écart) avec hauteurs : pas de saut de hauteur à la jointure", () => {
+  const chemin = Array.from({ length: 80 }, (_, i) => { const a = (i / 79) * (2 * Math.PI - 0.4 / 30); return [100 + 30 * Math.cos(a), 100 + 30 * Math.sin(a)]; });
+  const p = nouveau(); p.ajouter([cordon(chemin)]);
+  const { recette, elements } = p.etat();
+  const q = nouveau(); q.charger({ recette, elements: [{ ...elements[0], profil_h: { reperes: [[0, 1], [1, 6]] } }] });
+  const c = construireRequete(q.etat(), { sansDosage: false }).elements[0];
+  for (let i = 1; i < c.hauteurs_mm.length; i++) assert.ok(Math.abs(c.hauteurs_mm[i] - c.hauteurs_mm[i - 1]) < 3, `saut au point ${i}`);
+});

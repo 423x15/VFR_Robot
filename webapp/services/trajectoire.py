@@ -507,6 +507,8 @@ def executer_cordon(
     # Débit variable : appliqué PENDANT le mouvement, d'après la position estimée du robot (les callbacks
     # par point n'arrivent qu'à la fin d'un tronçon M7, donc trop tard : le débit restait constant).
     suivi_debit = {"k": 0, "v": None, "echecs": 0}
+    # petite forme : la marge reste sous une demi-boucle, sinon elle atteint le second passage
+    fenetre_mm = min(FENETRE_SUIVI_MM, sum(math.dist(a, b) for a, b in zip(points, points[1:])) / 4)
     pannes: list[str] = []                          # première panne du doseur qui a fait abandonner le cordon
 
     def _abandonner(message: str) -> None:
@@ -542,7 +544,7 @@ def executer_cordon(
         k = j = suivi_debit["k"]                       # le chemin ne revient pas en arrière
         meilleur = math.hypot(points[k][0] - x, points[k][1] - y)
         au_dela = 0.0                                  # longueur parcourue depuis le meilleur point trouvé
-        while j + 1 < len(points) and au_dela <= FENETRE_SUIVI_MM:
+        while j + 1 < len(points) and au_dela <= fenetre_mm:
             au_dela += math.dist(points[j], points[j + 1])
             j += 1
             d = math.hypot(points[j][0] - x, points[j][1] - y)

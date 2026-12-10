@@ -101,3 +101,36 @@ def test_la_position_estimee_va_jusqu_au_bout_du_troncon():
     """La rampe de fin se joue sur les derniers mm : la position estimée ne doit pas rester bloquée à 97 %."""
     appels = _compter(None, duree_s=1.25)            # tronçon de 1 s
     assert appels[-1][0] == 100.0
+
+
+def test_tres_petite_forme_le_debit_ne_tombe_pas_au_milieu():
+    """Boucle de 9,4 mm (lettre « o ») : la recherche vers l'avant ne doit pas atteindre le second passage."""
+    r, L_petit = 1.5, 2 * math.pi * 1.5 / 4
+    tour = 2 * math.pi * r
+    total = tour + L_petit
+
+    def point(s):
+        return (CENTRE[0] + r * math.cos(s / r), CENTRE[1] + r * math.sin(s / r))
+
+    n = 57
+    s = [i * total / n for i in range(n + 1)]
+    points = [point(x) for x in s]
+    tensions = [5.0 * max(0.0, min(1.0, x / L_petit, (total - x) / L_petit)) for x in s]
+    doseur, erreurs, au_milieu = _Doseur(), [], []
+
+    class Robot:
+        def executer_chemin(self, points_, z_mm, vitesse_mm_s, callback, stop_event, au_depart=None, progression=None, **kw):
+            au_depart()
+            x = 0.0
+            while x <= total:
+                u, v = point(x)
+                progression(u + 0.05, v - 0.05)
+                if L_petit + 1 < x < tour - 1:
+                    au_milieu.append(doseur.debits[-1])
+                x += 0.3
+
+    cfg = {**_CFG_TEST, "vitesse_avance_mm_s": 10.0, "materiau": {**_CFG_TEST["materiau"], "pre_dosage_s": 0.0}}
+    executer_cordon(points, Robot(), doseur, cfg, lambda *a: None, lambda: None, erreurs.append, threading.Event(),
+                    tensions=tensions, retour_origine=False, deja_echantillonne=True)
+    assert erreurs == []
+    assert au_milieu and min(au_milieu) > 4.0
