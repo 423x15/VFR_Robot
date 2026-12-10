@@ -100,6 +100,10 @@ export function monterGraphe(racine, { lire, ecrire, onChoix = () => {} }) {
     const { profil } = etat();
     const cible = e.target.closest ? e.target.closest("[data-i]") : null;
     let i = cible ? Number(cible.dataset.i) : -1;
+    if (i < 0 && aile) {                              // les ailes grisées ne se modifient pas
+      const x = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()).x;
+      if (x < MG + aile || x > L - MD - aile) return;
+    }
     if (i < 0 && profil.type === "perso") {
       const [f, v] = pos(e);
       const nouveau = ajouterNoeudPerso(profil, f, v);

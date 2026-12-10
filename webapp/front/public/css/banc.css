@@ -40,3 +40,4 @@
 .banc .courbe-jonction .axe { stroke: var(--border-strong); }
 .banc .courbe-jonction .droite { stroke: var(--text-muted); stroke-dasharray: 4 4; }
 .banc .courbe-jonction .rampe { stroke: #8B5CF6; stroke-width: 2.5px; }
+.banc .pourquoi-jonction { color: var(--warn-tx); }

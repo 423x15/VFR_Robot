@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ajuster, positionEssai, requeteEssai } from "../js/pages/banc/jonction.js";
+import { ajuster, prochainePlace, requeteEssai } from "../js/pages/banc/jonction.js";
 
 const config = { vitesse_avance_mm_s: 30, hauteur_depot_mm: 1.5, hauteur_deplacement_mm: 20, materiau: { tension_debit_V: 4 },
   jonction: { longueur_mm: 30, courbure: 0 } };
@@ -21,16 +21,22 @@ test("aux butées, rien ne change et le message le dit", () => {
   }
 });
 
-test("cercles d'essai côte à côte, tous dans le plateau ; quand il est plein on recommence au début en le disant", () => {
-  const plateau = { largeur: 320, profondeur: 300 }, r = 40;
-  const places = [];
-  for (let n = 0; !places.length || !positionEssai(n, plateau, r).plein; n++) places.push(positionEssai(n, plateau, r));
-  assert.ok(places.length >= 4);
-  for (const { u, v } of places) assert.ok(u - r >= 0 && u + r <= 320 && v - r >= 0 && v + r <= 300);
-  for (let i = 1; i < places.length; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(places[i].u - places[j].u, places[i].v - places[j].v) >= 2 * r + 10);
-  const apres = positionEssai(places.length, plateau, r);
-  assert.equal(apres.plein, true); assert.equal(apres.u, places[0].u); assert.equal(apres.v, places[0].v);
-  assert.equal(positionEssai(0, plateau, 200), null);                      // cercle plus grand que le plateau
+test("cercles d'essai côte à côte, tous dans le plateau, jamais sur un cercle déjà dosé ; plein quand il n'y a plus de place", () => {
+  const plateau = { largeur: 320, profondeur: 300 }, faits = [];
+  for (let p = prochainePlace(faits, plateau, 40); !p.plein; p = prochainePlace(faits, plateau, 40)) faits.push({ u: p.u, v: p.v, rayon: 40 });
+  assert.ok(faits.length >= 4);
+  for (const { u, v } of faits) assert.ok(u - 40 >= 0 && u + 40 <= 320 && v - 40 >= 0 && v + 40 <= 300);
+  for (let i = 1; i < faits.length; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(faits[i].u - faits[j].u, faits[i].v - faits[j].v) >= 90);
+  assert.equal(prochainePlace([], plateau, 200), null);                      // cercle plus grand que le plateau
+});
+
+test("changer de rayon en cours de plaque ne fait pas retomber sur un cercle déjà dosé", () => {
+  const plateau = { largeur: 320, profondeur: 300 }, faits = [];
+  for (let i = 0; i < 3; i++) faits.push({ ...prochainePlace(faits, plateau, 50), rayon: 50 });
+  for (const rayon of [10, 25, 40, 60]) {
+    const p = prochainePlace(faits, plateau, rayon);
+    if (p && !p.plein) for (const f of faits) assert.ok(Math.hypot(p.u - f.u, p.v - f.v) >= rayon + f.rayon + 5, `rayon ${rayon}`);
+  }
 });
 
 test("requête du cercle d'essai : un cercle fermé avec la rampe du Banc, au débit du matériau", () => {
