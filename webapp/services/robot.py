@@ -577,7 +577,8 @@ class ServiceRobot:
                          decalage_s: float = 0.0) -> threading.Event:
         """Pendant qu'un tronçon s'exécute (appel bloquant), publie une position ESTIMÉE
         (temps écoulé x vitesse) toutes les 100 ms : la liaison est occupée, le robot ne peut pas
-        être lu. `troncon` = liste de (point de départ, segment). Retourne l'événement d'arrêt."""
+        être lu. `progression` peut renvoyer une période plus courte (en s) pour la position suivante.
+        `troncon` = liste de (point de départ, segment). Retourne l'événement d'arrêt."""
         fin = threading.Event()
         if progression is None and a_la_fin is None:
             return fin
@@ -588,7 +589,8 @@ class ServiceRobot:
 
         def boucle() -> None:
             termine = False
-            while not fin.wait(0.1):
+            periode = 0.1
+            while not fin.wait(periode):
                 # a_la_fin (arrêt du dosage) : à l'arrivée ESTIMÉE (longueur / vitesse), sans attendre la
                 # réponse du robot qui peut arriver bien après l'arrêt réel du mouvement
                 if a_la_fin is not None and not termine and time.time() - t0 >= total / vitesse_mm_s + decalage_s:
@@ -599,15 +601,16 @@ class ServiceRobot:
                         pass
                 if progression is None:
                     continue
-                s = min((time.time() - t0) * vitesse_mm_s, 0.97 * total)   # jamais « arrivé » avant la réponse
+                s = min((time.time() - t0) * vitesse_mm_s, total)      # jusqu'au bout : la rampe de fin s'y joue
                 for (d, sg), lg in zip(troncon, longueurs):
                     if s <= lg or (d, sg) is troncon[-1]:
                         break
                     s -= lg
                 try:
-                    progression(*point_sur_segment(d, sg, s))
+                    voulue = progression(*point_sur_segment(d, sg, s))
                 except Exception:
-                    pass
+                    voulue = None
+                periode = min(0.1, max(0.02, voulue)) if isinstance(voulue, float) else 0.1
 
         threading.Thread(target=boucle, daemon=True, name="suivi-position").start()
         return fin
