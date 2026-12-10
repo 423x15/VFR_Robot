@@ -308,13 +308,20 @@ export function monterPanneau(racine, { projet, pinceau, getPeinture = () => fal
     return s;
   }
 
+  // Rampes de jonction à montrer sur le graphe : forme fermée dont le contour est dosé, recouvrement non nul.
+  function rampeDe(element) {
+    const { recette } = projet.etat();
+    const mm = element.remplissage && !element.remplissage.contour ? 0 : recouvrementEffectif(element, recette);
+    return mm > 0 ? { mm, courbure: recette.jonction_courbure } : null;
+  }
+
   // Débit d'un cordon : graphe (nœuds retouchables), Paint (pinceau), profil et ses réglages.
   function rendreFlow(e, sFlow, courant, eff, maj, ajouter) {
     const profil = () => courant().profil;
     const type = e.profil ? e.profil.type : "constant";
     const zoneGraphe = el("div", "graphe-zone"); sFlow.append(zoneGraphe);
     const graphe = monterGraphe(zoneGraphe, {
-      lire: () => ({ profil: profil(), longueurMm: longueurChemin(courant().chemin), debitHerite: eff().debit_v }),
+      lire: () => ({ profil: profil(), longueurMm: longueurChemin(courant().chemin), debitHerite: eff().debit_v, rampe: rampeDe(courant()) }),
       ecrire: (nouveau) => maj({ profil: nouveau }),
       onChoix: onNoeud,
     });
