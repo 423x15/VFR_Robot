@@ -239,3 +239,12 @@ test("nom d'un trait de texte : sa lettre", async () => {
   assert.equal(nomElement({ type: "cordon", forme: "libre", params: { texte: { message: "HI", lettre: "H" } } }), "Text “H”");
   assert.equal(nomElement({ type: "cordon", forme: "libre", params: {} }), "Freehand bead");
 });
+
+test("durée d'un cordon fermé : le recouvrement s'ajoute au tour (pas pour un remplissage sans contour)", () => {
+  const recette = recetteInitiale({ vitesse_avance_mm_s: 10 });
+  const e = { type: "cordon", forme: "libre", params: {}, chemin: [[0, 0], [100, 0], [100, 40], [0, 40], [0, 0]] };
+  assert.ok(Math.abs(dureeElement(e, recette) - 31) < 1e-9);                 // (280 + 30) / 10
+  assert.ok(Math.abs(dureeElement({ ...e, recouvrement_mm: 0 }, recette) - 28) < 1e-9);
+  const rempli = { ...e, remplissage: { motif: "zigzag", ecart_mm: 5, angle_deg: 0, contour: false } };
+  assert.equal(dureeElement(rempli, recette, [rempli]), dureeElement({ ...rempli, recouvrement_mm: 0 }, recette, [rempli]));
+});

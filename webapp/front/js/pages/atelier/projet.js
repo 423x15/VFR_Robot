@@ -36,6 +36,7 @@ const migrerElement = (el) => (estCourbe(el) && el.params && Array.isArray(el.pa
 const BORNES_ELEMENT = {
   debit_v: (v) => borner(v), vitesse_mm_s: borneVitesse, hauteur_mm: borneHauteur, duree_s: borneDuree,
   profil: (v) => normaliserProfil(v),
+  recouvrement_mm: (v) => (Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : 0),   // plafonné au tour à l'usage ; null = auto
 };
 const BORNES_RECETTE = {
   debit_v: (v) => borner(v), vitesse_mm_s: borneVitesse, hauteur_mm: borneHauteur, hauteur_deplacement_mm: borneHauteurDeplacement, epaisseur_mm: borneEpaisseur,

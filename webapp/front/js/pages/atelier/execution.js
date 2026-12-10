@@ -3,7 +3,8 @@ import { longueurChemin, reglagesEffectifs } from "./modele.js";
 import { parcoursRemplissage } from "./remplissage.js";
 import { tensionA } from "./profils.js";
 import { borner } from "../manuel/debit.js";
-import { hauteursParPoint } from "./hauteur.js";
+import { hauteursParPoint, reperesZ, zA } from "./hauteur.js";
+import { trajetRecouvrement } from "./recouvrement.js";
 
 // Tension (V) à chaque point d'un cordon : profil de débit évalué à la fraction de la distance parcourue.
 function tensionsDuCordon(e, recette) {
@@ -14,6 +15,18 @@ function tensionsDuCordon(e, recette) {
     if (i > 0) cumul += Math.hypot(u - e.chemin[i - 1][0], v - e.chemin[i - 1][1]);
     return borner(tensionA(profil, total > 0 ? cumul / total : 0, total));
   });
+}
+
+// Contour d'un cordon tel qu'il part au robot. Forme fermée : trajet déroulé (recouvrement de jonction) ; débit et hauteur
+// sont lus au même endroit du tracé d'origine, puis le débit est multiplié par la rampe.
+function contourEnvoye(e, recette) {
+  const t = trajetRecouvrement(e);
+  if (!t) return { points: e.chemin.map((p) => [...p]), tensions: tensionsDuCordon(e, recette), hauteurs: hauteursParPoint(e, recette) };
+  const r = reglagesEffectifs(e, recette), total = longueurChemin(e.chemin), reperes = reperesZ(e);
+  const profil = e.profil || { type: "constant", debit_v: r.debit_v };
+  const f = t.abscisses.map((a) => (total > 0 ? Math.min(1, (a * t.tourMm) / total) : 0));
+  return { points: t.points, tensions: f.map((x, i) => borner(tensionA(profil, x, total)) * t.poids[i]),
+    hauteurs: reperes.length ? f.map((x) => zA(reperes, x, r.hauteur_mm)) : null };
 }
 
 const pieceEnvoyee = ({ id, nom, pose }) => ({ id, nom, pose: { ...pose } });
@@ -36,9 +49,9 @@ export function construireRequete(etatProjet, { sansDosage, recetteId = null, re
     elements: elements.flatMap((e, i) => {
       const numero = i + 1, r = reglagesEffectifs(e, recette);
       if (e.type === "point") return [{ type: "point", x: e.x, y: e.y, duree_s: r.duree_s, debit_v: r.debit_v, hauteur_mm: r.hauteur_mm, numero }];
-      const h = hauteursParPoint(e, recette);           // hauteur variable : une clé hauteurs_mm seulement s'il y a des repères
-      const contour = { type: "cordon", points: e.chemin.map((p) => [...p]), tensions: tensionsDuCordon(e, recette), vitesse_mm_s: r.vitesse_mm_s, hauteur_mm: r.hauteur_mm,
-        ...(h ? { hauteurs_mm: h } : {}), numero };
+      const c = contourEnvoye(e, recette);              // hauteur variable : une clé hauteurs_mm seulement s'il y a des repères
+      const contour = { type: "cordon", points: c.points, tensions: c.tensions, vitesse_mm_s: r.vitesse_mm_s, hauteur_mm: r.hauteur_mm,
+        ...(c.hauteurs ? { hauteurs_mm: c.hauteurs } : {}), numero };
       const { passes } = parcoursRemplissage(e, elements);
       if (!passes.length) return [contour];
       const debit = borner(r.debit_v);

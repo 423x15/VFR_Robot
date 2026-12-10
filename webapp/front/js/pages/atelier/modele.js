@@ -2,6 +2,7 @@
 // Un réglage à null sur un élément est hérité de la recette.
 import { decimale } from "../../format.js";
 import { parcoursRemplissage, ERREUR_RECOUPE } from "./remplissage.js";
+import { recouvrementEffectif } from "./recouvrement.js";
 import { libelleProfil, borneDuree, borneVitesse, borneHauteur, borneHauteurDeplacement, borneLatence } from "./profils.js";
 import { echantillonnerCourbe, positionPoigneeRayon } from "./courbe.js";
 import { cheminSinusoide, poigneesSinusoide, cheminCercle, cheminSpirale } from "./formes.js";
@@ -145,10 +146,17 @@ export function cheminsDoses(element, elements = []) {
   return element.remplissage.contour ? [element.chemin, ...passes] : passes;
 }
 
+// Longueur parcourue en plus sur le contour d'une forme fermée (recouvrement de jonction), s'il est dosé.
+function supplementRecouvrement(element, elements) {
+  const sansContour = element.remplissage && !element.remplissage.contour && parcoursRemplissage(element, elements).passes.length;
+  return sansContour ? 0 : recouvrementEffectif(element);
+}
+
 export function dureeElement(element, recette, elements = []) {
   const r = reglagesEffectifs(element, recette);
   if (element.type === "point") return r.duree_s;
-  return cheminsDoses(element, elements).reduce((s, c) => s + longueurChemin(c), 0) / r.vitesse_mm_s;
+  const longueur = cheminsDoses(element, elements).reduce((s, c) => s + longueurChemin(c), 0);
+  return (longueur + supplementRecouvrement(element, elements)) / r.vitesse_mm_s;
 }
 
 export function dureeTotale(elements, recette) {
@@ -176,6 +184,7 @@ export function dureeEstimee(elements, recette, vApproche, zDeplacement = 0) {
       total += e.type === "point" ? Math.max(1, Math.round(r.duree_s * 10)) / 10 + SUPPLEMENT_POINT_S : longueurChemin(c) / r.vitesse_mm_s;
       fin = c[c.length - 1];
     }
+    if (e.type !== "point") total += supplementRecouvrement(e, elements) / r.vitesse_mm_s;
   }
   return total + (elements.length ? zDep / v : 0);         // retour : Z de déplacement -> 0
 }
