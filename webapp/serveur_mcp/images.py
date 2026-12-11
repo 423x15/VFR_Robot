@@ -105,3 +105,51 @@ def importer_image(ctx, id_: str, fichier: str, u: float | None = None, v: float
             "avertissements": avertissements,
             "message": ("Image placed. Read coordinates on the grid (mm), then trace its edges with ajouter_element "
                         "(polyligne) and check with apercu_recette.")}, vue
+
+
+def _points(e: dict) -> list:
+    return [[e["x"], e["y"]]] if e.get("type") == "point" else e.get("chemin") or []
+
+
+def _boite(points: list) -> tuple[float, float, float, float]:
+    us, vs = [p[0] for p in points], [p[1] for p in points]
+    return min(us), min(vs), max(us), max(vs)
+
+
+def apercu_recette(ctx, id_: str) -> tuple[dict, bytes]:
+    """Vue du dessus de la recette : image de fond estompée, éléments étiquetés, hors plateau en rouge."""
+    try:
+        r = recettes.lire(id_, ctx.dossier)
+    except ErreurRecette as e:
+        raise ErreurMCP(str(e)) from None
+    elements, plateau, notes = r["elements"], _plateau(ctx), []
+    fond, dessines = None, [p for e in elements for p in _points(e)]
+    pose = r.get("image_fond")
+    if pose:
+        try:
+            with Image.open(ctx.dossier_images / f"{pose['id']}.png") as source:
+                fond = (source.convert("RGB"), pose)
+        except (OSError, ValueError):
+            notes.append("The background image file is not on this computer.")
+    if fond:
+        u0, v0, u1, v1 = _rectangle(pose, fond[0])
+        dessines += [[u0, v0], [u1, v1]]
+    if plateau:
+        cadre = _boite([[0, 0], list(plateau), *dessines])
+    else:
+        notes.append("The table is not calibrated: the frame fits the drawing.")
+        if dessines:
+            u0, v0, u1, v1 = _boite(dessines)
+            cadre = (u0 - MARGE_VUE_MM, v0 - MARGE_VUE_MM, u1 + MARGE_VUE_MM, v1 + MARGE_VUE_MM)
+        else:
+            cadre = (0, 0, 100, 100)
+    hors = [e.get("id") for e in elements
+            if plateau and any(not (-1e-6 <= a <= plateau[0] + 1e-6 and -1e-6 <= b <= plateau[1] + 1e-6)
+                               for a, b in _points(e))]
+    remplies = [e.get("id") for e in elements if e.get("remplissage")]
+    if remplies:
+        notes.append("Fill lines are not drawn.")
+    png = rendu.dessiner(cadre, fond=fond, estompe=True, elements=elements, plateau=plateau, piece=r.get("piece"),
+                         rouges=set(hors))
+    return {"cadre_mm": list(cadre), "plateau_mm": list(plateau) if plateau else None, "hors_plateau": hors,
+            "remplies": remplies, "notes": notes}, png

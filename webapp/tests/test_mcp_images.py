@@ -104,3 +104,33 @@ def test_fichier_refuse_sans_toucher_la_recette(ctx, id_, tmp_path, cas, message
     with pytest.raises(ErreurMCP, match=message):
         images.importer_image(ctx, id_, str(chemin))
     assert outils.lire_recette(ctx, id_)["version"] == 1
+
+
+def test_apercu_liste_hors_plateau_et_remplies(ctx, id_):
+    outils.ajouter_element(ctx, id_, "cercle", {"centre": [50, 50], "rayon_mm": 10})
+    outils.ajouter_element(ctx, id_, "ligne", {"debut": [250, 100], "fin": [340, 100]})
+    outils.remplir_forme(ctx, id_, "e1")
+    r, png = images.apercu_recette(ctx, id_)
+    assert r["hors_plateau"] == ["e2"] and r["remplies"] == ["e1"]
+    assert r["cadre_mm"] == [0, 0, 340, 200] and r["plateau_mm"] == [300, 200]
+    assert "Fill lines are not drawn." in r["notes"] and png.startswith(b"\x89PNG")
+
+
+def test_apercu_avec_image_disparue(ctx, id_, tmp_path):
+    s, _ = images.importer_image(ctx, id_, fichier(tmp_path, Image.new("RGB", (20, 10))))
+    (ctx.dossier_images / f"{s['image_fond']['id']}.png").unlink()
+    r, png = images.apercu_recette(ctx, id_)
+    assert "The background image file is not on this computer." in r["notes"] and png.startswith(b"\x89PNG")
+
+
+def test_apercu_sans_calibration(ctx, id_):
+    ctx.lire_config()["calibration"] = None
+    assert images.apercu_recette(ctx, id_)[0]["cadre_mm"] == [0, 0, 100, 100]
+    outils.ajouter_element(ctx, id_, "ligne", {"debut": [10, 20], "fin": [50, 20]})
+    r, _ = images.apercu_recette(ctx, id_)
+    assert r["cadre_mm"] == [5, 15, 55, 25] and r["plateau_mm"] is None and r["hors_plateau"] == []
+
+
+def test_apercu_recette_inconnue(ctx):
+    with pytest.raises(ErreurMCP, match="Recipe not found."):
+        images.apercu_recette(ctx, "inconnue")
