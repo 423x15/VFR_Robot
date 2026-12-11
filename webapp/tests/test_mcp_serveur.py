@@ -12,7 +12,7 @@ from services import config                                          # noqa: E40
 ATTENDUS = {"lister_recettes", "lire_recette", "creer_recette", "modifier_recette", "ajouter_element", "modifier_element",
             "ajouter_video", "verifier_recette", "estimer_tension", "chercher_recettes_proches", "decrire_format_recette",
             "creer_piece", "placer_piece", "ajouter_cordon_sur_piece", "remplir_forme", "retirer_element",
-            "importer_image", "apercu_recette", "redresser_image", "ajouter_texte", "transformer_dessin"}
+            "importer_image", "apercu_recette", "redresser_image", "ajouter_texte", "transformer_dessin", "repeter"}
 INTERDITS = ("run", "start", "arm", "connect", "move", "stop", "execute", "robot", "doseur", "delete", "supprimer")
 
 
@@ -96,6 +96,14 @@ def test_deplacer_et_agrandir_par_le_mcp(srv):
     assert t["ids"] == ["e1"] and t["cadre_mm"] == [50, 30, 90, 70]
     assert appeler(srv, "lire_recette", {"id_": r["id"]})["elements"][0]["params"]["rayon"] == 20
     assert "transformation" in appeler(srv, "decrire_format_recette", {})
+
+
+def test_repeter_par_le_mcp(srv):
+    r = appeler(srv, "creer_recette", {"nom": "Grid"})
+    appeler(srv, "ajouter_element", {"id_": r["id"], "forme": "cercle", "params": {"centre": [30, 30], "rayon_mm": 5}})
+    t = appeler(srv, "repeter", {"id_": r["id"], "elements": ["e1"], "colonnes": 3, "lignes": 2, "pas_u_mm": 40, "pas_v_mm": 50})
+    assert t["nb_copies"] == 5 and t["nb_elements"] == 6
+    assert "repetition" in appeler(srv, "decrire_format_recette", {})
 
 
 def test_erreur_d_outil_lisible(srv):

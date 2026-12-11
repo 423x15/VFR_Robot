@@ -6,7 +6,7 @@ from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP, Image
 
-from serveur_mcp import images, index, outils, pieces, texte, transformation
+from serveur_mcp import images, index, outils, pieces, repetition, texte, transformation
 from serveur_mcp.erreurs import ErreurMCP
 from services import config, recettes
 
@@ -14,7 +14,7 @@ INSTRUCTIONS = (
     "Tools to build and search dispensing recipes (simulation only: nothing here can move the robot or run the dispenser; "
     "the operator opens the recipe in the web app and runs it). Build a recipe step by step: creer_recette, then "
     "ajouter_element for each shape, then verifier_recette. Call decrire_format_recette first if unsure about shapes and "
-    "flow profiles. To move, enlarge, shrink or centre what is already drawn, call transformer_dessin instead of redrawing. For any lettering (a name, a slogan, a number) call ajouter_texte: never draw letters with polylines. To fill an area (glue area, potting), draw its outline as a closed shape then call remplir_forme: never "
+    "flow profiles. To repeat a pattern (the same bead on several parts, a row or a grid of identical shapes), draw it once and call repeter. To move, enlarge, shrink or centre what is already drawn, call transformer_dessin instead of redrawing. For any lettering (a name, a slogan, a number) call ajouter_texte: never draw letters with polylines. To fill an area (glue area, potting), draw its outline as a closed shape then call remplir_forme: never "
     "fake a fill with a spiral. When the request is about a real object (a phone, a housing, a lid), also make the part to 3D print: "
     "creer_piece, creer_recette, placer_piece, then ajouter_cordon_sur_piece (or ajouter_element for free paths), then "
     "verifier_recette; give the user the path of the STL file to print. A simple recognisable mock-up is enough. "
@@ -97,6 +97,17 @@ def construire_serveur(ctx: outils.Contexte) -> FastMCP:
         together with a shift). No rotation. Refused, nothing changed, if the result would go outside the table. Not for
         a recipe with a part: use placer_piece. Bead widths, flow and speeds are unchanged: only the geometry moves."""
         return transformation.transformer_dessin(ctx, id_, decalage_u, decalage_v, echelle, centrer, elements)
+
+    @mcp.tool()
+    def repeter(id_: str, elements: list[str] | None = None, colonnes: int = 1, lignes: int = 1, pas_u_mm: float = 0,
+                pas_v_mm: float = 0) -> dict:
+        """Repeat a pattern on a grid: copies the listed element ids (the whole drawing if omitted) into `colonnes` columns
+        and `lignes` rows. The original stays where it is; copies are shifted by multiples of `pas_u_mm` (to the right) and
+        `pas_v_mm` (toward the operator), negative steps allowed but at least 0.5 mm. Use it for the same bead on several
+        parts or a row of identical shapes instead of adding each one. Copies are appended after ALL existing elements, in
+        recipe order, row by row. Refused, nothing changed, if a copy would go outside the (calibrated) table, land inside
+        a filled shape, or if the recipe would exceed 500 elements. Not for a recipe with a part."""
+        return repetition.repeter(ctx, id_, elements, colonnes, lignes, pas_u_mm, pas_v_mm)
 
     @mcp.tool()
     def modifier_element(id_: str, element_id: str, champs: dict) -> dict:
