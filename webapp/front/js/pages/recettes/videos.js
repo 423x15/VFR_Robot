@@ -29,7 +29,7 @@ export function panneauVideos(r, { appeler, apres, fermer }) {
     li.append(lien, badge, retirer); liste.append(li);
   });
 
-  const url = el("input", "val"); url.type = "url"; url.placeholder = "https://…"; url.setAttribute("aria-label", "Video link");
+  const url = el("input", "val"); url.type = "url"; url.placeholder = "Paste a video link"; url.setAttribute("aria-label", "Video link");
   const note = el("input", "val"); note.type = "text"; note.placeholder = "Note (optional)"; note.maxLength = 200; note.setAttribute("aria-label", "Video note");
   const visibilite = el("select", "val"); visibilite.setAttribute("aria-label", "Who may see this video");
   for (const [valeur, texte] of VISIBILITES) { const o = el("option", "", texte); o.value = valeur; visibilite.append(o); }

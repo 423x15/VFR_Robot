@@ -87,7 +87,7 @@ test("ajouterVideo : défaut Customer-only, liste neuve, refus", () => {
   const dix = Array.from({ length: 10 }, () => ({ url: "https://a.io/v", visibilite: "client", note: "" }));
   assert.throws(() => ajouterVideo(dix, { url: "https://a.io/w" }), /10 videos/);
   assert.equal(dix.length, 10);
-  assert.throws(() => ajouterVideo([], { url: "javascript:alert(1)" }), /http/);
+  assert.throws(() => ajouterVideo([], { url: "javascript:alert(1)" }), /web address/);
   assert.throws(() => ajouterVideo([], { url: "https://a.io/" + "a".repeat(500) }), /500/);
 });
 
@@ -106,4 +106,11 @@ test("copieDe : nom « (copy) », tronqué à 80 en gardant la fin, sans id ni d
   const long = copieDe({ ...r, nom: "n".repeat(80) });
   assert.equal(long.nom.length, 80);
   assert.ok(long.nom.endsWith(" (copy)"));
+});
+
+test("copieDe : garde les métadonnées de recherche (description, application, produit, diamètre, tags)", () => {
+  const r = { nom: "X", materiau: "m", reglages: {}, elements: [], description: "Epoxy bead", application: "bead", produit: "epoxy", diametre_cordon_mm: 2, tags: ["a"] };
+  const c = copieDe(r);
+  for (const k of ["description", "application", "produit", "diametre_cordon_mm", "tags"]) assert.deepEqual(c[k], r[k]);
+  assert.ok(!("description" in copieDe({ nom: "Y", materiau: "", reglages: {}, elements: [] })));
 });

@@ -51,7 +51,7 @@ export function ajouterVideo(videos, { url, visibilite = "client", note = "" }) 
   const u = String(url || "").trim();
   if (videos.length >= VIDEOS_MAX) throw new Error(`A recipe holds ${VIDEOS_MAX} videos at most.`);
   if (u.length > URL_MAX) throw new Error(`The link must not exceed ${URL_MAX} characters.`);
-  if (!urlSure(u)) throw new Error("The link must start with http:// or https://");
+  if (!urlSure(u)) throw new Error("The link must be a web address (http or https).");
   return [...videos, { url: u, visibilite, note: String(note || "").trim() }];
 }
 
@@ -60,6 +60,7 @@ export function copieDe(r, nomMax = 80) {
   const suffixe = " (copy)";
   const nom = r.nom.length + suffixe.length <= nomMax ? r.nom + suffixe : r.nom.slice(0, nomMax - suffixe.length) + suffixe;
   const copie = { nom, materiau: r.materiau, reglages: r.reglages, elements: r.elements };
+  for (const k of ["description", "application", "produit", "diametre_cordon_mm", "tags"]) if (r[k] !== undefined && r[k] !== null) copie[k] = r[k];   // la recherche du MCP s'appuie sur la description
   if (r.piece) copie.piece = r.piece;
   if (r.image_fond) copie.image_fond = r.image_fond;
   return copie;
