@@ -4,7 +4,7 @@ Permet à Claude (Claude Desktop ou Claude Code) de **créer des recettes de dos
 Conception : [`superpowers/specs/2026-12-09-mcp-recettes-design.md`](superpowers/specs/2026-12-09-mcp-recettes-design.md). Statut : 🔶 simulation / tests ; aucun essai au robot réel (il n'y a rien à essayer : voir ci-dessous).
 
 ## Ce que le MCP ne peut pas faire
-Aucun outil ne lance, n'arme, ne connecte ni ne déplace le robot ou le doseur. Le paquet `webapp/serveur_mcp/` n'importe ni `services.robot`, `services.doseur`, `services.trajectoire`, ni l'API HTTP, ni les modules réseau ; un test (`tests/test_mcp_imports.py`) le vérifie : analyse statique des imports du paquet, et import réel du paquet dans un sous-processus qui contrôle qu'aucun module robot/doseur/API n'est chargé (le réseau n'est vérifié que statiquement : le SDK MCP lui-même en charge). Il lit et écrit seulement les fichiers de `webapp/data/recettes/`. Pas de suppression de recette non plus (à faire dans l'interface). Tout est local : aucune donnée ne sort du PC.
+Aucun outil ne lance, n'arme, ne connecte ni ne déplace le robot ou le doseur. Le paquet `webapp/serveur_mcp/` n'importe ni `services.robot`, `services.doseur`, `services.trajectoire`, ni l'API HTTP, ni les modules réseau ; un test (`tests/test_mcp_imports.py`) le vérifie : analyse statique des imports du paquet, et import réel du paquet dans un sous-processus qui contrôle qu'aucun module robot/doseur/API n'est chargé (le réseau n'est vérifié que statiquement : le SDK MCP lui-même en charge). Il écrit seulement les fichiers des recettes, pièces et images (`webapp/data/`, plus la copie des STL à imprimer) ; `importer_image` lit le fichier image dont on lui donne le chemin. Pas de suppression de recette non plus (à faire dans l'interface). Tout est local : aucune donnée ne sort du PC.
 
 ## Installation (sur le poste qui lance Claude)
 **Sans rien connaître : la page Recipes › Live with Claude** affiche un texte à copier dans l'onglet Code de l'app Claude ; Claude fait l'installation (Mac : `Lancer-MCP-VFR.command --install` ; Windows : `Lancer-MCP-VFR.bat --install`).
@@ -25,9 +25,19 @@ L'app de pilotage n'a besoin de rien de tout cela (`requirements.txt` est inchan
 Dans l'app : **Recipes › Live** (`#/recettes/live`). La page attend, puis affiche la recette que Claude est en train de construire (une recette plus ancienne reste à un clic : « Show the last recipe »), relue chaque seconde (`GET /api/recettes/derniere`), avec la dernière forme ajoutée en orange et sa courbe de débit. Si la recette a une pièce, la vue est en 3D : la pièce se construit forme par forme (`GET /api/piece/{id}/etapes`), puis les cordons se posent dessus. Lecture seule ; « Open in Workshop » charge la recette comme depuis la liste. Sans aucune recette, la page explique comment connecter Claude (aussi via « How to connect Claude » ; texte dans `front/js/pages/recettes/live-modele.js`). Après une mise à jour du code, relancer l'app (`Lancer-VFR-Robot.command`) pour que la route existe.
 
 ## Outils
-`lister_recettes`, `lire_recette`, `creer_recette`, `modifier_recette`, `ajouter_element` (une forme à la fois : le tracé se construit par étapes), `modifier_element`, `retirer_element`, `remplir_forme`, `ajouter_video`, `verifier_recette`, `estimer_tension`, `chercher_recettes_proches`, `decrire_format_recette`, `creer_piece`, `placer_piece`, `ajouter_cordon_sur_piece`. Formes : ligne, rectangle, cercle, spirale, sinusoïde, polyligne, point ; profils de débit : constant, rampe, sinus (« débit sinusoïdal »), perso.
+`lister_recettes`, `lire_recette`, `creer_recette`, `modifier_recette`, `ajouter_element` (une forme à la fois : le tracé se construit par étapes), `modifier_element`, `retirer_element`, `remplir_forme`, `ajouter_video`, `verifier_recette`, `estimer_tension`, `chercher_recettes_proches`, `decrire_format_recette`, `creer_piece`, `placer_piece`, `ajouter_cordon_sur_piece`, `importer_image`, `apercu_recette`. Formes : ligne, rectangle, cercle, spirale, sinusoïde, polyligne, point ; profils de débit : constant, rampe, sinus (« débit sinusoïdal »), perso.
 
 `remplir_forme` pose l'option « Fill » de l'Atelier sur une forme fermée (écartement, angle, contour) ; les passes sont calculées par le front, donc la durée donnée par `verifier_recette` ne les compte pas (il le signale).
+
+## Dessiner à partir d'une image
+« Mets l'image d'une maison et fais un cordon sur les bords » :
+1. Claude cherche une image et la télécharge lui-même (le MCP n'a pas de réseau) ;
+2. `importer_image` la pose sur le plateau d'une recette (100 mm de large au centre par défaut) et la lui montre avec une grille en mm ; une copie est gardée dans `webapp/data/images/` et la recette note `image_fond` ;
+3. Claude trace les bords avec des polylignes, en lisant les coordonnées sur la grille ;
+4. `apercu_recette` lui renvoie son tracé par-dessus l'image (hors plateau en rouge) : il compare et corrige.
+
+Limites : c'est Claude qui trace à l'œil, compter une précision de quelques mm, à vérifier sur l'aperçu. L'Atelier n'affiche pas encore l'image en fond (prévu) : seuls les cordons y apparaissent. La recherche d'image complète marche dans Claude Code ; dans Claude Desktop, enregistrer l'image soi-même et donner son chemin.
+Conception : [`superpowers/specs/2026-12-11-mcp-image-texte-design.md`](superpowers/specs/2026-12-11-mcp-image-texte-design.md).
 
 ## Pièces à imprimer
 À partir d'une demande sur un objet réel (« un cordon autour des caméras d'un téléphone »), Claude peut fabriquer la maquette :

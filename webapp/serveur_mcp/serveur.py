@@ -4,9 +4,9 @@ import logging
 import sys
 from pathlib import Path
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp import FastMCP, Image
 
-from serveur_mcp import index, outils, pieces
+from serveur_mcp import images, index, outils, pieces
 from serveur_mcp.erreurs import ErreurMCP
 from services import config, recettes
 
@@ -17,7 +17,12 @@ INSTRUCTIONS = (
     "flow profiles. To fill an area (glue area, potting), draw its outline as a closed shape then call remplir_forme: never "
     "fake a fill with a spiral. When the request is about a real object (a phone, a housing, a lid), also make the part to 3D print: "
     "creer_piece, creer_recette, placer_piece, then ajouter_cordon_sur_piece (or ajouter_element for free paths), then "
-    "verifier_recette; give the user the path of the STL file to print. A simple recognisable mock-up is enough. Always write descriptions WITHOUT any customer name. To answer 'have we already done something like "
+    "verifier_recette; give the user the path of the STL file to print. A simple recognisable mock-up is enough. "
+    "To draw from a picture (a house, a logo): find an image on the web, download it yourself to a temporary folder (these "
+    "tools have no network access), call importer_image, trace its edges with ajouter_element (polyligne) reading the "
+    "coordinates on the millimetre grid of the returned view, then call apercu_recette, compare, fix what is off with "
+    "modifier_element or retirer_element, and finish with verifier_recette. Prefer a few long continuous paths, closed "
+    "where the edge is closed, to many tiny segments. Always write descriptions WITHOUT any customer name. To answer 'have we already done something like "
     "this?', use chercher_recettes_proches and only offer the public videos it returns."
 )
 
@@ -27,7 +32,8 @@ def contexte_par_defaut() -> outils.Contexte:
     fichier = dossier.parent / "index-recettes" / "vecteurs.json"
     embedder = index.EmbedderParesseux(index.MODELE_DEFAUT, index.embedder_fastembed)
     return outils.Contexte(dossier=dossier, lire_config=config.read_config, index=index.Index(dossier, fichier, embedder),
-                           dossier_pieces=dossier.parent / "pieces", dossier_impression=Path.home() / "Downloads" / "VFR parts")
+                           dossier_pieces=dossier.parent / "pieces", dossier_impression=Path.home() / "Downloads" / "VFR parts",
+                           dossier_images=dossier.parent / "images")
 
 
 def construire_serveur(ctx: outils.Contexte) -> FastMCP:
@@ -86,6 +92,25 @@ def construire_serveur(ctx: outils.Contexte) -> FastMCP:
         "outline" bead on a part. `ecart_mm` line spacing 1-20 (default 2), `angle_deg` line direction, `contour` draws the
         outline first (default true). A closed shape inside it is a hole, unless it is filled too. actif=false removes the fill."""
         return outils.remplir_forme(ctx, id_, element_id, actif, ecart_mm, angle_deg, contour)
+
+    @mcp.tool(structured_output=False)
+    def importer_image(id_: str, fichier: str, u: float | None = None, v: float | None = None,
+                       largeur_mm: float | None = None):
+        """Put a picture on the table of a recipe, to trace beads over it. `fichier` is the path of a PNG, JPEG or WebP file
+        on this computer (download it first: this tool has no network access). `u`, `v` centre of the picture (default:
+        centre of the table), `largeur_mm` its width (default 100, shrunk to fit the table). One picture per recipe: calling
+        it again replaces or moves it. Returns the picture with a grid in table millimetres: read the coordinates of the
+        edges on it."""
+        resume, png = images.importer_image(ctx, id_, fichier, u, v, largeur_mm)
+        return [resume, Image(data=png, format="png")]
+
+    @mcp.tool(structured_output=False)
+    def apercu_recette(id_: str):
+        """Look at a recipe: top view of the table with a millimetre grid, the background picture (faded), every bead and
+        dot with its element id, and anything outside the table in red. Use it after drawing to check the result. It does not
+        show the glue width or the fill lines."""
+        resume, png = images.apercu_recette(ctx, id_)
+        return [resume, Image(data=png, format="png")]
 
     @mcp.tool()
     def creer_piece(nom: str, formes: list[dict]) -> dict:
