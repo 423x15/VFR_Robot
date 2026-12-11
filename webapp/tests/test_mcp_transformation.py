@@ -149,3 +149,39 @@ def test_recette_avec_piece_refusee_et_recette_inconnue(ctx, id_):
         transformation.transformer_dessin(ctx, id_, decalage_u=5)
     with pytest.raises(ErreurMCP, match="Recipe not found."):
         transformation.transformer_dessin(ctx, "inconnue", decalage_u=5)
+
+
+def test_forme_remplie_et_son_trou_ne_se_separent_pas(ctx, id_):
+    outils.ajouter_element(ctx, id_, "rectangle", {"coin": [50, 50], "largeur_mm": 100, "profondeur_mm": 60})
+    outils.ajouter_element(ctx, id_, "cercle", {"centre": [100, 80], "rayon_mm": 10})
+    outils.ajouter_element(ctx, id_, "cercle", {"centre": [250, 150], "rayon_mm": 10})          # sans rapport avec le remplissage
+    outils.remplir_forme(ctx, id_, "e1", ecart_mm=3)
+    for choix in (["e1"], ["e2"]):
+        with pytest.raises(ErreurMCP, match="hole"):
+            transformation.transformer_dessin(ctx, id_, decalage_u=10, elements=choix)
+    assert outils.lire_recette(ctx, id_)["version"] == 5
+    transformation.transformer_dessin(ctx, id_, decalage_u=10, elements=["e1", "e2"])           # ensemble : accepté
+    transformation.transformer_dessin(ctx, id_, decalage_u=-10, elements=["e3"])                 # étranger au remplissage : accepté
+
+
+def test_avertissements_apres_un_changement_d_echelle(ctx, id_):
+    outils.ajouter_element(ctx, id_, "rectangle", {"coin": [50, 50], "largeur_mm": 40, "profondeur_mm": 30}, recouvrement_mm=5)
+    outils.ajouter_element(ctx, id_, "rectangle", {"coin": [150, 50], "largeur_mm": 40, "profondeur_mm": 30})
+    outils.remplir_forme(ctx, id_, "e2")
+    r = transformation.transformer_dessin(ctx, id_, echelle=1.5)
+    texte_ = " ".join(r["avertissements"])
+    assert "e1" in texte_ and "overlap" in texte_ and "e2" in texte_ and "fill" in texte_
+    assert transformation.transformer_dessin(ctx, id_, decalage_u=5)["avertissements"] == []     # un simple décalage n'en donne pas
+
+
+def test_forme_presque_fermee_qui_cesse_de_l_etre(ctx, id_):
+    outils.ajouter_element(ctx, id_, "polyligne", {"points": [[100, 100], [140, 100], [140, 130], [100, 130], [100, 100.3]]})
+    r = transformation.transformer_dessin(ctx, id_, echelle=3)
+    assert any("e1" in a and "closed" in a for a in r["avertissements"])
+
+
+def test_element_sans_identifiant_et_piece_ajoutee_entre_temps(ctx, id_):
+    outils.ajouter_element(ctx, id_, "point", {"x": 10, "y": 10})
+    recettes.mettre_a_jour(id_, lambda c: {**c, "elements": [*c["elements"], {"type": "point", "x": 20, "y": 20}]}, ctx.dossier)
+    with pytest.raises(ErreurMCP, match="no id"):
+        transformation.transformer_dessin(ctx, id_, decalage_u=5)
