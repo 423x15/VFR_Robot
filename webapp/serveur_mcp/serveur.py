@@ -6,7 +6,7 @@ from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP, Image
 
-from serveur_mcp import images, index, outils, pieces
+from serveur_mcp import images, index, outils, pieces, texte
 from serveur_mcp.erreurs import ErreurMCP
 from services import config, recettes
 
@@ -14,7 +14,7 @@ INSTRUCTIONS = (
     "Tools to build and search dispensing recipes (simulation only: nothing here can move the robot or run the dispenser; "
     "the operator opens the recipe in the web app and runs it). Build a recipe step by step: creer_recette, then "
     "ajouter_element for each shape, then verifier_recette. Call decrire_format_recette first if unsure about shapes and "
-    "flow profiles. To fill an area (glue area, potting), draw its outline as a closed shape then call remplir_forme: never "
+    "flow profiles. For any lettering (a name, a slogan, a number) call ajouter_texte: never draw letters with polylines. To fill an area (glue area, potting), draw its outline as a closed shape then call remplir_forme: never "
     "fake a fill with a spiral. When the request is about a real object (a phone, a housing, a lid), also make the part to 3D print: "
     "creer_piece, creer_recette, placer_piece, then ajouter_cordon_sur_piece (or ajouter_element for free paths), then "
     "verifier_recette; give the user the path of the STL file to print. A simple recognisable mock-up is enough. "
@@ -76,6 +76,17 @@ def construire_serveur(ctx: outils.Contexte) -> FastMCP:
         Closed shapes overlap their start automatically (flow ramps up then down); `recouvrement_mm` sets that length
         (0 = off)."""
         return outils.ajouter_element(ctx, id_, forme, params, profil, vitesse_mm_s, hauteur_mm, recouvrement_mm)
+
+    @mcp.tool()
+    def ajouter_texte(id_: str, message: str, hauteur_mm: float = 30, u: float | None = None, v: float | None = None,
+                      profil: dict | None = None) -> dict:
+        """Write a message on a recipe with the Workshop's Text tool: single-stroke capital letters (lowercase becomes
+        capitals, accents are dropped; letters, digits and . , ! ? : - ' + / ( ) only; other characters are removed and
+        listed in `inconnus`). One bead per stroke, one dot where a letter has one. `hauteur_mm` = height of the capitals
+        (5 to 200, default 30), `u`, `v` = centre of the whole text on the table (default: centre of the table), `\\n` starts
+        a new line, 80 characters at most. Refused if it does not fit the table. Use this for any lettering instead of
+        drawing letters yourself. Optional flow `profil` for every stroke."""
+        return texte.ajouter_texte(ctx, id_, message, hauteur_mm, u, v, profil)
 
     @mcp.tool()
     def modifier_element(id_: str, element_id: str, champs: dict) -> dict:
