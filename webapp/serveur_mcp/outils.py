@@ -284,6 +284,9 @@ def decrire_format_recette() -> dict:
                         "never fake a fill with a spiral or a zigzag polyline. ecart_mm 1-20 (line spacing, default 2), "
                         "angle_deg (line direction), contour (draw the outline first, default true). A closed shape lying "
                         "inside a filled one is a hole, unless it is filled too."),
+        "texte": {"outil": "ajouter_texte", "police": "single-stroke capitals: A-Z (lowercase and accents are converted), 0-9 and . , ! ? : - ' + / ( )",
+                  "reglages": "hauteur_mm 5-200 (default 30) = height of the capitals; u, v = centre of the whole text; at most 80 characters; \\n = new line",
+                  "resultat": "one bead per stroke (named Text “H” in the Workshop), one dot for each . or !"},
         "pieces": {
             "ordre": "creer_piece, creer_recette, placer_piece, ajouter_cordon_sur_piece, verifier_recette",
             "formes": {

@@ -12,7 +12,7 @@ from services import config                                          # noqa: E40
 ATTENDUS = {"lister_recettes", "lire_recette", "creer_recette", "modifier_recette", "ajouter_element", "modifier_element",
             "ajouter_video", "verifier_recette", "estimer_tension", "chercher_recettes_proches", "decrire_format_recette",
             "creer_piece", "placer_piece", "ajouter_cordon_sur_piece", "remplir_forme", "retirer_element",
-            "importer_image", "apercu_recette", "redresser_image"}
+            "importer_image", "apercu_recette", "redresser_image", "ajouter_texte"}
 INTERDITS = ("run", "start", "arm", "connect", "move", "stop", "execute", "robot", "doseur", "delete", "supprimer")
 
 
@@ -79,6 +79,14 @@ def test_image_renvoyee_a_claude(srv, tmp_path):
     plat = asyncio.run(srv.call_tool("redresser_image", {"id_": r["id"], "largeur_mm": 80, "hauteur_mm": 60,
                        "coins": [[u - d, v - d], [u + d, v - d], [u + d, v + d], [u - d, v + d]]}))
     assert [c.type for c in plat] == ["text", "image"]
+
+
+def test_texte_par_le_mcp(srv):
+    r = appeler(srv, "creer_recette", {"nom": "Sign"})
+    t = appeler(srv, "ajouter_texte", {"id_": r["id"], "message": "Hi!", "hauteur_mm": 20})
+    assert t["nb_elements"] == 6 and t["message"] == "HI!"
+    assert appeler(srv, "lire_recette", {"id_": r["id"]})["elements"][0]["params"]["texte"]["lettre"] == "H"
+    assert "texte" in appeler(srv, "decrire_format_recette", {})
 
 
 def test_erreur_d_outil_lisible(srv):
