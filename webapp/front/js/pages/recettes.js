@@ -85,7 +85,7 @@ export function monter(conteneur, { store, appeler, sous }) {
 
   function carte(r) {
     const c = el("div", "carte");
-    const vig = el("div", "vig"); vig.innerHTML = vignetteSvg(r.elements, config ? plateauDepuisConfig(config) : null, { jonction_mm: config?.jonction?.longueur_mm });
+    const vig = el("div", "vig"); vig.innerHTML = vignetteSvg(r.elements, config ? plateauDepuisConfig(config) : null, { jonction_mm: config?.jonction?.longueur_mm }, r.image_fond);
     if (r.piece) {                       // recette avec une pièce : la vue 3D remplace le dessin dès qu'elle est prête
       vignette3d ||= creerVignettes((recette, voulue) => photographier(recette, appeler, voulue));
       vignette3d(r, () => !demonte).then((url) => {

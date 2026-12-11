@@ -6,6 +6,7 @@ import { recetteInitiale } from "../js/pages/atelier/modele.js";
 import { sauvegarder, restaurer } from "../js/pages/atelier/memoire.js";
 import { creerDemo } from "../js/pages/atelier/demo.js";
 import { dessinSvg } from "../js/pages/recettes/live-modele.js";
+import { vignetteSvg } from "../js/pages/recettes/modele.js";
 
 const FOND = { id: "0123456789abcdef", u: 100, v: 80, largeur_mm: 60 };
 const projet = () => creerProjet(recetteInitiale(null));
@@ -72,4 +73,12 @@ test("vue Live : image centrée sous le dessin, absente sans image", () => {
   assert.match(svg, /<image href="\/api\/images\/0123456789abcdef" x="70" y="-2920" width="60" height="6000" preserveAspectRatio="xMidYMid meet"/);
   assert.doesNotMatch(dessinSvg({ id: "a", elements: [] }, plateau, null), /<image/);
   assert.doesNotMatch(dessinSvg({ id: "a", elements: [], image_fond: { ...FOND, id: '"><x' } }, plateau, null), /<image/);
+});
+
+test("carte de la page Recipes : image sous le tracé, à l'échelle de la vignette", () => {
+  const plateau = { largeur: 640, profondeur: 600 };                // vignette 320 × 300 : moitié
+  const svg = vignetteSvg([], plateau, {}, FOND);
+  assert.match(svg, /<image href="\/api\/images\/0123456789abcdef" x="70" y="-2920" width="60" height="6000"[^>]* transform="scale\(0.5 0.5\)"/);
+  assert.doesNotMatch(vignetteSvg([], plateau, {}), /<image/);
+  assert.doesNotMatch(vignetteSvg([], plateau, {}, { ...FOND, id: '"><x' }), /<image/);
 });

@@ -27,3 +27,8 @@ def test_image_retiree_seulement_si_demande(tmp_path):
     assert "image_fond" in recettes.lire(r["id"], tmp_path)
     recettes.enregistrer(r["id"], {**BASE, "image_fond": None}, tmp_path)           # null explicite : retirée
     assert "image_fond" not in recettes.lire(r["id"], tmp_path)
+
+
+def test_resume_donne_l_image_pour_les_cartes(tmp_path):
+    recettes.creer({**BASE, "image_fond": FOND}, tmp_path)
+    assert recettes.lister(tmp_path)[0]["image_fond"] == FOND

@@ -315,7 +315,7 @@ def resume(recette: dict) -> dict:
         "nb_elements": len(recette["elements"]), "duree_s": _duree(recette),
         "statut": "teste_reel" if teste else "simulation",
         "categorie": "cordons" if any(e.get("type") == "cordon" for e in recette["elements"]) else "potting",
-        "modifie": str(recette.get("modifie", "")), "elements": recette["elements"], "piece": recette.get("piece"),
+        "modifie": str(recette.get("modifie", "")), "elements": recette["elements"], "piece": recette.get("piece"), "image_fond": recette.get("image_fond"),
         "description": recette.get("description", ""), "application": recette.get("application", ""),
         "produit": recette.get("produit", ""), "diametre_cordon_mm": recette.get("diametre_cordon_mm"),
         "tags": recette.get("tags", []), "videos": recette.get("videos", []),
