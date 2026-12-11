@@ -50,6 +50,8 @@ over Ethernet and modulates the dispenser flow while the robot moves. Use cases:
 The project ships a local [MCP](https://modelcontextprotocol.io) server, so Claude (desktop app or Claude Code) or another MCP client such as the ChatGPT desktop app can:
 
 - **create and edit recipes** from a plain-language request: shapes, text strokes, flow profiles;
+- **draw from a picture**: import a drawing, a logo or a photo of a part (such as a circuit board), straighten the photo to its real dimensions, zoom on each area to place beads and dots, and check the result on a top view with a millimetre grid;
+- **write text** with the Workshop's single-stroke letters, **move, scale or centre** a drawing, and **repeat a pattern** on a grid;
 - **check** them (table limits, voltage, speed, whether the dispenser can deliver that bead);
 - **find similar recipes already done**, with a local similarity search (embeddings computed on your computer), to reuse an existing demo video.
 
@@ -120,15 +122,15 @@ On macOS, you can double-click `Lancer-VFR-Robot.command` instead.
 
 ```bash
 cd banc-dosage && python -m pytest -q        #  92 tests: drivers and simulators
-cd webapp      && python -m pytest -q        # 684 tests: API, services, trajectories, safety, MCP server
-cd webapp      && node --test "front/tests/*.test.mjs"   # 556 tests: front-end logic (Node ≥ 22)
+cd webapp      && python -m pytest -q        # 869 tests: API, services, trajectories, safety, MCP server
+cd webapp      && node --test "front/tests/*.test.mjs"   # 614 tests: front-end logic (Node ≥ 22)
 ```
 
 ## What has been validated on real hardware
 
 - ✅ Relays, analogue module, dispenser and flow modulation; robot over Ethernet (read, R0/R1/R3/R4, M1/M2/M3, **M7**, JOG); table calibration.
 - ✅ The front end on the real robot, at about 30 mm/s: start-up, calibration, JOG, stylus follow, multi-element dry run, dispensing (dots, lines, square, spiral), flow profiles and painted flow, stop in the middle of dispensing, variable Z, drawing on an imported STL part, return to start, recipes, demo mode, iPad access.
-- 🔶 **Not yet tried on the robot**: the Text tool (writing messages), the “Needle height” calibration, volumes on a scale, running a recipe created by an AI assistant (tried in simulation only), the MCP installation on Windows.
+- 🔶 **Not yet tried on the robot**: the Text tool (writing messages), the “Needle height” calibration, volumes on a scale, running a recipe created by an AI assistant (tried in simulation only), the accuracy of beads placed from a photo (never measured on a real part: always use “Check position with robot” before dispensing), the MCP installation on Windows.
 - 🔶 **Known limits**: speeds well above 30 mm/s are not validated (a 100 mm/s path locked up the robot); fault detection of the EC200 2.0 controller (fixed level or blinking?) is not validated, so a real dispenser fault is only covered in simulation; flow / voltage calibration is still to be done.
 
 ## How it was built

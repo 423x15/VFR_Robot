@@ -123,6 +123,7 @@ n'envoie plus rien pendant 0,6 s. Le mouvement est donc par à-coups : limite as
 - **Journal du serveur noyé** par le sondage d'état (1 requête/s) → filtre du journal d'accès.
 - **Traduction de l'interface** : ~7 000 lignes parcourues, textes remplacés par un outil qui **vérifie chaque remplacement**, glossaire fixé (Atelier = Workshop, Banc = Bench, Cordon =
   Bead…) ; pièges : un message utilisé comme **condition** dans le code (« erreur robot »), la virgule décimale, les tests qui assertaient du français.
+- **L'IA qui trace à côté (2026-12-11)** : demandé à Claude de contourner un chat importé, le tracé était nettement à côté (l'IA lisait des coordonnées sur une vue du plateau entier, l'image en tout petit). Mesure plutôt qu'intuition : la détection de contours de l'Atelier collait à l'image, et sur une photo de carte électronique, un zoom avec grille fine donnait quelques dixièmes de mm. D'où le zoom (`apercu_recette(zone)`) et le redressage de la photo à ses vraies dimensions, et pas de YOLO (annotation lourde, classes figées). Piège de CI : un test de parité JS/Python en égalité exacte échouait sur Linux (sinus et cosinus) → tolérance.
 - **Hygiène du dépôt** : voir la section suivante.
 
 ## Hygiène du dépôt (audit du 2026-11-30)

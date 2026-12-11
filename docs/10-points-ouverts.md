@@ -20,6 +20,18 @@
 | Limites mécaniques | course X 0-300, Y 0-320 et plateau 320 × 300 mm confirmés le 2026-11-25 ; `limites` (0-400) n'est que le repli sans calibration | comportement à la butée |
 | DB37 (E/S) | brochage, NPN/PNP non relevés | manuel « External Control I (I/O-SYS) » ; 0 V de l'alim 24 V sur la masse E/S, jamais le +24 V |
 
+## MCP : photo, texte, motifs (2026-12-11, simulation seulement)
+| Sujet | État | À faire |
+|---|---|---|
+| **Précision d'un tracé tiré d'une photo** | quelques dixièmes de mm sur une photo de carte, jugé à l'œil sur zoom, jamais mesuré sur une pièce posée | poser la pièce, « Check position with robot », mesurer l'écart ; redresser la photo (`redresser_image`) avec les vraies dimensions |
+| Images PNG 16 bits | rendues presque blanches sans erreur | convertir avant l'import |
+| Image très fine (rapport > 1:1000) | message d'erreur peu clair | refuser avec un message dédié |
+| Image dans la vue Live 3D (recette avec pièce) | absente (vue plate seulement) | la dessiner dans la scène 3D si utile |
+| **Ctrl+Z après « New drawing »** | ramène les cordons mais pas l'image de fond | ajouter `image_fond` à l'historique |
+| **Verrou des recettes** | local à chaque processus : le MCP et l'app web sont deux processus, une sauvegarde simultanée peut écraser l'autre | verrou de fichier si les deux écrivent en même temps |
+| `repeter` | copies dosées rangée par rangée (pas de serpentin) | option de parcours en serpentin pour gagner du temps |
+| Détection automatique de contours côté MCP | non faite (l'Atelier l'a : « Outlines from the image ») | utile pour logos nets ; cordon au milieu d'un trait épais non fait |
+
 ## Doseur
 | Sujet | État | À faire |
 |---|---|---|

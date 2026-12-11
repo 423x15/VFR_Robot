@@ -1,6 +1,6 @@
 # Serveur MCP « recettes »
 
-Permet à Claude (Claude Desktop ou Claude Code) de **créer des recettes de dosage en simulation** à partir d'une demande en langage naturel, de les vérifier, et de **retrouver les recettes proches déjà faites** (avec leurs vidéos publiques). L'équipe ouvre ensuite la recette dans la page Recettes et la lance elle-même, comme n'importe quelle recette.
+Permet à Claude (Claude Desktop ou Claude Code) de **créer des recettes de dosage en simulation** à partir d'une demande en langage naturel, d'une image ou d'une photo, de les vérifier, et de **retrouver les recettes proches déjà faites** (avec leurs vidéos publiques). L'équipe ouvre ensuite la recette dans la page Recettes et la lance elle-même, comme n'importe quelle recette.
 Conception : [`superpowers/specs/2026-12-09-mcp-recettes-design.md`](superpowers/specs/2026-12-09-mcp-recettes-design.md). Statut : 🔶 simulation / tests ; aucun essai au robot réel (il n'y a rien à essayer : voir ci-dessous).
 
 ## Ce que le MCP ne peut pas faire
@@ -9,7 +9,7 @@ Aucun outil ne lance, n'arme, ne connecte ni ne déplace le robot ou le doseur. 
 ## Installation (sur le poste qui lance Claude)
 **Sans rien connaître : la page Recipes › Live with Claude** affiche un texte à copier dans l'onglet Code de l'app Claude ; Claude fait l'installation (Mac : `Lancer-MCP-VFR.command --install` ; Windows : `Lancer-MCP-VFR.bat --install`).
 
-**À la main (macOS) : double-cliquer sur [`Lancer-MCP-VFR.command`](../Lancer-MCP-VFR.command).** Il utilise le `.venv` du projet, y installe `webapp/requirements-mcp.txt` (SDK `mcp` **< 2** : la 2.x a renommé FastMCP et casse le serveur, + `fastembed`), télécharge le modèle d'embedding (~220 Mo, une fois, rangé dans `webapp/data/modeles/`), enregistre le serveur dans Claude Code (`claude mcp add … --scope user`) et affiche le bloc à coller pour Claude Desktop. Le même fichier sert ensuite de commande à Claude : lancé sans terminal, il démarre le serveur MCP sur stdio (rien n'est affiché, la sortie standard est réservée au protocole).
+**À la main (macOS) : double-cliquer sur [`Lancer-MCP-VFR.command`](../Lancer-MCP-VFR.command).** Il utilise le `.venv` du projet, y installe `webapp/requirements-mcp.txt` (SDK `mcp` **< 2** : la 2.x a renommé FastMCP et casse le serveur, + `fastembed`, `manifold3d` et `pillow` ; relancer le lanceur après une mise à jour qui ajoute une dépendance), télécharge le modèle d'embedding (~220 Mo, une fois, rangé dans `webapp/data/modeles/`), enregistre le serveur dans Claude Code (`claude mcp add … --scope user`) et affiche le bloc à coller pour Claude Desktop. Le même fichier sert ensuite de commande à Claude : lancé sans terminal, il démarre le serveur MCP sur stdio (rien n'est affiché, la sortie standard est réservée au protocole).
 
 **À la main (Windows) : double-cliquer sur [`Lancer-MCP-VFR.bat`](../Lancer-MCP-VFR.bat)** (**non essayé sur un PC Windows**). Il crée un environnement séparé `.venv-mcp`, installe les mêmes dépendances, télécharge le modèle, enregistre le serveur dans Claude Code et affiche le bloc pour Claude Desktop. Contrairement au `.command`, il ne sert qu'à installer : Claude lance ensuite directement le Python de `.venv-mcp`. À relancer après une mise à jour qui ajoute une dépendance.
 

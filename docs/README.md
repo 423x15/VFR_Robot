@@ -24,7 +24,7 @@ Cette documentation décrit ce qui est établi (testé sur le matériel), ce qui
 | [10-points-ouverts.md](10-points-ouverts.md) | Questions techniques ouvertes (robot, doseur) |
 | [11-branchements.md](11-branchements.md) | Guide de câblage |
 | [12-journal-du-projet.md](12-journal-du-projet.md) | **Journal du projet** : chronologie, décisions, cas d'étude, limites, comment présenter (support portfolio) |
-| [14-serveur-mcp.md](14-serveur-mcp.md) | **Serveur MCP** : Claude crée et cherche des recettes en simulation (sans accès au robot) |
+| [14-serveur-mcp.md](14-serveur-mcp.md) | **Serveur MCP** : Claude crée et cherche des recettes en simulation, à partir de mots, d'images ou de photos (sans accès au robot) |
 
 ### Suivi et conception (`superpowers/`)
 | Fichier | Contenu |
