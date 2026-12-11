@@ -5,6 +5,7 @@ import { el } from "../../dom.js";
 import { decimale } from "../../format.js";
 import { alerteLancer, construireRequete, etatBoutons, libelleProgression, suiteAppuiLancer, signatureProjet, numerosEnvoyes } from "./execution.js";
 import { dureeEstimee } from "./modele.js";
+import { champImage } from "./projet.js";
 
 const DELAI_CONFIRMATION_MS = 4000;
 let essaiReussi = null;              // signature du dernier essai à blanc réussi (survit au changement de page)
@@ -109,10 +110,10 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, getZer
 
   // ---- Enregistrer dans Recettes
   const corpsRecette = () => {
-    const { recette, elements, piece } = projet.etat();
+    const { recette, elements, piece, image_fond } = projet.etat();
     const { vitesse_mm_s, hauteur_mm, hauteur_deplacement_mm, debit_v, duree_point_s, pre_dosage_s, epaisseur_mm = 0 } = recette;
     return { nom: champNom.value.trim(), materiau: recette.materiau || "",
-      reglages: { vitesse_mm_s, hauteur_mm, hauteur_deplacement_mm, debit_v, duree_point_s, pre_dosage_s, epaisseur_mm }, elements, piece };
+      reglages: { vitesse_mm_s, hauteur_mm, hauteur_deplacement_mm, debit_v, duree_point_s, pre_dosage_s, epaisseur_mm }, elements, piece, ...champImage(image_fond) };
   };
   function ouvrirEnreg() {
     champNom.value = projet.etat().recette.nom || "";
@@ -181,8 +182,10 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, getZer
   function rendre() {
     const t = projet.totaux();
     nb.b.textContent = String(t.nb);
-    bEnreg.disabled = t.nb === 0; bEnreg.title = t.nb === 0 ? "Draw at least one element" : "Save the drawing to the recipes";
-    modif.hidden = demo || t.nb === 0 || !projet.modifie();
+    // une recette sans élément mais avec une image (tout juste créée par Claude) peut être enregistrée après retouche
+    const vide = t.nb === 0 && !(projet.source() && projet.etat().image_fond !== null && projet.modifie());
+    bEnreg.disabled = vide; bEnreg.title = vide ? "Draw at least one element" : "Save the drawing to the recipes";
+    modif.hidden = demo || vide || !projet.modifie();
     modif.textContent = projet.source() ? "Modified" : "Not saved";
     const dureeS = dureeEstimee(projet.etat().elements, projet.etat().recette, getVitesseApproche(), getZDeplacement());
     duree.b.textContent = `≈ ${dureeS < 10 ? decimale(dureeS, 1) : Math.round(dureeS)} s`;

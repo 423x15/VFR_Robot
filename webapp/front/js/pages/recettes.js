@@ -43,7 +43,7 @@ export function monter(conteneur, { store, appeler, sous }) {
   recherche.addEventListener("input", () => { texte = recherche.value; rendre(); });
 
   const enCours = () => { const e = store.courant(); return !!(e && (e.cordon_en_cours || e.cordon_actif)); };
-  const dessinAPerdre = () => projet.etat().elements.length > 0 && projet.modifie();
+  const dessinAPerdre = () => (projet.etat().elements.length > 0 || !!projet.source()) && projet.modifie();
 
   // Bouton à deux temps : jamais de confirm() natif (il bloquerait la page, ARRÊT compris).
   function deuxTemps(bouton, libelleConfirmation, action, exige = () => true) {
@@ -63,7 +63,7 @@ export function monter(conteneur, { store, appeler, sous }) {
     if (enCours()) { message = "A run is in progress: wait for it to finish before opening another recipe."; rendre(); return; }
     try {
       const r = await appeler(`/api/recettes/${id}`);
-      projet.charger({ id: r.id, version: r.version, recette: { ...recetteInitiale(config), ...r.reglages, nom: r.nom, materiau: r.materiau }, elements: r.elements, piece: r.piece });
+      projet.charger({ id: r.id, version: r.version, recette: { ...recetteInitiale(config), ...r.reglages, nom: r.nom, materiau: r.materiau }, elements: r.elements, piece: r.piece, image_fond: r.image_fond });
       versAtelier(intention);
     } catch (e) { message = e.message || String(e); rendre(); }
   }
@@ -77,7 +77,7 @@ export function monter(conteneur, { store, appeler, sous }) {
     try {
       await appeler(`/api/recettes/${r.id}`, { methode: "DELETE" });
       const s = projet.source();
-      if (s && s.id === r.id) { const { recette, elements, piece } = projet.etat(); projet.charger({ id: null, recette, elements, piece }); sauvegarder(projet); }
+      if (s && s.id === r.id) { const { recette, elements, piece, image_fond } = projet.etat(); projet.charger({ id: null, recette, elements, piece, image_fond }); sauvegarder(projet); }
       message = `Recipe “${r.nom}” deleted`;
       await recharger();
     } catch (e) { message = e.message || String(e); rendre(); }
@@ -85,7 +85,7 @@ export function monter(conteneur, { store, appeler, sous }) {
 
   function carte(r) {
     const c = el("div", "carte");
-    const vig = el("div", "vig"); vig.innerHTML = vignetteSvg(r.elements, config ? plateauDepuisConfig(config) : null, { jonction_mm: config?.jonction?.longueur_mm });
+    const vig = el("div", "vig"); vig.innerHTML = vignetteSvg(r.elements, config ? plateauDepuisConfig(config) : null, { jonction_mm: config?.jonction?.longueur_mm }, r.image_fond);
     if (r.piece) {                       // recette avec une pièce : la vue 3D remplace le dessin dès qu'elle est prête
       vignette3d ||= creerVignettes((recette, voulue) => photographier(recette, appeler, voulue));
       vignette3d(r, () => !demonte).then((url) => {

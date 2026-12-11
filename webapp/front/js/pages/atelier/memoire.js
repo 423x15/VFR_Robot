@@ -6,9 +6,9 @@ const stockageDefaut = () => { try { return globalThis.localStorage; } catch (_)
 
 export function sauvegarder(projet, stockage = stockageDefaut()) {
   try {
-    const { recette, elements, piece } = projet.etat();
+    const { recette, elements, piece, image_fond } = projet.etat();
     const source = projet.source();
-    stockage.setItem(CLE, JSON.stringify({ recette, elements, piece, source }));
+    stockage.setItem(CLE, JSON.stringify({ recette, elements, piece, image_fond, source }));
   } catch (_) { /* quota, navigation privée… : on perd seulement la mémoire locale */ }
 }
 
@@ -37,7 +37,7 @@ export function restaurer(projet, stockage = stockageDefaut()) {
         || !Array.isArray(d.elements) || !d.elements.every(estElement)) return false;
     const s = d.source && typeof d.source.id === "string" ? d.source : null;
     projet.charger({ id: s ? s.id : null, version: s && Number.isInteger(s.version) ? s.version : null,
-      recette: recetteSure(d.recette), elements: d.elements.filter((e) => e.forme !== "piece"), piece: d.piece, instantane: s && typeof s.instantane === "string" ? s.instantane : null });
+      recette: recetteSure(d.recette), elements: d.elements.filter((e) => e.forme !== "piece"), piece: d.piece, image_fond: d.image_fond, instantane: s && typeof s.instantane === "string" ? s.instantane : null });
     return true;
   } catch (_) { return false; }
 }

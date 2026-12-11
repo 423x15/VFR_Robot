@@ -29,10 +29,12 @@ class Contexte:
     index: Index
     dossier_pieces: Path | None = None           # STL gardés par l'app ; défaut : voisin des recettes
     dossier_impression: Path | None = None       # copie à envoyer à l'imprimante 3D
+    dossier_images: Path | None = None           # images de fond ; défaut : voisin des recettes
 
     def __post_init__(self):
         self.dossier_pieces = self.dossier_pieces or self.dossier.parent / "pieces"
         self.dossier_impression = self.dossier_impression or self.dossier.parent / "a-imprimer"
+        self.dossier_images = self.dossier_images or self.dossier.parent / "images"
 
 
 @contextmanager

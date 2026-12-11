@@ -106,6 +106,15 @@ def _valider_piece(p) -> None:
     _verifier_nombres(p, "piece")
 
 
+def _valider_image_fond(i) -> dict:
+    """Image posée sur le plateau (fichier dans data/images/) : `u`, `v` = centre, en mm."""
+    if not (isinstance(i, dict) and isinstance(i.get("id"), str) and re.fullmatch(r"[0-9a-f]{16}", i["id"])
+            and _coord(i.get("u")) and _coord(i.get("v"))
+            and _fini(i.get("largeur_mm")) and 1 <= i["largeur_mm"] <= 2 * COORD_MAX):
+        raise ErreurRecette("Malformed background image in the recipe.")
+    return {k: i[k] for k in ("id", "u", "v", "largeur_mm")}
+
+
 def _texte(valeur, nom: str, maxi: int) -> str:
     if not isinstance(valeur, str) or len(valeur) > maxi:
         raise ErreurRecette(f"“{nom}” must be text of at most {maxi} characters.")
@@ -185,7 +194,9 @@ def _valider(corps) -> dict:
     piece = corps.get("piece")
     if piece is not None:
         _valider_piece(piece)
-    return {"nom": nom.strip(), "materiau": materiau.strip(), "piece": piece,
+    fond = corps.get("image_fond")
+    extra = {"image_fond": _valider_image_fond(fond)} if fond is not None else {}    # écrit seulement s'il y en a une
+    return {"nom": nom.strip(), "materiau": materiau.strip(), "piece": piece, **extra,
             "reglages": {k: reglages[k] for k in _REGLAGES + hauteurs + tuple(c for c in _REGLAGES_FACULTATIFS if c in reglages)},
             "elements": elements, **_valider_meta(corps)}
 
@@ -234,6 +245,8 @@ def enregistrer(id_: str, corps: dict, dossier: Path | None = None) -> dict:
         ancienne = _charger(chemin)
         recette = {**ancienne, **v, "modifie": _maintenant(), "version": int(ancienne.get("version", 1)) + 1,
                    "teste_reel": False, "teste_version": None}
+        if "image_fond" in corps and corps["image_fond"] is None:      # null explicite : l'image est retirée
+            recette.pop("image_fond", None)
         _ecrire(chemin, recette)
     return recette
 
@@ -244,7 +257,7 @@ def mettre_a_jour(id_: str, transformation, dossier: Path | None = None) -> dict
     chemin = _chemin(id_, dossier)
     with _VERROU:
         courante = _charger(chemin)
-        corps = {k: courante[k] for k in ("nom", "materiau", "reglages", "elements", "piece", *CHAMPS_META) if k in courante}
+        corps = {k: courante[k] for k in ("nom", "materiau", "reglages", "elements", "piece", "image_fond", *CHAMPS_META) if k in courante}
         return enregistrer(id_, transformation(corps), dossier)
 
 
@@ -302,7 +315,7 @@ def resume(recette: dict) -> dict:
         "nb_elements": len(recette["elements"]), "duree_s": _duree(recette),
         "statut": "teste_reel" if teste else "simulation",
         "categorie": "cordons" if any(e.get("type") == "cordon" for e in recette["elements"]) else "potting",
-        "modifie": str(recette.get("modifie", "")), "elements": recette["elements"], "piece": recette.get("piece"),
+        "modifie": str(recette.get("modifie", "")), "elements": recette["elements"], "piece": recette.get("piece"), "image_fond": recette.get("image_fond"),
         "description": recette.get("description", ""), "application": recette.get("application", ""),
         "produit": recette.get("produit", ""), "diametre_cordon_mm": recette.get("diametre_cordon_mm"),
         "tags": recette.get("tags", []), "videos": recette.get("videos", []),

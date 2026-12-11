@@ -27,13 +27,21 @@ const L = 320, H = 300;                       // taille de la vignette, comme la
 const fini = (v) => typeof v === "number" && Number.isFinite(v);
 const arrondi = (v) => Math.round(v * 10) / 10;
 
+// Image de fond d'une recette, en mm du plateau. Sa hauteur n'est pas connue ici : boîte très haute, « meet » l'ajuste à
+// la largeur et la centre.
+export function imageSvg(f, transform = "") {
+  if (!(f && /^[0-9a-f]{16}$/.test(f.id) && fini(f.u) && fini(f.v) && fini(f.largeur_mm))) return "";
+  const l = f.largeur_mm, h = 100 * l;
+  return `<image href="/api/images/${f.id}" x="${arrondi(f.u - l / 2)}" y="${arrondi(f.v - h / 2)}" width="${arrondi(l)}" height="${arrondi(h)}" preserveAspectRatio="xMidYMid meet" opacity="0.5"${transform ? ` transform="${transform}"` : ""}/>`;
+}
+
 // SVG du tracé (repère plateau → vignette 320 × 300). Classes `tr` (cordon) et `pt` (point) : couleurs du thème.
-export function vignetteSvg(elements, plateau, reglage) {
+export function vignetteSvg(elements, plateau, reglage, image) {
   const largeur = fini(plateau?.largeur) && plateau.largeur > 0 ? plateau.largeur : L;
   const profondeur = fini(plateau?.profondeur) && plateau.profondeur > 0 ? plateau.profondeur : H;
   const sx = L / largeur, sy = H / profondeur;
   const X = (u) => arrondi(u * sx), Y = (v) => arrondi(v * sy);
-  const corps = [];
+  const corps = [imageSvg(image, `scale(${Math.round(sx * 10000) / 10000} ${Math.round(sy * 10000) / 10000})`)];
   for (const e of elements || []) {
     if (e.type === "point" && fini(e.x) && fini(e.y)) {
       corps.push(`<circle class="pt" cx="${X(e.x)}" cy="${Y(e.y)}" r="11"/>`);

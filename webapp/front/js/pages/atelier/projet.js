@@ -54,7 +54,15 @@ function appliquer(table, patch, base) {
 
 const LIMITE_HISTORIQUE = 50;
 // Dessin sous forme de texte (comparaison « modifié ») ; sans pièce, la même forme qu'avant les pièces.
-const texte = ({ recette, elements, piece }) => JSON.stringify({ recette, elements, ...(piece ? { piece } : {}) });
+const texte = ({ recette, elements, piece, image_fond = null }) => JSON.stringify({ recette, elements, ...(piece ? { piece } : {}),
+  ...(image_fond !== null ? { image_fond } : {}) });
+
+// Image de fond d'une recette (posée par le MCP) : {id, u, v, largeur_mm} ; false = retirée par l'opérateur ; null = le
+// projet n'en a pas (l'enregistrement n'y touche alors pas). Hors historique Annuler.
+const imageValide = (i) => (i === false ? false : i && /^[0-9a-f]{16}$/.test(i.id) && [i.u, i.v, i.largeur_mm].every(Number.isFinite) && i.largeur_mm > 0
+  ? { id: i.id, u: i.u, v: i.v, largeur_mm: i.largeur_mm } : null);
+// Ce que l'enregistrement d'une recette envoie.
+export const champImage = (i) => (i ? { image_fond: i } : i === false ? { image_fond: null } : {});
 
 function reglerCercleSpirale(el, { rayon, tours } = {}, plateau = null) {
   const params = { ...el.params }, [cu, cv] = params.centre;
@@ -95,7 +103,7 @@ function suivrePiece(el, avant, apres) {
 export function creerProjet(recette) {
   // selection : l'élément ouvert à droite (un seul) ; groupe : 2 éléments ou plus sélectionnés ensemble (cadre, Maj + clic,
   // Select all), jamais en même temps qu'une sélection simple.
-  let etat = { recette: { ...recette }, elements: [], selection: null, groupe: [], piece: null };
+  let etat = { recette: { ...recette }, elements: [], selection: null, groupe: [], piece: null, image_fond: null };
   let compteur = 0;
   let source = null;                     // recette enregistrée dont vient le projet : {id, instantane}
   let abonnes = [];
@@ -162,13 +170,14 @@ export function creerProjet(recette) {
     modifie: () => (source ? projet.instantane() !== source.instantane : etat.elements.length > 0 || !!etat.piece),
     // `instantane` : le dessin tel qu'il a été ENVOYÉ (une retouche faite pendant l'envoi reste « modifiée »).
     marquerEnregistre(id, version = null, instantane = null) { source = { id, version, instantane: instantane ?? projet.instantane() }; for (const fn of abonnes) fn(etat); },
-    charger({ id = null, version = null, recette, elements, piece = null, instantane = null }) {
+    reglerImageFond(image) { changer({ image_fond: imageValide(image) }, { historique: false }); },
+    charger({ id = null, version = null, recette, elements, piece = null, image_fond = null, instantane = null }) {
       // une pièce rechargée garde sa pose, jamais sa hauteur : aiguille ou pièce ont pu changer, on revérifie à l'œil
-      const copie = structuredClone({ recette, elements, piece: pieceValide(piece) ? { ...piece, z0: null, verifiee: false } : null });
+      const copie = structuredClone({ recette, elements, piece: pieceValide(piece) ? { ...piece, z0: null, verifiee: false } : null, image_fond: imageValide(image_fond) });
       const num = copie.elements.map((e) => Number(/^e(\d+)$/.exec(e.id || "")?.[1] || 0));
       compteur = Math.max(0, ...num);
       source = id ? { id, version, instantane: instantane ?? texte(copie) } : null;
-      changer({ recette: copie.recette, elements: copie.elements.map(migrerElement), piece: copie.piece, selection: null, groupe: [] }, { historique: false });
+      changer({ recette: copie.recette, elements: copie.elements.map(migrerElement), piece: copie.piece, image_fond: copie.image_fond, selection: null, groupe: [] }, { historique: false });
       viderHistorique();
     },
     // Anciens Z absolus (projets et recettes d'avant le 2026-12-07) convertis en hauteurs dès que le zéro du plateau est connu.
@@ -183,7 +192,7 @@ export function creerProjet(recette) {
     nouveau(recette, { annulable = false } = {}) {
       if (!annulable) compteur = 0;
       source = null;
-      changer({ recette: { ...recette }, elements: [], selection: null, groupe: [], piece: null }, { historique: annulable });
+      changer({ recette: { ...recette }, elements: [], selection: null, groupe: [], piece: null, image_fond: null }, { historique: annulable });
       if (!annulable) viderHistorique();
     },
 

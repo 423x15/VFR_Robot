@@ -1,3 +1,4 @@
 mcp>=1.12,<2
 fastembed==0.9.1
 manifold3d==4.0.0
+pillow>=11,<14

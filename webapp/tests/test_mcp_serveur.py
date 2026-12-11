@@ -11,7 +11,8 @@ from services import config                                          # noqa: E40
 
 ATTENDUS = {"lister_recettes", "lire_recette", "creer_recette", "modifier_recette", "ajouter_element", "modifier_element",
             "ajouter_video", "verifier_recette", "estimer_tension", "chercher_recettes_proches", "decrire_format_recette",
-            "creer_piece", "placer_piece", "ajouter_cordon_sur_piece", "remplir_forme", "retirer_element"}
+            "creer_piece", "placer_piece", "ajouter_cordon_sur_piece", "remplir_forme", "retirer_element",
+            "importer_image", "apercu_recette", "redresser_image"}
 INTERDITS = ("run", "start", "arm", "connect", "move", "stop", "execute", "robot", "doseur", "delete", "supprimer")
 
 
@@ -58,6 +59,26 @@ def test_de_la_piece_au_cordon_par_le_mcp(srv):
                 {"id_": r["id"], "face": posee["faces"][0]["face"], "retrait_mm": 2})
     assert c["element_id"] == "e1" and c["longueur_mm"] == pytest.approx(113, abs=1)
     assert appeler(srv, "decrire_format_recette", {})["pieces"]["formes"]
+
+
+def test_image_renvoyee_a_claude(srv, tmp_path):
+    pytest.importorskip("PIL")
+    from PIL import Image
+    chemin = tmp_path / "house.png"
+    Image.new("RGB", (40, 30), "white").save(chemin)
+    r = appeler(srv, "creer_recette", {"nom": "House"})
+    for nom, args in (("importer_image", {"id_": r["id"], "fichier": str(chemin)}), ("apercu_recette", {"id_": r["id"]})):
+        contenu = asyncio.run(srv.call_tool(nom, args))
+        assert [c.type for c in contenu] == ["text", "image"] and contenu[1].mimeType == "image/png"
+    image = json.loads(contenu[0].text)
+    assert image["cadre_mm"]
+    zoom = asyncio.run(srv.call_tool("apercu_recette", {"id_": r["id"], "zone": [10, 10, 30, 30]}))
+    assert json.loads(zoom[0].text)["cadre_mm"] == [10, 10, 30, 30]
+    fond = appeler(srv, "lire_recette", {"id_": r["id"]})["image_fond"]
+    u, v, d = fond["u"], fond["v"], fond["largeur_mm"] / 4
+    plat = asyncio.run(srv.call_tool("redresser_image", {"id_": r["id"], "largeur_mm": 80, "hauteur_mm": 60,
+                       "coins": [[u - d, v - d], [u + d, v - d], [u + d, v + d], [u - d, v + d]]}))
+    assert [c.type for c in plat] == ["text", "image"]
 
 
 def test_erreur_d_outil_lisible(srv):
