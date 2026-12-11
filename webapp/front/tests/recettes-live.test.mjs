@@ -86,24 +86,25 @@ test("guide de connexion : trois étapes, et le lanceur qu'il nomme existe à la
 
 import { texteInstallation } from "../js/pages/recettes/live-modele.js";
 
-test("texte à copier, Mac : le lanceur avec --install et la config de l'app Claude", () => {
+test("texte à copier, Mac : le lanceur avec --install, aucune édition manuelle, repli si la session n'est pas sur ce Mac", () => {
   const t = texteInstallation({ dossier: "/Users/jo/VFR Robot", windows: false });
   assert.ok(t.includes(`"/Users/jo/VFR Robot/${GUIDE.lanceur}" --install`));
-  assert.ok(t.includes('"vfr-recettes": {"command":"/Users/jo/VFR Robot/Lancer-MCP-VFR.command"}'));
-  assert.match(t, /claude_desktop_config\.json/);
-  assert.match(t, /Keep everything already in the file/);
+  assert.match(t, /do NOT edit any Claude configuration file by hand/);
+  assert.match(t, /cloud or Linux session/);
 });
-test("texte à copier, Windows : le lanceur .bat avec --install, chemins échappés dans le JSON", () => {
+test("texte à copier, Windows : le lanceur .bat avec --install ; Claude doit renvoyer vers le double-clic s'il ne peut pas l'exécuter", () => {
   const t = texteInstallation({ dossier: "C:\\VFR_Robot", windows: true });
   assert.ok(t.includes('"C:\\VFR_Robot\\Lancer-MCP-VFR.bat" --install'));
-  assert.ok(t.includes('"command":"C:\\\\VFR_Robot\\\\.venv-mcp\\\\Scripts\\\\python.exe"'));
-  assert.ok(t.includes('"env":{"PYTHONPATH":"C:\\\\VFR_Robot\\\\webapp"}'));
+  assert.match(t, /not on this Windows PC \(a cloud or Linux session\)/);
+  assert.match(t, /double-click Lancer-MCP-VFR\.bat/);
+  assert.ok(!t.includes("claude_desktop_config"));
 });
-test("lanceur Windows : présent, et fait ce que le texte annonce", () => {
+test("lanceur Windows : présent, et passe par l'installateur Python", () => {
   const bat = readFileSync(new URL("../../../Lancer-MCP-VFR.bat", import.meta.url), "utf8");
-  for (const attendu of ["--install", ".venv-mcp", "webapp\\requirements-mcp.txt", "claude mcp add vfr-recettes", "serveur_mcp"]) {
+  for (const attendu of ["--install", ".venv-mcp", "webapp\\requirements-mcp.txt", "installer_mcp.py", "py -3"]) {
     assert.ok(bat.includes(attendu), attendu);
   }
+  assert.ok(existsSync(new URL("../../installer_mcp.py", import.meta.url)));
 });
 
 import { aIgnorer, dejaLa } from "../js/pages/recettes/live-modele.js";

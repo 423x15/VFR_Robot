@@ -30,7 +30,9 @@ function creerGuide(appeler) {
   const bloc = el("div", "guide"), carte = el("div", "guide-carte");
   const etapes = el("ol", "");
   etapes.append(...GUIDE.etapes.map((texte) => el("li", "", texte)));
-  etapes.firstElementChild.append(creerTexteACopier(appeler));
+  const autre = el("details", "alternative"), resume = el("summary", "", GUIDE.alternative.split(":")[0]);
+  autre.append(resume, el("p", "hint", GUIDE.alternative), creerTexteACopier(appeler));
+  etapes.firstElementChild.append(autre);
   etapes.lastElementChild.append(el("blockquote", "", GUIDE.exemple));
   carte.append(el("h3", "", GUIDE.titre), el("p", "", GUIDE.intro), etapes, el("p", "hint", GUIDE.note));
   bloc.append(carte);
