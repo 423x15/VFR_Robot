@@ -89,6 +89,9 @@ def dessiner(cadre, fond=None, estompe: bool = False, elements=(), plateau=None,
     police = ImageFont.load_default(size=14)
     _grille(trait, cadre, police)
     px = lambda u, v: vers_pixel(cadre, u, v)                          # noqa: E731
+    # le tracé va sur un calque, recopié dans la seule zone dessinée : en zoom, rien ne recouvre les graduations
+    fond_gradue, img = img, img.copy()
+    trait = ImageDraw.Draw(img)
     if plateau:
         trait.rectangle([px(0, 0), px(*plateau)], outline=NOIR, width=2)
     if piece and piece.get("empreinte"):
@@ -108,6 +111,10 @@ def dessiner(cadre, fond=None, estompe: bool = False, elements=(), plateau=None,
         etiquettes.append(((x + 6, y - 6), nom, couleur))
     for position, nom, couleur in etiquettes:                          # après les tracés, pour rester lisibles
         trait.text(position, nom, fill=couleur, font=police, anchor="ld", stroke_width=3, stroke_fill="white")
+    x0, y0 = px(cadre[0], cadre[1])
+    x1, y1 = px(cadre[2], cadre[3])
+    zone = (round(x0) - 2, round(y0) - 2, min(taille[0], round(x1) + 3), min(taille[1], round(y1) + 3))
+    fond_gradue.paste(img.crop(zone), zone[:2])
     sortie = io.BytesIO()
-    img.save(sortie, "PNG")
+    fond_gradue.save(sortie, "PNG")
     return sortie.getvalue()

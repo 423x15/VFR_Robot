@@ -24,6 +24,10 @@ LARGEUR_DEFAUT_MM = 100.0
 LARGEUR_MIN_MM, LARGEUR_MAX_MM = 5.0, 2000.0
 MARGE_VUE_MM = 5.0
 ZONE_MIN_MM = 2.0
+ECART_PROPORTIONS_MAX = 1.35          # photo prise à peu près de face : au-delà, largeur/hauteur ou ordre des coins faux
+ANGLE_MIN_DEG, ANGLE_MAX_DEG = 20, 160
+COTE_MIN_SOURCE_PX = 20               # en dessous, l'objet est trop petit sur la photo pour être précis
+TOLERANCE_COIN_MM = 3.0
 _FORMATS = ("PNG", "JPEG", "WEBP")
 _TROP_GRANDE = "The image is too large (20 MB and 40 megapixels at most)."
 _ILLISIBLE = "Not a readable PNG, JPEG or WebP image."
@@ -152,6 +156,10 @@ def _coins(coins) -> list[list[float]]:
         if (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) <= 1e-6:
             raise ErreurMCP("Wrong corners: give them clockwise as seen in the picture: top-left, top-right, "
                             "bottom-right, bottom-left.")
+        angle = math.degrees(math.acos(max(-1.0, min(1.0, ((a[0] - b[0]) * (c[0] - b[0]) + (a[1] - b[1]) * (c[1] - b[1]))
+                                                     / (math.dist(a, b) * math.dist(c, b))))))
+        if not ANGLE_MIN_DEG <= angle <= ANGLE_MAX_DEG:
+            raise ErreurMCP("Wrong corners: they do not look like the 4 corners of a rectangle. Zoom on each one again.")
     return pts
 
 
@@ -174,12 +182,22 @@ def redresser_image(ctx, id_: str, coins, largeur_mm: float, hauteur_mm: float, 
             img = source.convert("RGB")
     except (OSError, ValueError):
         raise ErreurMCP("The background image file is not on this computer: import it again.") from None
-    gauche, haut, _, _ = _rectangle(pose, img)
+    gauche, haut, droite, bas = _rectangle(pose, img)
+    t = TOLERANCE_COIN_MM
+    if any(not (gauche - t <= a <= droite + t and haut - t <= b <= bas + t) for a, b in pts):
+        raise ErreurMCP("A corner is outside the picture: read the corners on the picture again.")
+    # proportions vues sur la photo contre proportions annoncées : sinon l'image serait étirée sans qu'on le voie
+    dessus, droit, dessous, gauche_ = (math.dist(a, b) for a, b in zip(pts, pts[1:] + pts[:1]))
+    ecart = ((dessus + dessous) / (droit + gauche_)) / (largeur / hauteur)
+    if not 1 / ECART_PROPORTIONS_MAX <= ecart <= ECART_PROPORTIONS_MAX:
+        raise ErreurMCP("The width and height do not match the shape in the picture: they may be swapped, or the first "
+                        "corner is not the top-left one. If both are right, take the photo from straight above.")
     par_mm = img.width / pose["largeur_mm"]
     coins_px = [((a - gauche) * par_mm, (b - haut) * par_mm) for a, b in pts]
-    # résolution de sortie : celle de la photo le long des bords, sans dépasser la taille rangée
-    cotes = zip(coins_px, coins_px[1:] + coins_px[:1], (largeur, hauteur, largeur, hauteur))
-    densite = min(max(math.dist(a, b) / mm for a, b, mm in cotes), COTE_RANGE_PX / max(largeur, hauteur))
+    if min(math.dist(a, b) for a, b in zip(coins_px, coins_px[1:] + coins_px[:1])) < COTE_MIN_SOURCE_PX:
+        raise ErreurMCP("The object is too small in the picture: take a closer photo.")
+    # grand côté toujours à la taille rangée : la hauteur, déduite des pixels, reste juste au dixième de mm
+    densite = COTE_RANGE_PX / max(largeur, hauteur)
     plat = _perspective(img, coins_px, (max(2, round(largeur * densite)), max(2, round(hauteur * densite))))
     plateau = _plateau(ctx)
     centre = (plateau[0] / 2, plateau[1] / 2) if plateau else (largeur / 2, hauteur / 2)

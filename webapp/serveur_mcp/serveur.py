@@ -125,7 +125,8 @@ def construire_serveur(ctx: outils.Contexte) -> FastMCP:
         in the right place on the real part. `coins` = the 4 corners of the object as [u, v] read on the current picture
         (zoom on each one first), clockwise: top-left, top-right, bottom-right, bottom-left. `largeur_mm`, `hauteur_mm` =
         real dimensions of the object (ask the user: never guess them). `u`, `v` = where its centre goes on the table
-        (default: centre). The picture is cropped to the object. Do this before drawing."""
+        (default: centre). The picture is cropped to the object. Do this before drawing. Check on the returned view that the
+        object is the right way up and not stretched."""
         resume, png = images.redresser_image(ctx, id_, coins, largeur_mm, hauteur_mm, u, v)
         return [resume, Image(data=png, format="png")]
 

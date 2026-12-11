@@ -75,3 +75,11 @@ def test_zoom_fort_sur_une_tres_grande_image_ne_l_agrandit_pas_en_entier(monkeyp
     monkeypatch.setattr(Image.Image, "resize", espion)
     rendu.dessiner((0, 0, 2, 2), fond=(Image.new("RGB", (200, 200)), {"u": 0, "v": 0, "largeur_mm": 2000}))
     assert max(max(t) for t in tailles) <= rendu.COTE_PX
+
+
+def test_zoom_ne_deborde_pas_sur_les_graduations():
+    cadre = (10, 10, 12, 12)
+    vue = ouvrir(rendu.dessiner(cadre, elements=[{"id": "e1", "type": "cordon", "chemin": [[0, 10.5], [20, 10.5]]}]))
+    y = round(rendu.vers_pixel(cadre, 10, 10.5)[1])
+    assert vue.getpixel((5, y)) == (255, 255, 255)                    # marge de gauche : pas de cordon
+    assert vue.getpixel((600, y)) == BLEU

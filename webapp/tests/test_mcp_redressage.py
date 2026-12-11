@@ -76,3 +76,33 @@ def test_sans_image_ou_dimensions_absurdes(ctx, id_):
         images.redresser_image(ctx, vide, COINS, 100, 60)
     with pytest.raises(ErreurMCP, match="hauteur_mm"):
         images.redresser_image(ctx, id_, COINS, 100, 0)
+
+
+# Rectangle de 160 × 60 mm sur la photo : carte clairement en paysage.
+PAYSAGE = [[20, 20], [180, 20], [180, 80], [20, 80]]
+
+
+@pytest.mark.parametrize("coins,l,h", [
+    (PAYSAGE, 37.5, 100),                                             # largeur et hauteur inversées
+    (PAYSAGE[1:] + PAYSAGE[:1], 160, 60),                             # liste commencée au mauvais coin
+])
+def test_dimensions_incoherentes_avec_la_photo_refusees(ctx, id_, coins, l, h):
+    with pytest.raises(ErreurMCP, match="swapped"):
+        images.redresser_image(ctx, id_, coins, l, h)
+    assert outils.lire_recette(ctx, id_)["version"] == 2
+
+
+@pytest.mark.parametrize("coins,message", [
+    ([[300, 20], [460, 20], [460, 80], [300, 80]], "outside the picture"),
+    ([[0, 0], [100, 0], [200, 0.1], [0, 100]], "corner"),             # trois coins presque alignés
+    ([[50, 50], [58, 50], [58, 55], [50, 55]], "too small"),
+])
+def test_coins_inexploitables_refuses(ctx, id_, coins, message):
+    with pytest.raises(ErreurMCP, match=message):
+        images.redresser_image(ctx, id_, coins, 100, 62)
+    assert outils.lire_recette(ctx, id_)["version"] == 2
+
+
+def test_hauteur_exacte_meme_sur_une_petite_photo(ctx, id_):
+    r, _ = images.redresser_image(ctx, id_, [[50, 20], [90, 20], [90, 45], [50, 45]], 100, 62.4)   # 40 px de large
+    assert r["hauteur_mm"] == pytest.approx(62.4, abs=0.1)
