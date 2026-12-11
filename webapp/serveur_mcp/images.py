@@ -22,6 +22,7 @@ COTE_RANGE_PX = 1600
 LARGEUR_DEFAUT_MM = 100.0
 LARGEUR_MIN_MM, LARGEUR_MAX_MM = 5.0, 2000.0
 MARGE_VUE_MM = 5.0
+ZONE_MIN_MM = 2.0
 _FORMATS = ("PNG", "JPEG", "WEBP")
 _TROP_GRANDE = "The image is too large (20 MB and 40 megapixels at most)."
 _ILLISIBLE = "Not a readable PNG, JPEG or WebP image."
@@ -119,8 +120,19 @@ def _boite(points: list) -> tuple[float, float, float, float]:
     return min(us), min(vs), max(us), max(vs)
 
 
-def apercu_recette(ctx, id_: str) -> tuple[dict, bytes]:
-    """Vue du dessus de la recette : image de fond estompée, éléments étiquetés, hors plateau en rouge."""
+def _zone(zone) -> tuple[float, float, float, float]:
+    if not (isinstance(zone, (list, tuple)) and len(zone) == 4):
+        raise ErreurMCP("“zone” must be [u_min, v_min, u_max, v_max] in mm.")
+    u0, v0, u1, v1 = (formes._borne(x, "zone", -COORD_MAX, COORD_MAX) for x in zone)
+    if not (ZONE_MIN_MM <= u1 - u0 <= LARGEUR_MAX_MM and ZONE_MIN_MM <= v1 - v0 <= LARGEUR_MAX_MM):
+        raise ErreurMCP(f"The zone must be {ZONE_MIN_MM:g} to {LARGEUR_MAX_MM:g} mm wide and high.")
+    return u0, v0, u1, v1
+
+
+def apercu_recette(ctx, id_: str, zone=None) -> tuple[dict, bytes]:
+    """Vue du dessus de la recette : image de fond estompée, éléments étiquetés, hors plateau en rouge.
+    Avec `zone` : zoom sur cette partie, image nette pour y lire des détails."""
+    zoom = _zone(zone) if zone is not None else None
     try:
         r = recettes.lire(id_, ctx.dossier)
     except ErreurRecette as e:
@@ -152,7 +164,8 @@ def apercu_recette(ctx, id_: str) -> tuple[dict, bytes]:
     remplies = [e.get("id") for e in elements if e.get("remplissage")]
     if remplies:
         notes.append("Fill lines are not drawn.")
-    png = rendu.dessiner(cadre, fond=fond, estompe=True, elements=elements, plateau=plateau, piece=r.get("piece"),
+    cadre = zoom or cadre
+    png = rendu.dessiner(cadre, fond=fond, estompe=zoom is None, elements=elements, plateau=plateau, piece=r.get("piece"),
                          rouges=set(hors))
     return {"cadre_mm": list(cadre), "plateau_mm": list(plateau) if plateau else None, "hors_plateau": hors,
             "remplies": remplies, "notes": notes}, png

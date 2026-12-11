@@ -1,8 +1,10 @@
 """Image de fond d'une recette et outils MCP importer_image / apercu_recette."""
+import io
+
 import pytest
 from PIL import Image
 
-from serveur_mcp import images, index, outils
+from serveur_mcp import images, index, outils, rendu
 from serveur_mcp.erreurs import ErreurMCP
 from services import config, recettes
 
@@ -143,3 +145,18 @@ def test_chemin_reseau_ou_relatif_refuse_avant_tout_acces(ctx, id_, monkeypatch,
     monkeypatch.setattr(images.Path, "is_file", interdit)             # sur Windows, rien que ça ouvrirait le réseau
     with pytest.raises(ErreurMCP, match="full path of a file on this computer"):
         images.importer_image(ctx, id_, chemin)
+
+
+def test_apercu_zoome_sur_une_zone_avec_l_image_nette(ctx, id_, tmp_path):
+    images.importer_image(ctx, id_, fichier(tmp_path, Image.new("RGB", (200, 100), "black")))   # u 100..200, v 75..125
+    r, png = images.apercu_recette(ctx, id_, zone=[120, 90, 140, 100])
+    assert r["cadre_mm"] == [120, 90, 140, 100]
+    vue = Image.open(io.BytesIO(png)).convert("RGB")
+    x, y = rendu.vers_pixel((120, 90, 140, 100), 127, 93)
+    assert vue.getpixel((round(x), round(y))) == (0, 0, 0)           # pas estompée : on doit lire les détails
+
+
+@pytest.mark.parametrize("zone", [[1, 2, 3], [10, 10, 10, 20], [10, 10, 5, 20], [0, 0, 1, 1], [0, 0, "a", 5], [0, 0, 9000, 10]])
+def test_apercu_zone_refusee(ctx, id_, zone):
+    with pytest.raises(ErreurMCP, match="zone"):
+        images.apercu_recette(ctx, id_, zone=zone)

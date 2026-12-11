@@ -35,10 +35,19 @@ def _poser_fond(img: Image.Image, cadre, fond, estompe: bool) -> None:
     source, pose = fond
     largeur = pose["largeur_mm"]
     hauteur = largeur * source.height / source.width
+    gauche, haut = pose["u"] - largeur / 2, pose["v"] - hauteur / 2
+    # seule la partie visible est lue puis agrandie : un zoom fort ne doit pas fabriquer une image géante
+    a, b = max(cadre[0], gauche), max(cadre[1], haut)
+    c, d = min(cadre[2], gauche + largeur), min(cadre[3], haut + hauteur)
+    if c <= a or d <= b:
+        return
     k = _echelle(cadre)
-    taille = (max(1, round(largeur * k)), max(1, round(hauteur * k)))
-    x, y = vers_pixel(cadre, pose["u"] - largeur / 2, pose["v"] - hauteur / 2)
-    reduite = source.convert("RGB").resize(taille)
+    par_mm = source.width / largeur
+    boite = ((a - gauche) * par_mm, (b - haut) * par_mm,
+             min(source.width, (c - gauche) * par_mm), min(source.height, (d - haut) * par_mm))
+    taille = (max(1, round((c - a) * k)), max(1, round((d - b) * k)))
+    x, y = vers_pixel(cadre, a, b)
+    reduite = source.convert("RGB").resize(taille, box=boite)
     if estompe:
         reduite = Image.blend(reduite, Image.new("RGB", taille, "white"), 0.5)
     img.paste(reduite, (round(x), round(y)))

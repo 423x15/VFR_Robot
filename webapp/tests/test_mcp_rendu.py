@@ -53,3 +53,25 @@ def test_piece_tournee_dessinee():
     piece = {"pose": {"u": 100, "v": 50, "angle_deg": 90}, "empreinte": [[-30, -10], [30, -10], [30, 10], [-30, 10]]}
     img = ouvrir(rendu.dessiner(CADRE, piece=piece))
     assert pixel(img, 110, 35) == rendu.GRIS_PIECE                   # bord droit après un quart de tour : u = 110
+
+
+def test_zoom_sur_une_partie_de_l_image():
+    img = Image.new("RGB", (100, 100), "white")
+    img.paste((0, 0, 0), (0, 0, 50, 100))                            # moitié gauche noire
+    cadre = (40, 40, 60, 60)
+    vue = ouvrir(rendu.dessiner(cadre, fond=(img, {"u": 50, "v": 50, "largeur_mm": 100})))
+    def px(u, v):
+        x, y = rendu.vers_pixel(cadre, u, v)
+        return vue.getpixel((round(x), round(y)))
+    assert px(44.5, 44.5) == (0, 0, 0) and px(55.5, 44.5) == (255, 255, 255)
+
+
+def test_zoom_fort_sur_une_tres_grande_image_ne_l_agrandit_pas_en_entier(monkeypatch):
+    tailles = []
+    original = Image.Image.resize
+    def espion(self, taille, *a, **k):
+        tailles.append(taille)
+        return original(self, taille, *a, **k)
+    monkeypatch.setattr(Image.Image, "resize", espion)
+    rendu.dessiner((0, 0, 2, 2), fond=(Image.new("RGB", (200, 200)), {"u": 0, "v": 0, "largeur_mm": 2000}))
+    assert max(max(t) for t in tailles) <= rendu.COTE_PX
