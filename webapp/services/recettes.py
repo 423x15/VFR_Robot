@@ -106,6 +106,15 @@ def _valider_piece(p) -> None:
     _verifier_nombres(p, "piece")
 
 
+def _valider_image_fond(i) -> dict:
+    """Image posée sur le plateau (fichier dans data/images/) : `u`, `v` = centre, en mm."""
+    if not (isinstance(i, dict) and isinstance(i.get("id"), str) and re.fullmatch(r"[0-9a-f]{16}", i["id"])
+            and _coord(i.get("u")) and _coord(i.get("v"))
+            and _fini(i.get("largeur_mm")) and 1 <= i["largeur_mm"] <= 2 * COORD_MAX):
+        raise ErreurRecette("Malformed background image in the recipe.")
+    return {k: i[k] for k in ("id", "u", "v", "largeur_mm")}
+
+
 def _texte(valeur, nom: str, maxi: int) -> str:
     if not isinstance(valeur, str) or len(valeur) > maxi:
         raise ErreurRecette(f"“{nom}” must be text of at most {maxi} characters.")
@@ -185,7 +194,9 @@ def _valider(corps) -> dict:
     piece = corps.get("piece")
     if piece is not None:
         _valider_piece(piece)
-    return {"nom": nom.strip(), "materiau": materiau.strip(), "piece": piece,
+    fond = corps.get("image_fond")
+    extra = {"image_fond": _valider_image_fond(fond)} if fond is not None else {}    # écrit seulement s'il y en a une
+    return {"nom": nom.strip(), "materiau": materiau.strip(), "piece": piece, **extra,
             "reglages": {k: reglages[k] for k in _REGLAGES + hauteurs + tuple(c for c in _REGLAGES_FACULTATIFS if c in reglages)},
             "elements": elements, **_valider_meta(corps)}
 
@@ -244,7 +255,7 @@ def mettre_a_jour(id_: str, transformation, dossier: Path | None = None) -> dict
     chemin = _chemin(id_, dossier)
     with _VERROU:
         courante = _charger(chemin)
-        corps = {k: courante[k] for k in ("nom", "materiau", "reglages", "elements", "piece", *CHAMPS_META) if k in courante}
+        corps = {k: courante[k] for k in ("nom", "materiau", "reglages", "elements", "piece", "image_fond", *CHAMPS_META) if k in courante}
         return enregistrer(id_, transformation(corps), dossier)
 
 
