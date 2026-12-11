@@ -12,7 +12,7 @@ from services import config                                          # noqa: E40
 ATTENDUS = {"lister_recettes", "lire_recette", "creer_recette", "modifier_recette", "ajouter_element", "modifier_element",
             "ajouter_video", "verifier_recette", "estimer_tension", "chercher_recettes_proches", "decrire_format_recette",
             "creer_piece", "placer_piece", "ajouter_cordon_sur_piece", "remplir_forme", "retirer_element",
-            "importer_image", "apercu_recette", "redresser_image", "ajouter_texte"}
+            "importer_image", "apercu_recette", "redresser_image", "ajouter_texte", "transformer_dessin"}
 INTERDITS = ("run", "start", "arm", "connect", "move", "stop", "execute", "robot", "doseur", "delete", "supprimer")
 
 
@@ -87,6 +87,15 @@ def test_texte_par_le_mcp(srv):
     assert t["nb_elements"] == 6 and t["message"] == "HI!"
     assert appeler(srv, "lire_recette", {"id_": r["id"]})["elements"][0]["params"]["texte"]["lettre"] == "H"
     assert "texte" in appeler(srv, "decrire_format_recette", {})
+
+
+def test_deplacer_et_agrandir_par_le_mcp(srv):
+    r = appeler(srv, "creer_recette", {"nom": "Move"})
+    appeler(srv, "ajouter_element", {"id_": r["id"], "forme": "cercle", "params": {"centre": [50, 50], "rayon_mm": 10}})
+    t = appeler(srv, "transformer_dessin", {"id_": r["id"], "decalage_u": 20, "echelle": 2})
+    assert t["ids"] == ["e1"] and t["cadre_mm"] == [50, 30, 90, 70]
+    assert appeler(srv, "lire_recette", {"id_": r["id"]})["elements"][0]["params"]["rayon"] == 20
+    assert "transformation" in appeler(srv, "decrire_format_recette", {})
 
 
 def test_erreur_d_outil_lisible(srv):

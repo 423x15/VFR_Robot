@@ -6,7 +6,7 @@ from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP, Image
 
-from serveur_mcp import images, index, outils, pieces, texte
+from serveur_mcp import images, index, outils, pieces, texte, transformation
 from serveur_mcp.erreurs import ErreurMCP
 from services import config, recettes
 
@@ -14,7 +14,7 @@ INSTRUCTIONS = (
     "Tools to build and search dispensing recipes (simulation only: nothing here can move the robot or run the dispenser; "
     "the operator opens the recipe in the web app and runs it). Build a recipe step by step: creer_recette, then "
     "ajouter_element for each shape, then verifier_recette. Call decrire_format_recette first if unsure about shapes and "
-    "flow profiles. For any lettering (a name, a slogan, a number) call ajouter_texte: never draw letters with polylines. To fill an area (glue area, potting), draw its outline as a closed shape then call remplir_forme: never "
+    "flow profiles. To move, enlarge, shrink or centre what is already drawn, call transformer_dessin instead of redrawing. For any lettering (a name, a slogan, a number) call ajouter_texte: never draw letters with polylines. To fill an area (glue area, potting), draw its outline as a closed shape then call remplir_forme: never "
     "fake a fill with a spiral. When the request is about a real object (a phone, a housing, a lid), also make the part to 3D print: "
     "creer_piece, creer_recette, placer_piece, then ajouter_cordon_sur_piece (or ajouter_element for free paths), then "
     "verifier_recette; give the user the path of the STL file to print. A simple recognisable mock-up is enough. "
@@ -87,6 +87,16 @@ def construire_serveur(ctx: outils.Contexte) -> FastMCP:
         a new line, 80 characters at most. Refused if it does not fit the table. Use this for any lettering instead of
         drawing letters yourself. Optional flow `profil` for every stroke."""
         return texte.ajouter_texte(ctx, id_, message, hauteur_mm, u, v, profil)
+
+    @mcp.tool()
+    def transformer_dessin(id_: str, decalage_u: float = 0, decalage_v: float = 0, echelle: float = 1,
+                           centrer: bool = False, elements: list[str] | None = None) -> dict:
+        """Move, scale or centre a drawing without redrawing it: all of it (the background picture follows) or only the
+        listed element ids. `echelle` (0.05 to 20) scales around the centre of what is moved, then `decalage_u` (to the right)
+        and `decalage_v` (toward the operator) shift it in mm; or `centrer=true` puts it at the centre of the table (not
+        together with a shift). No rotation. Refused, nothing changed, if the result would go outside the table. Not for
+        a recipe with a part: use placer_piece. Bead widths, flow and speeds are unchanged: only the geometry moves."""
+        return transformation.transformer_dessin(ctx, id_, decalage_u, decalage_v, echelle, centrer, elements)
 
     @mcp.tool()
     def modifier_element(id_: str, element_id: str, champs: dict) -> dict:
