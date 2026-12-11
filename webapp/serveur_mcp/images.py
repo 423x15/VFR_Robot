@@ -36,6 +36,9 @@ def _plateau(ctx) -> tuple[float, float] | None:
 def _lire_image(fichier: str) -> Image.Image:
     """Image RGB à l'endroit (rotation EXIF), transparence posée sur blanc, réduite à COTE_RANGE_PX."""
     chemin = Path(fichier).expanduser()
+    # Un chemin réseau (\\\\serveur\\partage) ou de périphérique ferait sortir le MCP du PC : refusé avant tout accès disque.
+    if str(chemin).replace("\\", "/").startswith("//") or not chemin.is_absolute():
+        raise ErreurMCP("Give the full path of a file on this computer (network paths are not allowed).")
     if not chemin.is_file():
         raise ErreurMCP(f"Image file not found: {fichier}")
     if chemin.stat().st_size > OCTETS_MAX:

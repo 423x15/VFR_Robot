@@ -134,3 +134,12 @@ def test_apercu_sans_calibration(ctx, id_):
 def test_apercu_recette_inconnue(ctx):
     with pytest.raises(ErreurMCP, match="Recipe not found."):
         images.apercu_recette(ctx, "inconnue")
+
+
+@pytest.mark.parametrize("chemin", [r"\\serveur\partage\a.png", "//serveur/partage/a.png", r"\\.\COM1", "a.png", "COM1"])
+def test_chemin_reseau_ou_relatif_refuse_avant_tout_acces(ctx, id_, monkeypatch, chemin):
+    def interdit(*a, **k):
+        raise AssertionError("le disque ne doit pas être touché")
+    monkeypatch.setattr(images.Path, "is_file", interdit)             # sur Windows, rien que ça ouvrirait le réseau
+    with pytest.raises(ErreurMCP, match="full path of a file on this computer"):
+        images.importer_image(ctx, id_, chemin)
