@@ -197,3 +197,29 @@ def test_recouvrement_mcp_refuse_forme_ouverte_et_valeur_negative(ctx):
     with pytest.raises(ErreurMCP, match="0 or more"):
         outils.modifier_element(ctx, r["id"], "e1", {"recouvrement_mm": -1})
     assert len(outils.lire_recette(ctx, r["id"])["elements"]) == 1
+
+
+# ------------------------------------------------------------------ le dossier (rangement de la page Recettes) reste privé
+
+def _recette_rangee(ctx):
+    r = outils.creer_recette(ctx, "Tyre bead", materiau="epoxy", description="Epoxy bead on a tyre", application="bead")
+    recettes.modifier_meta(r["id"], {"dossier": "Secret client"}, ctx.dossier)
+    return r["id"]
+
+
+def test_lire_recette_sans_dossier(ctx):
+    id_ = _recette_rangee(ctx)
+    sortie = outils.lire_recette(ctx, id_)
+    assert "dossier" not in sortie and "Secret client" not in json.dumps(sortie)
+
+
+def test_lister_et_chercher_sans_dossier(ctx):
+    _recette_rangee(ctx)
+    for sortie in (outils.lister_recettes(ctx), outils.chercher_recettes_proches(ctx, "epoxy bead tyre")):
+        assert "Secret client" not in json.dumps(sortie) and "dossier" not in json.dumps(sortie)
+
+
+def test_modifier_recette_conserve_dossier(ctx):
+    id_ = _recette_rangee(ctx)
+    outils.modifier_recette(ctx, id_, {"description": "Epoxy bead, tyre, round"})
+    assert recettes.lire(id_, ctx.dossier)["dossier"] == "Secret client"

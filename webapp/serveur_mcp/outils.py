@@ -63,6 +63,7 @@ def _lire_brut(ctx: Contexte, id_: str) -> dict:
 def lire_recette(ctx: Contexte, id_: str) -> dict:
     """Recette complète, SAUF l'URL des vidéos « client » (masquée : elle ne doit jamais arriver jusqu'à une réponse à un autre client)."""
     r = _lire_brut(ctx, id_)
+    r.pop("dossier", None)                           # le rangement de l'opérateur (souvent un client) ne sort jamais du serveur
     r["videos"] = [{**v, "url": None} if v.get("visibilite") == "client" else v for v in r.get("videos", [])]
     return r
 
