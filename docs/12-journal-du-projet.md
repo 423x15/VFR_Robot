@@ -187,3 +187,6 @@ Reste à décider : **licence**, suppression des **branches fusionnées** sur Gi
 - *Que se passe-t-il si le PC plante en plein dosage ?* Le dosage est toujours en flash court géré par le module de relais : il s'arrête seul ; l'arrêt d'urgence matériel reste indépendant.
 - *Quelle part a été faite avec l'IA ?* Voir « Méthode » : l'IA code et teste, l'humain décide, fait tous les essais matériels et valide la sécurité.
 - *Qu'est-ce qui n'est pas fini ?* Voir « Limites » : pièce STL en réel, détection du défaut EC200 2.0, volumes, vitesses élevées.
+
+## 2026-12-11 — Recettes : un seul bouton, des vidéos, des dossiers
+Les trois boutons Open / Simulate / Run des cartes chargeaient tous la recette dans l'Atelier : ils sont remplacés par un seul Open, et les actions rares (Export, Delete) par un menu ⋯. Piège relevé avant de coder : enregistrer une recette (`PUT`) incrémente la version et efface « testé sur le robot réel » ; ranger ou ajouter une vidéo passe donc par une route `PATCH …/meta` qui n'y touche pas. Le nom d'un dossier pouvant être un client, le MCP ne le voit jamais.

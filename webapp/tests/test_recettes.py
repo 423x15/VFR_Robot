@@ -341,3 +341,15 @@ def test_recouvrement_de_jonction_enregistre_et_valide(dossier):
     for valeur in (-1, "30", True):
         with pytest.raises(R.ErreurRecette, match="seam overlap"):
             R.creer(corps(elements=[{**CORDON, "recouvrement_mm": valeur}]), dossier)
+
+
+def test_api_patch_meta(client):
+    id_ = client.post("/api/recettes", json=corps()).json()["id"]
+    r = client.patch(f"/api/recettes/{id_}/meta", json={"dossier": "Phones",
+                     "videos": [{"url": "https://youtu.be/x", "visibilite": "client"}]})
+    assert r.status_code == 200 and r.json()["version"] == 1 and r.json()["dossier"] == "Phones"
+    liste = client.get("/api/recettes").json()
+    assert liste[0]["dossier"] == "Phones" and liste[0]["videos"][0]["url"] == "https://youtu.be/x"
+    assert client.patch("/api/recettes/inconnue/meta", json={"dossier": "x"}).status_code == 404
+    assert client.patch(f"/api/recettes/{id_}/meta", json={}).status_code == 422
+    assert client.patch(f"/api/recettes/{id_}/meta", json=[1]).status_code == 422

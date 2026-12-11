@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { libelleStatut, filtrer, meta, vignetteSvg } from "../js/pages/recettes/modele.js";
+import { libelleStatut, filtrer, meta, vignetteSvg, dossiersDe, nomDossier, ajouterVideo, urlSure, copieDe, AUCUN } from "../js/pages/recettes/modele.js";
 
 const plateau = { largeur: 320, profondeur: 300 };
 
@@ -56,4 +56,61 @@ test("vignette : la zone de recouvrement d'une forme fermée est dessinée, pas 
   assert.match(vignetteSvg([ferme], null), /class="recouvrement"/);
   assert.doesNotMatch(vignetteSvg([{ ...ferme, recouvrement_mm: 0 }], null), /class="recouvrement"/);
   assert.doesNotMatch(vignetteSvg([{ ...ferme, chemin: ferme.chemin.slice(0, 3) }], null), /class="recouvrement"/);
+});
+
+// ------------------------------------------------------------------ dossiers, vidéos, copie
+
+const RD = [{ nom: "a", dossier: "Phones" }, { nom: "b", dossier: "phones " }, { nom: "c", dossier: "Trade show" }, { nom: "d" }];
+
+test("dossiersDe : une puce par nom sans casse ni espaces de bord, première graphie gardée", () => {
+  assert.deepEqual(dossiersDe(RD), [{ nom: "Phones", n: 2 }, { nom: "Trade show", n: 1 }]);
+});
+
+test("filtrer : dossier (sans casse), Unsorted, combiné au texte", () => {
+  assert.deepEqual(filtrer(RD, { dossier: "phones" }).map((r) => r.nom), ["a", "b"]);
+  assert.deepEqual(filtrer(RD, { dossier: AUCUN }).map((r) => r.nom), ["d"]);
+  assert.equal(filtrer(RD, { dossier: "tous" }).length, 4);
+  assert.deepEqual(filtrer(RD, { dossier: "phones", texte: "b" }).map((r) => r.nom), ["b"]);
+});
+
+test("nomDossier : graphie existante, vide, trop long", () => {
+  assert.equal(nomDossier("  phones ", ["Phones"]), "Phones");
+  assert.equal(nomDossier("Demo", ["Phones"]), "Demo");
+  assert.equal(nomDossier("   ", []), "");
+  assert.throws(() => nomDossier("x".repeat(41), []), /40 characters/);
+});
+
+test("ajouterVideo : défaut Customer-only, liste neuve, refus", () => {
+  const avant = [];
+  assert.deepEqual(ajouterVideo(avant, { url: "https://youtu.be/x" }), [{ url: "https://youtu.be/x", visibilite: "client", note: "" }]);
+  assert.equal(avant.length, 0);
+  const dix = Array.from({ length: 10 }, () => ({ url: "https://a.io/v", visibilite: "client", note: "" }));
+  assert.throws(() => ajouterVideo(dix, { url: "https://a.io/w" }), /10 videos/);
+  assert.equal(dix.length, 10);
+  assert.throws(() => ajouterVideo([], { url: "javascript:alert(1)" }), /web address/);
+  assert.throws(() => ajouterVideo([], { url: "https://a.io/" + "a".repeat(500) }), /500/);
+});
+
+test("urlSure : seulement http(s)", () => {
+  assert.equal(urlSure("javascript:alert(1)"), null);
+  assert.equal(urlSure("file:///etc/passwd"), null);
+  assert.equal(urlSure("https://a.io/v"), "https://a.io/v");
+  assert.equal(urlSure(42), null);
+});
+
+test("copieDe : nom « (copy) », tronqué à 80 en gardant la fin, sans id ni dossier ni vidéos", () => {
+  const r = { id: "x-1", nom: "X", materiau: "m", reglages: { a: 1 }, elements: [], piece: null, image_fond: null, dossier: "D", videos: [1], version: 4 };
+  const c = copieDe(r);
+  assert.equal(c.nom, "X (copy)");
+  for (const k of ["id", "dossier", "videos", "version"]) assert.ok(!(k in c));
+  const long = copieDe({ ...r, nom: "n".repeat(80) });
+  assert.equal(long.nom.length, 80);
+  assert.ok(long.nom.endsWith(" (copy)"));
+});
+
+test("copieDe : garde les métadonnées de recherche (description, application, produit, diamètre, tags)", () => {
+  const r = { nom: "X", materiau: "m", reglages: {}, elements: [], description: "Epoxy bead", application: "bead", produit: "epoxy", diametre_cordon_mm: 2, tags: ["a"] };
+  const c = copieDe(r);
+  for (const k of ["description", "application", "produit", "diametre_cordon_mm", "tags"]) assert.deepEqual(c[k], r[k]);
+  assert.ok(!("description" in copieDe({ nom: "Y", materiau: "", reglages: {}, elements: [] })));
 });

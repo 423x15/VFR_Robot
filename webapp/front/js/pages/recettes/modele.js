@@ -11,11 +11,59 @@ export function libelleStatut(statut) {
 
 const sansAccent = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function filtrer(resumes, { texte = "", categorie = "toutes" } = {}) {
+export const AUCUN = "__aucun__";             // filtre « Unsorted » : recettes sans dossier
+const DOSSIER_MAX = 40, VIDEOS_MAX = 10, URL_MAX = 500;
+const cleDossier = (nom) => String(nom || "").trim().toLowerCase();
+
+export function filtrer(resumes, { texte = "", categorie = "toutes", dossier = "tous" } = {}) {
   const q = sansAccent(texte).trim();
   return resumes.filter((r) =>
     (categorie === "toutes" || r.categorie === categorie) &&
+    (dossier === "tous" || (dossier === AUCUN ? !cleDossier(r.dossier) : cleDossier(r.dossier) === cleDossier(dossier))) &&
     (!q || sansAccent(r.nom).includes(q) || sansAccent(r.materiau).includes(q)));
+}
+
+// Un dossier = un nom (casse et espaces de bord ignorés ; la première graphie rencontrée est gardée), trié sans casse.
+export function dossiersDe(resumes) {
+  const vus = new Map();
+  for (const r of resumes) {
+    const cle = cleDossier(r.dossier);
+    if (!cle) continue;
+    const v = vus.get(cle) || { nom: r.dossier.trim(), n: 0 };
+    v.n += 1; vus.set(cle, v);
+  }
+  return [...vus.values()].sort((a, b) => a.nom.localeCompare(b.nom, "en", { sensitivity: "base" }));
+}
+
+// Saisie d'un nom de dossier → graphie à enregistrer (celle d'un dossier existant si le nom est le même, sinon la saisie).
+export function nomDossier(saisie, existants = []) {
+  const nom = String(saisie || "").trim();
+  if (nom.length > DOSSIER_MAX) throw new Error(`Folder name: ${DOSSIER_MAX} characters at most.`);
+  return existants.find((e) => cleDossier(e) === cleDossier(nom) && nom) ?? nom;
+}
+
+// Seules les adresses http(s) deviennent des liens cliquables (jamais javascript:, file:…).
+export function urlSure(url) {
+  return typeof url === "string" && url.length <= URL_MAX && /^https?:\/\/\S+$/.test(url) ? url : null;
+}
+
+export function ajouterVideo(videos, { url, visibilite = "client", note = "" }) {
+  const u = String(url || "").trim();
+  if (videos.length >= VIDEOS_MAX) throw new Error(`A recipe holds ${VIDEOS_MAX} videos at most.`);
+  if (u.length > URL_MAX) throw new Error(`The link must not exceed ${URL_MAX} characters.`);
+  if (!urlSure(u)) throw new Error("The link must be a web address (http or https).");
+  return [...videos, { url: u, visibilite, note: String(note || "").trim() }];
+}
+
+// Corps du POST pour « Duplicate » (recette complète lue par GET) : sans id, version, dossier ni vidéos (rangés ensuite par PATCH).
+export function copieDe(r, nomMax = 80) {
+  const suffixe = " (copy)";
+  const nom = r.nom.length + suffixe.length <= nomMax ? r.nom + suffixe : r.nom.slice(0, nomMax - suffixe.length) + suffixe;
+  const copie = { nom, materiau: r.materiau, reglages: r.reglages, elements: r.elements };
+  for (const k of ["description", "application", "produit", "diametre_cordon_mm", "tags"]) if (r[k] !== undefined && r[k] !== null) copie[k] = r[k];   // la recherche du MCP s'appuie sur la description
+  if (r.piece) copie.piece = r.piece;
+  if (r.image_fond) copie.image_fond = r.image_fond;
+  return copie;
 }
 
 export function meta(r) {

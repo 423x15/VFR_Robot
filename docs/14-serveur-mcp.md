@@ -71,6 +71,7 @@ Conception : [`superpowers/specs/2026-12-09-mcp-pieces-stl-design.md`](superpowe
 - **Estimation de tension** : approximative (modèle linéaire, non vérifié par une pesée). Elle exige `doseur.debit_max_ml_min` dans `webapp/config.json` (débit du stylo à 10 V, en ml/min ; `debit_min_ml_min` facultatif) ; sans lui, aucun chiffre n'est donné. Exemple : cordon de 2 mm à 10 mm/s = 31,4 µl/s, soit 5,4 × le maximum de l'eco-PEN XS 180 (0,35 ml/min) : `verifier_recette` le signale.
 - **Vitesse** : l'Atelier fait tourner tous les cordons à la vitesse du Bench (« Heights and speeds »), quelle que soit celle écrite dans la recette ou l'élément ; `verifier_recette` estime le débit avec la vitesse du Bench et signale l'écart.
 - **Lecture** : `lire_recette` masque l'URL des vidéos `client` (elle reste dans le fichier et visible dans l'interface).
+- **Dossiers** (2026-12-11) : la page Recettes range les recettes par dossier (champ `dossier`, souvent un client). Il n'est **jamais** renvoyé par le MCP (`lire_recette`, `lister_recettes`, `chercher_recettes_proches`) et `modifier_recette` ne peut pas l'écrire ; tests dans `test_mcp_outils.py`.
 - Modifier une recette efface son statut « testé en réel » (comportement habituel, la version change).
 
 ## Exemples de demandes

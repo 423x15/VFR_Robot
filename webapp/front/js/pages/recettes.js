@@ -1,5 +1,6 @@
-// Écran Recettes : cartes des dessins enregistrés. Aucun lancement ici : Ouvrir / Simuler / Lancer chargent la recette dans
-// l'Atelier, qui garde seul la confirmation, la progression, ARRÊT et les verrous (un seul chemin d'exécution).
+// Écran Recettes : cartes des dessins enregistrés. Aucun lancement ici : Open charge la recette dans l'Atelier, qui garde
+// seul le Run / Dry run / la simulation, la confirmation, la progression, ARRÊT et les verrous (un seul chemin d'exécution).
+// Rangement par dossiers et liens vidéo : PATCH /api/recettes/{id}/meta (ni nouvelle version, ni perte du statut « testé »).
 import { el } from "../dom.js";
 import { hashPour } from "../router.js";
 import { projetCourant } from "./atelier/projet.js";
@@ -9,7 +10,9 @@ import { sauvegarder } from "./atelier/memoire.js";
 import { demander } from "./recettes/intention.js";
 import { monterLive } from "./recettes/live.js";
 import { creerVignettes, photographier } from "./recettes/vignette3d.js";
-import { libelleStatut, filtrer, meta, vignetteSvg } from "./recettes/modele.js";
+import { libelleStatut, filtrer, meta, vignetteSvg, dossiersDe, nomDossier, copieDe, AUCUN } from "./recettes/modele.js";
+import { menuCarte } from "./recettes/menu.js";
+import { panneauVideos } from "./recettes/videos.js";
 
 const DELAI_CONFIRMATION_MS = 4000;
 const CATEGORIES = [["toutes", "All"], ["cordons", "Beads"], ["potting", "Potting"]];
@@ -17,8 +20,8 @@ let vignette3d = null;                 // gardé entre deux visites de la page :
 
 export function monter(conteneur, { store, appeler, sous }) {
   const live = sous === "live";
-  let liste = [], config = null, texte = "", categorie = "toutes", erreur = "", message = "", charge = false, demonte = false;
-  const minuteurs = new Set();
+  let liste = [], config = null, texte = "", categorie = "toutes", dossier = "tous", erreur = "", message = "", charge = false, demonte = false;
+  const minuteurs = new Set(), videosOuvertes = new Set();
   const projet = projetCourant(recetteInitiale(null));
 
   const racine = el("div", "recettes");
@@ -83,6 +86,55 @@ export function monter(conteneur, { store, appeler, sous }) {
     } catch (e) { message = e.message || String(e); rendre(); }
   }
 
+  function basculerVideos(id) { if (!videosOuvertes.delete(id)) videosOuvertes.add(id); rendre(); }
+
+  async function patcherMeta(id, corps, confirmation) {
+    try { await appeler(`/api/recettes/${id}/meta`, { methode: "PATCH", corps }); message = confirmation; await recharger(); }
+    catch (e) { message = e.message || String(e); rendre(); }
+  }
+
+  async function dupliquer(r) {
+    try {
+      const complete = await appeler(`/api/recettes/${r.id}`);
+      const nouvelle = await appeler("/api/recettes", { methode: "POST", corps: copieDe(complete) });
+      const rangement = {};
+      if (r.dossier) rangement.dossier = r.dossier;
+      if (r.videos?.length) rangement.videos = r.videos;
+      if (Object.keys(rangement).length) await appeler(`/api/recettes/${nouvelle.id}/meta`, { methode: "PATCH", corps: rangement });
+      message = `Recipe “${nouvelle.nom}” duplicated`;
+      await recharger();
+    } catch (e) { message = e.message || String(e); rendre(); }
+  }
+
+  function entreesMenu(r) {
+    const noms = dossiersDe(liste).map((d) => d.nom);
+    const ranger = (nom) => patcherMeta(r.id, { dossier: nom }, nom ? `Moved to “${nom}”` : "Moved out of its folder");
+    const autres = noms.filter((n) => n.toLowerCase() !== (r.dossier || "").trim().toLowerCase());
+    return [
+      { texte: r.videos?.length ? "Videos" : "Add a video link", action: () => basculerVideos(r.id) },
+      { texte: "Move to…", sous: () => [
+        ...autres.map((n) => ({ texte: n, action: () => ranger(n) })),
+        ...(r.dossier ? [{ texte: "Unsorted", action: () => ranger("") }] : []),
+        { texte: "New folder…", saisie: { placeholder: "Folder name", valider: (t) => { const n = nomDossier(t, noms); if (!n) throw new Error("Type a folder name."); ranger(n); } } },
+      ] },
+      { texte: "Duplicate", action: () => dupliquer(r) },
+      { texte: "Export", href: `/api/recettes/${r.id}/export`, download: `${r.id}.json` },
+      { texte: "Delete", confirmer: "Confirm deletion", action: () => supprimer(r) },
+    ];
+  }
+
+  function puces() {
+    const noms = dossiersDe(liste), sans = liste.filter((r) => !(r.dossier || "").trim()).length;
+    const barreD = el("div", "puces-dossiers"); barreD.setAttribute("role", "group"); barreD.setAttribute("aria-label", "Folders");
+    const puce = (id, texte, n) => {
+      const b = el("button", `puce${dossier === id ? " on" : ""}`, `${texte} ${n}`); b.type = "button"; b.setAttribute("aria-pressed", String(dossier === id));
+      b.addEventListener("click", () => { dossier = id; rendre(); }); return b;
+    };
+    barreD.append(puce("tous", "All", liste.length), ...noms.map((d) => puce(d.nom, d.nom, d.n)));
+    if (sans) barreD.append(puce(AUCUN, "Unsorted", sans));
+    return barreD;
+  }
+
   function carte(r) {
     const c = el("div", "carte");
     const vig = el("div", "vig"); vig.innerHTML = vignetteSvg(r.elements, config ? plateauDepuisConfig(config) : null, { jonction_mm: config?.jonction?.longueur_mm }, r.image_fond);
@@ -97,21 +149,24 @@ export function monter(conteneur, { store, appeler, sous }) {
     const cb = el("div", "cb");
     const st = libelleStatut(r.statut);
     const badge = el("span", `badge ${st.classe}`, st.texte);
-    const liens = el("div", "liens");
-    const exporter = el("a", "lien", "Export"); exporter.href = `/api/recettes/${r.id}/export`; exporter.download = `${r.id}.json`;
-    const bSuppr = el("button", "lien", "Delete"); bSuppr.type = "button";
-    deuxTemps(bSuppr, "Confirm deletion", () => supprimer(r));
-    liens.append(exporter, bSuppr);
-    const ligne = el("div", "ligne-statut"); ligne.append(badge, liens);
+    const droite = el("div", "liens");
+    if (r.videos?.length) {
+      const bVideos = el("button", "lien-videos", `▶ ${r.videos.length}`); bVideos.type = "button";
+      bVideos.setAttribute("aria-label", `Videos (${r.videos.length})`); bVideos.setAttribute("aria-expanded", String(videosOuvertes.has(r.id)));
+      bVideos.addEventListener("click", () => basculerVideos(r.id));
+      droite.append(bVideos);
+    }
+    droite.append(menuCarte(() => entreesMenu(r)));
+    const ligne = el("div", "ligne-statut"); ligne.append(badge, droite);
     cb.append(el("h3", "", r.nom), el("div", "meta", `${meta(r)}${r.materiau ? " · " + r.materiau : ""}`), ligne);
+    if (r.dossier) cb.append(el("div", "dossier-carte", `📁 ${r.dossier}`));
     const ca = el("div", "ca");
-    const action = (libelle, classe, intention) => {
-      const b = el("button", `btn sm ${classe}`.trim(), libelle); b.type = "button";
-      deuxTemps(b, "Replace?", () => ouvrir(r.id, intention), dessinAPerdre);   // le dessin non enregistré ne se perd jamais sans confirmation
-      return b;
-    };
-    ca.append(action("Open", "", null), action("Simulate", "", "simuler"), action("Run", "pri", "lancer"));
-    c.append(vig, cb, ca);
+    const bOpen = el("button", "btn sm pri", "Open"); bOpen.type = "button";
+    deuxTemps(bOpen, "Replace?", () => ouvrir(r.id, null), dessinAPerdre);      // le dessin non enregistré ne se perd jamais sans confirmation
+    ca.append(bOpen);
+    c.append(vig, cb);
+    if (videosOuvertes.has(r.id)) c.append(panneauVideos(r, { appeler, apres: recharger, fermer: () => basculerVideos(r.id) }));
+    c.append(ca);
     return c;
   }
 
@@ -120,7 +175,12 @@ export function monter(conteneur, { store, appeler, sous }) {
     info.textContent = message;
     if (live) return;                                  // la vue Live se rend elle-même (recettes/live.js)
     for (const [id, b] of boutonsCat) { b.classList.toggle("on", id === categorie); b.setAttribute("aria-pressed", String(id === categorie)); }
-    const vues = filtrer(liste, { texte, categorie });
+    if (charge && !erreur) {                           // le dossier choisi n'existe plus (dernière recette déplacée ou supprimée) : retour sur All
+      const reste = dossier === "tous" || (dossier === AUCUN ? liste.some((r) => !(r.dossier || "").trim()) : dossiersDe(liste).some((d) => d.nom.toLowerCase() === dossier.toLowerCase()));
+      if (!reste) dossier = "tous";
+    }
+    const vues = filtrer(liste, { texte, categorie, dossier });
+    const enTete = charge && !erreur && dossiersDe(liste).length ? [puces()] : [];
     if (erreur) {
       const bloc = el("div", "vide alerte err", erreur), re = el("button", "btn sm", "Retry"); re.type = "button";
       re.addEventListener("click", recharger); bloc.append(re);
@@ -128,9 +188,9 @@ export function monter(conteneur, { store, appeler, sous }) {
     } else if (charge && !liste.length) {
       grille.replaceChildren(el("div", "vide hint", "No recipes. Draw in the Workshop, then “Save to Recipes”."));
     } else if (charge && !vues.length) {
-      grille.replaceChildren(el("div", "vide hint", "No recipe matches the search."));
+      grille.replaceChildren(...enTete, el("div", "vide hint", "No recipe matches the search."));
     } else {
-      grille.replaceChildren(...vues.map(carte));
+      grille.replaceChildren(...enTete, ...vues.map(carte));
     }
   }
 

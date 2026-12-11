@@ -132,6 +132,21 @@ def _valider_video(v) -> dict:
     return {"url": url, "visibilite": v["visibilite"], "note": _texte(v.get("note", ""), "note", 200)}
 
 
+DOSSIER_MAX = 40
+
+
+def _valider_dossier(v) -> str:
+    """Nom de dossier (rangement de la page Recettes) : 40 caractères au plus, sans caractère de contrôle ; « » = retiré."""
+    if v is None:
+        return ""
+    if not isinstance(v, str) or any(unicodedata.category(c) == "Cc" for c in v):
+        raise ErreurRecette("The folder name must be plain text.")
+    v = v.strip()
+    if len(v) > DOSSIER_MAX:
+        raise ErreurRecette(f"The folder name must not exceed {DOSSIER_MAX} characters.")
+    return v
+
+
 def _valider_meta(corps: dict) -> dict:
     """Champs facultatifs : seuls ceux présents dans le corps sont renvoyés (donc écrits)."""
     sortie = {}
@@ -261,6 +276,30 @@ def mettre_a_jour(id_: str, transformation, dossier: Path | None = None) -> dict
         return enregistrer(id_, transformation(corps), dossier)
 
 
+def modifier_meta(id_: str, corps, dossier: Path | None = None) -> dict:
+    """Écrit `dossier` et/ou `videos` SANS nouvelle version : le dessin n'a pas changé, « testé en réel » reste valable
+    (et `marquer_teste` d'un lancement en cours réussit encore). La date du fichier est conservée, comme dans `marquer_teste`."""
+    if not isinstance(corps, dict) or not ({"dossier", "videos"} & corps.keys()):
+        raise ErreurRecette("Nothing to change: give “dossier” and/or “videos”.")
+    nouveau = {}
+    if "dossier" in corps:
+        nouveau["dossier"] = _valider_dossier(corps["dossier"])
+    if "videos" in corps:
+        nouveau.update(_valider_meta({"videos": corps["videos"]}))
+    chemin = _chemin(id_, dossier)
+    with _VERROU:
+        recette = _charger(chemin)
+        for cle, valeur in nouveau.items():
+            if cle == "dossier" and not valeur:
+                recette.pop("dossier", None)
+            else:
+                recette[cle] = valeur
+        avant = chemin.stat()
+        _ecrire(chemin, recette)
+        os.utime(chemin, ns=(avant.st_atime_ns, avant.st_mtime_ns))
+    return recette
+
+
 def supprimer(id_: str, dossier: Path | None = None) -> None:
     chemin = _chemin(id_, dossier)
     with _VERROU:
@@ -318,7 +357,7 @@ def resume(recette: dict) -> dict:
         "modifie": str(recette.get("modifie", "")), "elements": recette["elements"], "piece": recette.get("piece"), "image_fond": recette.get("image_fond"),
         "description": recette.get("description", ""), "application": recette.get("application", ""),
         "produit": recette.get("produit", ""), "diametre_cordon_mm": recette.get("diametre_cordon_mm"),
-        "tags": recette.get("tags", []), "videos": recette.get("videos", []),
+        "tags": recette.get("tags", []), "videos": recette.get("videos", []), "dossier": recette.get("dossier", ""),
     }
 
 

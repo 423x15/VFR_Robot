@@ -72,3 +72,79 @@ def test_mettre_a_jour_corps_invalide_laisse_le_fichier_intact(tmp_path):
     with pytest.raises(ErreurRecette):
         recettes.mettre_a_jour(r["id"], lambda c: {**c, "elements": [{"type": "inconnu"}]}, tmp_path)
     assert (tmp_path / f"{r['id']}.json").read_text(encoding="utf-8") == avant
+
+
+# ------------------------------------------------------------------ modifier_meta (dossier + vidéos, sans nouvelle version)
+
+VIDEO = {"url": "https://youtu.be/x", "visibilite": "client", "note": ""}
+
+
+def test_modifier_meta_ne_change_ni_version_ni_statut_ni_date(tmp_path):
+    r = recettes.creer(corps(), tmp_path)
+    assert recettes.marquer_teste(r["id"], 1, tmp_path)
+    chemin = tmp_path / f"{r['id']}.json"
+    avant = chemin.stat().st_mtime_ns
+    m = recettes.modifier_meta(r["id"], {"dossier": "Phones", "videos": [VIDEO]}, tmp_path)
+    lu = recettes.lire(r["id"], tmp_path)
+    assert m["version"] == 1 and lu["version"] == 1
+    assert lu["teste_reel"] is True and lu["teste_version"] == 1
+    assert recettes.resume(lu)["statut"] == "teste_reel"
+    assert lu["dossier"] == "Phones" and lu["videos"] == [VIDEO]
+    assert chemin.stat().st_mtime_ns == avant
+
+
+def test_modifier_meta_dossier_normalise(tmp_path):
+    r = recettes.creer(corps(), tmp_path)
+    assert recettes.modifier_meta(r["id"], {"dossier": "  Phones "}, tmp_path)["dossier"] == "Phones"
+    for vide in ("", None, "   "):
+        recettes.modifier_meta(r["id"], {"dossier": "Phones"}, tmp_path)
+        recettes.modifier_meta(r["id"], {"dossier": vide}, tmp_path)
+        assert "dossier" not in recettes.lire(r["id"], tmp_path)
+
+
+@pytest.mark.parametrize("meta", [
+    {}, {"dossier": "x" * 41}, {"dossier": "a\nb"}, {"dossier": 3},
+    {"videos": [{"url": "file:///x", "visibilite": "client"}]},
+    {"videos": [dict(VIDEO) for _ in range(11)]},
+])
+def test_modifier_meta_refuse(tmp_path, meta):
+    r = recettes.creer(corps(), tmp_path)
+    chemin = tmp_path / f"{r['id']}.json"
+    avant = chemin.read_text(encoding="utf-8")
+    with pytest.raises(ErreurRecette):
+        recettes.modifier_meta(r["id"], meta, tmp_path)
+    assert chemin.read_text(encoding="utf-8") == avant
+
+
+def test_modifier_meta_un_champ_absent_nest_pas_touche(tmp_path):
+    r = recettes.creer(corps(videos=[{"url": "https://a.io/v", "visibilite": "publique"}]), tmp_path)
+    recettes.modifier_meta(r["id"], {"dossier": "Phones"}, tmp_path)
+    assert recettes.lire(r["id"], tmp_path)["videos"][0]["url"] == "https://a.io/v"
+    recettes.modifier_meta(r["id"], {"videos": []}, tmp_path)
+    lu = recettes.lire(r["id"], tmp_path)
+    assert lu["dossier"] == "Phones" and lu["videos"] == []
+
+
+def test_modifier_meta_recette_inconnue(tmp_path):
+    with pytest.raises(recettes.RecetteIntrouvable):
+        recettes.modifier_meta("nope", {"dossier": "x"}, tmp_path)
+
+
+def test_marquer_teste_apres_modifier_meta_reussit(tmp_path):
+    r = recettes.creer(corps(), tmp_path)
+    recettes.modifier_meta(r["id"], {"dossier": "Phones"}, tmp_path)
+    assert recettes.marquer_teste(r["id"], 1, tmp_path) is True
+
+
+def test_put_conserve_dossier(tmp_path):
+    r = recettes.creer(corps(), tmp_path)
+    recettes.modifier_meta(r["id"], {"dossier": "Phones"}, tmp_path)
+    assert recettes.enregistrer(r["id"], corps(nom="V2"), tmp_path)["dossier"] == "Phones"
+
+
+def test_resume_et_lister_donnent_le_dossier(tmp_path):
+    a = recettes.creer(corps(nom="A"), tmp_path)
+    b = recettes.creer(corps(nom="B"), tmp_path)
+    recettes.modifier_meta(b["id"], {"dossier": "Phones"}, tmp_path)
+    par_id = {x["id"]: x for x in recettes.lister(tmp_path)}
+    assert par_id[a["id"]]["dossier"] == "" and par_id[b["id"]]["dossier"] == "Phones"
