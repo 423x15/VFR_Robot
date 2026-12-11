@@ -1,7 +1,10 @@
 """Image de fond d'une recette et outils MCP importer_image / apercu_recette."""
 import pytest
+from PIL import Image
 
-from services import recettes
+from serveur_mcp import images, index, outils
+from serveur_mcp.erreurs import ErreurMCP
+from services import config, recettes
 
 BASE = {"nom": "House", "elements": [], "reglages": {"vitesse_mm_s": 10, "debit_v": 3, "duree_point_s": 0.5,
         "hauteur_mm": 1, "hauteur_deplacement_mm": 10}}
@@ -24,3 +27,80 @@ def test_recette_sans_image_sans_champ(tmp_path):
 def test_image_fond_malformee_refusee(tmp_path, mauvais):
     with pytest.raises(recettes.ErreurRecette, match="Malformed background image"):
         recettes.creer({**BASE, "image_fond": mauvais}, tmp_path)
+
+
+class FauxEmbedder:
+    nom = "faux"
+
+    def embarquer(self, textes):
+        return [[0.0] for _ in textes]
+
+
+@pytest.fixture
+def ctx(tmp_path):
+    cfg = config.read_config(tmp_path / "absent.json")
+    cfg["calibration"] = {"largeur_mm": 300, "profondeur_mm": 200}
+    dossier = tmp_path / "recettes"
+    return outils.Contexte(dossier=dossier, lire_config=lambda: cfg,
+                           index=index.Index(dossier, tmp_path / "i.json", FauxEmbedder()))
+
+
+@pytest.fixture
+def id_(ctx):
+    return outils.creer_recette(ctx, "House")["id"]
+
+
+def fichier(tmp_path, img, nom="a.png", **kw):
+    chemin = tmp_path / nom
+    img.save(chemin, **kw)
+    return str(chemin)
+
+
+def rangee(ctx, sortie):
+    return Image.open(ctx.dossier_images / f"{sortie['image_fond']['id']}.png").convert("RGB")
+
+
+def test_import_centre_100_mm(ctx, id_, tmp_path):
+    r, png = images.importer_image(ctx, id_, fichier(tmp_path, Image.new("RGB", (200, 100), "black")))
+    assert (r["image_fond"]["u"], r["image_fond"]["v"], r["image_fond"]["largeur_mm"]) == (150, 100, 100)
+    assert r["hauteur_mm"] == 50 and r["avertissements"] == []
+    assert outils.lire_recette(ctx, id_)["image_fond"] == r["image_fond"]
+    assert png.startswith(b"\x89PNG")
+
+
+def test_image_tres_haute_tient_dans_le_plateau(ctx, id_, tmp_path):
+    r, _ = images.importer_image(ctx, id_, fichier(tmp_path, Image.new("RGB", (100, 1000))))
+    assert r["hauteur_mm"] == pytest.approx(200) and r["image_fond"]["largeur_mm"] == pytest.approx(20)
+
+
+def test_largeur_demandee_gardee_avec_avertissement(ctx, id_, tmp_path):
+    r, _ = images.importer_image(ctx, id_, fichier(tmp_path, Image.new("RGB", (200, 100))), largeur_mm=400)
+    assert r["image_fond"]["largeur_mm"] == 400 and r["avertissements"] == ["The image goes outside the table."]
+
+
+def test_transparence_sur_blanc(ctx, id_, tmp_path):
+    logo = Image.new("RGBA", (10, 10), (0, 0, 0, 0))
+    r, _ = images.importer_image(ctx, id_, fichier(tmp_path, logo))
+    assert rangee(ctx, r).getpixel((5, 5)) == (255, 255, 255)
+
+
+def test_rotation_exif_appliquee(ctx, id_, tmp_path):
+    exif = Image.Exif()
+    exif[0x0112] = 6                                                # tournée d'un quart de tour
+    r, _ = images.importer_image(ctx, id_, fichier(tmp_path, Image.new("RGB", (40, 20)), "p.jpg", exif=exif))
+    assert rangee(ctx, r).size == (20, 40)
+
+
+def test_grande_image_reduite(ctx, id_, tmp_path):
+    r, _ = images.importer_image(ctx, id_, fichier(tmp_path, Image.new("RGB", (4000, 2000))))
+    assert rangee(ctx, r).size == (1600, 800)
+
+
+@pytest.mark.parametrize("cas,message", [("absent", "Image file not found"), ("dossier", "Image file not found"),
+                                         ("texte", "Not a readable")])
+def test_fichier_refuse_sans_toucher_la_recette(ctx, id_, tmp_path, cas, message):
+    (tmp_path / "faux.png").write_text("pas une image")
+    chemin = {"absent": tmp_path / "rien.png", "dossier": tmp_path, "texte": tmp_path / "faux.png"}[cas]
+    with pytest.raises(ErreurMCP, match=message):
+        images.importer_image(ctx, id_, str(chemin))
+    assert outils.lire_recette(ctx, id_)["version"] == 1
