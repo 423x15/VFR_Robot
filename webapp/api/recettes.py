@@ -1,10 +1,11 @@
 """Routes des recettes : liste, lecture, enregistrement, suppression, export. La validation est dans services/recettes.py."""
 import json
 import os
+import re
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, Response
 
 from services import recettes
 
@@ -62,6 +63,15 @@ def supprimer(id_: str):
     except recettes.ErreurRecette as e:
         raise _erreur(e)
     return {"ok": True}
+
+
+@router.get("/images/{id_}")
+def image(id_: str):
+    """Image de fond d'une recette (rangée par le MCP à côté des recettes)."""
+    fichier = recettes.DOSSIER.parent / "images" / f"{id_}.png"
+    if not re.fullmatch(r"[0-9a-f]{16}", id_) or not fichier.is_file():
+        raise HTTPException(404, "Image not found.")
+    return FileResponse(fichier, media_type="image/png")
 
 
 @router.get("/recettes/{id_}/export")

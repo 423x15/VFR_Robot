@@ -109,10 +109,10 @@ export function monterBarre(racine, { projet, store, appeler, getCalibre, getZer
 
   // ---- Enregistrer dans Recettes
   const corpsRecette = () => {
-    const { recette, elements, piece } = projet.etat();
+    const { recette, elements, piece, image_fond } = projet.etat();
     const { vitesse_mm_s, hauteur_mm, hauteur_deplacement_mm, debit_v, duree_point_s, pre_dosage_s, epaisseur_mm = 0 } = recette;
     return { nom: champNom.value.trim(), materiau: recette.materiau || "",
-      reglages: { vitesse_mm_s, hauteur_mm, hauteur_deplacement_mm, debit_v, duree_point_s, pre_dosage_s, epaisseur_mm }, elements, piece };
+      reglages: { vitesse_mm_s, hauteur_mm, hauteur_deplacement_mm, debit_v, duree_point_s, pre_dosage_s, epaisseur_mm }, elements, piece, image_fond };
   };
   function ouvrirEnreg() {
     champNom.value = projet.etat().recette.nom || "";

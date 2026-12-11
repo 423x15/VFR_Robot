@@ -9,10 +9,10 @@ export function creerDemo(projet) {
     actif: () => actif,
     peutSauvegarder: () => !actif,        // la mémoire locale n'enregistre jamais un dessin de démo
     entrer() {
-      const { recette, elements, piece } = projet.etat();
+      const { recette, elements, piece, image_fond } = projet.etat();
       const source = projet.source();
       avant = { id: source ? source.id : null, version: source ? source.version : null,
-        instantane: source ? source.instantane : null, recette, elements, piece };
+        instantane: source ? source.instantane : null, recette, elements, piece, image_fond };
       actif = true;
       projet.nouveau(recette);
     },

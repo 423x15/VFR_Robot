@@ -68,6 +68,12 @@ export function dessinSvg(recette, plateau, idNouveau) {
   const r = Math.max(largeur, profondeur) / 90;
   const elements = (recette?.elements || []).filter(Boolean);
   const corps = [];
+  const f = recette?.image_fond;
+  if (f && /^[0-9a-f]{16}$/.test(f.id) && fini(f.u) && fini(f.v) && fini(f.largeur_mm)) {
+    // la hauteur de l'image n'est pas connue ici : boîte très haute, « meet » l'ajuste à la largeur et la centre
+    const l = f.largeur_mm, h = 100 * l;
+    corps.push(`<image href="/api/images/${f.id}" x="${arrondi(f.u - l / 2)}" y="${arrondi(f.v - h / 2)}" width="${arrondi(l)}" height="${arrondi(h)}" preserveAspectRatio="xMidYMid meet" opacity="0.5"/>`);
+  }
   for (const e of elements) {
     const marque = idNouveau && e.id === idNouveau ? " nouveau" : "";
     if (e.type === "point" && fini(e.x) && fini(e.y)) {

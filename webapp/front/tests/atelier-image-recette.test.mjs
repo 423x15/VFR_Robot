@@ -1,0 +1,54 @@
+// Image de fond d'une recette : elle suit le projet de l'Atelier (ouverture, mémoire locale, démo, vue Live).
+import test from "node:test";
+import assert from "node:assert/strict";
+import { creerProjet } from "../js/pages/atelier/projet.js";
+import { recetteInitiale } from "../js/pages/atelier/modele.js";
+import { sauvegarder, restaurer } from "../js/pages/atelier/memoire.js";
+import { creerDemo } from "../js/pages/atelier/demo.js";
+import { dessinSvg } from "../js/pages/recettes/live-modele.js";
+
+const FOND = { id: "0123456789abcdef", u: 100, v: 80, largeur_mm: 60 };
+const projet = () => creerProjet(recetteInitiale(null));
+const charge = (p, image_fond = FOND) => { p.charger({ id: "r", recette: recetteInitiale(null), elements: [], image_fond }); return p; };
+const faux = () => { const d = {}; return { getItem: (k) => d[k] ?? null, setItem: (k, v) => { d[k] = v; } }; };
+
+test("le projet garde l'image de la recette ; un nouveau projet n'en a pas", () => {
+  const p = charge(projet());
+  assert.deepEqual(p.etat().image_fond, FOND);
+  p.nouveau(recetteInitiale(null));
+  assert.equal(p.etat().image_fond, null);
+});
+
+test("image abîmée ignorée", () => {
+  for (const mauvais of [{ ...FOND, id: "../x" }, { ...FOND, u: "a" }, { ...FOND, largeur_mm: 0 }, "x"])
+    assert.equal(charge(projet(), mauvais).etat().image_fond, null);
+});
+
+test("déplacer ou retirer l'image", () => {
+  const p = charge(projet());
+  p.reglerImageFond({ ...FOND, u: 10 });
+  assert.equal(p.etat().image_fond.u, 10);
+  p.reglerImageFond(null);
+  assert.equal(p.etat().image_fond, null);
+});
+
+test("mémoire locale et sortie de démo : l'image revient", () => {
+  const p = charge(projet()), s = faux();
+  sauvegarder(p, s);
+  const q = projet();
+  restaurer(q, s);
+  assert.deepEqual(q.etat().image_fond, FOND);
+  const demo = creerDemo(q);
+  demo.entrer();
+  assert.equal(q.etat().image_fond, null);
+  demo.sortir();
+  assert.deepEqual(q.etat().image_fond, FOND);
+});
+
+test("vue Live : image centrée sous le dessin, absente sans image", () => {
+  const plateau = { largeur: 200, profondeur: 100 };
+  const svg = dessinSvg({ id: "a", elements: [], image_fond: FOND }, plateau, null);
+  assert.match(svg, /<image href="\/api\/images\/0123456789abcdef" x="70" y="-2920" width="60" height="6000" preserveAspectRatio="xMidYMid meet"/);
+  assert.doesNotMatch(dessinSvg({ id: "a", elements: [] }, plateau, null), /<image/);
+  assert.doesNotMatch(dessinSvg({ id: "a", elements: [], image_fond: { ...FOND, id: '"><x' } }, plateau, null), /<image/);
+});

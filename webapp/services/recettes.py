@@ -245,6 +245,8 @@ def enregistrer(id_: str, corps: dict, dossier: Path | None = None) -> dict:
         ancienne = _charger(chemin)
         recette = {**ancienne, **v, "modifie": _maintenant(), "version": int(ancienne.get("version", 1)) + 1,
                    "teste_reel": False, "teste_version": None}
+        if "image_fond" in corps and corps["image_fond"] is None:      # null explicite : l'image est retirée
+            recette.pop("image_fond", None)
         _ecrire(chemin, recette)
     return recette
 
