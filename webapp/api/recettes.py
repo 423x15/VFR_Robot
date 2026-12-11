@@ -3,8 +3,9 @@ import json
 import os
 import re
 from pathlib import Path
+from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Body, HTTPException
 from fastapi.responses import FileResponse, Response
 
 from services import recettes
@@ -52,6 +53,15 @@ def lire(id_: str):
 def enregistrer(id_: str, corps: dict):
     try:
         return recettes.enregistrer(id_, corps)
+    except recettes.ErreurRecette as e:
+        raise _erreur(e)
+
+
+@router.patch("/recettes/{id_}/meta")
+def modifier_meta(id_: str, corps: Any = Body(...)):
+    """Dossier et vidéos : ne crée pas de nouvelle version et garde le statut « testé en réel »."""
+    try:
+        return recettes.modifier_meta(id_, corps)
     except recettes.ErreurRecette as e:
         raise _erreur(e)
 
