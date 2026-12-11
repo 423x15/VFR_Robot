@@ -66,12 +66,18 @@ test("éléments de l'Atelier : un cordon par trait (le message en mémoire), un
   assert.equal(cordons[4].params.texte.lettre, "!");
 });
 
+// Égalité à 1e-6 mm près : sinus et cosinus ne sont pas identiques à la dernière décimale d'une machine à l'autre (CI Linux).
+const proches = (a, b) => (typeof a === "number" && typeof b === "number" ? Math.abs(a - b) <= 1e-6
+  : Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every((x, i) => proches(x, b[i]))
+  : a && b && typeof a === "object" && typeof b === "object" ? Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => proches(a[k], b[k]))
+  : a === b);
+
 test("parité avec le serveur MCP : mêmes tracés que le fichier de référence (voir generer-parite-texte.mjs)", async () => {
   const { readFileSync } = await import("node:fs");
   const ref = JSON.parse(readFileSync(new URL("../../tests/fixtures/texte-parite.json", import.meta.url), "utf8"));
   assert.ok(ref.length >= 3);
   for (const c of ref) {
     const r = traitsTexte(c.message, { origine: c.origine, hauteur_mm: c.hauteur_mm });
-    assert.deepEqual(JSON.parse(JSON.stringify(r)), c.resultat, c.message);
+    assert.ok(proches(JSON.parse(JSON.stringify(r)), c.resultat), c.message);
   }
 });
