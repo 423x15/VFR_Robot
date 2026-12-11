@@ -15,35 +15,34 @@ export const GUIDE = {
   intro: "Describe a dispensing test to Claude in plain words, and the shapes appear on this page as Claude adds them. "
     + "Claude only writes recipes: it cannot move the robot. You open the recipe and run it yourself.",
   etapes: [
-    "Once per computer, on the computer that runs this app: open the Claude app, click the Code tab, paste the text below "
-      + "and press Enter. Claude does the installation; accept when it asks for permission.",
-    "Quit Claude completely, reopen it and start a new conversation.",
+    "Once per computer, on the computer that runs this app: open the project folder and double-click "
+      + "Lancer-MCP-VFR.bat (Windows) or Lancer-MCP-VFR.command (Mac). A window shows each step, connects Claude by itself "
+      + "and says what to fix if something fails. Wait for \"Done\".",
+    "Quit Claude completely (also from the system tray or menu bar), reopen it and start a new conversation.",
     "Ask Claude, for example:",
   ],
+  alternative: "Or let Claude do it: copy this text into a Claude Code session that runs on this computer (not a cloud session).",
   exemple: "Create a recipe with a 60 mm square bead, then a circle with sinusoidal flow inside it.",
   note: "There is no server to keep running: Claude starts the connection by itself whenever it needs it.",
 };
 
-// Texte que l'utilisateur colle dans Claude (onglet Code) : Claude exécute l'installation à sa place.
-// Windows : le .bat crée un environnement séparé (.venv-mcp), celui de l'application n'est pas touché.
+// Texte que l'utilisateur colle dans Claude (onglet Code) : Claude exécute l'installateur, qui écrit lui-même les fichiers
+// de configuration de Claude (rien à éditer à la main). Une session cloud ou Linux ne peut pas le faire : le texte le dit.
 export function texteInstallation({ dossier, windows }) {
-  const entree = windows
-    ? { command: `${dossier}\\.venv-mcp\\Scripts\\python.exe`, args: ["-m", "serveur_mcp"], env: { PYTHONPATH: `${dossier}\\webapp` } }
-    : { command: `${dossier}/${LANCEUR}` };
   const lanceur = windows ? `${dossier}\\${LANCEUR_WINDOWS}` : `${dossier}/${LANCEUR}`;
-  const etapes = [`Run: "${lanceur}" --install\n   (the first time it downloads about 220 MB)`];
-  const config = windows ? "%APPDATA%\\Claude\\claude_desktop_config.json" : "~/Library/Application Support/Claude/claude_desktop_config.json";
-  etapes.push(
-    `Add the server to the Claude desktop app: in ${config}, under "mcpServers", add\n   "vfr-recettes": ${JSON.stringify(entree)}\n   Keep everything already in the file.`,
-    "Tell me when it is done, so I can quit and reopen Claude.",
-  );
   return [
     `Please connect the VFR Robot recipe tools (an MCP server named "vfr-recettes") to Claude on this ${windows ? "Windows PC" : "Mac"}.`,
     `The project folder is: ${dossier}`,
     "",
-    ...etapes.map((e, i) => `${i + 1}. ${e}`),
+    `1. Run: "${lanceur}" --install`,
+    "   (the first time it downloads about 220 MB and takes a few minutes). It registers the server in Claude itself:",
+    "   do NOT edit any Claude configuration file by hand.",
+    "2. Show me its last lines. If it says something failed, explain it in simple words and what I should do.",
+    "3. Tell me when it is done, so I can quit and reopen Claude.",
     "",
-    "I am not a developer: if something fails, explain it in simple words.",
+    `If you cannot run it because you are not on this ${windows ? "Windows PC" : "Mac"} (a cloud or Linux session), stop and tell me to double-click `
+      + `${windows ? LANCEUR_WINDOWS : LANCEUR} in the project folder instead.`,
+    "I am not a developer.",
   ].join("\n");
 }
 

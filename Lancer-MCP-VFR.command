@@ -55,21 +55,5 @@ print('Embedding model ready.')
 ") || { echo "Model download failed (internet needed the first time)."; pause; exit 1; }
 
 echo
-if command -v claude >/dev/null 2>&1; then
-    claude mcp remove vfr-recettes --scope user >/dev/null 2>&1
-    if claude mcp add vfr-recettes --scope user -- "$DIR/Lancer-MCP-VFR.command" >/dev/null 2>&1; then
-        echo "Claude Code: server 'vfr-recettes' registered (open a new Claude Code session to use it)."
-    else
-        echo "Claude Code: registration failed. Run by hand:"
-        echo "  claude mcp add vfr-recettes --scope user -- \"$DIR/Lancer-MCP-VFR.command\""
-    fi
-else
-    echo "Claude Code not found in the PATH: registration skipped."
-fi
-
-echo
-echo "Claude Desktop: add this block to claude_desktop_config.json"
-echo "(Claude menu > Settings > Developer > Edit Config), then restart Claude Desktop:"
-echo
-echo "  \"mcpServers\": { \"vfr-recettes\": { \"command\": \"$DIR/Lancer-MCP-VFR.command\" } }"
+"$PY" webapp/installer_mcp.py || { pause; exit 1; }
 pause
