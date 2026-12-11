@@ -18,11 +18,15 @@ INSTRUCTIONS = (
     "fake a fill with a spiral. When the request is about a real object (a phone, a housing, a lid), also make the part to 3D print: "
     "creer_piece, creer_recette, placer_piece, then ajouter_cordon_sur_piece (or ajouter_element for free paths), then "
     "verifier_recette; give the user the path of the STL file to print. A simple recognisable mock-up is enough. "
-    "To draw from a picture (a house, a logo): find an image on the web, download it yourself to a temporary folder (these "
-    "tools have no network access), call importer_image, trace its edges with ajouter_element (polyligne) reading the "
-    "coordinates on the millimetre grid of the returned view, then call apercu_recette, compare, fix what is off with "
-    "modifier_element or retirer_element, and finish with verifier_recette. Prefer a few long continuous paths, closed "
-    "where the edge is closed, to many tiny segments. Always write descriptions WITHOUT any customer name. To answer 'have we already done something like "
+    "To draw from a picture (a drawing or logo found on the web, or the user's photo of a circuit board or other part): get "
+    "the file (download it yourself to a temporary folder: these tools have no network access) and call importer_image. "
+    "For a photo of a real object, ask its width and height in mm if unknown, zoom on its corners with "
+    "apercu_recette(zone=...), then call redresser_image so that millimetres on screen are millimetres on the object. "
+    "NEVER read coordinates from the full view: split the work into areas and zoom on each one with apercu_recette(zone=...) "
+    "(a zone 15 to 40 mm wide) before placing anything there. For repeated features (a row of pads or screws), measure the "
+    "first and last ones zoomed, then space the others and check them. Draw with ajouter_element (point, or polyligne), "
+    "then zoom on each area again, compare, fix what is off with modifier_element or retirer_element, and finish with "
+    "verifier_recette. Prefer a few long continuous paths, closed where the edge is closed, to many tiny segments. Always write descriptions WITHOUT any customer name. To answer 'have we already done something like "
     "this?', use chercher_recettes_proches and only offer the public videos it returns."
 )
 
@@ -99,17 +103,30 @@ def construire_serveur(ctx: outils.Contexte) -> FastMCP:
         """Put a picture on the table of a recipe, to trace beads over it. `fichier` is the path of a PNG, JPEG or WebP file
         on this computer (download it first: this tool has no network access). `u`, `v` centre of the picture (default:
         centre of the table), `largeur_mm` its width (default 100, shrunk to fit the table). One picture per recipe: calling
-        it again replaces or moves it. Returns the picture with a grid in table millimetres: read the coordinates of the
-        edges on it."""
+        it again replaces or moves it. Returns the picture with a grid in table millimetres: it is an overview, zoom with
+        apercu_recette(zone=...) before reading coordinates."""
         resume, png = images.importer_image(ctx, id_, fichier, u, v, largeur_mm)
         return [resume, Image(data=png, format="png")]
 
     @mcp.tool(structured_output=False)
-    def apercu_recette(id_: str):
-        """Look at a recipe: top view of the table with a millimetre grid, the background picture (faded), every bead and
-        dot with its element id, and anything outside the table in red. Use it after drawing to check the result. It does not
-        show the glue width or the fill lines."""
-        resume, png = images.apercu_recette(ctx, id_)
+    def apercu_recette(id_: str, zone: list[float] | None = None):
+        """Look at a recipe: top view of the table with a millimetre grid, the background picture, every bead and dot with
+        its element id, and anything outside the table in red. `zone` = [u_min, v_min, u_max, v_max] in mm zooms on that
+        part with the picture at full contrast: use it to read coordinates precisely (15 to 40 mm wide works well) and to
+        check what you drew. Without it, the whole table with the picture faded. It does not show the glue width or the
+        fill lines."""
+        resume, png = images.apercu_recette(ctx, id_, zone)
+        return [resume, Image(data=png, format="png")]
+
+    @mcp.tool(structured_output=False)
+    def redresser_image(id_: str, coins: list[list[float]], largeur_mm: float, hauteur_mm: float,
+                        u: float | None = None, v: float | None = None):
+        """Straighten the photo of a flat object (circuit board, plate, lid) and set it to its real size, so that beads land
+        in the right place on the real part. `coins` = the 4 corners of the object as [u, v] read on the current picture
+        (zoom on each one first), clockwise: top-left, top-right, bottom-right, bottom-left. `largeur_mm`, `hauteur_mm` =
+        real dimensions of the object (ask the user: never guess them). `u`, `v` = where its centre goes on the table
+        (default: centre). The picture is cropped to the object. Do this before drawing."""
+        resume, png = images.redresser_image(ctx, id_, coins, largeur_mm, hauteur_mm, u, v)
         return [resume, Image(data=png, format="png")]
 
     @mcp.tool()

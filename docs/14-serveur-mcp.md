@@ -25,7 +25,7 @@ L'app de pilotage n'a besoin de rien de tout cela (`requirements.txt` est inchan
 Dans l'app : **Recipes › Live** (`#/recettes/live`). La page attend, puis affiche la recette que Claude est en train de construire (une recette plus ancienne reste à un clic : « Show the last recipe »), relue chaque seconde (`GET /api/recettes/derniere`), avec la dernière forme ajoutée en orange et sa courbe de débit. Si la recette a une pièce, la vue est en 3D : la pièce se construit forme par forme (`GET /api/piece/{id}/etapes`), puis les cordons se posent dessus. Lecture seule ; « Open in Workshop » charge la recette comme depuis la liste. Sans aucune recette, la page explique comment connecter Claude (aussi via « How to connect Claude » ; texte dans `front/js/pages/recettes/live-modele.js`). Après une mise à jour du code, relancer l'app (`Lancer-VFR-Robot.command`) pour que la route existe.
 
 ## Outils
-`lister_recettes`, `lire_recette`, `creer_recette`, `modifier_recette`, `ajouter_element` (une forme à la fois : le tracé se construit par étapes), `modifier_element`, `retirer_element`, `remplir_forme`, `ajouter_video`, `verifier_recette`, `estimer_tension`, `chercher_recettes_proches`, `decrire_format_recette`, `creer_piece`, `placer_piece`, `ajouter_cordon_sur_piece`, `importer_image`, `apercu_recette`. Formes : ligne, rectangle, cercle, spirale, sinusoïde, polyligne, point ; profils de débit : constant, rampe, sinus (« débit sinusoïdal »), perso.
+`lister_recettes`, `lire_recette`, `creer_recette`, `modifier_recette`, `ajouter_element` (une forme à la fois : le tracé se construit par étapes), `modifier_element`, `retirer_element`, `remplir_forme`, `ajouter_video`, `verifier_recette`, `estimer_tension`, `chercher_recettes_proches`, `decrire_format_recette`, `creer_piece`, `placer_piece`, `ajouter_cordon_sur_piece`, `importer_image`, `redresser_image`, `apercu_recette`. Formes : ligne, rectangle, cercle, spirale, sinusoïde, polyligne, point ; profils de débit : constant, rampe, sinus (« débit sinusoïdal »), perso.
 
 `remplir_forme` pose l'option « Fill » de l'Atelier sur une forme fermée (écartement, angle, contour) ; les passes sont calculées par le front, donc la durée donnée par `verifier_recette` ne les compte pas (il le signale).
 
@@ -33,10 +33,13 @@ Dans l'app : **Recipes › Live** (`#/recettes/live`). La page attend, puis affi
 « Mets l'image d'une maison et fais un cordon sur les bords » :
 1. Claude cherche une image et la télécharge lui-même (le MCP n'a pas de réseau) ;
 2. `importer_image` la pose sur le plateau d'une recette (100 mm de large au centre par défaut) et la lui montre avec une grille en mm ; une copie est gardée dans `webapp/data/images/` et la recette note `image_fond` ;
-3. Claude trace les bords avec des polylignes, en lisant les coordonnées sur la grille ;
-4. `apercu_recette` lui renvoie son tracé par-dessus l'image (hors plateau en rouge) : il compare et corrige.
+3. Claude zoome zone par zone (`apercu_recette(zone=[u_min, v_min, u_max, v_max])`) et place cordons et points en lisant la grille fine ;
+4. il zoome à nouveau sur son tracé, compare et corrige (hors plateau en rouge).
 
-Limites : c'est Claude qui trace à l'œil, compter une précision de quelques mm, à vérifier sur l'aperçu. L'image s'affiche en fond dans l'Atelier (on peut la déplacer ou la retirer, puis enregistrer) et dans la vue Live (`GET /api/images/{id}` ; pas dans la vue 3D d'une recette avec pièce) ; après une mise à jour du code, relancer l'app. La recherche d'image complète marche dans Claude Code ; dans Claude Desktop, enregistrer l'image soi-même et donner son chemin.
+**Photo d'une vraie pièce** (carte électronique…) : « Voici ma carte, elle fait 100 × 62 mm, un point sur chaque borne et un cordon autour de la puce. » Claude repère ses 4 coins et appelle `redresser_image` avec les dimensions réelles : la photo est remise à plat et à l'échelle avant tout tracé. Poser ensuite la pièce sur le plateau et vérifier sa position avec le robot (« Check position with robot »).
+Pas de modèle de détection (YOLO) : il faudrait des centaines de photos annotées, il ne reconnaîtrait que les composants appris, et les quelques vues zoomées coûtent peu.
+
+Limites : c'est Claude qui vise à l'œil. Un essai à la main sur une photo de carte (2026-12-11) a donné quelques dixièmes de mm sur des repères nets ; rien n'est mesuré sur une pièce réelle. La pièce doit être plate et la photo nette. L'image s'affiche en fond dans l'Atelier (on peut la déplacer ou la retirer, puis enregistrer) et dans la vue Live (`GET /api/images/{id}` ; pas dans la vue 3D d'une recette avec pièce) ; après une mise à jour du code, relancer l'app. La recherche d'image complète marche dans Claude Code ; dans Claude Desktop, enregistrer l'image soi-même et donner son chemin.
 Conception : [`superpowers/specs/2026-12-11-mcp-image-texte-design.md`](superpowers/specs/2026-12-11-mcp-image-texte-design.md).
 
 ## Pièces à imprimer
