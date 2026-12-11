@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import math
 from pathlib import Path
 
 from PIL import Image, ImageOps
@@ -94,21 +95,100 @@ def importer_image(ctx, id_: str, fichier: str, u: float | None = None, v: float
     centre = (plateau[0] / 2, plateau[1] / 2) if plateau else (largeur / 2, hauteur / 2)
     u = centre[0] if u is None else formes._borne(u, "u", -COORD_MAX, COORD_MAX)
     v = centre[1] if v is None else formes._borne(v, "v", -COORD_MAX, COORD_MAX)
-    fond = {"id": _ranger(ctx, img), "u": u, "v": v, "largeur_mm": largeur}
+    return _poser(ctx, id_, img, {"id": _ranger(ctx, img), "u": u, "v": v, "largeur_mm": largeur}, [],
+                  "Image placed. Zoom on each area with apercu_recette(zone=...) to read coordinates precisely, trace "
+                  "with ajouter_element, then zoom again to check. For a photo of a real part, call redresser_image first.")
+
+
+def _poser(ctx, id_: str, img: Image.Image, fond: dict, avertissements: list[str], message: str) -> tuple[dict, bytes]:
+    """Écrit `image_fond` dans la recette ; renvoie le résumé et la vue graduée de l'image."""
+    plateau = _plateau(ctx)
     try:
         r = recettes.mettre_a_jour(id_, lambda corps: {**corps, "image_fond": fond}, ctx.dossier)
     except ErreurRecette as e:
         raise ErreurMCP(str(e)) from None
     u0, v0, u1, v1 = _rectangle(fond, img)
-    avertissements = []
     if plateau and (u0 < -1e-6 or v0 < -1e-6 or u1 > plateau[0] + 1e-6 or v1 > plateau[1] + 1e-6):
-        avertissements.append("The image goes outside the table.")
+        avertissements = [*avertissements, "The image goes outside the table."]
     vue = rendu.dessiner((u0 - MARGE_VUE_MM, v0 - MARGE_VUE_MM, u1 + MARGE_VUE_MM, v1 + MARGE_VUE_MM),
                          fond=(img, fond), plateau=plateau)
-    return {"id": r["id"], "version": r["version"], "image_fond": fond, "hauteur_mm": hauteur,
-            "avertissements": avertissements,
-            "message": ("Image placed. Read coordinates on the grid (mm), then trace its edges with ajouter_element "
-                        "(polyligne) and check with apercu_recette.")}, vue
+    return {"id": r["id"], "version": r["version"], "image_fond": fond, "hauteur_mm": v1 - v0,
+            "avertissements": avertissements, "message": message}, vue
+
+
+def _resoudre(systeme: list[list[float]]) -> list[float]:
+    """Système linéaire (matrice augmentée) par pivot de Gauss."""
+    n = len(systeme)
+    for col in range(n):
+        pivot = max(range(col, n), key=lambda i: abs(systeme[i][col]))
+        if abs(systeme[pivot][col]) < 1e-9:
+            raise ErreurMCP("These corners do not make a usable shape: check them.")
+        systeme[col], systeme[pivot] = systeme[pivot], systeme[col]
+        for i in range(n):
+            if i != col:
+                f = systeme[i][col] / systeme[col][col]
+                systeme[i] = [a - f * b for a, b in zip(systeme[i], systeme[col])]
+    return [systeme[i][n] / systeme[i][i] for i in range(n)]
+
+
+def _perspective(img: Image.Image, coins_px: list, taille: tuple[int, int]) -> Image.Image:
+    """Le quadrilatère `coins_px` (haut-gauche, haut-droit, bas-droit, bas-gauche) devient un rectangle de `taille`."""
+    l, h = taille
+    systeme = []
+    for (x, y), (sx, sy) in zip([(0, 0), (l, 0), (l, h), (0, h)], coins_px):      # sortie -> source, comme le veut Pillow
+        systeme.append([x, y, 1, 0, 0, 0, -sx * x, -sx * y, sx])
+        systeme.append([0, 0, 0, x, y, 1, -sy * x, -sy * y, sy])
+    return img.transform(taille, Image.Transform.PERSPECTIVE, _resoudre(systeme), Image.Resampling.BICUBIC,
+                         fillcolor="white")
+
+
+def _coins(coins) -> list[list[float]]:
+    if not (isinstance(coins, (list, tuple)) and len(coins) == 4):
+        raise ErreurMCP("Give the 4 corners [u, v]: top-left, top-right, bottom-right, bottom-left.")
+    pts = [formes._pt(c, "corner") for c in coins]
+    for i in range(4):
+        a, b, c = pts[i], pts[(i + 1) % 4], pts[(i + 2) % 4]
+        # v vers le bas : dans le bon ordre, chaque virage est dans le même sens (produit vectoriel positif)
+        if (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) <= 1e-6:
+            raise ErreurMCP("Wrong corners: give them clockwise as seen in the picture: top-left, top-right, "
+                            "bottom-right, bottom-left.")
+    return pts
+
+
+def redresser_image(ctx, id_: str, coins, largeur_mm: float, hauteur_mm: float, u: float | None = None,
+                    v: float | None = None) -> tuple[dict, bytes]:
+    """Remet à plat l'objet photographié : ses 4 coins (lus sur le plateau) deviennent un rectangle à ses vraies
+    dimensions, qui remplace l'image de la recette."""
+    try:
+        r = recettes.lire(id_, ctx.dossier)
+    except ErreurRecette as e:
+        raise ErreurMCP(str(e)) from None
+    pose = r.get("image_fond")
+    if not pose:
+        raise ErreurMCP("This recipe has no picture yet: call importer_image first.")
+    largeur = formes._borne(largeur_mm, "largeur_mm", LARGEUR_MIN_MM, LARGEUR_MAX_MM)
+    hauteur = formes._borne(hauteur_mm, "hauteur_mm", LARGEUR_MIN_MM, LARGEUR_MAX_MM)
+    pts = _coins(coins)
+    try:
+        with Image.open(ctx.dossier_images / f"{pose['id']}.png") as source:
+            img = source.convert("RGB")
+    except (OSError, ValueError):
+        raise ErreurMCP("The background image file is not on this computer: import it again.") from None
+    gauche, haut, _, _ = _rectangle(pose, img)
+    par_mm = img.width / pose["largeur_mm"]
+    coins_px = [((a - gauche) * par_mm, (b - haut) * par_mm) for a, b in pts]
+    # résolution de sortie : celle de la photo le long des bords, sans dépasser la taille rangée
+    cotes = zip(coins_px, coins_px[1:] + coins_px[:1], (largeur, hauteur, largeur, hauteur))
+    densite = min(max(math.dist(a, b) / mm for a, b, mm in cotes), COTE_RANGE_PX / max(largeur, hauteur))
+    plat = _perspective(img, coins_px, (max(2, round(largeur * densite)), max(2, round(hauteur * densite))))
+    plateau = _plateau(ctx)
+    centre = (plateau[0] / 2, plateau[1] / 2) if plateau else (largeur / 2, hauteur / 2)
+    u = centre[0] if u is None else formes._borne(u, "u", -COORD_MAX, COORD_MAX)
+    v = centre[1] if v is None else formes._borne(v, "v", -COORD_MAX, COORD_MAX)
+    avertissements = ["The beads already drawn did not move: check them or draw them again."] if r["elements"] else []
+    return _poser(ctx, id_, plat, {"id": _ranger(ctx, plat), "u": u, "v": v, "largeur_mm": largeur}, avertissements,
+                  "Picture straightened to its real size. Zoom on each area with apercu_recette(zone=...) to place beads "
+                  "and dots precisely.")
 
 
 def _points(e: dict) -> list:
