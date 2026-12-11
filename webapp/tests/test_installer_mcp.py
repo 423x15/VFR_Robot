@@ -70,6 +70,18 @@ def test_claude_desktop_windows_classique_et_version_du_store(tmp_path):
     assert chemins == [roaming / "Claude" / "claude_desktop_config.json", store / "claude_desktop_config.json"]
 
 
+def test_claude_desktop_windows_claude_data_seulement_si_la_config_existe(tmp_path):
+    local = tmp_path / "AppData" / "Local"
+    avec = local / "Claude-Data" / "claude_pzs8sxrjxfjjc"
+    sans = local / "Claude-Data" / "autre_dossier"
+    avec.mkdir(parents=True); sans.mkdir(parents=True)
+    (avec / "claude_desktop_config.json").write_text("{}", encoding="utf-8")
+    cibles = inst.cibles(home=tmp_path, systeme="Windows", env={"APPDATA": str(tmp_path / "R"), "LOCALAPPDATA": str(local)})
+    chemins = [c.chemin for c in cibles if c.nom == "Claude desktop app"]
+    assert avec / "claude_desktop_config.json" in chemins
+    assert sans / "claude_desktop_config.json" not in chemins
+
+
 def test_claude_desktop_mac(tmp_path):
     cibles = inst.cibles(home=tmp_path, systeme="Darwin", env={})
     chemins = [c.chemin for c in cibles if c.nom == "Claude desktop app"]

@@ -60,6 +60,9 @@ def cibles(home: Path | None = None, systeme: str | None = None, env: dict | Non
         # Version du Microsoft Store : le dossier de l'app est virtualisé sous Packages\Claude_*
         for dossier in sorted((local / "Packages").glob("Claude_*/LocalCache/Roaming/Claude")):
             sortie.append(Cible("Claude desktop app", dossier / nom))
+        # Autre emplacement constaté sur un PC : %LOCALAPPDATA%\\Claude-Data\\<paquet>\\ (seulement s'il contient déjà la config)
+        for fichier in sorted((local / "Claude-Data").glob("*/" + nom)):
+            sortie.append(Cible("Claude desktop app", fichier))
     elif systeme == "Darwin":
         sortie.append(Cible("Claude desktop app", home / "Library" / "Application Support" / "Claude" / nom))
     else:
