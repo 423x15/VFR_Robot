@@ -113,3 +113,26 @@ def test_trop_d_elements_et_recette_inconnue(ctx, id_):
     with pytest.raises(ErreurMCP, match="500"):
         for _ in range(60):
             texte.ajouter_texte(ctx, id_, "MMMMMMMMMM", hauteur_mm=5)
+
+
+def test_police_mal_editee_donne_un_message_clair(monkeypatch, tmp_path):
+    for contenu in ('export const POLICE = {"A": [1, []],};\n', 'export const POLICE = {};\nconsole.log(1);\n', "rien"):
+        faux = tmp_path / "police.js"
+        faux.write_text(contenu, encoding="utf-8")
+        monkeypatch.setattr(texte, "_FICHIER", faux)
+        texte.police.cache_clear()
+        with pytest.raises(RuntimeError, match="police.js"):
+            texte.police()
+    texte.police.cache_clear()
+
+
+def test_retours_a_la_ligne_en_bout_de_message_ignores(ctx, id_):
+    a = texte.ajouter_texte(ctx, id_, "A\n\n", hauteur_mm=10, u=50, v=50)
+    assert a["hauteur_mm"] == pytest.approx(10) and a["message"] == "A"
+
+
+def test_texte_hors_limites_sans_plateau_refuse_clairement(ctx, id_):
+    ctx.lire_config()["calibration"] = None
+    with pytest.raises(ErreurMCP, match="reach"):
+        texte.ajouter_texte(ctx, id_, "HI", hauteur_mm=200, u=-5000, v=-5000)
+    assert outils.lire_recette(ctx, id_)["version"] == 1

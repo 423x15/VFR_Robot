@@ -30,8 +30,12 @@ _DEBUT = "\nexport const POLICE = "      # en début de ligne : l'en-tête du fi
 @lru_cache(maxsize=1)
 def police() -> dict:
     """{caractère: [largeur, [trait, …]]} ; un trait = points [x, y], {"arc": [...]} ou {"point": [x, y]}."""
-    source = _FICHIER.read_text(encoding="utf-8")
-    return json.loads(source[source.index(_DEBUT) + len(_DEBUT):].rstrip().removesuffix(";"))
+    try:
+        source = _FICHIER.read_text(encoding="utf-8")
+        return json.loads(source[source.index(_DEBUT) + len(_DEBUT):].rstrip().removesuffix(";"))
+    except (OSError, ValueError) as e:
+        raise RuntimeError("police.js must end with `export const POLICE = <strict JSON>;` (no trailing comma, nothing "
+                           f"after the semicolon): {e}") from None
 
 
 def normaliser_message(brut: str) -> tuple[str, list[str]]:
@@ -107,6 +111,7 @@ def ajouter_texte(ctx, id_: str, message: str, hauteur_mm: float = HAUTEUR_MM[2]
     if len(message) > LONGUEUR_MAX:
         raise ErreurMCP(f"The message is limited to {LONGUEUR_MAX} characters.")
     ecrit, inconnus = normaliser_message(message)
+    ecrit = ecrit.strip("\n")                    # une ligne vide en début ou fin de message décalerait le centrage
     if not ecrit.strip():
         raise ErreurMCP("The message has nothing to draw." + (f" No letter shape for: {' '.join(inconnus)}" if inconnus else ""))
     hauteur = formes._borne(hauteur_mm, "hauteur_mm", HAUTEUR_MM[0], HAUTEUR_MM[1])
@@ -119,6 +124,8 @@ def ajouter_texte(ctx, id_: str, message: str, hauteur_mm: float = HAUTEUR_MM[2]
     v = centre[1] if v is None else formes._borne(v, "v", -recettes.COORD_MAX, recettes.COORD_MAX)
     t = traits_texte(ecrit, (u - larg / 2, v - haut / 2), hauteur)
     tous = [p for trait in t["traits"] for p in trait] + t["points"]
+    if any(abs(c) > recettes.COORD_MAX for p in tous for c in p):
+        raise ErreurMCP(f"The text is out of reach (±{recettes.COORD_MAX:g} mm): choose a centre closer to the table.")
     if plateau and any(not (-1e-6 <= a <= plateau[0] + 1e-6 and -1e-6 <= b <= plateau[1] + 1e-6) for a, b in tous):
         raise ErreurMCP(f"The text is {larg:.0f} × {haut:.0f} mm: it does not fit the table at that position "
                         f"({plateau[0]:g} × {plateau[1]:g} mm). Use a smaller height, a shorter message or another centre.")
