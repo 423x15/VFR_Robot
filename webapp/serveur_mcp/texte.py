@@ -12,6 +12,11 @@ import unicodedata
 from functools import lru_cache
 from pathlib import Path
 
+from serveur_mcp import formes, outils
+from serveur_mcp.erreurs import ErreurMCP
+from serveur_mcp.images import _plateau
+from services import recettes
+
 HAUTEUR_MM = (5.0, 200.0, 30.0)        # min, max, défaut (= HAUTEUR_LETTRE_MM de texte.js)
 LONGUEUR_MAX = 80
 PAS_ARC_DEG = 10
@@ -93,3 +98,48 @@ def traits_texte(message: str, origine: tuple[float, float], hauteur_mm: float) 
         largeur = max(largeur, larg)
     return {"traits": traits, "lettres": lettres, "points": points, "lettresPoints": lettres_points,
             "largeur_mm": largeur * k, "hauteur_mm": (10 + (nb_lignes - 1) * INTERLIGNE) * k if nb_lignes else 0}
+
+
+def ajouter_texte(ctx, id_: str, message: str, hauteur_mm: float = HAUTEUR_MM[2], u: float | None = None,
+                  v: float | None = None, profil: dict | None = None) -> dict:
+    """Écrit `message` sur la recette : un cordon par trait, un point de dosage par point, comme l'outil Text de l'Atelier.
+    `u`, `v` = centre du texte (centre du plateau par défaut). Tout est ajouté d'un coup, ou rien."""
+    if len(message) > LONGUEUR_MAX:
+        raise ErreurMCP(f"The message is limited to {LONGUEUR_MAX} characters.")
+    ecrit, inconnus = normaliser_message(message)
+    if not ecrit.strip():
+        raise ErreurMCP("The message has nothing to draw." + (f" No letter shape for: {' '.join(inconnus)}" if inconnus else ""))
+    hauteur = formes._borne(hauteur_mm, "hauteur_mm", HAUTEUR_MM[0], HAUTEUR_MM[1])
+    profil_valide = formes.valider_reglages_cordon(profil, None, None)[0]
+    taille = traits_texte(ecrit, (0.0, 0.0), hauteur)
+    larg, haut = taille["largeur_mm"], taille["hauteur_mm"]
+    plateau = _plateau(ctx)
+    centre = (plateau[0] / 2, plateau[1] / 2) if plateau else (larg / 2, haut / 2)
+    u = centre[0] if u is None else formes._borne(u, "u", -recettes.COORD_MAX, recettes.COORD_MAX)
+    v = centre[1] if v is None else formes._borne(v, "v", -recettes.COORD_MAX, recettes.COORD_MAX)
+    t = traits_texte(ecrit, (u - larg / 2, v - haut / 2), hauteur)
+    tous = [p for trait in t["traits"] for p in trait] + t["points"]
+    if plateau and any(not (-1e-6 <= a <= plateau[0] + 1e-6 and -1e-6 <= b <= plateau[1] + 1e-6) for a, b in tous):
+        raise ErreurMCP(f"The text is {larg:.0f} × {haut:.0f} mm: it does not fit the table at that position "
+                        f"({plateau[0]:g} × {plateau[1]:g} mm). Use a smaller height, a shorter message or another centre.")
+    etiquette = ecrit.replace("\n", " ")
+    ids: list[str] = []
+
+    def transformer(corps: dict) -> dict:
+        if len(corps["elements"]) + len(t["traits"]) + len(t["points"]) > recettes.NB_ELEMENTS_MAX:
+            raise ErreurMCP(f"A recipe holds at most {recettes.NB_ELEMENTS_MAX} elements: this text needs "
+                            f"{len(t['traits']) + len(t['points'])} more.")
+        numero = int(outils.prochain_id(corps["elements"])[1:])
+        nouveaux = []
+        for trait, lettre in zip(t["traits"], t["lettres"]):
+            nouveaux.append(formes._cordon(f"e{numero + len(nouveaux)}", "libre", [[round(a, 3), round(b, 3)] for a, b in trait],
+                                           {"texte": {"message": etiquette, "lettre": lettre}}, profil_valide, None, None))
+        for a, b in t["points"]:
+            nouveaux.append(formes.construire_element("point", {"x": round(a, 3), "y": round(b, 3)}, f"e{numero + len(nouveaux)}"))
+        ids[:] = [e["id"] for e in nouveaux]
+        corps["elements"] = [*corps["elements"], *nouveaux]
+        return corps
+    with outils._erreurs():
+        r = recettes.mettre_a_jour(id_, transformer, ctx.dossier)
+    return {"id": r["id"], "version": r["version"], "element_ids": ids, "nb_elements": len(r["elements"]), "message": ecrit,
+            "inconnus": inconnus, "largeur_mm": larg, "hauteur_mm": haut, "centre": [u, v]}
