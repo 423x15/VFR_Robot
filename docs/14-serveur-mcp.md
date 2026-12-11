@@ -17,6 +17,10 @@ Plus besoin que la commande `claude` soit dans le PATH ni d'éditer un fichier �
 
 **Depuis Claude** : la page Recipes › Live with Claude propose aussi un texte à coller dans l'onglet Code, qui lance `<lanceur> --install`. Ça ne marche que si la session tourne sur le PC concerné : une session cloud ou Linux ne peut ni exécuter un `.bat` ni écrire dans la configuration de ce PC (le texte lui demande de le dire et de renvoyer vers le double-clic).
 
+**Autres clients MCP (ChatGPT, etc.)** : tout client qui sait lancer un serveur MCP local (stdio) convient ; l'installateur affiche la commande à la fin. Sous macOS, le chemin de `Lancer-MCP-VFR.command` suffit comme commande ; sous Windows : commande `.venv-mcp\\Scripts\\python.exe`, arguments `-m serveur_mcp`, variable d'environnement `PYTHONPATH=<dossier>\\webapp`. Ces clients ont leur propre configuration, que l'installateur ne touche pas.
+
+**macOS : dossier protégé.** L'app Claude n'a pas le droit de lancer un programme situé dans Bureau, Documents ou Téléchargements : son journal (`~/Library/Logs/Claude/mcp-server-vfr-recettes.log`) dit `Operation not permitted`, alors que Claude Code, lancé depuis un terminal, y arrive. Déplacer le projet (par exemple `~/Projects`) puis relancer l'installateur, ou autoriser Claude dans Réglages Système > Confidentialité > Fichiers et dossiers. L'installateur prévient s'il est dans un de ces dossiers.
+
 L'app de pilotage n'a besoin de rien de tout cela (`requirements.txt` est inchangé). Après le premier téléchargement, tout tourne hors ligne.
 
 **Claude Desktop** (`claude_desktop_config.json`, menu Claude > Settings > Developer > Edit Config) :

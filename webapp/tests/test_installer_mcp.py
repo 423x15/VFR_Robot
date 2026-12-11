@@ -129,3 +129,16 @@ def test_verifier_echec_donne_la_sortie_d_erreur_du_serveur(tmp_path):
     bloc = {"command": inst.sys.executable, "args": ["-c", "import sys; print('boom: module absent', file=sys.stderr); sys.exit(1)"], "env": {}}
     with pytest.raises(inst.ErreurInstallation, match="boom: module absent"):
         inst.verifier(bloc, delai_s=20)
+
+
+def test_avertissement_dossier_protege_sur_mac(tmp_path):
+    for dossier in ("Desktop", "Documents", "Downloads"):
+        msg = inst.avertissement_dossier(tmp_path / dossier / "VFR_Robot", systeme="Darwin", home=tmp_path)
+        assert msg and dossier in msg and "Operation not permitted" in msg
+    assert inst.avertissement_dossier(tmp_path / "Projects" / "VFR_Robot", systeme="Darwin", home=tmp_path) is None
+    assert inst.avertissement_dossier(tmp_path / "Desktop" / "VFR_Robot", systeme="Windows", home=tmp_path) is None
+
+
+def test_commande_pour_autres_clients_mcp():
+    texte = inst.commande_autres_clients({"command": "/p/python", "args": ["-m", "serveur_mcp"], "env": {"PYTHONPATH": "/p/webapp"}})
+    assert "/p/python" in texte and "-m serveur_mcp" in texte and "PYTHONPATH=/p/webapp" in texte

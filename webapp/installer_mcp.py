@@ -141,6 +141,25 @@ def verifier(bloc: dict, delai_s: float = 120) -> int:
                                      + (f"Its error output:\n{sortie}" if sortie else "It printed nothing.")) from e
 
 
+def avertissement_dossier(racine: Path, systeme: str | None = None, home: Path | None = None) -> str | None:
+    """macOS interdit aux apps de lancer ce qui est dans Bureau, Documents ou Téléchargements, sauf autorisation explicite."""
+    if (systeme or platform.system()) != "Darwin":
+        return None
+    home = Path(home) if home else Path.home()
+    for nom in ("Desktop", "Documents", "Downloads"):
+        if Path(racine).is_relative_to(home / nom):
+            return (f"The project is in ~/{nom}, which macOS protects: the Claude app may fail to start the server there "
+                    "(its log says \"Operation not permitted\"). Either move the project folder elsewhere (for example ~/Projects) "
+                    f"and run this again, or allow Claude under System Settings > Privacy & Security > Files and Folders ({nom} Folder).")
+    return None
+
+
+def commande_autres_clients(bloc: dict) -> str:
+    env = " ".join(f"{k}={v}" for k, v in bloc.get("env", {}).items())
+    return (f"Any other MCP client (stdio): command \"{bloc['command']}\", arguments \"{' '.join(bloc.get('args', []))}\""
+            + (f", environment variable {env}" if env else "") + ".")
+
+
 def _racine() -> Path:
     return Path(__file__).resolve().parent.parent
 
@@ -179,6 +198,10 @@ def main(argv: list[str]) -> int:
     if echec:
         print("\nSome Claude files could not be updated (see above).")
         return 1
+    alerte = avertissement_dossier(racine)
+    if alerte:
+        ligne(False, alerte)
+    print("\n" + commande_autres_clients(bloc))
     if not seulement_verifier:
         print("\nDone. Quit Claude completely (also from the system tray / menu bar), reopen it and start a new conversation.")
     return 0
