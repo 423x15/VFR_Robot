@@ -65,3 +65,13 @@ test("éléments de l'Atelier : un cordon par trait (le message en mémoire), un
   assert.deepEqual(cordons[0].params.texte, { message: "HI!", lettre: "H" });
   assert.equal(cordons[4].params.texte.lettre, "!");
 });
+
+test("parité avec le serveur MCP : mêmes tracés que le fichier de référence (voir generer-parite-texte.mjs)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const ref = JSON.parse(readFileSync(new URL("../../tests/fixtures/texte-parite.json", import.meta.url), "utf8"));
+  assert.ok(ref.length >= 3);
+  for (const c of ref) {
+    const r = traitsTexte(c.message, { origine: c.origine, hauteur_mm: c.hauteur_mm });
+    assert.deepEqual(JSON.parse(JSON.stringify(r)), c.resultat, c.message);
+  }
+});
