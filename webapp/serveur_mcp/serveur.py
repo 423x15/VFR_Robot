@@ -103,9 +103,10 @@ def construire_serveur(ctx: outils.Contexte) -> FastMCP:
                 pas_v_mm: float = 0) -> dict:
         """Repeat a pattern on a grid: copies the listed element ids (the whole drawing if omitted) into `colonnes` columns
         and `lignes` rows. The original stays where it is; copies are shifted by multiples of `pas_u_mm` (to the right) and
-        `pas_v_mm` (toward the operator), negative steps allowed. Use it for the same bead on several parts or a row of
-        identical shapes instead of adding each one. Copies run row by row after the originals. Refused, nothing changed, if
-        a copy would go outside the table or the recipe would exceed 500 elements. Not for a recipe with a part."""
+        `pas_v_mm` (toward the operator), negative steps allowed but at least 0.5 mm. Use it for the same bead on several
+        parts or a row of identical shapes instead of adding each one. Copies are appended after ALL existing elements, in
+        recipe order, row by row. Refused, nothing changed, if a copy would go outside the (calibrated) table, land inside
+        a filled shape, or if the recipe would exceed 500 elements. Not for a recipe with a part."""
         return repetition.repeter(ctx, id_, elements, colonnes, lignes, pas_u_mm, pas_v_mm)
 
     @mcp.tool()

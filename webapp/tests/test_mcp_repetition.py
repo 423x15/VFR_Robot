@@ -106,3 +106,30 @@ def test_forme_remplie_sans_son_trou_et_recette_avec_piece(ctx, id_):
         repetition.repeter(ctx, id_, ["e2"], colonnes=2, lignes=1, pas_u_mm=50, pas_v_mm=0)
     with pytest.raises(ErreurMCP, match="Recipe not found."):
         repetition.repeter(ctx, "inconnue", ["e2"], colonnes=2, lignes=1, pas_u_mm=50, pas_v_mm=0)
+
+
+@pytest.mark.parametrize("pas", [1e-9, -1e-5, 0.1, 0.49])
+def test_copies_quasi_superposees_refusees(ctx, id_, pas):
+    outils.ajouter_element(ctx, id_, "cercle", {"centre": [30, 30], "rayon_mm": 5})
+    with pytest.raises(ErreurMCP, match="at least 0.5 mm"):
+        repetition.repeter(ctx, id_, ["e1"], colonnes=2, lignes=1, pas_u_mm=pas)
+    assert outils.lire_recette(ctx, id_)["version"] == 2
+    repetition.repeter(ctx, id_, ["e1"], colonnes=2, lignes=1, pas_u_mm=0.5)       # la limite elle-même passe
+
+
+def test_une_copie_ne_creuse_pas_en_silence_une_forme_remplie(ctx, id_):
+    outils.ajouter_element(ctx, id_, "rectangle", {"coin": [100, 50], "largeur_mm": 60, "profondeur_mm": 60})
+    outils.ajouter_element(ctx, id_, "cercle", {"centre": [30, 60], "rayon_mm": 5})
+    outils.remplir_forme(ctx, id_, "e1", ecart_mm=3)
+    with pytest.raises(ErreurMCP, match="hole"):
+        repetition.repeter(ctx, id_, ["e2"], colonnes=2, lignes=1, pas_u_mm=100)        # la copie tombe à (130, 60), dans e1
+    assert outils.lire_recette(ctx, id_)["version"] == 4
+    repetition.repeter(ctx, id_, ["e2"], colonnes=2, lignes=1, pas_u_mm=-20)            # tombe hors du remplissage : accepté
+
+
+def test_originaux_hors_plateau_ne_bloquent_pas_la_verification_des_copies(ctx, id_):
+    outils.ajouter_element(ctx, id_, "point", {"x": 10, "y": 10})
+    recettes.mettre_a_jour(id_, lambda c: {**c, "elements": [*c["elements"], {"id": "e2", "type": "point", "x": 10, "y": 400,
+                           "duree_s": None, "debit_v": None}]}, ctx.dossier)
+    r = repetition.repeter(ctx, id_, ["e1"], colonnes=2, lignes=1, pas_u_mm=20)          # copie de e1 : dans le plateau
+    assert r["nb_copies"] == 1

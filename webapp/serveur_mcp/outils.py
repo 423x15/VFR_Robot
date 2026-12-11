@@ -285,8 +285,8 @@ def decrire_format_recette() -> dict:
                         "angle_deg (line direction), contour (draw the outline first, default true). A closed shape lying "
                         "inside a filled one is a hole, unless it is filled too."),
         "repetition": {"outil": "repeter",
-                       "regle": "copies of the listed elements (default all) on colonnes x lignes (1 to 100 each), shifted by pas_u_mm / pas_v_mm (may be negative); the original stays; copies run row by row after the originals",
-                       "refus": "a copy outside the table, more than 500 elements, a filled shape without the hole it contains, a recipe with a part"},
+                       "regle": "copies of the listed elements (default all) on colonnes x lignes (1 to 100 each), shifted by pas_u_mm / pas_v_mm (may be negative, at least 0.5 mm); the original stays; copies are appended after all existing elements, row by row",
+                       "refus": "a copy outside the table (when it is calibrated) or inside a filled shape, more than 500 elements, a filled shape without the hole it contains, a recipe with a part"},
         "transformation": {"outil": "transformer_dessin",
                            "regle": "scale around the centre of the selection, then shift; uniform, no rotation; elements = ids (default all, and the picture follows)",
                            "inchange": "flow, speeds, heights, fill spacing and seam overlap (process settings), only geometry moves",
