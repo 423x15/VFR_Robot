@@ -43,7 +43,7 @@ export function monter(conteneur, { store, appeler, sous }) {
   recherche.addEventListener("input", () => { texte = recherche.value; rendre(); });
 
   const enCours = () => { const e = store.courant(); return !!(e && (e.cordon_en_cours || e.cordon_actif)); };
-  const dessinAPerdre = () => projet.etat().elements.length > 0 && projet.modifie();
+  const dessinAPerdre = () => (projet.etat().elements.length > 0 || !!projet.source()) && projet.modifie();
 
   // Bouton à deux temps : jamais de confirm() natif (il bloquerait la page, ARRÊT compris).
   function deuxTemps(bouton, libelleConfirmation, action, exige = () => true) {

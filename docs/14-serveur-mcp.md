@@ -36,7 +36,7 @@ Dans l'app : **Recipes › Live** (`#/recettes/live`). La page attend, puis affi
 3. Claude trace les bords avec des polylignes, en lisant les coordonnées sur la grille ;
 4. `apercu_recette` lui renvoie son tracé par-dessus l'image (hors plateau en rouge) : il compare et corrige.
 
-Limites : c'est Claude qui trace à l'œil, compter une précision de quelques mm, à vérifier sur l'aperçu. L'image s'affiche en fond dans l'Atelier (on peut la déplacer ou la retirer, puis enregistrer) et dans la vue Live (`GET /api/images/{id}`) ; après une mise à jour du code, relancer l'app. La recherche d'image complète marche dans Claude Code ; dans Claude Desktop, enregistrer l'image soi-même et donner son chemin.
+Limites : c'est Claude qui trace à l'œil, compter une précision de quelques mm, à vérifier sur l'aperçu. L'image s'affiche en fond dans l'Atelier (on peut la déplacer ou la retirer, puis enregistrer) et dans la vue Live (`GET /api/images/{id}` ; pas dans la vue 3D d'une recette avec pièce) ; après une mise à jour du code, relancer l'app. La recherche d'image complète marche dans Claude Code ; dans Claude Desktop, enregistrer l'image soi-même et donner son chemin.
 Conception : [`superpowers/specs/2026-12-11-mcp-image-texte-design.md`](superpowers/specs/2026-12-11-mcp-image-texte-design.md).
 
 ## Pièces à imprimer

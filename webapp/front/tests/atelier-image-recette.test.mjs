@@ -1,7 +1,7 @@
 // Image de fond d'une recette : elle suit le projet de l'Atelier (ouverture, mémoire locale, démo, vue Live).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { creerProjet } from "../js/pages/atelier/projet.js";
+import { creerProjet, champImage } from "../js/pages/atelier/projet.js";
 import { recetteInitiale } from "../js/pages/atelier/modele.js";
 import { sauvegarder, restaurer } from "../js/pages/atelier/memoire.js";
 import { creerDemo } from "../js/pages/atelier/demo.js";
@@ -28,8 +28,29 @@ test("déplacer ou retirer l'image", () => {
   const p = charge(projet());
   p.reglerImageFond({ ...FOND, u: 10 });
   assert.equal(p.etat().image_fond.u, 10);
-  p.reglerImageFond(null);
-  assert.equal(p.etat().image_fond, null);
+  p.reglerImageFond(false);                        // retirée par l'opérateur
+  assert.equal(p.etat().image_fond, false);
+});
+
+test("déplacer ou retirer l'image marque la recette comme modifiée", () => {
+  for (const suite of [{ ...FOND, u: 10 }, false]) {
+    const p = charge(projet());
+    assert.equal(p.modifie(), false);
+    p.reglerImageFond(suite);
+    assert.equal(p.modifie(), true);
+  }
+});
+
+test("enregistrement : null seulement si l'image a été retirée, rien si le projet n'en a jamais eu", () => {
+  assert.deepEqual(champImage(FOND), { image_fond: FOND });
+  assert.deepEqual(champImage(false), { image_fond: null });
+  assert.deepEqual(champImage(null), {});
+  const p = charge(projet()), s = faux();
+  p.reglerImageFond(false);
+  sauvegarder(p, s);
+  const q = projet();
+  restaurer(q, s);
+  assert.equal(q.etat().image_fond, false);         // le retrait survit au rechargement de la page
 });
 
 test("mémoire locale et sortie de démo : l'image revient", () => {

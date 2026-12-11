@@ -462,8 +462,8 @@ export function monter(conteneur, { store, appeler }) {
   }
 
   // Image de fond (atelier/image-panneau.js) : posée pour dessiner par-dessus, verrouillée ; « Move / resize » la déverrouille ;
-  // les contours ne se font qu'à la demande (« Outlines from the image… »). Une image choisie ici n'est pas enregistrée dans
-  // la recette ; celle d'une recette (posée par le MCP, `idRecette`) suit le projet.
+  // les contours ne se font qu'à la demande (« Outlines from the image… »). Une image choisie ici n'est qu'un affichage
+  // temporaire, jamais enregistré : elle masque celle de la recette (posée par le MCP, `idRecette`) sans la toucher.
   let chargementImage = null;                          // identifiant en cours de lecture, ou illisible (pas de nouvel essai)
   async function chargerImageRecette(id) {
     chargementImage = id;
@@ -472,8 +472,9 @@ export function monter(conteneur, { store, appeler }) {
       if (!reponse.ok) throw new Error();
       const image = await lireImage(await reponse.blob());
       const voulue = projet.etat().image_fond;
-      if (demonte || !voulue || voulue.id !== id) { URL.revokeObjectURL(image.url); return; }
       chargementImage = null;
+      // projet changé entre-temps, ou image choisie ici : la lecture est abandonnée
+      if (demonte || !voulue || voulue.id !== id || (imageFond && !imageFond.idRecette)) { URL.revokeObjectURL(image.url); return; }
       if (imageFond) URL.revokeObjectURL(imageFond.url);
       imageFond = { ...image, nom: "Recipe image", verifiee: false, idRecette: id,
         pose: { u: voulue.u, v: voulue.v, largeur_mm: voulue.largeur_mm } };
@@ -481,13 +482,14 @@ export function monter(conteneur, { store, appeler }) {
     if (!demonte) majUI();
   }
   function suivreImageRecette() {
+    if (imageFond && !imageFond.idRecette) return;
     const voulue = projet.etat().image_fond;
     if (voulue) {
       if ((!imageFond || imageFond.idRecette !== voulue.id) && chargementImage !== voulue.id) chargerImageRecette(voulue.id);
       return;
     }
     chargementImage = null;
-    if (!imageFond || !imageFond.idRecette) return;
+    if (!imageFond) return;
     fermerContours(); URL.revokeObjectURL(imageFond.url); imageFond = null;
     if (placement === "image") placement = null;
     majUI();
@@ -499,7 +501,6 @@ export function monter(conteneur, { store, appeler }) {
       if (demonte) return;
       if (imageFond) URL.revokeObjectURL(imageFond.url);
       imageFond = img; placement = "image"; projet.selectionner(null);
-      projet.reglerImageFond(null);                    // remplace l'image de la recette
     } catch (_) { saisie.message = "This image cannot be read: use a PNG, JPEG, WebP or SVG file."; }
     majUI();
   }
@@ -518,7 +519,11 @@ export function monter(conteneur, { store, appeler }) {
   function actionImage(action) {
     if (!imageFond) return;
     if (action === "placer") { placement = "image"; projet.selectionner(null); }
-    else if (action === "retirer") { fermerContours(); URL.revokeObjectURL(imageFond.url); imageFond = null; placement = null; projet.reglerImageFond(null); }
+    else if (action === "retirer") {
+      const deLaRecette = !!imageFond.idRecette;
+      fermerContours(); URL.revokeObjectURL(imageFond.url); imageFond = null; placement = null;
+      if (deLaRecette) projet.reglerImageFond(false); else suivreImageRecette();      // l'image de la recette réapparaît
+    }
     else if (action === "contours") {
       fermerContours(); fermerAssistant(); fermerHauteur(); placement = null; projet.selectionner(null);
       contours = monterContoursPanneau(zonePiece, { image: imageFond, getPlateau: () => plateau, onChange: () => canvas.rendre(),
