@@ -41,8 +41,9 @@ puis écran **Banc → Mise en route** jusqu'au bout (connexion, armement, R0, d
 - ⏳ **Pas essayés** : import d'une pièce STL et dessin dessus, défaut réel du doseur (DI2), volumes (idée : reprendre dans la webapp la quantité affichée par le contrôleur).
 
 **2026-12-12 — bilan déclaré par Alexis** (sans mesures ni détail par essai)
-- ✅ « Tout fonctionne, j'ai tout testé » : les cases ci-dessous sont cochées sur cette déclaration globale ; les valeurs que certaines demandaient de noter (vitesse maximale du M7, écarts en mm, durées) sont **non relevées**.
+- ✅ « Tout fonctionne, j'ai tout testé » : les cases ci-dessous sont cochées sur cette déclaration globale ; les valeurs que certaines demandaient de noter (écarts en mm, durées) sont **non relevées**.
 - ✅ **Go home après STOP** (observé par Alexis) : le robot monte à Z = 0 puis revient tout droit en X = Y = 0.
+- ✅ **Vitesse** (d'après Alexis) : le robot accepte même à 100 mm/s. Cela diffère des notes des 6 et 7 décembre (M2 en Z refusé à 100 mm/s, « blocage ») ; la cause de l'écart et le type de mouvement essayé ne sont pas précisés.
 - ℹ️ **Défaut doseur** (d'après Alexis) : pas de clignotement, il est géré par le contrôleur, qui arrête le dosage en cours. Le logiciel ne détecte qu'un clignotement de DI2 (`services/defaut.py`) : il n'en est donc pas informé et le robot peut continuer son tracé sans dépôt (point ouvert dans `docs/10`).
 - ⏳ **Plus tard** : volumes (étalonnage à la balance), non essayés. Restent aussi décochés le retrait / verrouillage groupé avec DI2, le câblage DI2 et les E/S DB37 (optionnel).
 
