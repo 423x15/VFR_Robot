@@ -45,7 +45,8 @@ def test_approche_coin_suivant_au_dessus_du_z_le_plus_haut_mesure():
     assert (a["x"], a["y"]) == (20.0, 230.0)
     # marge plus grande que l'écart permis entre coins : la pointe ne peut pas toucher en arrivant
     assert a["z"] == pytest.approx(58.0 - plateau.MARGE_COIN_SUIVANT_MM)
-    assert plateau.MARGE_COIN_SUIVANT_MM > plateau.ECART_COINS_MAX_MM
+    # un appui sur le plus grand pas du pavé (10 mm) ne doit pas toucher, même avec l'écart maximal entre coins
+    assert plateau.MARGE_COIN_SUIVANT_MM > plateau.ECART_COINS_MAX_MM + 10
 
 
 def test_approche_premier_coin_depuis_l_ancien_zero():

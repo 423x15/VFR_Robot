@@ -118,7 +118,7 @@ puis écran **Banc → Mise en route** jusqu'au bout (connexion, armement, R0, d
 
 ## Retours du salon (2026-12-01) — chantier 1 : Bench
 - [ ] **Calibration avec les flèches** (robot réel, zone dégagée, vitesse lente) : cliquer « Rear-left corner », amener la pointe au coin avec le pavé de la page, « Record corner » ; idem pour les deux autres coins puis « Apply calibration ». Comparer avec la calibration enregistrée avant : mêmes coins à quelques dixièmes de mm ?
-- [ ] Le pavé de la calibration s'arrête bien (robot immobile) quand on change de page, appuie sur STOP ou cache l'onglet en tenant une flèche.
+- [ ] Le pavé de la calibration s'arrête bien (robot immobile) quand on change de page, appuie sur STOP ou cache l'onglet (un pas lancé se termine ; seul STOP l'interrompt).
 - [ ] **Heights and speeds** : « Read from the robot » pour Travel Z et Dispense Z, enregistrer, vérifier dans le Workshop que les valeurs par défaut suivent.
 
 ## Retours du salon (2026-12-01) — chantier 2 : courbes
@@ -220,7 +220,7 @@ Conception : [`specs/2026-12-07-zero-plateau-vue-3d-design.md`](specs/2026-12-07
 **Plateau = course du robot** (« Use the full robot travel as the table », coins fixes X 0 / Y 0, X 0 / Y 320, X 300 / Y 0) :
 - [ ] **Avant tout** : vérifier au JOG que (X 0, Y 0) est bien l'arrière-gauche et (X 300, Y 0) l'avant-gauche (Alexis n'était plus sûr du sens X / Y). Sinon, ne pas utiliser ce bouton : relever les coins à la main.
 - [ ] La pointe est-elle au-dessus du plateau aux trois coins de la course (pas dans le vide, pas sur un bord) ? Le 2026-12-06, des coins posés en bout de course avaient donné un 4ᵉ coin hors course : avec ce bouton les coins sont exacts, le 4ᵉ tombe sur (300, 320).
-- [ ] Première mesure sans ancien zéro : le robot arrive à la hauteur de déplacement (Z 0, tout en haut) ; la descente au pavé Z (pas de 5 mm au plus) est longue mais sûre.
+- [ ] Première mesure sans ancien zéro : le robot arrive à la hauteur de déplacement (Z 0, tout en haut) ; la descente au pavé Z (pas de 10 mm au plus) est longue : finir en 1 puis 0,1 mm près du plateau.
 - [ ] Atelier : sans calibration ou sans zéro, la raison s'affiche **en clair** dans la barre du bas avec un bouton « Calibrate » (avant : infobulle seulement, cause de la calibration « perdue » le 2026-12-08).
 
 **Outil Text (Workshop)** : touche T, message et « Letter height » sous le bouton, appuyer-glisser sur le plateau (coin haut-gauche), Confirm path.

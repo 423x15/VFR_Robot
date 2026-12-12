@@ -10,6 +10,7 @@ import { creerLiaison } from "./liaison.js";
 // Pas à pas uniquement (un appui = un petit déplacement, rien ne continue ensuite), une seule rangée de choix. Pas de
 // maintien : le JOG ne s'arrête que ~300 ms après le relâchement, trop tard près du plateau (le robot a cogné le 2026-12-06).
 export const PAS_MM = [10, 5, 1, 0.1];
+export const PAS_PIECE_MM = [5, 1, 0.1];       // assistant de hauteur : au ras d'une pièce, le plancher ne protège que le plateau
 export const PAS_DEFAUT_MM = 1;
 const robot = (axe, sens) => ({ action: "robot_continu", params: { axe, sens } });
 // Autorisation de bouger : pure. `etat` = état du store (etat.robot.connecte / arme / simule), ou null.
@@ -26,7 +27,7 @@ export function autorisationPave({ zoneLibre, etat, liaisonOuverte }) {
 // Monte le pavé dans `conteneur`. Renvoie { position(), demonter() }.
 // axes = "z" : pavé réduit de l'assistant de hauteur (le robot reste au-dessus du point) : ▲ Up / ▼ Down pleine largeur,
 // pas de flèches X/Y.
-export function monterPave(conteneur, { store, axes = "xyz", onPosition = () => {} }) {
+export function monterPave(conteneur, { store, axes = "xyz", pas = PAS_MM, onPosition = () => {} }) {
   let pasMm = PAS_DEFAUT_MM, liaison = null, position = null, demonte = false;
   const zSeul = axes === "z";
 
@@ -61,7 +62,7 @@ export function monterPave(conteneur, { store, axes = "xyz", onPosition = () => 
   if (zSeul) paveZ.append(touche("▲ Up", "", robot("Z", -1)), touche("▼ Down", "", robot("Z", 1)));   // Z+ fait descendre
   else paveZ.append(touche("Z + (down)", "", robot("Z", 1)), touche("Z − (up)", "", robot("Z", -1)));
   const segPas = el("div", "seg");
-  const afficherPas = () => segPas.replaceChildren(...PAS_MM.map((p) => {
+  const afficherPas = () => segPas.replaceChildren(...pas.map((p) => {
     const b = el("button", p === pasMm ? "on" : "", `${p} mm`); b.type = "button"; b.title = `Each click moves ${p} mm`;
     b.setAttribute("aria-pressed", String(p === pasMm));
     b.addEventListener("click", () => { pilote.toutArreter(); pasMm = p; afficherPas(); });

@@ -1,10 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { autorisationPave, PAS_MM, PAS_DEFAUT_MM } from "../js/pages/manuel/pave.js";
+import { autorisationPave, PAS_MM, PAS_PIECE_MM, PAS_DEFAUT_MM } from "../js/pages/manuel/pave.js";
 
 test("pavé : une seule rangée de pas 10 / 5 / 1 / 0,1 mm, 1 mm par défaut, aucun maintien", () => {
   assert.deepEqual(PAS_MM, [10, 5, 1, 0.1]);
   assert.equal(PAS_DEFAUT_MM, 1);
+});
+
+test("assistant de hauteur (au ras d'une pièce) : pas de 10 mm", () => {
+  assert.deepEqual(PAS_PIECE_MM, [5, 1, 0.1]);
 });
 
 const etat = (robot) => ({ robot: { connecte: true, arme: true, simule: false, ...robot } });
