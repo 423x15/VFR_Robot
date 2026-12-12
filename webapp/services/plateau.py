@@ -14,9 +14,10 @@ ECART_COINS_MAX_MM = 5.0
 _NOMS_COINS_EN = {"arriere_gauche": "rear-left", "arriere_droit": "rear-right", "avant_gauche": "front-left"}
 # Mesure du zéro seul (Z de l'aiguille, le XY du plateau ne change pas) : le robot va lui-même au-dessus de chaque coin.
 # Premier coin : au-dessus de l'ancien zéro de ce coin (une aiguille plus longue de moins de 20 mm ne touche pas en arrivant).
-# Coins suivants : au-dessus du Z le plus haut déjà mesuré, de plus que l'écart permis entre coins (la pointe ne peut pas toucher).
+# Coins suivants : au-dessus du Z le plus haut déjà mesuré, de plus que l'écart permis entre coins (5 mm) ajouté au plus grand
+# pas du pavé (10 mm) : ni l'arrivée ni un premier appui sur ▼ ne peuvent toucher.
 MARGE_PREMIER_COIN_MM = 20.0
-MARGE_COIN_SUIVANT_MM = 8.0
+MARGE_COIN_SUIVANT_MM = 16.0
 MARGE_SOUS_ZERO_CONNU_MM = 1.0
 
 

@@ -118,7 +118,7 @@ puis écran **Banc → Mise en route** jusqu'au bout (connexion, armement, R0, d
 
 ## Retours du salon (2026-12-01) — chantier 1 : Bench
 - [ ] **Calibration avec les flèches** (robot réel, zone dégagée, vitesse lente) : cliquer « Rear-left corner », amener la pointe au coin avec le pavé de la page, « Record corner » ; idem pour les deux autres coins puis « Apply calibration ». Comparer avec la calibration enregistrée avant : mêmes coins à quelques dixièmes de mm ?
-- [ ] Le pavé de la calibration s'arrête bien (robot immobile) quand on change de page, appuie sur STOP ou cache l'onglet en tenant une flèche.
+- [ ] Le pavé de la calibration s'arrête bien (robot immobile) quand on change de page, appuie sur STOP ou cache l'onglet (un pas lancé se termine ; seul STOP l'interrompt).
 - [ ] **Heights and speeds** : « Read from the robot » pour Travel Z et Dispense Z, enregistrer, vérifier dans le Workshop que les valeurs par défaut suivent.
 
 ## Retours du salon (2026-12-01) — chantier 2 : courbes
@@ -139,9 +139,9 @@ puis écran **Banc → Mise en route** jusqu'au bout (connexion, armement, R0, d
 
 ## Atelier simplifié (2026-12-01) — assistant « Check with robot »
 Livré en simulation seulement. Robot dégagé, main sur l'arrêt d'urgence.
-- [ ] **Scénario du téléphone** : téléphone posé, Shape › Rectangle autour, Corner radius 6 mm, « Check with robot » : case Area clear, Go to point → le robot vient au-dessus du coin 1 **sans descendre** ; ▼ Down (Slow) jusqu'au bon niveau ; Save Z here ; Next → le robot **remonte** à Z de déplacement puis va au coin 2 ; etc. jusqu'au 4. Puis essai à blanc : la pointe suit les Z enregistrés (M7 à Z variable, voir chantier 3).
+- [ ] **Scénario du téléphone** : téléphone posé, Shape › Rectangle autour, Corner radius 6 mm, « Check with robot » : case Area clear, Go to point → le robot vient au-dessus du coin 1 **sans descendre** ; ▼ Down (pas de 1 puis 0,1 mm) jusqu'au bon niveau ; Save Z here ; Next → le robot **remonte** à Z de déplacement puis va au coin 2 ; etc. jusqu'au 4. Puis essai à blanc : la pointe suit les Z enregistrés (M7 à Z variable, voir chantier 3).
 - [ ] Sur un coin arrondi, l'arrêt est au **milieu de l'arc** : la pointe tombe-t-elle sur le bord du téléphone ?
-- [ ] JOG Z du pavé réduit (Slow 5 / Fast 47 mm/s) : arrêt au relâchement, chien de garde du serveur (perte de liaison).
+- [ ] Pavé pas à pas (Calibration et « Check with robot », 2026-12-12) : une seule rangée 10 / 5 / 1 / 0,1 mm, un appui = un déplacement. **Attention au pas de 10 mm en descente** pendant la mesure de l'aiguille : le zéro du plateau est alors oublié, rien n'arrête la pointe avant le plateau.
 - [ ] STOP pendant un Go / Next : le robot s'arrête ; l'assistant affiche l'erreur et reste utilisable après « Go home ».
 
 ## Z variable corrigé (2026-12-03) — à essayer en priorité
@@ -220,7 +220,7 @@ Conception : [`specs/2026-12-07-zero-plateau-vue-3d-design.md`](specs/2026-12-07
 **Plateau = course du robot** (« Use the full robot travel as the table », coins fixes X 0 / Y 0, X 0 / Y 320, X 300 / Y 0) :
 - [ ] **Avant tout** : vérifier au JOG que (X 0, Y 0) est bien l'arrière-gauche et (X 300, Y 0) l'avant-gauche (Alexis n'était plus sûr du sens X / Y). Sinon, ne pas utiliser ce bouton : relever les coins à la main.
 - [ ] La pointe est-elle au-dessus du plateau aux trois coins de la course (pas dans le vide, pas sur un bord) ? Le 2026-12-06, des coins posés en bout de course avaient donné un 4ᵉ coin hors course : avec ce bouton les coins sont exacts, le 4ᵉ tombe sur (300, 320).
-- [ ] Première mesure sans ancien zéro : le robot arrive à la hauteur de déplacement (Z 0, tout en haut) ; la descente au pavé Z (pas de 5 mm au plus) est longue mais sûre.
+- [ ] Première mesure sans ancien zéro : le robot arrive à la hauteur de déplacement (Z 0, tout en haut) ; la descente au pavé Z (pas de 10 mm au plus) est longue : finir en 1 puis 0,1 mm près du plateau.
 - [ ] Atelier : sans calibration ou sans zéro, la raison s'affiche **en clair** dans la barre du bas avec un bouton « Calibrate » (avant : infobulle seulement, cause de la calibration « perdue » le 2026-12-08).
 
 **Outil Text (Workshop)** : touche T, message et « Letter height » sous le bouton, appuyer-glisser sur le plateau (coin haut-gauche), Confirm path.

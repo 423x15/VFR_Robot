@@ -7,7 +7,7 @@ import { projeterSurChemin } from "./peinture.js";
 import { pointAFraction, courbeZ } from "./hauteur.js";
 import { el } from "../../dom.js";
 import { decimale } from "../../format.js";
-import { monterPave } from "../manuel/pave.js";
+import { monterPave, PAS_PIECE_MM } from "../manuel/pave.js";
 import { nomElement, reglagesEffectifs, surfaceNommee } from "./modele.js";
 import { surfaceEnvoyee } from "./execution.js";
 
@@ -122,7 +122,7 @@ export function monterAssistant(conteneur, { store, appeler, projet, id, getCali
   svg.setAttribute("viewBox", "0 0 240 70"); svg.setAttribute("class", "graphe-z"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Height along the path");
   racine.append(entete, numero, nav, bAller, msg, el("h5", "", "Height"), zonePave, bEnregistrer, etatZ, svg);
   conteneur.append(racine);
-  const pave = monterPave(zonePave, { store, axes: "z" });
+  const pave = monterPave(zonePave, { store, axes: "z", pas: PAS_PIECE_MM });
   racine.insertBefore(pave.caseZone, nav);                 // la case de sécurité en tête : elle autorise Go, Previous, Next ET le pavé
   pave.caseZone.addEventListener("change", () => rendre());
 
