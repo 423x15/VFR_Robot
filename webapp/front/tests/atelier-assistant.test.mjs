@@ -5,7 +5,6 @@ import { creerProjet } from "../js/pages/atelier/projet.js";
 import { formeDepuisGeste } from "../js/pages/atelier/formes.js";
 import { recetteInitiale } from "../js/pages/atelier/modele.js";
 import { pointSurChemin } from "../js/pages/atelier/courbe.js";
-import { niveauxPave } from "../js/pages/manuel/pave.js";
 
 const proche = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol, `${a} ≈ ${b}`);
 const projetAvec = (brouillon) => { const p = creerProjet(recetteInitiale(null)); p.ajouter([brouillon]); return p; };
@@ -73,11 +72,6 @@ test("enregistrerZ : courbe → point clé, cordon → repère profil_h, Dot →
   enregistrerZ(d, el1(d), arretsAssistant(el1(d))[0], 30);
   assert.equal(el1(d).hauteur_mm, 30);
 });
-test("pavé Z seul : deux vitesses Slow / Fast", () => {
-  assert.deepEqual(niveauxPave("z"), [["Slow", 5, 0], ["Fast", 47, 2]]);
-  assert.deepEqual(niveauxPave("xyz"), [["Slow", 5, 0], ["Medium", 7, 1], ["Fast", 47, 2]]);
-});
-
 import { raisonBloquee } from "../js/pages/atelier/assistant-z.js";
 test("raisonBloquee : non connecté, non armé, occupé, non calibré, case « Area clear » décochée, sinon null", () => {
   assert.match(raisonBloquee(null, true), /not connected/);

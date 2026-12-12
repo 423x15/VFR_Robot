@@ -139,9 +139,9 @@ puis écran **Banc → Mise en route** jusqu'au bout (connexion, armement, R0, d
 
 ## Atelier simplifié (2026-12-01) — assistant « Check with robot »
 Livré en simulation seulement. Robot dégagé, main sur l'arrêt d'urgence.
-- [ ] **Scénario du téléphone** : téléphone posé, Shape › Rectangle autour, Corner radius 6 mm, « Check with robot » : case Area clear, Go to point → le robot vient au-dessus du coin 1 **sans descendre** ; ▼ Down (Slow) jusqu'au bon niveau ; Save Z here ; Next → le robot **remonte** à Z de déplacement puis va au coin 2 ; etc. jusqu'au 4. Puis essai à blanc : la pointe suit les Z enregistrés (M7 à Z variable, voir chantier 3).
+- [ ] **Scénario du téléphone** : téléphone posé, Shape › Rectangle autour, Corner radius 6 mm, « Check with robot » : case Area clear, Go to point → le robot vient au-dessus du coin 1 **sans descendre** ; ▼ Down (pas de 1 puis 0,1 mm) jusqu'au bon niveau ; Save Z here ; Next → le robot **remonte** à Z de déplacement puis va au coin 2 ; etc. jusqu'au 4. Puis essai à blanc : la pointe suit les Z enregistrés (M7 à Z variable, voir chantier 3).
 - [ ] Sur un coin arrondi, l'arrêt est au **milieu de l'arc** : la pointe tombe-t-elle sur le bord du téléphone ?
-- [ ] JOG Z du pavé réduit (Slow 5 / Fast 47 mm/s) : arrêt au relâchement, chien de garde du serveur (perte de liaison).
+- [ ] Pavé pas à pas (Calibration et « Check with robot », 2026-12-12) : une seule rangée 10 / 5 / 1 / 0,1 mm, un appui = un déplacement. **Attention au pas de 10 mm en descente** pendant la mesure de l'aiguille : le zéro du plateau est alors oublié, rien n'arrête la pointe avant le plateau.
 - [ ] STOP pendant un Go / Next : le robot s'arrête ; l'assistant affiche l'erreur et reste utilisable après « Go home ».
 
 ## Z variable corrigé (2026-12-03) — à essayer en priorité
