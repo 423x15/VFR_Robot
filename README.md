@@ -133,12 +133,6 @@ cd webapp      && node --test "front/tests/*.test.mjs"   # 614 tests: front-end 
 - 🔶 **Not yet tried on the robot**: the Text tool (writing messages), the “Needle height” calibration, volumes on a scale, running a recipe created by an AI assistant (tried in simulation only), the accuracy of beads placed from a photo (never measured on a real part: always use “Check position with robot” before dispensing), the MCP installation on Windows.
 - 🔶 **Known limits**: speeds well above 30 mm/s are not validated (a 100 mm/s path locked up the robot); fault detection of the EC200 2.0 controller (fixed level or blinking?) is not validated, so a real dispenser fault is only covered in simulation; flow / voltage calibration is still to be done.
 
-## How it was built
-
-With Claude Code. For each feature we first talk it through and agree on a plan, then work on a branch: tests first, then the code. A second agent reviews the diff, I try the result, and it is merged once CI passes. Trials on the real robot and anything related to safety are my call.
-
-The project rules the agent works from are in [`CLAUDE.md`](CLAUDE.md).
-
 ## Disclaimers
 
 - **Independent project**: not affiliated with Janome, ViscoTec or the other brands mentioned (Janome, ViscoTec, preeflow, plug'n'dose, Waveshare…), which are named only to identify the hardware being driven.
