@@ -1,11 +1,4 @@
-<!--
-  DEMO VIDEO — to fill in once the video is online.
-  Replace VIDEO_ID below with the YouTube id (the part after "v=" in the URL), then delete this comment
-  and the "coming soon" line underneath.
-
-  [![Watch the demo](https://img.youtube.com/vi/VIDEO_ID/maxresdefault.jpg)](https://www.youtube.com/watch?v=VIDEO_ID)
--->
-> ▶ **Demo video: coming soon.**
+[![Watch the demo](https://img.youtube.com/vi/HrNVhgp2424/maxresdefault.jpg)](https://www.youtube.com/watch?v=HrNVhgp2424)
 
 # VFR Robot — a dispensing bench driven by a web app
 
