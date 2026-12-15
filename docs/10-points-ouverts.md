@@ -20,7 +20,7 @@
 | Limites mécaniques | course X 0-300, Y 0-320 et plateau 320 × 300 mm confirmés le 2026-11-25 ; `limites` (0-400) n'est que le repli sans calibration | comportement à la butée |
 | DB37 (E/S) | brochage, NPN/PNP non relevés | manuel « External Control I (I/O-SYS) » ; 0 V de l'alim 24 V sur la masse E/S, jamais le +24 V |
 
-## MCP : photo, texte, motifs (2026-12-11, simulation seulement)
+## MCP : photo, texte, motifs (2026-12-11 ; branché à Claude et ChatGPT, recette créée par IA dosée sur le robot réel, déclaré par Alexis le 2026-12-15)
 | Sujet | État | À faire |
 |---|---|---|
 | **Précision d'un tracé tiré d'une photo** | quelques dixièmes de mm sur une photo de carte, jugé à l'œil sur zoom, jamais mesuré sur une pièce posée | poser la pièce, « Check position with robot », mesurer l'écart ; redresser la photo (`redresser_image`) avec les vraies dimensions |
@@ -49,7 +49,7 @@
 - Un seul client SSE supporté ; flux non permanent (voir [09](09-refonte-webapp.md)).
 - `trace_continu_m7` absent de `PUT /api/config` (à éditer dans `config.json`).
 - La position pendant un tracé est estimée (pas lue) ; accélérations non modélisées.
-- Z variable (Z par point, relief STL) : en simulation seulement ; M7 à Z variable jamais essayé au robot.
+- Z variable (Z par point, relief STL) : essayé au robot (déclaré par Alexis le 2026-12-07, puis le 2026-12-12, sans mesures).
 
 ## Idées / pistes
 - Lire N0 entre les tronçons M7 (liaison libre) pour recaler la position réelle.

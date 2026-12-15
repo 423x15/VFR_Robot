@@ -200,6 +200,12 @@ Conception : [`specs/2026-12-07-zero-plateau-vue-3d-design.md`](specs/2026-12-07
 - [x] Face d'appui sur une vraie pièce (grande face plane) : la pièce posée ainsi correspond-elle à la vue ?
 - [x] **Pente raide sans refus** (depuis le 2026-12-07) : un cordon qui franchit une marche de 10 à 20 mm pendant le dosage — paquet de matière ? refus `FFFF` / erreur 22 « CP Speed Over » en M7 ? Si oui : avertissement ou dosage coupé sur les grands sauts de Z (à décider).
 
+**2026-12-15 — précisions déclarées par Alexis** (sans mesures)
+- ✅ **Serveur MCP** (sous Windows, le Mac ne joint pas le robot) : branché à Claude et à ChatGPT desktop ; les outils sont tous visibles et utilisés (créer et modifier une recette, chercher des recettes proches, etc.). Une recette créée par une IA, ouverte dans l'Atelier puis lancée sur le robot réel (étoile sur un cylindre en 3D) : « nickel ».
+- ✅ **Vitesse** : le robot accepte 100 mm/s pour certains mouvements et le refuse dans d'autres cas (cause non isolée). Vitesse par défaut gardée à 30-40 mm/s : suffisante, et le doseur ne peut pas suivre plus vite.
+- ℹ️ **Défaut doseur** : Alexis dit que le logiciel en est informé et qu'il l'a testé. Cela contredit sa déclaration du 2026-12-12 (ci-dessus) ; le code (`services/defaut.py`) ne détecte qu'un clignotement de DI2. **À confirmer** : ce que l'application a affiché.
+- ⏳ **Seul essai restant : les volumes** (balance). Câblage DI2 et E/S DB37 : jugés peu importants par Alexis.
+
 ## Panneau épuré (2026-12-07) — simulation seulement
 - [x] Pièce 3D posée, cercle dessus, onglet Height › « Check with robot » : Go to point, la pointe arrive à la hauteur « above the part » réglée ; Save height here ; essai à blanc : la pointe suit ces hauteurs au-dessus de la pièce.
 - [x] Recette enregistrée avec une autre vitesse que le Banc : à l'ouverture, la durée estimée et le tracé utilisent la vitesse du Banc.

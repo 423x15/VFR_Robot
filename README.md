@@ -123,15 +123,16 @@ On macOS, you can double-click `Lancer-VFR-Robot.command` instead.
 ```bash
 cd banc-dosage && python -m pytest -q        #  92 tests: drivers and simulators
 cd webapp      && python -m pytest -q        # 869 tests: API, services, trajectories, safety, MCP server
-cd webapp      && node --test "front/tests/*.test.mjs"   # 614 tests: front-end logic (Node ≥ 22)
+cd webapp      && node --test "front/tests/*.test.mjs"   # 621 tests: front-end logic (Node ≥ 22)
 ```
 
 ## What has been validated on real hardware
 
 - ✅ Relays, analogue module, dispenser and flow modulation; robot over Ethernet (read, R0/R1/R3/R4, M1/M2/M3, **M7**, JOG); table calibration.
-- ✅ The front end on the real robot, at about 30 mm/s: start-up, calibration, JOG, stylus follow, multi-element dry run, dispensing (dots, lines, square, spiral), flow profiles and painted flow, stop in the middle of dispensing, variable Z, drawing on an imported STL part, return to start, recipes, demo mode, iPad access.
-- 🔶 **Not yet tried on the robot**: the Text tool (writing messages), the “Needle height” calibration, volumes on a scale, running a recipe created by an AI assistant (tried in simulation only), the accuracy of beads placed from a photo (never measured on a real part: always use “Check position with robot” before dispensing), the MCP installation on Windows.
-- 🔶 **Known limits**: speeds well above 30 mm/s are not validated (a 100 mm/s path locked up the robot); fault detection of the EC200 2.0 controller (fixed level or blinking?) is not validated, so a real dispenser fault is only covered in simulation; flow / voltage calibration is still to be done.
+- ✅ The front end on the real robot, at 30 to 40 mm/s: start-up, calibration (3 corners and needle height), JOG, stylus follow, multi-element dry run, dispensing (dots, lines, square, spiral, text), flow profiles and painted flow, stop in the middle of dispensing, variable Z, drawing on an imported STL part, return to start, recipes, demo mode, iPad access.
+- ✅ **The MCP server, on Windows**: Claude and the ChatGPT desktop app connect to it and use its tools (create and edit recipes, search similar recipes, draw from an image, write text, repeat a pattern). A recipe created by an assistant was opened in the Workshop and dispensed on the real robot (a star-shaped bead on a cylindrical 3D part).
+- 🔶 **Not done yet**: volumes checked on a scale (flow / voltage calibration); the accuracy of beads placed from a photo has never been measured on a real part (always use “Check position with robot” before dispensing).
+- 🔶 **Known limits**: the robot accepts 100 mm/s for some moves and refuses it for others (cause not isolated), so the default speed stays at 30 to 40 mm/s, which is also what the dispenser can follow; the software watches the controller's fault output (DI2) for blinking, as the older controller signals it, while the EC200 2.0 itself stops dispensing on a fault: how that fault reaches the software has not been characterised.
 
 ## Disclaimers
 

@@ -152,9 +152,9 @@ Reste à décider : **licence**, suppression des **branches fusionnées** sur Gi
 
 ## Limites et dette connue (à dire franchement)
 
-- Le **nouveau front** a été essayé sur le robot en décembre 2026 pour ses fonctions principales, à 30 mm/s ; dessin sur pièce STL, défaut réel du doseur et volumes restent à essayer (`BANC-A-TESTER.md`).
+- Le **nouveau front** a été essayé sur le robot en décembre 2026 (déclaré par Alexis le 2026-12-12, puis le 2026-12-15), à 30-40 mm/s : fonctions principales, dessin sur pièce STL, outil Text, calibration de la hauteur d'aiguille, et serveur MCP (recette créée par une IA puis dosée sur le robot). **Reste à faire : les volumes** (étalonnage à la balance) (`BANC-A-TESTER.md`).
 - **M7** : comportement aux virages et à haute vitesse non caractérisé ; vitesse maximale sûre à établir.
-- **Détection de défaut** : écrite pour l'ancien contrôleur (signal qui clignote) ; à vérifier pour l'EC200 2.0.
+- **Détection de défaut** : écrite pour l'ancien contrôleur (signal qui clignote) ; l'EC200 2.0 coupe lui-même le dosage en cas de défaut ; la façon dont le logiciel en est informé n'est pas caractérisée (Alexis dit l'avoir testé le 2026-12-15, sans détail).
 - **Suivi du stylet** par à-coups ; essayé sur le robot (décembre 2026).
 - ~~Anciennes pages (`webapp/static/`)~~ : retirées le 2026-12-02.
 - **Licence** provisoire (voir `LICENSE`) ; pas de capture sur le banc réel dans le dépôt (captures faites en simulation).
@@ -186,7 +186,7 @@ Reste à décider : **licence**, suppression des **branches fusionnées** sur Gi
 - *Comment testez-vous du code qui pilote un robot ?* Simulateurs au niveau du socket / port série qui décodent les vraies trames, plus une liste d'essais réels déroulés avec l'opérateur.
 - *Que se passe-t-il si le PC plante en plein dosage ?* Le dosage est toujours en flash court géré par le module de relais : il s'arrête seul ; l'arrêt d'urgence matériel reste indépendant.
 - *Quelle part a été faite avec l'IA ?* Voir « Méthode » : l'IA code et teste, l'humain décide, fait tous les essais matériels et valide la sécurité.
-- *Qu'est-ce qui n'est pas fini ?* Voir « Limites » : pièce STL en réel, détection du défaut EC200 2.0, volumes, vitesses élevées.
+- *Qu'est-ce qui n'est pas fini ?* Voir « Limites » : volumes (balance), détection du défaut EC200 2.0 à caractériser, vitesses élevées (100 mm/s accepté seulement pour certains mouvements).
 
 ## 2026-12-11 — Recettes : un seul bouton, des vidéos, des dossiers
 Les trois boutons Open / Simulate / Run des cartes chargeaient tous la recette dans l'Atelier : ils sont remplacés par un seul Open, et les actions rares (Export, Delete) par un menu ⋯. Piège relevé avant de coder : enregistrer une recette (`PUT`) incrémente la version et efface « testé sur le robot réel » ; ranger ou ajouter une vidéo passe donc par une route `PATCH …/meta` qui n'y touche pas. Le nom d'un dossier pouvant être un client, le MCP ne le voit jamais.
