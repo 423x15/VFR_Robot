@@ -1,4 +1,8 @@
+> ▶ **[Watch the 1-minute demo on YouTube](https://www.youtube.com/watch?v=HrNVhgp2424)** (click the image below)
+
 [![Watch the demo](https://img.youtube.com/vi/HrNVhgp2424/maxresdefault.jpg)](https://www.youtube.com/watch?v=HrNVhgp2424)
+
+*▶ Click the image to play the video on YouTube.*
 
 # VFR Robot — a dispensing bench driven by a web app
 
