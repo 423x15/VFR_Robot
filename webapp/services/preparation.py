@@ -11,6 +11,7 @@ import ipaddress
 import os
 import socket
 import subprocess
+import sys
 
 ETAT_ATTENTE_INIT = "00000002"
 ETAT_INIT_EN_COURS = "00000003"
@@ -18,6 +19,10 @@ ETAT_ARRET_TEMPORAIRE = "00000028"
 
 
 # ------------------------------------------------------------------ vérifications réseau
+def _plateforme() -> str:
+    return "win32" if os.name == "nt" else sys.platform
+
+
 def ip_source_vers(ip_robot: str) -> str | None:
     """Adresse IP que le PC utiliserait pour joindre le robot (aucun paquet n'est envoyé)."""
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -38,8 +43,11 @@ def verifier_ip(ip: str) -> str:
 def ping(ip: str, essais: int = 4, delai_ms: int = 1000) -> dict:
     """Ping système. Une réponse = une ligne contenant TTL= (identique en français/anglais)."""
     ip = verifier_ip(ip)
-    if os.name == "nt":
+    plateforme = _plateforme()
+    if plateforme == "win32":
         cmd = ["ping", "-n", str(essais), "-w", str(delai_ms), ip]
+    elif plateforme == "darwin":  # sous macOS, -W est en millisecondes (en secondes sous Linux)
+        cmd = ["ping", "-c", str(essais), "-W", str(delai_ms), ip]
     else:
         cmd = ["ping", "-c", str(essais), "-W", str(max(1, delai_ms // 1000)), ip]
     try:

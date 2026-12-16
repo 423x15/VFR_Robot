@@ -89,3 +89,17 @@ def test_etape_reseau_ok_nomme_l_adresse_du_pc_et_celle_du_robot(monkeypatch):
     assert reseau["etat"] == "ok"
     assert "This PC's address on the robot network: 192.168.200.250" in reseau["detail"]
     assert "robot: 192.168.200.180" in reseau["detail"]
+
+
+# ------------------------------------------------------------------ ping : unité de -W selon l'OS
+@pytest.mark.parametrize("plateforme, attente", [("darwin", "1000"), ("linux", "1")])
+def test_ping_attente_en_ms_sur_macos_en_secondes_sous_linux(monkeypatch, plateforme, attente):
+    appels = []
+
+    class R:
+        stdout = "64 bytes from 192.168.200.180: icmp_seq=0 ttl=64 time=2.1 ms\n" * 4
+
+    monkeypatch.setattr(prep, "_plateforme", lambda: plateforme)
+    monkeypatch.setattr(prep.subprocess, "run", lambda cmd, **k: appels.append(cmd) or R())
+    assert prep.ping("192.168.200.180")["ok"] is True
+    assert appels[0] == ["ping", "-c", "4", "-W", attente, "192.168.200.180"]
