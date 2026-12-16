@@ -23,6 +23,7 @@ from api.etat import router as etat_router
 from api.recettes import router as recettes_router
 from api.piece import router as piece_router
 from api.aiguille import router as aiguille_router
+from api import banniere
 
 app = FastAPI(title="VFR Robot", version="0.1.0")
 
@@ -32,14 +33,16 @@ class _SansSondage(logging.Filter):
     dans les logs d'accès (les vraies erreurs et les autres requêtes restent visibles)."""
     def filter(self, record: logging.LogRecord) -> bool:
         message = record.getMessage()
-        return "/api/etat" not in message and "/api/recettes/derniere" not in message
+        if "/api/etat" in message or "/api/recettes/derniere" in message:
+            return False
+        return not banniere.est_bruit_de_login(message)
 
 
 logging.getLogger("uvicorn.access").addFilter(_SansSondage())
 
 auth.initialiser(os.environ.get("VFR_PIN"))
 if auth.actif():
-    print(f"\n=== Webapp access PIN code: {auth.PIN} ===\n", flush=True)
+    banniere.afficher(auth.PIN)
 else:
     print("\n!!! VFR_PIN=none: NO access code (local use only) !!!\n", flush=True)
 
