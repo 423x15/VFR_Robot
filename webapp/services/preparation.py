@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import ipaddress
 import os
+import re
 import socket
 import subprocess
 import sys
+import time
 
 ETAT_ATTENTE_INIT = "00000002"
 ETAT_INIT_EN_COURS = "00000003"
@@ -61,11 +63,96 @@ def ping(ip: str, essais: int = 4, delai_ms: int = 1000) -> dict:
             "detail": f"{recus}/{essais} replies from {ip}"}
 
 
+# ------------------------------------------------------------------ aide quand l'adresse du PC ne va pas
+def _sortie(cmd: list[str]) -> str:
+    r = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=4)
+    if r.returncode != 0:
+        raise OSError(f"{cmd[0]} exited with {r.returncode}")
+    return r.stdout
+
+
+def _carte_active_macos(carte: str) -> bool:
+    try:
+        return "status: active" in _sortie(["ifconfig", carte])
+    except OSError:  # adaptateur USB retiré : macOS garde le service mais l'interface n'existe plus
+        return False
+
+
+def _lire_adaptateurs() -> list[tuple[str, bool]] | None:
+    """Cartes Ethernet filaires : (nom à utiliser dans la commande, câble branché). None = impossible à savoir."""
+    plateforme = _plateforme()
+    try:
+        if plateforme == "win32":
+            sortie = _sortie(["powershell", "-NoProfile", "-Command",
+                              "Get-NetAdapter -Physical | Where-Object MediaType -eq '802.3' | "
+                              "ForEach-Object { $_.Status + '|' + $_.Name }"])
+            lignes = [l.strip().split("|", 1) for l in sortie.splitlines() if "|" in l]
+            return [(nom, etat == "Up") for etat, nom in lignes]
+        if plateforme == "darwin":
+            sortie = _sortie(["networksetup", "-listnetworkserviceorder"])
+            cartes = []
+            for nom, carte in re.findall(r"^\(\d+\) (.+)\n\(Hardware Port: .*, Device: (en\d+)\)", sortie, re.M):
+                if nom in ("Wi-Fi", "iPhone USB"):
+                    continue
+                cartes.append((nom, _carte_active_macos(carte)))
+            return cartes
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return None
+
+
+_cache_adaptateurs: tuple[float, list[tuple[str, bool]] | None] | None = None
+
+
+def adaptateurs_ethernet() -> list[tuple[str, bool]] | None:
+    """Comme `_lire_adaptateurs`, gardé 5 s : la page interroge la check-list toutes les 2,5 s."""
+    global _cache_adaptateurs
+    maintenant = time.monotonic()
+    if _cache_adaptateurs is None or maintenant - _cache_adaptateurs[0] > 5:
+        _cache_adaptateurs = (maintenant, _lire_adaptateurs())
+    return _cache_adaptateurs[1]
+
+
+def ip_conseillee(ip_robot: str) -> str:
+    debut, _, dernier = ip_robot.rpartition(".")
+    return f"{debut}.{251 if dernier == '250' else 250}"
+
+
+def aide_reseau(ip_robot: str, source: str | None) -> tuple[str, str | None]:
+    """(texte, commande à copier ou None) pour l'étape réseau en échec."""
+    prefixe = ip_robot.rpartition(".")[0]
+    ip_pc = ip_conseillee(ip_robot)
+    probleme = f"The computer does not use the {prefixe}.x network (address used: {source or 'none'}). "
+    cartes = adaptateurs_ethernet()
+    branchees = [nom for nom, active in cartes or [] if active]
+    if cartes is not None and not branchees:
+        return (probleme + "No Ethernet link is detected: check that the cable is plugged into the computer and "
+                "into the robot LAN port, and that the robot is powered on. A static IP that is already set "
+                "comes back by itself once the link is up.", None)
+    texte = probleme
+    if cartes is None:
+        texte += "Check first that the cable is plugged in and that the robot is powered on. "
+    texte += f"Set a static IP {ip_pc} / 255.255.255.0 on the Ethernet adapter"
+    plateforme = _plateforme()
+    if plateforme not in ("win32", "darwin"):
+        return texte + ".", None
+    if len(branchees) > 1:
+        texte += f". Several adapters are connected ({', '.join(branchees)}): check the name in the command"
+    # Le nom vient du système et finit dans une commande que l'opérateur colle : caractères simples seulement.
+    nom = branchees[0] if branchees else "Ethernet"
+    if not re.fullmatch(r"[\w .()#/+-]+", nom):
+        nom = "Ethernet"
+    if plateforme == "win32":
+        return (texte + ". Paste this in PowerShell as administrator:",
+                f'netsh interface ip set address name="{nom}" static {ip_pc} 255.255.255.0')
+    return texte + ". Paste this in Terminal:", f'networksetup -setmanual "{nom}" {ip_pc} 255.255.255.0'
+
+
 # ------------------------------------------------------------------ assemblage des étapes
 def _etape(id_: str, titre: str, etat: str, detail: str, action: str | None = None,
-           libelle: str | None = None) -> dict:
+           libelle: str | None = None, commande: str | None = None) -> dict:
     return {"id": id_, "titre": titre, "etat": etat, "detail": detail,
-            "action": action, "libelle": libelle}
+            "action": action, "libelle": libelle, "commande": commande}
 
 
 def construire_etapes(ip_robot: str, dernier_ping: dict | None, service, doseur_connecte: bool,
@@ -85,14 +172,8 @@ def construire_etapes(ip_robot: str, dernier_ping: dict | None, service, doseur_
     elif source and source.startswith(prefixe):
         etapes.append(_etape("reseau", "PC network", "ok", f"This PC's address on the robot network: {source} (robot: {ip_robot}). Same network: OK."))
     else:
-        etapes.append(_etape(
-            "reseau", "PC network", "ko",
-            f"The PC does not use the {prefixe}x network (address used: {source or 'none'}). "
-            f"Set a static IP 192.168.200.250 / 255.255.255.0 on the Ethernet adapter "
-            f"(administrator prompt: netsh interface ip set address name=\"Ethernet\" static "
-            f"192.168.200.250 255.255.255.0). Also check that the cable is plugged into the robot LAN port "
-            f"and that the robot is powered on (otherwise the Ethernet adapter shows “cable unplugged”).",
-            "reseau", "Check again"))
+        detail, commande = aide_reseau(ip_robot, source)
+        etapes.append(_etape("reseau", "PC network", "ko", detail, "reseau", "Check again", commande))
 
     # 2. ping
     if simulation:
