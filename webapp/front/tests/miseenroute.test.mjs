@@ -43,3 +43,9 @@ test("portReel : le port réellement utilisé par le doseur connecté", () => {
   assert.equal(portReel({ connecte: false, port: null }), null);
   assert.equal(portReel(undefined), null);
 });
+
+test("commande à copier : transmise telle quelle, null si absente", () => {
+  const cmd = 'networksetup -setmanual "USB LAN" 192.168.200.250 255.255.255.0';
+  assert.equal(vueEtape(etape({ etat: "ko", commande: cmd })).commande, cmd);
+  assert.equal(vueEtape(etape({ etat: "ko" })).commande, null);
+});

@@ -27,11 +27,37 @@ export function vueEtape(etape) {
   return {
     titre: etape.titre,
     detail: etape.detail,
+    commande: etape.commande || null,
     badge: BADGES[etape.etat] || BADGES.attente,
     action: etape.action
       ? { libelle: etape.libelle || "Run", appel: etape.action, exigeConfirmation: ACTIONS_MOUVEMENT.has(etape.action) }
       : null,
   };
+}
+
+// Copie dans le presse-papiers. L'iPad ouvre la page en http : pas de navigator.clipboard, d'où le repli.
+async function copier(texte) {
+  if (navigator.clipboard && window.isSecureContext) {
+    try { await navigator.clipboard.writeText(texte); return true; } catch (e) { /* refusé : repli */ }
+  }
+  const zone = el("textarea"); zone.value = texte;
+  zone.style.cssText = "position:fixed;opacity:0";
+  document.body.append(zone); zone.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch (e) { /* copie impossible */ }
+  zone.remove();
+  return ok;
+}
+
+function blocCommande(commande) {
+  const bloc = el("div", "commande");
+  const b = el("button", "btn sm", "Copy"); b.type = "button";
+  b.addEventListener("click", async () => {
+    b.textContent = (await copier(commande)) ? "Copied" : "Select and copy";
+    setTimeout(() => { b.textContent = "Copy"; }, 2000);
+  });
+  bloc.append(el("code", "", commande), b);
+  return bloc;
 }
 
 export function monter(conteneur, { appeler }) {
@@ -97,6 +123,7 @@ export function monter(conteneur, { appeler }) {
     const v = vueEtape(etape);
     const d = el("div", "step " + (etape.etat === "ok" ? "ok" : ""));
     const texte = el("div", "", v.titre); texte.append(el("small", "", v.detail));
+    if (v.commande) texte.append(blocCommande(v.commande));
     const badge = el("span", "badge " + v.badge.classe, v.badge.texte);
     d.append(el("span", "n", String(index + 1)), texte, badge);
     if (v.action) {

@@ -13,6 +13,9 @@
 .step { display: grid; grid-template-columns: 28px 1fr auto auto; align-items: center; gap: 12px; padding: 10px 0;
   border-bottom: 1px solid var(--border); }
 .step:last-child { border-bottom: 0; }
+.step .commande { display: flex; gap: 8px; align-items: center; margin-top: 8px; padding: 8px 10px; max-width: 520px;
+  background: var(--surface-alt); border: 1px solid var(--border-strong); border-radius: 8px; }
+.step .commande code { flex: 1; min-width: 0; font-size: 12px; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 .step .n { width: 24px; height: 24px; border-radius: 50%; background: var(--surface-alt); border: 1px solid var(--border-strong);
   font: 500 11px/22px var(--mono); text-align: center; }
 .step.ok .n { background: var(--ok-bg); border-color: transparent; color: var(--ok-tx); }
