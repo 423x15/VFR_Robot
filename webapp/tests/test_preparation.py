@@ -124,7 +124,7 @@ def test_commande_windows_avec_le_vrai_nom_de_la_carte_branchee(monkeypatch):
 
 def test_commande_mac(monkeypatch):
     e = _reseau_ko(monkeypatch, "darwin", [("USB 10/100/1000 LAN", True)])
-    assert e["commande"] == 'networksetup -setmanual "USB 10/100/1000 LAN" 192.168.200.250 255.255.255.0'
+    assert e["commande"] == 'networksetup -setmanual "USB 10/100/1000 LAN" 192.168.200.250 255.255.255.0 ""'
     assert "Terminal" in e["detail"]
 
 
@@ -146,9 +146,15 @@ def test_plusieurs_cartes_branchees_demande_de_verifier_le_nom(monkeypatch):
     assert "Several" in e["detail"] and "Ethernet 2" in e["detail"]
 
 
-def test_nom_de_carte_douteux_jamais_mis_dans_une_commande(monkeypatch):
-    e = _reseau_ko(monkeypatch, "win32", [('x"; calc; "', True)])
-    assert "calc" not in e["commande"]
+@pytest.mark.parametrize("nom", ['x"; calc; "', "Ethernet de l'atelier"])
+def test_nom_de_carte_refuse_aucune_commande_plutot_qu_une_autre_carte(monkeypatch, nom):
+    e = _reseau_ko(monkeypatch, "win32", [("Ethernet", False), (nom, True)])
+    assert e["commande"] is None and "by hand" in e["detail"]
+
+
+def test_la_commande_nomme_la_carte_et_demande_de_verifier_que_c_est_celle_du_robot(monkeypatch):
+    e = _reseau_ko(monkeypatch, "win32", [("Ethernet", True)])
+    assert "only if “Ethernet” is the adapter connected to the robot" in e["detail"]
 
 
 def test_autre_os_pas_de_commande(monkeypatch):
@@ -226,3 +232,32 @@ def test_macos_adaptateur_usb_retire_compte_comme_debranche_et_iphone_ignore(mon
     monkeypatch.setattr(prep, "_plateforme", lambda: "darwin")
     monkeypatch.setattr(prep.subprocess, "run", run)
     assert prep._lire_adaptateurs() == [("USB 10/100/1000 LAN", False)]
+
+
+def test_windows_noms_accentues_lus_en_utf8(monkeypatch):
+    appels = []
+
+    class R:
+        stdout, returncode = "Up|Réseau atelier\n", 0
+
+    def run(cmd, **k):
+        appels.append((cmd, k))
+        return R()
+
+    monkeypatch.setattr(prep, "_plateforme", lambda: "win32")
+    monkeypatch.setattr(prep.subprocess, "run", run)
+    assert prep._lire_adaptateurs() == [("Réseau atelier", True)]
+    assert "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8" in appels[0][0][-1]
+    assert appels[0][1]["encoding"] == "utf-8"
+
+
+def test_macos_filtre_sur_le_port_materiel_pas_sur_le_nom_du_service(monkeypatch):
+    ordre = """(1) Maison
+(Hardware Port: Wi-Fi, Device: en0)
+
+(2) Tablette
+(Hardware Port: iPad USB, Device: en9)
+"""
+    _sorties(monkeypatch, "darwin", {"-listnetworkserviceorder": ordre,
+                                     "en0": "status: active", "en9": "status: active"})
+    assert prep._lire_adaptateurs() == []

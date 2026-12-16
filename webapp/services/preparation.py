@@ -65,7 +65,7 @@ def ping(ip: str, essais: int = 4, delai_ms: int = 1000) -> dict:
 
 # ------------------------------------------------------------------ aide quand l'adresse du PC ne va pas
 def _sortie(cmd: list[str]) -> str:
-    r = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=4)
+    r = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace", timeout=4)
     if r.returncode != 0:
         raise OSError(f"{cmd[0]} exited with {r.returncode}")
     return r.stdout
@@ -84,6 +84,8 @@ def _lire_adaptateurs() -> list[tuple[str, bool]] | None:
     try:
         if plateforme == "win32":
             sortie = _sortie(["powershell", "-NoProfile", "-Command",
+                              # sinon PowerShell 5 écrit en page de code OEM et les noms accentués arrivent faux
+                              "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; "
                               "Get-NetAdapter -Physical | Where-Object MediaType -eq '802.3' | "
                               "ForEach-Object { $_.Status + '|' + $_.Name }"])
             lignes = [l.strip().split("|", 1) for l in sortie.splitlines() if "|" in l]
@@ -91,8 +93,8 @@ def _lire_adaptateurs() -> list[tuple[str, bool]] | None:
         if plateforme == "darwin":
             sortie = _sortie(["networksetup", "-listnetworkserviceorder"])
             cartes = []
-            for nom, carte in re.findall(r"^\(\d+\) (.+)\n\(Hardware Port: .*, Device: (en\d+)\)", sortie, re.M):
-                if nom in ("Wi-Fi", "iPhone USB"):
+            for nom, port, carte in re.findall(r"^\(\d+\) (.+)\n\(Hardware Port: (.*), Device: (en\d+)\)", sortie, re.M):
+                if re.search(r"wi-?fi|iphone|ipad", port, re.I):
                     continue
                 cartes.append((nom, _carte_active_macos(carte)))
             return cartes
@@ -141,11 +143,13 @@ def aide_reseau(ip_robot: str, source: str | None) -> tuple[str, str | None]:
     # Le nom vient du système et finit dans une commande que l'opérateur colle : caractères simples seulement.
     nom = branchees[0] if branchees else "Ethernet"
     if not re.fullmatch(r"[\w .()#/+-]+", nom):
-        nom = "Ethernet"
+        return texte + f" (“{nom}”), by hand: its name cannot be used safely in a command.", None
+    if branchees:
+        texte += f". Run the command only if “{nom}” is the adapter connected to the robot"
     if plateforme == "win32":
         return (texte + ". Paste this in PowerShell as administrator:",
                 f'netsh interface ip set address name="{nom}" static {ip_pc} 255.255.255.0')
-    return texte + ". Paste this in Terminal:", f'networksetup -setmanual "{nom}" {ip_pc} 255.255.255.0'
+    return texte + ". Paste this in Terminal:", f'networksetup -setmanual "{nom}" {ip_pc} 255.255.255.0 ""'
 
 
 # ------------------------------------------------------------------ assemblage des étapes
