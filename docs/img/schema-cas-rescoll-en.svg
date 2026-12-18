@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 540" font-family="-apple-system, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#555"/>
+    </marker>
+    <marker id="r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#c0392b"/>
+    </marker>
+  </defs>
+  <rect width="900" height="540" fill="#ffffff"/>
+  <text x="450" y="34" text-anchor="middle" font-size="20" font-weight="700" fill="#111">The case: a bead of adhesive on the neck of 30 bottles</text>
+
+  <!-- Un flacon vu de dessus -->
+  <text x="150" y="72" text-anchor="middle" font-size="15" font-weight="700" fill="#222">One bottle, seen from above</text>
+  <circle cx="150" cy="185" r="78" fill="#f4f6f7" stroke="#7f8c8d" stroke-width="3"/>
+  <circle cx="150" cy="185" r="58" fill="none" stroke="#e67e22" stroke-width="5" stroke-dasharray="2 7" stroke-linecap="round"/>
+  <g fill="#c0392b">
+    <circle cx="150" cy="127" r="6"/><circle cx="200" cy="214" r="6"/><circle cx="100" cy="214" r="6"/>
+  </g>
+  <g font-size="13" font-weight="700" fill="#c0392b" text-anchor="middle">
+    <text x="150" y="116">1</text><text x="214" y="224">2</text><text x="86" y="224">3</text>
+  </g>
+  <text x="150" y="285" text-anchor="middle" font-size="13" fill="#444">Neck measured at 3 points</text>
+  <text x="150" y="304" text-anchor="middle" font-size="13" fill="#444">to get its size (DXF)</text>
+  <text x="150" y="327" text-anchor="middle" font-size="13" fill="#e67e22" font-weight="700">dotted: adhesive bead</text>
+
+  <!-- La caisse 5 x 6 -->
+  <text x="610" y="72" text-anchor="middle" font-size="15" font-weight="700" fill="#222">The crate: 30 bottles arranged 5 × 6</text>
+  <rect x="335" y="85" width="550" height="260" rx="10" fill="#fbf7ee" stroke="#b9a77a" stroke-width="2"/>
+  <g fill="#f4f6f7" stroke="#7f8c8d" stroke-width="2">
+    <!-- 5 lignes x 6 colonnes -->
+    <g id="row">
+      <circle cx="385" cy="120" r="21"/><circle cx="470" cy="120" r="21"/><circle cx="555" cy="120" r="21"/>
+      <circle cx="640" cy="120" r="21"/><circle cx="725" cy="120" r="21"/><circle cx="810" cy="120" r="21"/>
+    </g>
+    <use href="#row" y="44"/><use href="#row" y="88"/><use href="#row" y="132"/><use href="#row" y="176"/>
+  </g>
+  <g fill="none" stroke="#e67e22" stroke-width="3" stroke-dasharray="2 5" stroke-linecap="round">
+    <g id="ring">
+      <circle cx="385" cy="120" r="14"/><circle cx="470" cy="120" r="14"/><circle cx="555" cy="120" r="14"/>
+      <circle cx="640" cy="120" r="14"/><circle cx="725" cy="120" r="14"/><circle cx="810" cy="120" r="14"/>
+    </g>
+    <use href="#ring" y="44"/><use href="#ring" y="88"/><use href="#ring" y="132"/><use href="#ring" y="176"/>
+  </g>
+  <text x="610" y="338" text-anchor="middle" font-size="12" fill="#7a6a3d">The DXF repeats the circle on all 30 positions; the Z can change per bottle.</text>
+
+  <!-- Allers-retours -->
+  <text x="450" y="382" text-anchor="middle" font-size="15" font-weight="700" fill="#222">What costs time: the round trips</text>
+  <g font-size="14" fill="#222" text-anchor="middle">
+    <rect x="80" y="398" width="210" height="46" rx="8" fill="#fff" stroke="#999"/>
+    <text x="185" y="426">Program + Z setting</text>
+    <rect x="345" y="398" width="210" height="46" rx="8" fill="#fff" stroke="#999"/>
+    <text x="450" y="426">Trial on one bottle</text>
+    <rect x="610" y="398" width="210" height="46" rx="8" fill="#fdf2f0" stroke="#c0392b"/>
+    <text x="715" y="426">Bead off or squashed</text>
+  </g>
+  <g stroke="#555" stroke-width="2" fill="none" marker-end="url(#a)">
+    <path d="M290 421 H343"/><path d="M555 421 H608"/>
+  </g>
+  <path d="M715 444 V478 H185 V446" stroke="#c0392b" stroke-width="2.5" stroke-dasharray="6 4" fill="none" marker-end="url(#r)"/>
+  <text x="450" y="472" text-anchor="middle" font-size="13" font-weight="700" fill="#c0392b" stroke="#fff" stroke-width="6" paint-order="stroke">rework the program, new trial, and so on</text>
+  <text x="450" y="518" text-anchor="middle" font-size="12" fill="#666">Illustrative diagram, not to scale. Case described by Rescoll, no customer name.</text>
+</svg>

@@ -1,3 +1,5 @@
+📄 **Case study:** an engineering consultancy specialised in bonding tried it in simulation and **estimates creating a path is 5 to 10 times faster**. Why this exists, and what they said → [docs/case-study.md](docs/case-study.md)
+
 > ▶ **[Watch the 1-minute demo on YouTube](https://www.youtube.com/watch?v=HrNVhgp2424)** (click the image below)
 
 [![Watch the demo](https://img.youtube.com/vi/HrNVhgp2424/maxresdefault.jpg)](https://www.youtube.com/watch?v=HrNVhgp2424)

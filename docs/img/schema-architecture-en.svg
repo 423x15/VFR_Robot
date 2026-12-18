@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 810" font-family="-apple-system, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#555"/>
+    </marker>
+    <marker id="r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#c0392b"/>
+    </marker>
+  </defs>
+  <rect width="900" height="810" fill="#ffffff"/>
+
+  <!-- AUJOURD'HUI -->
+  <rect x="20" y="20" width="860" height="235" rx="12" fill="#fdf2f0" stroke="#e6b0aa"/>
+  <text x="450" y="50" text-anchor="middle" font-size="19" font-weight="700" fill="#922b21">Today: two pieces of software to learn</text>
+  <g font-size="14" fill="#222" text-anchor="middle">
+    <rect x="40" y="105" width="130" height="64" rx="8" fill="#fff" stroke="#999"/>
+    <text x="105" y="131" font-weight="700">End customer</text>
+    <text x="105" y="152" font-size="12">wants to dispense</text>
+    <rect x="205" y="105" width="115" height="64" rx="8" fill="#fff" stroke="#999"/>
+    <text x="262" y="131" font-weight="700">R&amp;D</text>
+    <text x="262" y="152" font-size="12">plans the process</text>
+    <rect x="365" y="72" width="215" height="64" rx="8" fill="#fff" stroke="#999"/>
+    <text x="472" y="98" font-weight="700">Robot integrator</text>
+    <text x="472" y="119" font-size="12">their robot, their software</text>
+    <rect x="365" y="158" width="215" height="64" rx="8" fill="#fff" stroke="#999"/>
+    <text x="472" y="184" font-weight="700">Dispenser integrator</text>
+    <text x="472" y="205" font-size="12">their dispenser, their software</text>
+    <rect x="630" y="82" width="235" height="110" rx="8" fill="#fadbd8" stroke="#c0392b" stroke-width="2"/>
+    <text x="747" y="105" font-weight="700" fill="#922b21">Two impractical interfaces</text>
+    <text x="747" y="126" font-size="12">The robot can already send</text>
+    <text x="747" y="142" font-size="12">“start dosing” to the dispenser, but:</text>
+    <text x="747" y="158" font-size="12">remote control, unpleasant software,</text>
+    <text x="747" y="174" font-size="12">and fewer features</text>
+  </g>
+  <g stroke="#555" stroke-width="2" fill="none" marker-end="url(#a)">
+    <path d="M170 137 H203"/>
+    <path d="M320 128 L363 105"/>
+    <path d="M320 146 L363 188"/>
+    <path d="M580 105 L628 125"/>
+    <path d="M580 190 L628 150"/>
+  </g>
+
+  <!-- AVEC VFR ROBOT -->
+  <rect x="20" y="275" width="860" height="490" rx="12" fill="#eef8f1" stroke="#a9dfbf"/>
+  <text x="450" y="305" text-anchor="middle" font-size="19" font-weight="700" fill="#1e8449">With VFR Robot: one interface for the robot and the dispenser</text>
+
+  <g font-size="14" fill="#222" text-anchor="middle">
+    <!-- Opérateur -->
+    <rect x="330" y="322" width="240" height="50" rx="8" fill="#eaf2f8" stroke="#7fb3d5" stroke-width="2"/>
+    <text x="450" y="344" font-weight="700" fill="#1b4f72">Operator</text>
+    <text x="450" y="362" font-size="12">wants a dispensing recipe</text>
+    <!-- Voie A -->
+    <rect x="40" y="400" width="290" height="68" rx="8" fill="#fff" stroke="#7dcea0"/>
+    <text x="185" y="422" font-weight="700">By hand, from the computer</text>
+    <text x="185" y="441" font-size="12">image or 3D model import,</text>
+    <text x="185" y="457" font-size="12">bead drawing, parameters</text>
+    <!-- Voie B -->
+    <rect x="570" y="400" width="290" height="68" rx="8" fill="#f4ecf7" stroke="#c39bd3"/>
+    <text x="715" y="422" font-weight="700" fill="#6c3483">With an AI assistant</text>
+    <text x="715" y="441" font-size="12">they describe the need, the AI prepares</text>
+    <text x="715" y="457" font-size="12">the recipe (Claude, ChatGPT)</text>
+    <!-- MCP -->
+    <rect x="620" y="495" width="190" height="42" rx="8" fill="#f4ecf7" stroke="#c39bd3"/>
+    <text x="715" y="521" font-weight="700" fill="#6c3483">MCP server</text>
+    <!-- Webapp -->
+    <rect x="40" y="495" width="540" height="100" rx="10" fill="#fef9e7" stroke="#d4ac0d" stroke-width="2"/>
+    <text x="310" y="518" font-weight="700" fill="#7d6608">VFR Robot: the web app</text>
+    <rect x="54" y="535" width="120" height="44" rx="6" fill="#fff" stroke="#d4ac0d"/>
+    <text x="114" y="562" font-size="11">Image / 3D import</text>
+    <rect x="186" y="535" width="120" height="44" rx="6" fill="#fff" stroke="#d4ac0d"/>
+    <text x="246" y="562" font-size="11">Drawing, parameters</text>
+    <rect x="318" y="535" width="120" height="44" rx="6" fill="#fff" stroke="#d4ac0d"/>
+    <text x="378" y="562" font-size="11">Path + flow</text>
+    <rect x="450" y="535" width="120" height="44" rx="6" fill="#fff" stroke="#d4ac0d"/>
+    <text x="510" y="562" font-size="11">Layered safety</text>
+    <!-- Revue -->
+    <rect x="40" y="620" width="540" height="56" rx="10" fill="#eaf2f8" stroke="#7fb3d5" stroke-width="2"/>
+    <text x="310" y="644" font-weight="700" fill="#1b4f72">The operator reviews before starting</text>
+    <text x="310" y="663" font-size="12">simulation and dry run (no robot), then they start it themselves</text>
+    <!-- Matériel -->
+    <rect x="40" y="705" width="250" height="46" rx="8" fill="#fff" stroke="#27ae60" stroke-width="2"/>
+    <text x="165" y="726" font-weight="700" fill="#1e8449">Janome robot</text>
+    <text x="165" y="743" font-size="11">Ethernet</text>
+    <rect x="330" y="705" width="250" height="46" rx="8" fill="#fff" stroke="#27ae60" stroke-width="2"/>
+    <text x="455" y="726" font-weight="700" fill="#1e8449">ViscoTec dispenser</text>
+    <text x="455" y="743" font-size="11">Modbus RS485</text>
+    <!-- Arrêt d'urgence -->
+    <rect x="620" y="620" width="240" height="131" rx="10" fill="#fdf2f0" stroke="#c0392b" stroke-width="2"/>
+    <text x="740" y="654" font-weight="700" fill="#922b21">Emergency stop</text>
+    <text x="740" y="674" font-size="12">hardware button, outside the software</text>
+    <text x="740" y="692" font-size="12">never bypassed</text>
+  </g>
+  <g stroke="#555" stroke-width="2" fill="none" marker-end="url(#a)">
+    <path d="M400 372 L220 398"/>
+    <path d="M500 372 L680 398"/>
+    <path d="M185 468 V493"/>
+    <path d="M715 468 V493" stroke-dasharray="0"/>
+    <path d="M620 516 H582"/>
+    <path d="M310 595 V618"/>
+    <path d="M165 676 V703"/>
+    <path d="M455 676 V703"/>
+  </g>
+  <path d="M290 728 H328" stroke="#1e8449" stroke-width="2" stroke-dasharray="4 3" fill="none"/>
+
+  <text x="450" y="789" text-anchor="middle" font-size="12" fill="#444">The AI prepares the recipe, it does not drive the robot: the operator checks and starts it. Today: one Janome robot and one ViscoTec dispenser.</text>
+</svg>
