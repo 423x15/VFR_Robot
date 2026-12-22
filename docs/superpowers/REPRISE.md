@@ -53,7 +53,7 @@ Ce fichier permet de reprendre sans le contexte des conversations. L'historique 
 | 6 | **Mode démo salon** : le plateau seul pour dessiner/signer, Effacer, Lancer (confirmation 2 temps), ARRÊT, sortie protégée | ✅ simulation | PR 7 · [`specs/2026-11-27-mode-demo-design.md`](specs/2026-11-27-mode-demo-design.md) · [`plans/2026-11-27-mode-demo.md`](plans/2026-11-27-mode-demo.md) · [`conformite/mode-demo.md`](conformite/mode-demo.md) |
 | 7 | Bascule de `/` vers `/app/`, accès iPad (lanceur `.bat`), finitions : mise en page sans recouvrement, panneaux repliables, erreurs lisibles | ✅ simulation (30/11) | [`../12-journal-du-projet.md`](../12-journal-du-projet.md) |
 | 8 | Outils d'exploitation : **Go home**, vitesse de déplacement (Banc), Z calibré repris par l'Atelier, **suivi du stylet** (Manuel), M7 coupé aux virages, diagnostic `FFFF`, **interface en anglais** | ✅ simulation ; M7 / vitesse : essais réels partiels | § « Session du 2026-11-30 » plus bas |
-| 9 | Reste : liste des appareils connectés, essais réels du front, licence définitive | à faire | |
+| 9 | Reste : liste des appareils connectés, essais réels du front | à faire | |
 
 **« Simulation » = robot et doseur simulés.** Rien de ce qui est livré n'a été essayé avec le robot réel : tout est dans [`BANC-A-TESTER.md`](BANC-A-TESTER.md), **la** liste d'essais (à dérouler avec l'utilisateur présent, robot dégagé, main sur l'arrêt d'urgence).
 

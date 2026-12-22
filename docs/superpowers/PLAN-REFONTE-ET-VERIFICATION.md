@@ -54,7 +54,7 @@ Chaque tâche garde les **mêmes noms exportés** (ré-exports) pour que les tes
 - [ ] **D1.** Tri des dossiers de travail avec Alexis (`docs/superpowers/`, 3 `CLAUDE.md`, `.claude/launch.json`) : garder, ranger dans `docs/process/` ou retirer du public. **Ne rien supprimer sans son accord.**
 - [ ] **D2.** Alléger le `CLAUDE.md` racine (historique chronologique des essais robot, ~32 Ko) : le déplacer dans `docs/` et garder un fichier court.
 - [ ] **D3.** README à jour (front validé au robot, captures), `docs/12` complété.
-- [ ] **D4.** Licence : provisoire « source-available, tous droits réservés » ; piste **PolyForm Noncommercial 1.0.0** (texte officiel sur polyformproject.org) + licence commerciale. Clarifier avec son père qui possède le code et qui vend ; demander à Janome si la vente d'un logiciel de pilotage est permise ; accord écrit ViscoTec pour logo et noms.
+- [x] **D4.** Licence : MIT ; marques et logo exclus (`NOTICE.md`).
 - [ ] **D5.** Réécrire l'e-mail des commits (`gmail` → adresse noreply GitHub) avec `git filter-repo` et pousser en force : **seulement avec l'accord explicite d'Alexis, juste avant le passage en public**. Rescanner ensuite l'historique.
 - [ ] **D6.** Vidéo YouTube (cible 11 décembre), passage en public, lien dans le README de profil.
 
