@@ -34,9 +34,3 @@ The team tried the application in simulation in December 2026. They see a tool f
 ### Where it stands
 - Validated on the real robot: drawing and dispensing, flow profiles, STL import, a recipe prepared by the AI, and photo import: bead drawn over the photo of the part, then a satisfactory dispense (the photo being at scale, the bead comes out at the right size).
 - Not done yet: volume calibration with a scale (the deposited quantity has not yet been checked by weighing), and support for robots other than the Janome. This is the next step.
-
-### What's next: ways to turn it into a product
-These ideas were discussed with Rescoll in December 2026. **Nothing is built and nothing is committed**: they will first be shown in simulation.
-- **Engineering and R&D departments first**: feasibility and rapid prototyping, which is what the tool already does. The gain is in creating the recipe.
-- **Then production**, on the customer's own robot and dispenser: sensors and a camera to spot a dispensing anomaly and trace it back to the batch concerned, and recipes tracked per project and versioned.
-- **Starting condition**: working with robots other than the Janome, which is not the case today.
