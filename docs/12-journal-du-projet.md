@@ -140,7 +140,7 @@ Constat : aucun secret ni gros fichier suivi, `.gitignore` correct, 600+ tests. 
 | `banc-dosage/CLAUDE.md` périmé (chemin macOS, « 44 tests ») | réécrit |
 | Documentation datée du 27 nov. | mise à jour de `docs/` et ajout de ce journal |
 
-Reste à décider : **licence**, suppression des **branches fusionnées** sur GitHub, retrait des anciennes pages `webapp/static/`, éventuel déplacement de l'historique chronologique des essais robot (long, dans `CLAUDE.md`) vers `docs/`.
+Reste à décider : suppression des **branches fusionnées** sur GitHub, retrait des anciennes pages `webapp/static/`, éventuel déplacement de l'historique chronologique des essais robot (long, dans `CLAUDE.md`) vers `docs/`.
 
 ## Qualité et méthode
 
@@ -157,7 +157,7 @@ Reste à décider : **licence**, suppression des **branches fusionnées** sur Gi
 - **Détection de défaut** : écrite pour l'ancien contrôleur (signal qui clignote) ; l'EC200 2.0 coupe lui-même le dosage en cas de défaut ; la façon dont le logiciel en est informé n'est pas caractérisée (Alexis dit l'avoir testé le 2026-12-15, sans détail).
 - **Suivi du stylet** par à-coups ; essayé sur le robot (décembre 2026).
 - ~~Anciennes pages (`webapp/static/`)~~ : retirées le 2026-12-02.
-- **Licence** provisoire (voir `LICENSE`) ; pas de capture sur le banc réel dans le dépôt (captures faites en simulation).
+- **Licence** : MIT (voir `LICENSE`) ; pas de capture sur le banc réel dans le dépôt (captures faites en simulation).
 
 ## Compétences démontrées
 

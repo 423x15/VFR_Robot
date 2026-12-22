@@ -141,4 +141,4 @@ cd webapp      && node --test "front/tests/*.test.mjs"   # 621 tests: front-end 
 
 ## Licence
 
-**Source-available, not open source**: reading and trying it in simulation are allowed; any use on real hardware, any commercial use, and any copy / modification / redistribution require the author's written permission. See [`LICENSE`](LICENSE); trademarks, logo and fonts: [`NOTICE.md`](NOTICE.md). Commercial licences on request.
+The code is open source under the [MIT licence](LICENSE). The ViscoTec logo, trademarks, fonts and Three.js keep their own terms: see [`NOTICE.md`](NOTICE.md). This software drives real machines: read [Disclaimers](#disclaimers) before using it with hardware.

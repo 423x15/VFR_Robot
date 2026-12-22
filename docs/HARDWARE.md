@@ -3,8 +3,8 @@
 What you need, and how it is connected, to run this software with a **real dispenser and a real robot**.
 (Without hardware the whole application runs in simulation: see the README.)
 
-> **Licence reminder.** The code is source-available: running it with real equipment requires the author's prior written permission (see [`LICENSE`](../LICENSE)).
-> This document describes the author's own bench; it is not a licence to use the software on yours.
+> **Scope.** The code is under the MIT licence (see [`LICENSE`](../LICENSE)), provided without any warranty.
+> This document describes the author's own bench; it does not certify the software for yours.
 >
 > **Safety.** The software never replaces a hardware emergency stop or a risk assessment of your installation.
 > Wire everything with the power off, keep the area clear and a hand on the robot's emergency stop for every move.
